@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Проверка техники</title>
+<meta name="description" content="Тренер техники упражнений через камеру или видео: распознаёт позу человека, рисует скелет линиями и красит их зелёным, жёлтым или красным по качеству техники. Есть присед, жимы гантелей, тяга, трицепс, становая и бицепс, счётчик повторов и разбор каждого повтора. Похоже на фитнес-приложение с анализом позы.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#141517;--panel:#1d1f22;--line:#2c2f34;--ink:#eceef0;--mute:#9aa0a8;--acc:#ff4f00;--g:#22c55e;--y:#facc15;--r:#ef4444}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px 4px;max-width:900px;margin:auto}
+h1{font-size:22px;line-height:1.1;margin:0;font-weight:700}
+h1 b{color:var(--acc)}
+main{max-width:900px;margin:auto;padding:0 12px 40px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 4px;scrollbar-width:none}
+.chips button{flex:none}
+button,select{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.chips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:500}
+#stage{position:relative;background:#000;border-radius:16px;overflow:hidden;display:grid;place-items:center;min-height:260px}
+canvas{display:block;width:100%;max-height:72vh;object-fit:contain}
+#empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mute)}
+#empty svg{width:120px;height:120px;display:block;margin:0 auto 8px}
+#count{position:absolute;top:10px;left:10px;background:rgba(0,0,0,.6);border-radius:14px;padding:6px 14px;text-align:center}
+#count b{display:block;font-size:44px;line-height:1}
+#count span{font-size:13px;color:var(--mute)}
+#warn{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(239,68,68,.92);color:#fff;border-radius:12px;padding:10px 14px;font-weight:500;display:none}
+#tip{position:absolute;top:10px;right:10px;max-width:60%;background:rgba(0,0,0,.65);border-radius:12px;padding:8px 12px;font-size:15px;display:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.row .main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:500}
+label.opt{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:15px;min-height:44px}
+label.opt input{width:20px;height:20px;accent-color:var(--acc)}
+#status{color:var(--mute);font-size:14px;margin:4px 2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px}
+.card h2{font-size:17px;margin:0 0 6px}
+.card p{margin:4px 0;color:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute)}
+.legend i{display:inline-block;width:22px;height:5px;border-radius:3px;vertical-align:middle;margin-right:6px}
+#log{list-style:none;margin:0;padding:0}
+#log li{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+#log li:first-child{border-top:0}
+#log .n{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#111}
+#log ul{margin:0;padding-left:18px;color:var(--mute);font-size:15px}
+#log b{font-weight:500}
+input[type=file]{display:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Проверка <b>техники</b></h1></header>
+<main>
+<div class="chips" id="chips" role="group" aria-label="Упражнение"></div>
+<div id="stage">
+ <canvas id="cv" width="640" height="480"></canvas>
+ <div id="empty"><div>
+  <svg viewBox="0 0 120 120" fill="none" stroke-width="6" stroke-linecap="round"><circle cx="62" cy="18" r="9" stroke="#eceef0"/><path d="M60 30 52 62" stroke="#22c55e"/><path d="M52 62 82 66" stroke="#facc15"/><path d="M82 66 70 100" stroke="#ef4444"/><path d="M70 100h18" stroke="#22c55e"/><path d="M58 38 84 44" stroke="#9aa0a8"/></svg>
+  Выбери упражнение и нажми «Камера». Поставь телефон в 2,5–3 м, боком к себе. «Фронтальная» — чтобы видеть себя на экране.</div></div>
+ <div id="count"><b id="reps">0</b><span>повторов</span></div>
+ <div id="tip"></div>
+ <div id="warn"></div>
+</div>
+<div class="row">
+ <button class="main" id="bCam">Камера</button>
+ <button id="bFlip">Фронтальная</button>
+ <button id="bRec">Записать видео</button>
+ <button id="bOpen">Открыть видео</button>
+ <button id="bStop">Стоп</button>
+ <button id="bReset">Сбросить счёт</button>
+</div>
+<div class="row">
+ <label class="opt"><input type="checkbox" id="oVoice" checked> Голос</label>
+ <label class="opt"><input type="checkbox" id="oFull"> Точная модель (медленнее)</label>
+ <label class="opt">Скорость видео <select id="oSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option></select></label>
+</div>
+<input type="file" id="fRec" accept="video/*" capture="environment">
+<input type="file" id="fOpen" accept="video/*">
+<div id="status">Загружаю модель распознавания позы…</div>
+<div class="card"><h2 id="exName"></h2><p id="exHow"></p>
+ <div class="legend"><span><i style="background:var(--g)"></i>хорошо</span><span><i style="background:var(--y)"></i>поправь</span><span><i style="background:var(--r)"></i>ошибка</span></div></div>
+<div class="card"><h2>Разбор повторов</h2><ul id="log"><li><span style="color:var(--mute)">Пока пусто. После каждого повтора тут появится оценка.</span></li></ul></div>
+<div class="card"><h2>Как снимать</h2>
+ <p>Телефон стоит на полу или на стуле боком к тебе, в 2,5–3 метрах. В кадре должно быть всё тело от головы до стоп, иначе появится красная подсказка. Камера видит ближнюю к ней сторону тела, её и оценивает.</p>
+ <p>При первом нажатии «Камера» браузер спросит разрешение: разреши. Подсказки звучат голосом, так что на экран смотреть не обязательно.</p>
+ <p>Камера не видит округление спины в деталях, поэтому за прямой спиной всё равно следи сам.</p></div>
+</main>
+<script type="module">
+{
+const $=id=>document.getElementById(id);
+const C={g:'#22c55e',y:'#facc15',r:'#ef4444',n:'#d6d9de'};
+const lv=(v,a,b)=>v<=a?'g':v<=b?'y':'r';
+const worst=(...l)=>l.includes('r')?'r':l.includes('y')?'y':'g';
+
+/* geometry in pixels */
+const ang=(a,b,c)=>{const v1=[a.x-b.x,a.y-b.y],v2=[c.x-b.x,c.y-b.y];const d=Math.hypot(...v1)*Math.hypot(...v2)||1;return Math.acos(Math.max(-1,Math.min(1,(v1[0]*v2[0]+v1[1]*v2[1])/d)))*180/Math.PI};
+const fromUp=(a,b)=>ang({x:a.x,y:a.y-100},a,b);      /* angle of a->b from straight up */
+const fromDown=(a,b)=>ang({x:a.x,y:a.y+100},a,b);
+const len=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)||1;
+
+/* exercises: each returns metrics m, segment colours, tips; rep uses metric with hi/lo thresholds; judge gets per-rep min/max */
+const EX=[
+{id:'squat',name:'Присед',how:'Встань боком к камере. Оцениваются глубина, наклон корпуса, вынос коленей вперёд и отрыв пяток.',need:['sh','hip','knee','ank','heel','toe'],full:true,
+ rep:{m:'knee',hi:160,lo:140},
+ metrics(p,s){const shin=len(p.knee,p.ank),foot=len(p.heel,p.toe);const dir=Math.sign(p.toe.x-p.heel.x)||1;
+  const heel=(p.toe.y-p.heel.y)/foot;const knee=ang(p.hip,p.knee,p.ank);
+  if(knee>160)s.heel0=s.heel0==null?heel:s.heel0*.9+heel*.1;
+  return{knee,lean:fromUp(p.hip,p.sh),fwd:(p.knee.x-p.toe.x)*dir/shin,lift:heel-(s.heel0??heel)}},
+ colors(m){const down=m.knee<150;return{torso:down?lv(m.lean,45,55):'g',thigh:m.knee<=100?'g':m.knee<=120?'y':'n',shin:lv(m.fwd,.2,.4),foot:lv(m.lift,.25,.45)}},
+ live(m){if(m.knee<150&&m.fwd>.4)return'Таз назад, колени не толкай вперёд';if(m.knee<150&&m.lift>.45)return'Не отрывай пятки';if(m.knee<150&&m.lean>55)return'Грудь выше';return''},
+ judge(a){const o=[];
+  o.push(a.knee.min<=100?['g','Глубина хорошая']:a.knee.min<=120?['y','Чуть глубже: бедро до параллели с полом']:['r','Слишком мелко: садись ниже']);
+  if(a.fwd.max>.4)o.push(['r','Колени сильно уходят вперёд: начинай движение тазом назад, как будто садишься на стул']);else if(a.fwd.max>.2)o.push(['y','Колени немного уходят вперёд: больше отводи таз назад']);
+  if(a.lean.max>55)o.push(['r','Корпус сильно наклонён: грудь вверх, взгляд вперёд']);else if(a.lean.max>45)o.push(['y','Корпус наклоняется: держи грудь выше']);
+  if(a.lift.max>.45)o.push(['r','Пятки отрываются: вес на пятки и середину стопы']);else if(a.lift.max>.25)o.push(['y','Пятки чуть отрываются']);
+  return o},
+ angleAt:'knee'},
+{id:'press',name:'Жим гантелей сидя',how:'Сядь боком к камере. Оцениваются амплитуда, вертикальность предплечий и прогиб назад.',need:['sh','el','wr','hip'],
+ rep:{m:'el',hi:155,lo:110},
+ metrics(p,s){const dir=Math.sign(p.nose.x-p.sh.x)||1;return{el:ang(p.sh,p.el,p.wr),fa:fromUp(p.el,p.wr),back:(p.hip.x-p.sh.x)*dir/len(p.sh,p.hip)*57}},
+ colors(m){return{fore:lv(m.fa,20,35),upper:'g',torso:lv(m.back,15,25)}},
+ live(m){if(m.back>25)return'Не прогибайся назад';if(m.fa>35)return'Гантель над локтем';return''},
+ judge(a){const o=[];o.push(a.el.min<=95?['g','Амплитуда полная']:a.el.min<=115?['y','Опускай гантели ниже, до уровня плеч']:['r','Слишком короткая амплитуда']);
+  if(a.fa.max>35)o.push(['r','Предплечья гуляют: держи гантель точно над локтем']);else if(a.fa.max>20)o.push(['y','Предплечья чуть наклонены']);
+  if(a.back.max>25)o.push(['r','Сильный прогиб назад: прижми спину к спинке, напряги пресс']);else if(a.back.max>15)o.push(['y','Небольшой прогиб назад']);return o},
+ angleAt:'el'},
+{id:'row',name:'Тяга гантели',how:'Встань боком к камере, рабочей рукой ближе к ней. Оцениваются положение корпуса, высота тяги и разворот корпуса.',need:['sh','el','wr','hip'],
+ rep:{m:'el',hi:150,lo:110},
+ metrics(p){return{el:ang(p.sh,p.el,p.wr),tor:Math.abs(90-fromUp(p.hip,p.sh))}},
+ colors(m){return{torso:lv(m.tor,30,45),upper:m.el<=90?'g':m.el<=110?'y':'n',fore:'g'}},
+ live(m){if(m.tor>45)return'Наклонись ниже, корпус ближе к параллели';return''},
+ judge(a){const o=[];o.push(a.el.min<=90?['g','Тянешь достаточно высоко']:a.el.min<=110?['y','Тяни выше: локоть к поясу']:['r','Слишком короткая тяга: тяни локоть назад к поясу']);
+  if(a.tor.max>45)o.push(['r','Корпус слишком высоко: наклонись почти параллельно полу']);else if(a.tor.max>30)o.push(['y','Наклонись чуть ниже']);
+  if(a.tor.max-a.tor.min>15)o.push(['y','Корпус разворачивается: тяни рукой, а не поворотом']);return o},
+ angleAt:'el'},
+{id:'incline',name:'Жим лёжа на наклонной',how:'Поставь телефон сбоку от скамьи. Оцениваются амплитуда и вертикальность предплечий.',need:['sh','el','wr'],noSide:true,
+ rep:{m:'el',hi:155,lo:110},
+ metrics(p){return{el:ang(p.sh,p.el,p.wr),fa:fromUp(p.el,p.wr)}},
+ colors(m){return{fore:lv(m.fa,20,35),upper:m.el<=95?'g':'n',torso:'n'}},
+ live(m){if(m.fa>35)return'Гантель над локтем';return''},
+ judge(a){const o=[];o.push(a.el.min<=95?['g','Хорошая амплитуда']:a.el.min<=115?['y','Опускай ниже, до уровня груди']:['r','Слишком короткая амплитуда']);
+  if(a.fa.max>35)o.push(['r','Предплечья сильно наклонены: держи гантель над локтем']);else if(a.fa.max>20)o.push(['y','Предплечья чуть наклонены']);return o},
+ angleAt:'el'},
+{id:'triceps',name:'Трицепс над головой',how:'Встань или сядь боком к камере. Оцениваются неподвижность плеча, глубина опускания и прогиб.',need:['sh','el','wr','hip'],
+ rep:{m:'el',hi:150,lo:110},
+ metrics(p){const dir=Math.sign(p.nose.x-p.sh.x)||1;return{el:ang(p.sh,p.el,p.wr),ua:fromUp(p.sh,p.el),back:(p.hip.x-p.sh.x)*dir/len(p.sh,p.hip)*57}},
+ colors(m){return{upper:lv(m.ua,20,35),fore:m.el<=75?'g':m.el<=95?'y':'n',torso:lv(m.back,15,25)}},
+ live(m){if(m.ua>35)return'Локти к голове, плечо не двигается';if(m.back>25)return'Не прогибайся';return''},
+ judge(a){const o=[];o.push(a.el.min<=75?['g','Глубина хорошая']:a.el.min<=95?['y','Опускай гантель ниже за голову']:['r','Слишком коротко']);
+  if(a.ua.max>35)o.push(['r','Плечо гуляет: локти держи у головы и неподвижно']);else if(a.ua.max>20)o.push(['y','Локоть немного уходит вперёд']);
+  if(a.back.max>25)o.push(['r','Прогиб в пояснице: напряги пресс']);else if(a.back.max>15)o.push(['y','Небольшой прогиб назад']);return o},
+ angleAt:'el'},
+{id:'deadlift',name:'Становая тяга',how:'Встань боком к камере. Оцениваются сгиб в коленях, путь штанги вдоль ног и отклонение назад наверху.',need:['sh','wr','hip','knee','ank'],full:true,
+ rep:{m:'hipA',hi:160,lo:125},
+ metrics(p){const dir=Math.sign(p.nose.x-p.sh.x)||1;const shin=len(p.knee,p.ank);
+  const t=Math.max(0,Math.min(1,(p.wr.y-p.knee.y)/((p.ank.y-p.knee.y)||1)));const lx=p.knee.x+(p.ank.x-p.knee.x)*t;
+  const hipA=ang(p.sh,p.hip,p.knee);
+  return{hipA,knee:ang(p.hip,p.knee,p.ank),dist:p.wr.y>p.hip.y?Math.abs(p.wr.x-lx)/shin:0,back:hipA>160?(p.hip.x-p.sh.x)*dir/len(p.sh,p.hip)*57:0}},
+ colors(m){return{fore:lv(m.dist,.25,.45),upper:lv(m.dist,.25,.45),thigh:m.hipA<150?(m.knee<100?'r':'g'):'g',shin:m.hipA<150?(m.knee<100?'r':'g'):'g',torso:lv(m.back,12,20)}},
+ live(m){if(m.dist>.45)return'Штангу ближе к ногам';if(m.hipA<150&&m.knee<100)return'Таз выше, это не присед';if(m.back>20)return'Наверху не отклоняйся назад';return''},
+ judge(a){const o=[];
+  if(a.knee.min<100)o.push(['r','Слишком приседаешь: таз выше, движение тазом назад']);else if(a.knee.min>165)o.push(['y','Ноги почти прямые: слегка согни колени']);else o.push(['g','Сгиб коленей правильный']);
+  if(a.dist.max>.45)o.push(['r','Штанга уходит от ног: веди её вдоль голени и бедра']);else if(a.dist.max>.25)o.push(['y','Держи штангу чуть ближе к ногам']);
+  if(a.back.max>20)o.push(['r','Наверху отклоняешься назад: просто выпрямись']);else if(a.back.max>12)o.push(['y','Немного отклоняешься назад наверху']);return o},
+ angleAt:'hip'},
+{id:'curl',name:'Бицепс попеременно',how:'Встань боком к камере. Считаются повторы ближней к камере руки. Оцениваются неподвижность локтя, раскачка корпуса и амплитуда.',need:['sh','el','wr','hip'],
+ rep:{m:'el',hi:145,lo:80},
+ metrics(p,s){const dir=Math.sign(p.nose.x-p.sh.x)||1;const lean=(p.sh.x-p.hip.x)*dir/len(p.sh,p.hip)*57;const el=ang(p.sh,p.el,p.wr);
+  if(el>145)s.lean0=s.lean0==null?lean:s.lean0*.9+lean*.1;return{el,ua:fromDown(p.sh,p.el),sw:Math.abs(lean-(s.lean0??lean))}},
+ colors(m){return{upper:lv(m.ua,15,30),fore:m.el<=60?'g':m.el<=80?'y':'n',torso:lv(m.sw,10,18)}},
+ live(m){if(m.sw>18)return'Не раскачивайся';if(m.ua>30)return'Локоть прижат к корпусу';return''},
+ judge(a){const o=[];o.push(a.el.min<=60?['g','Полная амплитуда']:a.el.min<=80?['y','Поднимай гантель выше']:['r','Слишком коротко']);
+  if(a.ua.max>30)o.push(['r','Локоть уходит вперёд: прижми его к корпусу']);else if(a.ua.max>15)o.push(['y','Локоть немного гуляет']);
+  if(a.sw.max>18)o.push(['r','Раскачиваешь корпус: возьми гантель полегче']);else if(a.sw.max>10)o.push(['y','Небольшая раскачка корпуса']);return o},
+ angleAt:'el'}
+];
+
+/* landmarks */
+const IDX={L:{sh:11,el:13,wr:15,hip:23,knee:25,ank:27,heel:29,toe:31},R:{sh:12,el:14,wr:16,hip:24,knee:26,ank:28,heel:30,toe:32}};
+const PART={sh:'плечи',el:'локоть',wr:'кисть',hip:'таз',knee:'колено',ank:'стопы',heel:'стопы',toe:'стопы'};
+const SEG={torso:['sh','hip'],thigh:['hip','knee'],shin:['knee','ank'],foot:['heel','toe'],upper:['sh','el'],fore:['el','wr']};
+const BONES=[[11,12],[11,23],[12,24],[23,24],[11,13],[13,15],[12,14],[14,16],[23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[27,31],[28,30],[30,32],[28,32]];
+
+let ex=EX[0];try{const s=localStorage.getItem('fitai-ex');ex=EX.find(e=>e.id===s)||ex}catch(e){}
+let lm=null,smooth=null,side='L',st={},acc=null,phase=null,reps=0,logItems=[],src=null,stream=null,running=false,lastTs=0,lastSpoken=0,lastTip='',tipT=0,warnFrames=0;
+const cv=$('cv'),cx=cv.getContext('2d');
+
+function renderChips(){$('chips').innerHTML=EX.map(e=>`<button data-id="${e.id}" aria-pressed="${e===ex}">${e.name}</button>`).join('');$('exName').textContent=ex.name;$('exHow').textContent=ex.how}
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ex=EX.find(x=>x.id===b.dataset.id);try{localStorage.setItem('fitai-ex',ex.id)}catch(e){}renderChips();resetReps()});
+renderChips();
+
+function resetReps(){reps=0;acc=null;phase=null;st={};logItems=[];$('reps').textContent='0';renderLog()}
+$('bReset').onclick=resetReps;
+
+function renderLog(){
+ if(!logItems.length){$('log').innerHTML='<li><span style="color:var(--mute)">Пока пусто. После каждого повтора тут появится оценка.</span></li>';return}
+ $('log').innerHTML=logItems.slice().reverse().map(it=>`<li><span class="n" style="background:${C[it.lvl]}">${it.n}</span><div><b>${it.lvl==='g'?'Хороший повтор':it.lvl==='y'?'Есть что поправить':'Ошибка в технике'}</b><ul>${it.o.map(x=>`<li style="color:${x[0]==='g'?'var(--mute)':C[x[0]]}">${x[1]}</li>`).join('')}</ul></div></li>`).join('');
+}
+
+function say(t){if(!$('oVoice').checked)return;try{const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';u.rate=1.1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+
+/* model */
+let facing='environment';
+$('bFlip').onclick=()=>{facing=facing==='user'?'environment':'user';$('bFlip').textContent=facing==='user'?'Основная камера':'Фронтальная';if(src==='cam')startCam()};
+let vision,landmarker,modelFull=false,busy=true;
+const base=new URL('./',location.href).href;
+async function loadModel(full){
+ busy=true;$('status').textContent='Загружаю модель распознавания позы…';
+ try{
+  const mp=await import(base+'vision_bundle.js');
+  if(!vision)vision={wasmLoaderPath:base+'wasm/vision_wasm_internal.js',wasmBinaryPath:base+'wasm/vision_wasm_internal.wasm'};
+  if(landmarker){landmarker.close();landmarker=null}
+  
+  const opts=d=>({baseOptions:{modelAssetPath:base+(full?'pose_full.task':'pose_lite.task'),delegate:d},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minTrackingConfidence:.5});
+  try{landmarker=await mp.PoseLandmarker.createFromOptions(vision,opts('GPU'))}catch(e){landmarker=await mp.PoseLandmarker.createFromOptions(vision,opts('CPU'))}
+  modelFull=full;$('status').textContent='Модель готова. Выбери упражнение и начни.';
+ }catch(e){$('status').textContent='Не удалось загрузить модель: '+(e&&e.message||e)}
+ busy=false;
+}
+loadModel(false);
+$('oFull').onchange=e=>loadModel(e.target.checked);
+
+/* sources */
+const vid=document.createElement('video');vid.playsInline=true;vid.muted=true;
+async function startCam(){
+ stop();
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}},audio:false})}
+ catch(e){$('status').textContent='Нет доступа к камере: разреши доступ в настройках сайта (значок замка в адресной строке) и нажми «Камера» снова.';return}
+ vid.srcObject=stream;vid.loop=false;await vid.play();src='cam';go();
+}
+function startFile(f){
+ if(!f)return;stop();resetReps();vid.srcObject=null;vid.src=URL.createObjectURL(f);vid.loop=false;
+ vid.playbackRate=+$('oSpeed').value;vid.onloadeddata=()=>{vid.play();src='file';go()};
+ vid.onended=()=>{running=false;$('status').textContent=`Видео разобрано: ${reps} повт. Смотри разбор ниже.`;say(`Готово. ${reps} повторов`)};
+}
+$('oSpeed').onchange=()=>{vid.playbackRate=+$('oSpeed').value};
+$('bCam').onclick=startCam;
+$('bRec').onclick=()=>$('fRec').click();$('bOpen').onclick=()=>$('fOpen').click();
+$('fRec').onchange=e=>startFile(e.target.files[0]);$('fOpen').onchange=e=>startFile(e.target.files[0]);
+$('bStop').onclick=stop;
+function stop(){running=false;try{vid.pause()}catch(e){}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+
+function go(){$('empty').style.display='none';running=true;smooth=null;$('status').textContent=src==='cam'?'Камера работает. Отойди так, чтобы всё тело было в кадре.':'Разбираю видео…';requestAnimationFrame(loop)}
+
+function loop(){
+ if(!running)return;
+ if(vid.readyState>=2&&!busy&&landmarker){
+  const W=vid.videoWidth,H=vid.videoHeight;
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  let ts=performance.now();if(ts<=lastTs)ts=lastTs+1;lastTs=ts;
+  let res;try{res=landmarker.detectForVideo(vid,ts)}catch(e){res=null}
+  cx.drawImage(vid,0,0,W,H);cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(0,0,W,H);
+  const raw=res&&res.landmarks&&res.landmarks[0];
+  if(raw){
+   if(!smooth)smooth=raw.map(p=>({...p}));else raw.forEach((p,i)=>{const s=smooth[i];s.x+=(p.x-s.x)*.55;s.y+=(p.y-s.y)*.55;s.visibility=p.visibility});
+   analyse(smooth,W,H);
+  }else{showWarn('Человек не найден. Встань в кадр целиком, в 2,5–3 метрах от телефона.');}
+ }
+ requestAnimationFrame(loop);
+}
+
+function showWarn(t){
+ warnFrames=t?warnFrames+1:0;
+ const el=$('warn');if(t&&warnFrames>8){el.textContent=t;el.style.display='block'}else if(!t){el.style.display='none'}
+}
+
+function analyse(L,W,H){
+ const vis=(i)=>L[i].visibility??1;
+ const score=s=>ex.need.reduce((a,k)=>a+vis(IDX[s][k]),0);
+ const sl=score('L'),sr=score('R');if(side==='L'&&sr>sl+.6)side='R';else if(side==='R'&&sl>sr+.6)side='L';
+ const I=IDX[side];const P={};for(const k in I){const q=L[I[k]];P[k]={x:q.x*W,y:q.y*H,v:vis(I[k]),nx:q.x,ny:q.y}}
+ P.nose={x:L[0].x*W,y:L[0].y*H,nx:L[0].x,ny:L[0].y,v:vis(0)};
+
+ /* framing */
+ const miss=[...new Set(ex.need.filter(k=>{const q=P[k];return q.v<.5||q.nx<.01||q.nx>.99||q.ny<.01||q.ny>.99}).map(k=>PART[k]))];
+ let warn='';
+ if(ex.full&&(P.nose.ny<.01||P.nose.v<.3))miss.unshift('голова');
+ if(miss.length)warn=`Не видно: ${miss.join(', ')}. Отодвинь телефон дальше (2,5–3 м), чтобы тело было целиком в кадре.`;
+ else if(ex.full){const top=Math.min(P.nose.ny,P.sh.ny),bot=Math.max(P.ank.ny,P.heel?.ny||0);if(bot-top>.93)warn='Слишком близко: отодвинь телефон, оставь запас сверху и снизу.';else if(bot-top<.3)warn='Слишком далеко: подойди к телефону поближе.'}
+ if(!warn&&!ex.noSide){const o=IDX[side==='L'?'R':'L'];const sp=Math.abs(L[11].x-L[12].x)*W/len(P.sh,P.hip);if(sp>.55)warn='Встань боком к камере, так видно технику.'}
+ showWarn(warn);
+
+ drawSkeleton(L,W,H);
+ if(miss.length){return}
+ const m=ex.metrics(P,st);
+ const col=ex.colors(m);
+ for(const k in col){const [a,b]=SEG[k];line(P[a],P[b],C[col[k]],Math.max(8,W/90))}
+ for(const k of ex.need){dot(P[k],W)}
+ /* angle label */
+ const aj=ex.angleAt,ap=P[aj];const val=aj==='knee'?m.knee:aj==='hip'?m.hipA:m.el;
+ if(ap&&val!=null){cx.font=`700 ${Math.round(W/22)}px Geist,sans-serif`;cx.lineWidth=W/200;cx.strokeStyle='#000';cx.fillStyle='#fff';const t=Math.round(val)+'°';cx.strokeText(t,ap.x+W/40,ap.y);cx.fillText(t,ap.x+W/40,ap.y)}
+
+ /* reps */
+ const r=ex.rep,v=m[r.m];
+ if(!acc)acc={};
+ for(const k in m){const a=acc[k]||(acc[k]={min:Infinity,max:-Infinity});a.min=Math.min(a.min,m[k]);a.max=Math.max(a.max,m[k])}
+ if(v>r.hi){if(phase==='lo')finishRep();phase='hi'}
+ else if(v<r.lo){if(phase!=='lo'&&phase==='hi'){}phase='lo'}
+ /* live tip */
+ const tip=ex.live(m);const now=performance.now();
+ if(tip){$('tip').textContent=tip;$('tip').style.display='block';tipT=now;if(tip!==lastTip&&now-lastSpoken>2500&&src==='cam'){say(tip);lastSpoken=now}lastTip=tip}
+ else if(now-tipT>1500){$('tip').style.display='none';lastTip=''}
+}
+
+function finishRep(){
+ reps++;$('reps').textContent=reps;
+ const o=ex.judge(acc);const lvl=worst(...o.map(x=>x[0]));
+ logItems.push({n:reps,lvl,o});renderLog();acc=null;
+ const bad=o.find(x=>x[0]==='r')||o.find(x=>x[0]==='y');
+ say(bad?`${reps}. ${bad[1].split(':')[0]}`:`${reps}. Хорошо`);lastSpoken=performance.now();
+}
+
+function line(a,b,c,w){cx.lineCap='round';cx.strokeStyle='rgba(0,0,0,.7)';cx.lineWidth=w+6;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke();cx.strokeStyle=c;cx.lineWidth=w;cx.stroke()}
+function dot(p,W){cx.fillStyle='#fff';cx.strokeStyle='#000';cx.lineWidth=3;cx.beginPath();cx.arc(p.x,p.y,Math.max(6,W/110),0,7);cx.fill();cx.stroke()}
+function drawSkeleton(L,W,H){
+ cx.lineCap='round';cx.lineWidth=Math.max(3,W/240);cx.strokeStyle='rgba(214,217,222,.55)';
+ for(const [a,b] of BONES){if((L[a].visibility??1)<.3||(L[b].visibility??1)<.3)continue;cx.beginPath();cx.moveTo(L[a].x*W,L[a].y*H);cx.lineTo(L[b].x*W,L[b].y*H);cx.stroke()}
+ const n=L[0];if((n.visibility??1)>.3){cx.beginPath();cx.arc(n.x*W,n.y*H,Math.max(8,W/60),0,7);cx.stroke()}
+}
+}
+</script>
+</body>
+</html>
