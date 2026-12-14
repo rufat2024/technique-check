@@ -46,6 +46,15 @@ label.opt input{width:20px;height:20px;accent-color:var(--acc)}
 #log ul{margin:0;padding-left:18px;color:var(--mute);font-size:15px}
 #log b{font-weight:500}
 input[type=file]{display:none}
+#demo{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;padding:12px;z-index:9}
+#demo .box{background:var(--panel);border:1px solid var(--line);border-radius:18px;max-width:520px;width:100%;max-height:94vh;overflow:auto;padding:16px}
+#demo canvas{background:#0d0e10;border-radius:12px;max-height:46vh}
+#demo h2{margin:0 0 8px;font-size:20px}
+#demo h3{font-size:15px;margin:12px 0 4px;color:var(--mute);font-weight:500}
+#demo ul{margin:0;padding-left:20px}
+#demo .bad li{color:#fca5a5}
+#demo .act{display:flex;gap:8px;margin-top:14px}
+#demo .act button{flex:1}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -63,6 +72,7 @@ input[type=file]{display:none}
  <div id="warn"></div>
 </div>
 <div class="row">
+ <button id="bHow">Как делать</button>
  <button class="main" id="bCam">Камера</button>
  <button id="bFlip">Фронтальная</button>
  <button id="bRec">Записать видео</button>
@@ -75,6 +85,12 @@ input[type=file]{display:none}
  <label class="opt"><input type="checkbox" id="oFull"> Точная модель (медленнее)</label>
  <label class="opt">Скорость видео <select id="oSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option></select></label>
 </div>
+<div id="demo" role="dialog" aria-modal="true" aria-labelledby="dTitle"><div class="box">
+ <h2 id="dTitle"></h2><canvas id="dcv" width="400" height="400"></canvas>
+ <h3>Как правильно</h3><ul id="dGood"></ul>
+ <h3>Частые ошибки</h3><ul id="dBad" class="bad"></ul>
+ <div class="act"><button id="dSlow">Медленнее</button><button class="main" id="dClose" style="background:var(--acc);border-color:var(--acc);color:#fff">Понятно, начать</button></div>
+</div></div>
 <input type="file" id="fRec" accept="video/*" capture="environment">
 <input type="file" id="fOpen" accept="video/*">
 <div id="status">Загружаю модель распознавания позы…</div>
@@ -94,18 +110,19 @@ const lv=(v,a,b)=>v<=a?'g':v<=b?'y':'r';
 const worst=(...l)=>l.includes('r')?'r':l.includes('y')?'y':'g';
 
 /* geometry in pixels */
-const ang=(a,b,c)=>{const v1=[a.x-b.x,a.y-b.y],v2=[c.x-b.x,c.y-b.y];const d=Math.hypot(...v1)*Math.hypot(...v2)||1;return Math.acos(Math.max(-1,Math.min(1,(v1[0]*v2[0]+v1[1]*v2[1])/d)))*180/Math.PI};
-const fromUp=(a,b)=>ang({x:a.x,y:a.y-100},a,b);      /* angle of a->b from straight up */
-const fromDown=(a,b)=>ang({x:a.x,y:a.y+100},a,b);
-const len=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)||1;
+const ang=(a,b,c)=>{const v1=[a.x-b.x,a.y-b.y,(a.z||0)-(b.z||0)],v2=[c.x-b.x,c.y-b.y,(c.z||0)-(b.z||0)];const d=Math.hypot(...v1)*Math.hypot(...v2)||1;return Math.acos(Math.max(-1,Math.min(1,(v1[0]*v2[0]+v1[1]*v2[1]+v1[2]*v2[2])/d)))*180/Math.PI};
+const fromUp=(a,b)=>ang({x:a.x,y:a.y-100,z:a.z||0},a,b);      /* angle of a->b from straight up */
+const fromDown=(a,b)=>ang({x:a.x,y:a.y+100,z:a.z||0},a,b);
+const len=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z||0)-(b.z||0))||1e-6;
 
 /* exercises: each returns metrics m, segment colours, tips; rep uses metric with hi/lo thresholds; judge gets per-rep min/max */
 const EX=[
 {id:'squat',name:'Присед',how:'Встань боком к камере. Оцениваются глубина, наклон корпуса, вынос коленей вперёд и отрыв пяток.',need:['sh','hip','knee','ank','heel','toe'],full:true,
- rep:{m:'knee',hi:160,lo:140},
+ rep:{m:'knee',hi:155,lo:130},
+ gate(P,s){const leg=len(P.hip,P.knee)+len(P.knee,P.ank);if(s.stand){s.hip0=s.hip0==null?P.hip.y:s.hip0*.9+P.hip.y*.1}return s.hip0!=null&&(P.hip.y-s.hip0)/leg>.18},
  metrics(p,s){const shin=len(p.knee,p.ank),foot=len(p.heel,p.toe);const dir=Math.sign(p.toe.x-p.heel.x)||1;
   const heel=(p.toe.y-p.heel.y)/foot;const knee=ang(p.hip,p.knee,p.ank);
-  if(knee>160)s.heel0=s.heel0==null?heel:s.heel0*.9+heel*.1;
+  s.stand=knee>158;if(knee>160)s.heel0=s.heel0==null?heel:s.heel0*.9+heel*.1;
   return{knee,lean:fromUp(p.hip,p.sh),fwd:(p.knee.x-p.toe.x)*dir/shin,lift:heel-(s.heel0??heel)}},
  colors(m){const down=m.knee<150;return{torso:down?lv(m.lean,45,55):'g',thigh:m.knee<=100?'g':m.knee<=120?'y':'n',shin:lv(m.fwd,.2,.4),foot:lv(m.lift,.25,.45)}},
  live(m){if(m.knee<150&&m.fwd>.4)return'Таз назад, колени не толкай вперёд';if(m.knee<150&&m.lift>.45)return'Не отрывай пятки';if(m.knee<150&&m.lean>55)return'Грудь выше';return''},
@@ -152,7 +169,7 @@ const EX=[
   if(a.back.max>25)o.push(['r','Прогиб в пояснице: напряги пресс']);else if(a.back.max>15)o.push(['y','Небольшой прогиб назад']);return o},
  angleAt:'el'},
 {id:'deadlift',name:'Становая тяга',how:'Встань боком к камере. Оцениваются сгиб в коленях, путь штанги вдоль ног и отклонение назад наверху.',need:['sh','wr','hip','knee','ank'],full:true,
- rep:{m:'hipA',hi:160,lo:125},
+ rep:{m:'hipA',hi:155,lo:120},
  metrics(p){const dir=Math.sign(p.nose.x-p.sh.x)||1;const shin=len(p.knee,p.ank);
   const t=Math.max(0,Math.min(1,(p.wr.y-p.knee.y)/((p.ank.y-p.knee.y)||1)));const lx=p.knee.x+(p.ank.x-p.knee.x)*t;
   const hipA=ang(p.sh,p.hip,p.knee);
@@ -183,14 +200,14 @@ const SEG={torso:['sh','hip'],thigh:['hip','knee'],shin:['knee','ank'],foot:['he
 const BONES=[[11,12],[11,23],[12,24],[23,24],[11,13],[13,15],[12,14],[14,16],[23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[27,31],[28,30],[30,32],[28,32]];
 
 let ex=EX[0];try{const s=localStorage.getItem('fitai-ex');ex=EX.find(e=>e.id===s)||ex}catch(e){}
-let lm=null,smooth=null,side='L',st={},acc=null,phase=null,reps=0,logItems=[],src=null,stream=null,running=false,lastTs=0,lastSpoken=0,lastTip='',tipT=0,warnFrames=0;
+let wsm=null,okStreak=0,loFrames=0,repStart=0,lastRep=0,hist=[],lm=null,smooth=null,side='L',st={},acc=null,phase=null,reps=0,logItems=[],src=null,stream=null,running=false,lastTs=0,lastSpoken=0,lastTip='',tipT=0,warnFrames=0;
 const cv=$('cv'),cx=cv.getContext('2d');
 
 function renderChips(){$('chips').innerHTML=EX.map(e=>`<button data-id="${e.id}" aria-pressed="${e===ex}">${e.name}</button>`).join('');$('exName').textContent=ex.name;$('exHow').textContent=ex.how}
-$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ex=EX.find(x=>x.id===b.dataset.id);try{localStorage.setItem('fitai-ex',ex.id)}catch(e){}renderChips();resetReps()});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ex=EX.find(x=>x.id===b.dataset.id);try{localStorage.setItem('fitai-ex',ex.id)}catch(e){}renderChips();resetReps();maybeDemo()});
 renderChips();
 
-function resetReps(){reps=0;acc=null;phase=null;st={};logItems=[];$('reps').textContent='0';renderLog()}
+function resetReps(){reps=0;acc=null;phase=null;st={};hist=[];okStreak=0;logItems=[];$('reps').textContent='0';renderLog()}
 $('bReset').onclick=resetReps;
 
 function renderLog(){
@@ -199,6 +216,64 @@ function renderLog(){
 }
 
 function say(t){if(!$('oVoice').checked)return;try{const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';u.rate=1.1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+
+/* demo: side view, facing right; [A,B] poses, ground y=195 */
+const ST={head:[100,30],sh:[100,52],el:[100,80],wr:[100,106],hip:[100,105],knee:[102,148],ank:[100,190],heel:[94,193],toe:[117,193]};
+const SEAT={head:[97,52],sh:[95,75],hip:[95,128],knee:[135,130],ank:[135,190],heel:[129,193],toe:[150,193]};
+const P_=(o,b)=>Object.assign({},b,o);
+const DEMO={
+ squat:{poses:[P_({el:[120,62],wr:[142,62]},ST),{head:[107,82],sh:[100,102],el:[122,104],wr:[145,104],hip:[70,145],knee:[112,150],ank:[100,190],heel:[94,193],toe:[117,193]}],
+  good:['Стопы на ширине плеч, носки чуть врозь','Начинай движение тазом назад, как будто садишься на стул','Колени идут по направлению носков и почти не выходят за них','Вес на пятках и середине стопы, пятки не отрываются','Грудь вверх, спина прямая, опускайся до параллели бедра с полом'],
+  bad:['Колени уходят далеко вперёд, а таз остаётся на месте','Пятки отрываются от пола','Корпус падает вперёд, спина округляется']},
+ press:{seat:1,db:1,poses:[P_({el:[99,93],wr:[99,68]},SEAT),P_({el:[99,50],wr:[99,24]},SEAT)],
+  good:['Сядь ровно, спина прижата к спинке','Внизу гантели на уровне ушей или плеч','Выжимай вверх, гантель всё время над локтем','Наверху руки почти прямые, без удара гантелей'],
+  bad:['Прогиб в пояснице назад','Гантели опускаются не до конца','Предплечья наклонены, гантель не над локтем']},
+ row:{bench:1,db:1,poses:[{head:[140,88],sh:[120,95],el:[120,120],wr:[120,146],hip:[60,100],knee:[62,145],ank:[62,190],heel:[56,193],toe:[76,193]},{head:[140,88],sh:[120,95],el:[98,84],wr:[101,110],hip:[60,100],knee:[62,145],ank:[62,190],heel:[56,193],toe:[76,193]}],
+  good:['Колено и ладонь свободной руки на скамье, корпус почти параллельно полу','Спина прямая, взгляд вниз','Тяни локоть назад к поясу, а не вверх к плечу','Опускай гантель медленно до прямой руки'],
+  bad:['Корпус поднимается высоко','Разворот корпуса и рывок спиной','Короткая тяга, локоть не доходит до пояса']},
+ incline:{incline:1,db:1,poses:[{head:[112,86],sh:[100,105],el:[86,124],wr:[86,100],hip:[60,158],knee:[104,160],ank:[110,190],heel:[104,193],toe:[125,193]},{head:[112,86],sh:[100,105],el:[101,82],wr:[101,58],hip:[60,158],knee:[104,160],ank:[110,190],heel:[104,193],toe:[125,193]}],
+  good:['Лопатки сведены и прижаты к скамье','Опускай гантели до уровня груди','Предплечья вертикально, гантель над локтем','Выжимай вверх над грудью, без удара гантелей'],
+  bad:['Короткая амплитуда','Локти разведены строго в стороны под 90°','Таз отрывается от скамьи']},
+ triceps:{seat:1,db:1,poses:[P_({el:[97,46],wr:[98,19]},SEAT),P_({el:[97,46],wr:[78,64]},SEAT)],
+  good:['Держи гантель двумя руками над головой','Плечи неподвижны, локти смотрят вверх и близко к голове','Сгибай только в локтях, опуская гантель за голову','Пресс напряжён, поясница не прогибается'],
+  bad:['Локти разъезжаются и уходят вперёд','Слишком короткое опускание','Прогиб в пояснице']},
+ deadlift:{bar:1,poses:[{head:[130,78],sh:[113,90],el:[113,117],wr:[112,145],hip:[70,120],knee:[106,145],ank:[100,190],heel:[94,193],toe:[117,193]},P_({},ST)],
+  good:['Штанга над серединой стопы, близко к голени','Таз назад, колени слегка согнуты, спина прямая','Поднимайся, ведя штангу вдоль ног','Наверху просто выпрямись: таз вперёд, без отклонения назад'],
+  bad:['Круглая спина','Глубокий присед вместо наклона тазом назад','Штанга уходит от ног','Отклонение назад в верхней точке']},
+ curl:{db:1,poses:[P_({},ST),P_({wr:[114,56]},ST)],
+  good:['Локти прижаты к корпусу и не двигаются','Поднимай гантель силой бицепса, ладонь вверх','Наверху секундная пауза, опускай медленно до прямой руки','Руки по очереди'],
+  bad:['Раскачка корпусом','Локоть уходит вперёд','Неполная амплитуда']}
+};
+let demoOn=false,demoT0=0,demoSpeed=1;
+const dcx=$('dcv').getContext('2d');
+function demoDraw(t){
+ if(!demoOn)return;
+ const d=DEMO[ex.id],c=$('dcv'),S=c.width/210;dcx.setTransform(S,0,0,S,0,8*S);dcx.clearRect(-10,-20,240,240);
+ const k=(1-Math.cos(((t-demoT0)/2600*demoSpeed)*Math.PI*2))/2;
+ const [A,B]=d.poses,P={};for(const j in A){const b=B[j]||A[j];P[j]=[A[j][0]+(b[0]-A[j][0])*k,A[j][1]+(b[1]-A[j][1])*k]}
+ dcx.lineCap='round';dcx.lineJoin='round';
+ dcx.strokeStyle='#3a3d43';dcx.lineWidth=3;dcx.beginPath();dcx.moveTo(10,195);dcx.lineTo(200,195);dcx.stroke();
+ dcx.lineWidth=6;
+ if(d.seat||d.bench){dcx.beginPath();if(d.seat){dcx.moveTo(70,134);dcx.lineTo(130,134);dcx.moveTo(78,134);dcx.lineTo(78,195);dcx.moveTo(122,134);dcx.lineTo(122,195);dcx.moveTo(78,134);dcx.lineTo(74,70)}else{dcx.moveTo(30,150);dcx.lineTo(150,150);dcx.moveTo(40,150);dcx.lineTo(40,195);dcx.moveTo(140,150);dcx.lineTo(140,195);dcx.moveTo(62,145);dcx.lineTo(62,150)}dcx.stroke()}
+ if(d.incline){dcx.beginPath();dcx.moveTo(50,168);dcx.lineTo(108,96);dcx.moveTo(50,168);dcx.lineTo(50,195);dcx.moveTo(80,140);dcx.lineTo(80,195);dcx.stroke()}
+ const seg=(a,b,w,col)=>{dcx.strokeStyle=col;dcx.lineWidth=w;dcx.beginPath();dcx.moveTo(...P[a]);dcx.lineTo(...P[b]);dcx.stroke()};
+ if(P.hip&&P.knee){seg('hip','knee',8,C.g);seg('knee','ank',8,C.g);seg('heel','toe',6,C.g);seg('ank','heel',6,C.g)}
+ seg('sh','hip',9,C.g);seg('sh','el',7,C.g);seg('el','wr',7,C.g);
+ dcx.fillStyle='#eceef0';dcx.beginPath();dcx.arc(...P.head,11,0,7);dcx.fill();
+ for(const j of ['sh','el','wr','hip','knee','ank']){if(!P[j])continue;dcx.fillStyle='#fff';dcx.beginPath();dcx.arc(...P[j],3.5,0,7);dcx.fill()}
+ if(d.db){dcx.fillStyle=C.n;dcx.fillRect(P.wr[0]-10,P.wr[1]-4,20,8);dcx.fillStyle='#555';dcx.fillRect(P.wr[0]-12,P.wr[1]-6,5,12);dcx.fillRect(P.wr[0]+7,P.wr[1]-6,5,12)}
+ if(d.bar){dcx.strokeStyle=C.n;dcx.lineWidth=4;dcx.beginPath();dcx.arc(P.wr[0],P.wr[1],13,0,7);dcx.stroke()}
+ requestAnimationFrame(demoDraw);
+}
+function openDemo(){const d=DEMO[ex.id];$('dTitle').textContent=ex.name+': как делать';$('dGood').innerHTML=d.good.map(x=>`<li>${x}</li>`).join('');$('dBad').innerHTML=d.bad.map(x=>`<li>${x}</li>`).join('');
+ $('demo').style.display='flex';if(!demoOn){demoOn=true;demoT0=performance.now();requestAnimationFrame(demoDraw)}
+ try{localStorage.setItem('fitai-seen-'+ex.id,'1')}catch(e){}}
+function closeDemo(){demoOn=false;$('demo').style.display='none'}
+$('bHow').onclick=openDemo;$('dClose').onclick=closeDemo;
+$('demo').addEventListener('click',e=>{if(e.target.id==='demo')closeDemo()});
+$('dSlow').onclick=()=>{demoSpeed=demoSpeed===1?.5:1;$('dSlow').textContent=demoSpeed===1?'Медленнее':'Обычная скорость'};
+function maybeDemo(){let seen=false;try{seen=!!localStorage.getItem('fitai-seen-'+ex.id)}catch(e){}if(!seen)openDemo()}
+maybeDemo();
 
 /* model */
 let facing='environment';
@@ -241,7 +316,7 @@ $('fRec').onchange=e=>startFile(e.target.files[0]);$('fOpen').onchange=e=>startF
 $('bStop').onclick=stop;
 function stop(){running=false;try{vid.pause()}catch(e){}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
 
-function go(){$('empty').style.display='none';running=true;smooth=null;$('status').textContent=src==='cam'?'Камера работает. Отойди так, чтобы всё тело было в кадре.':'Разбираю видео…';requestAnimationFrame(loop)}
+function go(){$('empty').style.display='none';running=true;smooth=null;wsm=null;hist=[];$('status').textContent=src==='cam'?'Камера работает. Отойди так, чтобы всё тело было в кадре.':'Разбираю видео…';requestAnimationFrame(loop)}
 
 function loop(){
  if(!running)return;
@@ -253,8 +328,9 @@ function loop(){
   cx.drawImage(vid,0,0,W,H);cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(0,0,W,H);
   const raw=res&&res.landmarks&&res.landmarks[0];
   if(raw){
-   if(!smooth)smooth=raw.map(p=>({...p}));else raw.forEach((p,i)=>{const s=smooth[i];s.x+=(p.x-s.x)*.55;s.y+=(p.y-s.y)*.55;s.visibility=p.visibility});
-   analyse(smooth,W,H);
+   if(!smooth)smooth=raw.map(p=>({...p}));else raw.forEach((p,i)=>{const s=smooth[i];s.x+=(p.x-s.x)*.5;s.y+=(p.y-s.y)*.5;s.visibility=p.visibility});
+   const wl=res.worldLandmarks&&res.worldLandmarks[0];if(wl){if(!wsm)wsm=wl.map(p=>({...p}));else wl.forEach((p,i)=>{const q=wsm[i];q.x+=(p.x-q.x)*.45;q.y+=(p.y-q.y)*.45;q.z+=(p.z-q.z)*.35})}
+   analyse(smooth,W,H,wsm);
   }else{showWarn('Человек не найден. Встань в кадр целиком, в 2,5–3 метрах от телефона.');}
  }
  requestAnimationFrame(loop);
@@ -265,7 +341,7 @@ function showWarn(t){
  const el=$('warn');if(t&&warnFrames>8){el.textContent=t;el.style.display='block'}else if(!t){el.style.display='none'}
 }
 
-function analyse(L,W,H){
+function analyse(L,W,H,WL){
  const vis=(i)=>L[i].visibility??1;
  const score=s=>ex.need.reduce((a,k)=>a+vis(IDX[s][k]),0);
  const sl=score('L'),sr=score('R');if(side==='L'&&sr>sl+.6)side='R';else if(side==='R'&&sl>sr+.6)side='L';
@@ -278,12 +354,14 @@ function analyse(L,W,H){
  if(ex.full&&(P.nose.ny<.01||P.nose.v<.3))miss.unshift('голова');
  if(miss.length)warn=`Не видно: ${miss.join(', ')}. Отодвинь телефон дальше (2,5–3 м), чтобы тело было целиком в кадре.`;
  else if(ex.full){const top=Math.min(P.nose.ny,P.sh.ny),bot=Math.max(P.ank.ny,P.heel?.ny||0);if(bot-top>.93)warn='Слишком близко: отодвинь телефон, оставь запас сверху и снизу.';else if(bot-top<.3)warn='Слишком далеко: подойди к телефону поближе.'}
+ okStreak=warn?0:okStreak+1;
  if(!warn&&!ex.noSide){const o=IDX[side==='L'?'R':'L'];const sp=Math.abs(L[11].x-L[12].x)*W/len(P.sh,P.hip);if(sp>.55)warn='Встань боком к камере, так видно технику.'}
  showWarn(warn);
 
  drawSkeleton(L,W,H);
- if(miss.length){return}
- const m=ex.metrics(P,st);
+ if(miss.length){phase=null;acc=null;return}
+ const P3={};if(WL){for(const k in I){const q=WL[I[k]];P3[k]={x:q.x,y:q.y,z:q.z}}const n=WL[0];P3.nose={x:n.x,y:n.y,z:n.z}}
+ const m=ex.metrics(WL?P3:P,st);
  const col=ex.colors(m);
  for(const k in col){const [a,b]=SEG[k];line(P[a],P[b],C[col[k]],Math.max(8,W/90))}
  for(const k of ex.need){dot(P[k],W)}
@@ -292,11 +370,17 @@ function analyse(L,W,H){
  if(ap&&val!=null){cx.font=`700 ${Math.round(W/22)}px Geist,sans-serif`;cx.lineWidth=W/200;cx.strokeStyle='#000';cx.fillStyle='#fff';const t=Math.round(val)+'°';cx.strokeText(t,ap.x+W/40,ap.y);cx.fillText(t,ap.x+W/40,ap.y)}
 
  /* reps */
- const r=ex.rep,v=m[r.m];
+ const r=ex.rep;hist.push(m[r.m]);if(hist.length>5)hist.shift();const v=hist.slice().sort((a,b)=>a-b)[hist.length>>1];
+ const t=performance.now(),ok=okStreak>=8;
  if(!acc)acc={};
  for(const k in m){const a=acc[k]||(acc[k]={min:Infinity,max:-Infinity});a.min=Math.min(a.min,m[k]);a.max=Math.max(a.max,m[k])}
- if(v>r.hi){if(phase==='lo')finishRep();phase='hi'}
- else if(v<r.lo){if(phase!=='lo'&&phase==='hi'){}phase='lo'}
+ const g=ex.gate?ex.gate(P,st):true;
+ if(!ok){phase=null;loFrames=0}
+ else if(v>r.hi){
+  if(phase==='lo'&&t-repStart>700&&t-repStart<12000&&t-lastRep>500)finishRep();
+  if(phase!=='hi'){acc=null}phase='hi';repStart=t;loFrames=0}
+ else if(v<r.lo&&phase==='hi'){
+  loFrames=g?loFrames+1:0;if(loFrames>=3)phase='lo'}
  /* live tip */
  const tip=ex.live(m);const now=performance.now();
  if(tip){$('tip').textContent=tip;$('tip').style.display='block';tipT=now;if(tip!==lastTip&&now-lastSpoken>2500&&src==='cam'){say(tip);lastSpoken=now}lastTip=tip}
@@ -306,7 +390,7 @@ function analyse(L,W,H){
 function finishRep(){
  reps++;$('reps').textContent=reps;
  const o=ex.judge(acc);const lvl=worst(...o.map(x=>x[0]));
- logItems.push({n:reps,lvl,o});renderLog();acc=null;
+ logItems.push({n:reps,lvl,o});renderLog();acc=null;lastRep=performance.now();
  const bad=o.find(x=>x[0]==='r')||o.find(x=>x[0]==='y');
  say(bad?`${reps}. ${bad[1].split(':')[0]}`:`${reps}. Хорошо`);lastSpoken=performance.now();
 }
