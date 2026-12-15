@@ -240,8 +240,9 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
  <div class="card" id="healthBox" data-grp="health"></div>
  <div class="card" id="doneBox" data-grp="hist"></div>
  <div class="card" id="cloudBox" data-grp="cloud"></div>
- <div class="card" data-grp="cloud"><h2>Данные</h2><div class="mut sm">Всё хранится только на телефоне. Сохрани копию, чтобы не потерять при переустановке.</div>
+ <div class="card" data-grp="cloud"><h2>Данные</h2><div class="mut sm">Данные лежат на телефоне в надёжном хранилище, и каждый день приложение само делает авто-копию (хранит неделю). Файл-копия нужен для переноса на другой телефон или после переустановки.</div>
   <div class="grid2" style="margin-top:12px"><button class="btn sec" id="exp">Сохранить копию</button><button class="btn sec" id="imp">Загрузить копию</button></div>
+  <button class="btn sec" id="snapBtn" style="margin-top:10px">Вернуть данные из авто-копии</button>
   <input type="file" id="impFile" accept=".json,application/json" class="hidden"></div>
  
 </section>
@@ -252,6 +253,7 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 <div class="full" id="pick"></div>
 <div class="full" id="wo"></div>
 <div class="full" id="stg"></div>
+<div class="full" id="food"></div>
 <div class="full" id="onb" style="z-index:60"></div>
 <div class="full" id="bk"><div class="wrap">
  <div class="row"><button class="ib" id="bkClose">✕</button><div class="sp"></div><span class="pill" id="bkTotal"></span></div>
@@ -285,6 +287,7 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
  <button data-v="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>Аккаунт</button>
 </nav>
 
+<script src="store.js"></script>
 <script src="data.js"></script>
 <script src="lib.js"></script>
 <script src="body.js"></script>
@@ -296,6 +299,7 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 <script src="health.js"></script>
 <script src="scale.js"></script>
 <script src="hr.js"></script>
+<script src="food.js"></script>
 <script src="onb.js"></script>
 
 </body>

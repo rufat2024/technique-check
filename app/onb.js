@@ -56,4 +56,4 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
   go(1)}}
 /* после «Изменить инвентарь» из мастера: подтянуть выбранное обратно */
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='ivOk'&&$('onb').classList.contains('on'))setTimeout(()=>{OB.d.equip=new Set(S.profile.equip);onbDraw()},50)});
-if(!S.onb)setTimeout(onbStart,0);
+storeReady.then(()=>{if(!S.onb)onbStart()});

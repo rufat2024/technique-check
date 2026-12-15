@@ -38,7 +38,12 @@ await t('MCP: у каждого свой адрес и только свои д�
 await t('галочки: скрытое не отдаётся, запись запрещается',async()=>{const s=st('Аня',{share:{meas:false,edit:false}});await call('/api/state',{method:'PUT',token:A.token,body:{state:s,force:true}});
  const m=await mcp(A.mcp,'get_measurements');assert.ok(m.body.result.isError&&/отключил/.test(m.body.result.content[0].text));const w=await mcp(A.mcp,'update_profile',{age:50});assert.ok(w.body.result.isError);
  const ov=JSON.parse((await mcp(A.mcp,'get_overview')).body.result.content[0].text);assert.ok(ov.hidden_by_user.includes('meas'))});
+await t('питание: запись и чтение по MCP, галочка скрывает',async()=>{const s=st('Аня',{share:{}});await call('/api/state',{method:'PUT',token:A.token,body:{state:s,force:true}});
+ const w=JSON.parse((await mcp(A.mcp,'log_food',{date:'2026-12-15',name:'Творог',kcal:180,protein_g:30,water_ml:300})).body.result.content[0].text);assert.equal(w.kcal,180);assert.equal(w.water_ml,300);
+ const n=JSON.parse((await mcp(A.mcp,'get_nutrition',{days:3650})).body.result.content[0].text);const d=n.days.find(x=>x.date==='2026-12-15');assert.equal(d.protein_g,30);assert.equal(d.items[0].name,'Творог');
+ const st2=(await call('/api/state',{token:A.token})).body.state;st2.share={food:false};await call('/api/state',{method:'PUT',token:A.token,body:{state:st2,force:true}});
+ const h=await mcp(A.mcp,'get_nutrition');assert.ok(h.body.result.isError&&/отключил/.test(h.body.result.content[0].text))});
 await t('смена MCP-адреса, выход, удаление аккаунта',async()=>{const r=(await call('/api/mcp/rotate',{method:'POST',token:A.token})).body;assert.equal((await mcp(A.mcp,'get_overview')).status,401);assert.equal((await mcp(r.mcp,'get_overview')).status,200);
  assert.equal((await call('/api/auth/logout',{method:'POST',token:B.token})).status,200);assert.equal((await call('/api/state',{token:B.token})).status,401);
  assert.equal((await call('/api/account',{method:'DELETE',token:A.token})).status,200);assert.equal((await call('/api/state',{token:A.token})).status,401);assert.ok(!T.state.has('u:111')&&!T.users.has('111'));assert.ok(T.state.has('u:222')&&T.state.has('main'))});
-console.log(n+' из 7');
+console.log(n+' из 8');

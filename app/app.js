@@ -31,11 +31,12 @@ function demoDefaults(){
   hist:[],meas:[],fav:[],recent:[],custom:[],notes:{},flags:{ach:[]},active:null,recOv:{},sync:{url:'',token:'',base:0},updated:0,
   settings:{sound:true,vibro:true,voice:false,rest:90,theme:'light',accent:'#bf8068',skin:'sandS',awake:true,duck:'duck',camSet:false,camDelay:5,rate:true,quickSet:true,remind:{on:false,time:'18:00'},goalWeight:null}}}
 let S=load();
+const BOOT_EMPTY=!localStorage.getItem(KEY);
+function hydrate(s){const d=defaults();for(const k in d)if(s[k]==null)s[k]=d[k];s.flags.ach=s.flags.ach||[];fixSettings(s,d);return s}
 function load(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
  if(!s){s=defaults();try{const o=JSON.parse(localStorage.getItem('podhod-v1'));if(o){migrate(o,s);s.onb=true}}catch(e){}}else if(s.onb==null)s.onb=true;
- const d=defaults();for(const k in d)if(s[k]==null)s[k]=d[k];s.flags.ach=s.flags.ach||[];
- fixSettings(s,d);return s}
-function fixSettings(s,d){d=d||defaults();s.settings=Object.assign({},d.settings,s.settings||{});s.settings.remind=Object.assign({},d.settings.remind,s.settings.remind||{});s.profile.sex=s.profile.sex||'m';s.share=Object.assign({hist:true,plan:true,meas:true,profile:true,steps:true,sleep:true,hr:true,inv:true,med:false,spo2:true,photos:false,edit:true},s.share||{});delete s.photos;if(typeof fixInv==='function')fixInv(s)}
+ return hydrate(s)}
+function fixSettings(s,d){d=d||defaults();s.settings=Object.assign({},d.settings,s.settings||{});s.settings.remind=Object.assign({},d.settings.remind,s.settings.remind||{});s.profile.sex=s.profile.sex||'m';s.share=Object.assign({hist:true,plan:true,meas:true,profile:true,steps:true,sleep:true,hr:true,inv:true,med:false,spo2:true,food:true,photos:false,edit:true},s.share||{});delete s.photos;if(typeof fixInv==='function')fixInv(s)}
 function migrate(o,s){
  const map={0:'c1',2:'c2',4:'c3'};
  if(o.plan)for(const d in map){const p=o.plan[d];const c=s.cx.find(x=>x.id===map[d]);if(p&&p.items&&c)c.items=p.items.map(i=>({ex:i.id,sets:i.sets,reps:i.reps,w:i.w,rest:i.rest,step:i.step}))}
@@ -44,7 +45,11 @@ function migrate(o,s){
   else s.hist.push({date:h.date,title:h.title,dur:h.dur,cx:map[h.day],ex:(h.ex||[]).map(e=>({id:e.id,target:e.target,full:!!e.full,sets:e.sets.filter(x=>x.done).map(x=>({reps:x.reps,w:x.w}))})).filter(e=>e.sets.length)})});
  (o.body||[]).forEach(b=>s.meas.push({date:b.date,weight:b.kg}));
 }
-function save(){S.updated=Date.now();S.dirty=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Не удалось сохранить')}checkAch();schedulePush()}
+/* запись: IndexedDB основное, localStorage быстрая копия. Если localStorage переполнен, остаётся только IndexedDB (метка podhod-idb) */
+let storeUp=false;
+function persist(){const j=JSON.stringify(S);let ls=true;try{localStorage.setItem(KEY,j);if(storeUp)localStorage.removeItem('podhod-idb')}catch(e){ls=false;if(DBS.ok){try{localStorage.removeItem(KEY);localStorage.setItem('podhod-idb','1')}catch(x){}}}
+ if(storeUp)DBS.save(j);return ls||(storeUp&&DBS.ok)}
+function save(){S.updated=Date.now();S.dirty=true;if(!persist())toast('Не удалось сохранить');checkAch();schedulePush()}
 
 /* ---------- упражнения ---------- */
 if(typeof IMG!=='undefined')LIB.forEach(e=>{if(IMG[e.id])e.img=IMG[e.id]});
@@ -208,6 +213,7 @@ function homeTiles(){const rec=recovery();const all=Object.keys(MUS).length,fr=O
  const T=(g,ic,n,v,sub,cls)=>`<button class="tile ${cls||''}" data-hg="${g}"><span class="ti">${ic}</span><b>${n}</b>${v?`<span class="tv">${v}</span>`:''}<span class="mut xs">${esc(sub||'')}</span></button>`;
  return`<button class="tile wide accent" id="homeChk"><span style="font-size:34px">📷</span><span class="sp"><b style="font-size:17px">Проверить технику</b><div class="mut sm">Камера считает повторы и подсказывает ошибки</div></span><span class="mut">›</span></button>
  <button class="tile wide" data-hg="rec">${bodySvg(rec)}<span class="sp"><b>Восстановление</b><div class="tv">${fr} из ${all}</div><div class="mut xs">${tired.length?'устали: '+tired.slice(0,3).map(m=>MUS[m].n.toLowerCase()).join(', '):'мышц свежие'}</div></span><span class="mut">›</span></button>
+ <button class="tile wide" id="homeFood"><span style="font-size:30px">🥗</span><span class="sp"><b>Питание</b><div class="mut xs">${typeof foodLine==='function'?esc(foodLine()):''}</div></span><span class="mut">›</span></button>
  ${T('health','❤️','Здоровье','',meSub('health'))}${T('body','⚖️','Вес и состав тела','',meSub('body'))}${T('hist','🏆','История','',meSub('hist'))}${T('photo','📸','Фото прогресса','',meSub('photo'))}${T('cx','📋','Комплексы и план','',S.cx.length?S.cx.length+' компл. · собрать план':'собрать план на неделю')}${T('cloud','✦','Свой ИИ','',syncOn()?'подключён':'подключить ИИ-тренера')}`}
 function renderHome(){
  const h=new Date().getHours();$('hello').textContent=(h<5?'Доброй ночи':h<12?'Доброе утро':h<18?'Добрый день':'Добрый вечер')+(S.profile.name?', '+S.profile.name:'');
@@ -232,7 +238,7 @@ function renderHome(){
  $('nextBox').innerHTML=html;if($('homePlan'))$('homePlan').onclick=()=>planWizard();
  const T=totals();const w=curWeight();
  $('stats').innerHTML=`<div class="stat"><b>${S.hist.length}</b><span class="mut xs">тренировок</span></div><div class="stat"><b>${num(T.tons.toFixed(1))}</b><span class="mut xs">тонн поднято</span></div><div class="stat"><b>${w?num(w):'—'}</b><span class="mut xs">${T.lost?(T.lost>0?'−':'+')+num(Math.abs(T.lost).toFixed(1))+' кг':'вес, кг'}</span></div>`}
-$('v-home').addEventListener('click',e=>{if(e.target.closest('#homeChk'))return chkPick();const b=e.target.closest('[data-hg]');if(!b)return;const g=b.dataset.hg;if(g==='rec')show('rec');else if(g==='cx')show('cx');else{meGrp=g;show('me')}});
+$('v-home').addEventListener('click',e=>{if(e.target.closest('#homeChk'))return chkPick();if(e.target.closest('#homeFood'))return openFood();const b=e.target.closest('[data-hg]');if(!b)return;const g=b.dataset.hg;if(g==='rec')show('rec');else if(g==='cx')show('cx');else{meGrp=g;show('me')}});
 $('recBack').onclick=()=>show('home');
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;selDay=+b.dataset.i;renderHome()});
 $('streakPill').onclick=()=>{meGrp='hist';show('me')};
@@ -455,7 +461,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.2</div>`;
+ $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.3</div>`;
  if(g)window.scrollTo(0,0)}
 $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
 $('meBack').onclick=()=>meOpen('');
@@ -559,11 +565,16 @@ function chart(pts,color,unit,goal){if(pts.length<2)return`<div class="mut sm" s
  <text x="${P}" y="${H-6}" class="ax">${dshort(pts[0].d)}</text><text x="${W-P}" y="${H-6}" class="ax" text-anchor="end">${dshort(L.d)}</text></svg>`}
 $('exp').onclick=()=>{const blob=new Blob([JSON.stringify(S)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='podhod-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();toast('Копия сохранена в «Загрузки»')};
 $('imp').onclick=()=>$('impFile').click();
+/* авто-копии по дням */
+$('snapBtn').onclick=async()=>{const L=await DBS.snaps();if(!L.length){toast('Авто-копий пока нет: первая появится сегодня');return}
+ sheet(`<h2>Авто-копии</h2><div class="mut sm">Приложение само сохраняет копию данных каждый день и хранит неделю. Выбери день, на который вернуться.</div><div class="list" style="margin-top:8px">${L.map(x=>`<div class="row" data-snap="${x.k}" style="cursor:pointer"><div class="sp"><b>${dshort(x.d)}</b><div class="mut xs">тренировок ${x.hist} · замеров ${x.meas} · комплексов ${x.cx}</div></div><span class="pill acc">Вернуть</span></div>`).join('')}</div><button class="btn sec" data-close style="margin-top:12px">Отмена</button>`,el=>el.addEventListener('click',async e=>{const r=e.target.closest('[data-snap]');if(!r)return;closeSheet();
+  if(!(await ask('Вернуть данные на '+dshort(r.dataset.snap.slice(5))+'? Всё, что записано позже, пропадёт с этого телефона.','Вернуть')))return;
+  try{const d=JSON.parse(await DBS.get(r.dataset.snap));const keep=S.sync;S=hydrate(d);S.sync=keep;S.active=null;S.onb=true;save();applyTheme();render();toast('Данные возвращены')}catch(x){toast('Не получилось прочитать копию')}}))};
 $('impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.hist)throw 0;if(await ask('Заменить текущие данные загруженной копией?','Заменить')){if(d.plan&&!d.cx){const n=defaults();migrate(d,n);S=n}else S=Object.assign(defaults(),d);S.onb=true;fixSettings(S);S.active=null;save();applyTheme();render();toast('Загружено')}}catch(x){toast('Это не файл копии Подхода')}e.target.value=''};
 
 /* достижения: уведомление о новых */
 function checkAch(){try{const st=streaks();const x=Object.assign({bestStreak:st.best},totals());const got=ACH.filter(a=>a.f(S,x)).map(a=>a.id);const nw=got.filter(id=>!S.flags.ach.includes(id));
- if(nw.length){S.flags.ach=got;localStorage.setItem(KEY,JSON.stringify(S));const a=ACH.find(q=>q.id===nw[0]);setTimeout(()=>{toast('🏆 Новое достижение: '+a.n);beep(2,1175,.12)},600)}}catch(e){}}
+ if(nw.length){S.flags.ach=got;persist();const a=ACH.find(q=>q.id===nw[0]);setTimeout(()=>{toast('🏆 Новое достижение: '+a.n);beep(2,1175,.12)},600)}}catch(e){}}
 
 /* ================= ПРОВЕДЕНИЕ ТРЕНИРОВКИ ================= */
 let woTimer=null;
@@ -730,7 +741,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow" data-go="onb" style="cursor:pointer"><div class="sp">Пройти настройку заново<div class="mut xs">мастер: профиль, инвентарь, замеры, план</div></div><span class="mut">›</span></div>
   <div class="srow" data-go="prof" style="cursor:pointer"><div class="sp">Имя, рост, пол, цель, оборудование</div><span class="mut">›</span></div>
   <div class="srow" data-go="goalw" style="cursor:pointer"><div class="sp">Целевой вес</div><b>${s.goalWeight?num(s.goalWeight)+' кг':'не задан'}</b><span class="mut">›</span></div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.2<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.3<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
@@ -764,7 +775,7 @@ try{const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins
   if($('sheet').classList.contains('on')){closeSheet();return}
   if($('rest').classList.contains('on')){stopRest();return}
   if($('bk').classList.contains('on')){$('bk').classList.remove('on');renderWo();return}
-  for(const id of ['pick','exd','cxe','stg','wo'])if($(id).classList.contains('on')){if(id==='wo')closeWorkout();else if(id==='cxe')$('cxeBack').click();else closeFull(id);return}
+  for(const id of ['pick','exd','cxe','stg','food','wo'])if($(id).classList.contains('on')){if(id==='wo')closeWorkout();else if(id==='cxe')$('cxeBack').click();else closeFull(id);return}
   if(view==='me'&&meGrp){meOpen('');return}
   if(view!=='home'){show('home');return}
   A.minimizeApp?A.minimizeApp():A.exitApp()})}catch(e){}
@@ -782,19 +793,19 @@ const localEmpty=()=>!S.hist.length&&!S.meas.length&&!S.cx.length;
 async function googleLogin(){let id;try{id=await googleIdToken()}catch(e){const m=String(e&&e.message||e);toast(/cancel|отмен/i.test(m)?'Вход отменён':'Не получилось войти: '+m.slice(0,90));return false}
  let r;try{const f=await fetch(SERVER+'/api/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:id})});r={status:f.status,body:await f.json().catch(()=>null)}}catch(e){toast('Нет связи с сервером, попробуй позже');return false}
  if(r.status!==200||!r.body||!r.body.token){toast('Сервер не принял вход'+(r.body&&r.body.reason?': '+r.body.reason:''));return false}
- const b=r.body;S.sync={url:SERVER,token:b.token,mcp:b.mcp,user:b.user,base:0,google:true};if(!S.profile.name&&b.user&&b.user.name)S.profile.name=String(b.user.name).split(' ')[0];localStorage.setItem(KEY,JSON.stringify(S));
+ const b=r.body;S.sync={url:SERVER,token:b.token,mcp:b.mcp,user:b.user,base:0,google:true};if(!S.profile.name&&b.user&&b.user.name)S.profile.name=String(b.user.name).split(' ')[0];persist();
  if(!b.hasState){/* первый вход: всё, что есть на телефоне, становится данными аккаунта */await push(true);toast('Вход выполнен, данные сохранены в аккаунт')}
  else if(localEmpty()){await pull();toast('Вход выполнен, данные загружены из аккаунта')}
  else{const how=await new Promise(res=>sheet(`<h2>В аккаунте уже есть данные</h2><div class="mut sm">На этом телефоне тоже есть тренировки и замеры. Что сделать?</div><button class="btn" data-h="merge" style="margin-top:14px">Объединить (ничего не потеряется)</button><button class="btn sec" data-h="server" style="margin-top:10px">Взять из аккаунта, заменить на телефоне</button><button class="btn sec" data-h="local" style="margin-top:10px">Оставить с телефона, заменить в аккаунте</button>`,el=>el.addEventListener('click',e=>{const x=e.target.closest('[data-h]');if(x){closeSheet();res(x.dataset.h)}})));
   if(how==='local')await push(true);else{if(how==='merge')S.dirty=true;else S.dirty=false;await pull()}toast('Вход выполнен')}
  render();return true}
-async function googleLogout(){try{await api('/api/auth/logout',{method:'POST'})}catch(e){}S.sync={url:'',token:'',base:0};syncMsg='';localStorage.setItem(KEY,JSON.stringify(S));render();toast('Ты вышел. Данные на телефоне остались')}
+async function googleLogout(){try{await api('/api/auth/logout',{method:'POST'})}catch(e){}S.sync={url:'',token:'',base:0};syncMsg='';persist();render();toast('Ты вышел. Данные на телефоне остались')}
 const apiUrl=p=>S.sync.url.replace(/\/+$/,'')+p;
 async function api(path,opt={}){const r=await fetch(apiUrl(path),{...opt,headers:{'Authorization':'Bearer '+S.sync.token,'Content-Type':'application/json',...(opt.headers||{})}});
  let b=null;try{b=await r.json()}catch(e){}return{status:r.status,body:b}}
 function forServer(){const o=clone(S);delete o.sync;delete o.active;delete o.dirty;delete o.photos;
  if(S.share.photos&&typeof PH!=='undefined'&&PH.list.length)o.photos=PH.list.slice(-12).map(p=>({id:p.id,date:p.date,pose:p.pose,data:p.small||p.data}));return o}
-const SHARE={hist:['Тренировки и история','упражнения, подходы, веса, пульс на тренировке'],plan:['Комплексы и расписание','твой план на неделю'],meas:['Замеры и вес','вес, % жира, обхваты'],profile:['Профиль','возраст, рост, пол, цель'],inv:['Инвентарь и ограничения','оборудование, доступные веса, что беречь'],steps:['Шаги и расстояние','по дням за 2 недели'],sleep:['Сон','длительность и фазы по ночам'],hr:['Пульс','средний, мин., макс., в покое'],spo2:['Кислород в крови',''],med:['Травмы и болезни','чувствительные данные; включи, чтобы ИИ учитывал их в плане'],photos:['Фото прогресса','последние 12, уменьшенные; без галочки фото не покидают телефон'],edit:['Разрешить ИИ менять данные','создавать комплексы, менять расписание, записывать замеры']};
+const SHARE={hist:['Тренировки и история','упражнения, подходы, веса, пульс на тренировке'],plan:['Комплексы и расписание','твой план на неделю'],meas:['Замеры и вес','вес, % жира, обхваты'],profile:['Профиль','возраст, рост, пол, цель'],inv:['Инвентарь и ограничения','оборудование, доступные веса, что беречь'],steps:['Шаги и расстояние','по дням за 2 недели'],sleep:['Сон','длительность и фазы по ночам'],hr:['Пульс','средний, мин., макс., в покое'],spo2:['Кислород в крови',''],food:['Питание','дневник еды: калории, белок, вода'],med:['Травмы и болезни','чувствительные данные; включи, чтобы ИИ учитывал их в плане'],photos:['Фото прогресса','последние 12, уменьшенные; без галочки фото не покидают телефон'],edit:['Разрешить ИИ менять данные','создавать комплексы, менять расписание, записывать замеры']};
 function keyH(h){return h.ts?String(h.ts):h.date+'|'+h.title}
 function merge(server,local){const m=clone(server);
  const hs=new Map();(server.hist||[]).forEach(h=>hs.set(keyH(h),h));(local.hist||[]).forEach(h=>{if(!hs.has(keyH(h)))hs.set(keyH(h),h)});
@@ -802,19 +813,22 @@ function merge(server,local){const m=clone(server);
  const ms=new Map();(server.meas||[]).forEach(x=>ms.set(x.date,{...x}));(local.meas||[]).forEach(x=>ms.set(x.date,{...(ms.get(x.date)||{}),...x}));
  m.meas=[...ms.values()].sort((a,b)=>a.date<b.date?-1:1);
  m.fav=[...new Set((server.fav||[]).concat(local.fav||[]))];
+ /* питание: дни и записи объединяются, ничего не теряется */
+ {const sf=server.food||{},lf=local.food||{};const days={};for(const src of [sf.days||{},lf.days||{}])for(const d in src){const x=src[d],y=days[d]||(days[d]={items:[],water:0});const ids=new Set(y.items.map(i=>i.id));(x.items||[]).forEach(i=>{if(!ids.has(i.id))y.items.push(i)});y.water=Math.max(y.water||0,x.water||0)}
+  if(sf.days||lf.days)m.food={days,goals:Object.keys(lf.goals||{}).length?lf.goals:(sf.goals||{}),fav:(lf.fav&&lf.fav.length?lf.fav:sf.fav)||[]}}
  const cs=new Map();(local.custom||[]).forEach(e=>cs.set(e.id,e));(server.custom||[]).forEach(e=>cs.set(e.id,e));m.custom=[...cs.values()];
  m.notes={...(local.notes||{}),...(server.notes||{})};
  m.flags={...(local.flags||{}),...(server.flags||{})};
  if((local.health&&local.health.last||0)>(server.health&&server.health.last||0))m.health=local.health;
  return m}
 function adopt(st,updated){const keep={sync:S.sync,active:S.active};S=Object.assign(defaults(),st,keep);S.onb=true;fixSettings(S);S.sync.base=updated;S.updated=updated;S.dirty=false;
- try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+ try{persist()}catch(e){}}
 let pushT=null,syncBusy=false,syncMsg='';
 function schedulePush(){if(!syncOn())return;clearTimeout(pushT);pushT=setTimeout(()=>push(),2500)}
 async function push(force){if(!syncOn()||syncBusy)return;syncBusy=true;
  try{const r=await api('/api/state',{method:'PUT',body:JSON.stringify({state:forServer(),base:S.sync.base||0,force:!!force})});
   if(r.status===409&&r.body&&r.body.state){const m=merge(r.body.state,forServer());const keep={sync:S.sync,active:S.active};S=Object.assign(defaults(),m,keep);S.onb=true;fixSettings(S);S.sync.base=r.body.updated;syncBusy=false;return push(true)}
-  if(r.status===200){S.sync.base=r.body.updated;S.dirty=false;localStorage.setItem(KEY,JSON.stringify(S));syncMsg='Синхронизировано '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
+  if(r.status===200){S.sync.base=r.body.updated;S.dirty=false;persist();syncMsg='Синхронизировано '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
   else syncMsg=r.status===401?(S.sync.google?'Нужно войти заново':'Неверный токен'):'Ошибка сервера '+r.status}
  catch(e){syncMsg='Нет связи с сервером'}finally{syncBusy=false}updSync()}
 async function pull(){if(!syncOn())return;
@@ -822,7 +836,7 @@ async function pull(){if(!syncOn())return;
   const {state,updated}=r.body;
   if(!state){await push(true);return}
   if(updated>(S.sync.base||0)){if(S.dirty){const m=merge(state,forServer());adopt(m,updated);S.dirty=true;await push(true)}else adopt(state,updated);render();
-   if(S.coachNote&&S.coachNote.ts>(S.flags.noteSeen||0)){S.flags.noteSeen=S.coachNote.ts;localStorage.setItem(KEY,JSON.stringify(S));toast('✦ Новое сообщение от тренера')}}
+   if(S.coachNote&&S.coachNote.ts>(S.flags.noteSeen||0)){S.flags.noteSeen=S.coachNote.ts;persist();toast('✦ Новое сообщение от тренера')}}
   else if(S.dirty)await push();
   syncMsg=syncMsg||'Синхронизировано'}catch(e){syncMsg='Нет связи с сервером'}updSync()}
 function updSync(){const e=$('syncStatus');if(e)e.textContent=syncMsg||(syncOn()?'Подключено':'Не подключено')}
@@ -842,11 +856,11 @@ function renderCloud(){const on=syncOn();const box=$('cloudBox');if(!box)return;
  ${on?`<div class="tip" style="word-break:break-all">Адрес MCP для Claude (Настройки → Коннекторы → Добавить свой):<br><b>${esc(mcpUrl())}</b></div><button class="btn sec s" id="cCopy" style="margin-top:8px">Скопировать адрес MCP</button>${S.sync.google?`<div class="mut xs" style="margin-top:8px">Адрес MCP работает как пароль к твоим данным: не публикуй его. Если он куда-то утёк, смени.</div><div class="grid2" style="margin-top:8px"><button class="btn sec s" id="cRot">Сменить адрес MCP</button><button class="btn sec s" id="cDel" style="color:#ef5350">Удалить аккаунт</button></div>`:''}`:''}`;
  if($('gIn'))$('gIn').onclick=async()=>{if(await googleLogin())renderCloud()};
  if($('gOut'))$('gOut').onclick=async()=>{if(await ask('Выйти из аккаунта? Данные на телефоне останутся, синхронизация остановится.','Выйти'))googleLogout()};
- if($('cRot'))$('cRot').onclick=async()=>{if(!(await ask('Сменить адрес MCP? Старый перестанет работать, в настройках ИИ нужно будет вставить новый.','Сменить')))return;const r=await api('/api/mcp/rotate',{method:'POST'});if(r.status===200){S.sync.mcp=r.body.mcp;localStorage.setItem(KEY,JSON.stringify(S));renderCloud();toast('Адрес MCP сменён')}else toast('Не получилось, попробуй позже')};
- if($('cDel'))$('cDel').onclick=async()=>{if(!(await ask('Удалить аккаунт и все данные на сервере? Это нельзя отменить. Данные на этом телефоне останутся.','Удалить навсегда')))return;const r=await api('/api/account',{method:'DELETE'});if(r.status===200){S.sync={url:'',token:'',base:0};localStorage.setItem(KEY,JSON.stringify(S));render();toast('Аккаунт удалён')}else toast('Не получилось, попробуй позже')};
+ if($('cRot'))$('cRot').onclick=async()=>{if(!(await ask('Сменить адрес MCP? Старый перестанет работать, в настройках ИИ нужно будет вставить новый.','Сменить')))return;const r=await api('/api/mcp/rotate',{method:'POST'});if(r.status===200){S.sync.mcp=r.body.mcp;persist();renderCloud();toast('Адрес MCP сменён')}else toast('Не получилось, попробуй позже')};
+ if($('cDel'))$('cDel').onclick=async()=>{if(!(await ask('Удалить аккаунт и все данные на сервере? Это нельзя отменить. Данные на этом телефоне останутся.','Удалить навсегда')))return;const r=await api('/api/account',{method:'DELETE'});if(r.status===200){S.sync={url:'',token:'',base:0};persist();render();toast('Аккаунт удалён')}else toast('Не получилось, попробуй позже')};
  box.querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>{const k=b.dataset.share;S.share[k]=!S.share[k];save();b.classList.toggle('on',S.share[k]);toast(SHARE[k][0]+': '+(S.share[k]?'ИИ видит':'скрыто от ИИ'))});
  if($('cSave'))$('cSave').onclick=async()=>{S.sync.url=$('cUrl').value.trim();S.sync.token=$('cTok').value.trim();if(S.sync.url&&!/^https:\/\//.test(S.sync.url)){toast('Адрес должен начинаться с https://');return}
-  S.sync.base=0;localStorage.setItem(KEY,JSON.stringify(S));syncMsg='Подключаю…';renderCloud();await pull();renderCloud()};
+  S.sync.base=0;persist();syncMsg='Подключаю…';renderCloud();await pull();renderCloud()};
  $('cNow').onclick=async()=>{syncMsg='Синхронизирую…';updSync();await pull();if(S.dirty)await push();renderCloud()};
  if($('cCopy'))$('cCopy').onclick=async()=>{try{await navigator.clipboard.writeText(mcpUrl());toast('Скопировано')}catch(e){toast('Не получилось скопировать, выдели адрес вручную')}}}
 
@@ -870,7 +884,13 @@ async function aiRun(mode,q){if(S.dirty)await push();
    save();closeSheet();render();toast('План применён: смотри «Комплексы»')});return}
  sheet(`<h2>${mode==='ask'?'💬 Ответ тренера':'🤖 Анализ'}</h2><div style="white-space:pre-wrap;font-size:15px;line-height:1.5">${md(d.text)}</div><button class="btn" data-close style="margin-top:14px">Спасибо</button>`)}
 /* 4.1.1: оформление по умолчанию «Песок мягкий» (один раз, потом выбор пользователя не трогаем) */
-if(!S.flags.skin411){S.flags.skin411=1;const k=S.settings;k.skin='sandS';k.theme='light';k.accent=SKINS.sandS[2];localStorage.setItem(KEY,JSON.stringify(S))}
+function skinOnce(){if(S.flags.skin411)return;S.flags.skin411=1;const k=S.settings;k.skin='sandS';k.theme='light';k.accent=SKINS.sandS[2];persist()}
+skinOnce();
+/* после старта сверяемся с IndexedDB: если там данные новее (или localStorage пуст/переполнен), берём их */
+const storeReady=DBS.ready.then(async ok=>{if(ok){let idb=null;try{idb=JSON.parse(await DBS.get('state'))}catch(e){}
+  let mark=null;try{mark=localStorage.getItem('podhod-idb')}catch(e){}
+  if(idb&&(BOOT_EMPTY||mark||(idb.updated||0)>(S.updated||0))){if(idb.onb==null)idb.onb=true;S=hydrate(idb);skinOnce();applyTheme();render()}}
+ storeUp=true;persist()});
 applyTheme();if(S.settings.remind.on)setupRemind();
 pull();
 

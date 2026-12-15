@@ -279,7 +279,7 @@ await test('Аккаунт: сводка и плитки разделов, ра�
  await pg.click('#meTiles [data-meg=stg]');ok(await pg.isVisible('#stBack'),'настройки не открылись')});
 
 await test('Новый пользователь: чистый старт и мастер первого запуска до готового плана',async pg=>{
- await pg.goto(BASE.replace('?demo=1',''));await pg.evaluate(()=>{localStorage.clear()});await pg.reload();await pg.waitForTimeout(500);
+ await pg.goto(BASE.replace('?demo=1',''));await pg.evaluate(async()=>{localStorage.clear();await DBS.wipe()});await pg.reload();await pg.waitForTimeout(500);
  ok(await ev(pg,()=>S.cx.length===0&&!S.profile.name&&!S.onb&&S.hist.length===0),'у нового пользователя есть чужие данные');ok(await pg.isVisible('#onb #obNext'),'мастер не открылся');
  await pg.click('#obNext');await pg.click('#obNext');ok(await pg.isVisible('[data-ob=age]'),'пустой профиль пропустили без возраста и роста');
  await pg.fill('[data-ob=name]','Аня');await pg.click('#obSex [data-v=f]');await pg.fill('[data-ob=age]','29');await pg.fill('[data-ob=height]','166');await pg.fill('[data-ob=weight]','64.5');await pg.click('#obGoal [data-v=muscle]');await pg.click('#obNext');
@@ -304,7 +304,7 @@ await test('Вход через Google: первый вход переносит
  await pg.click('#cRot');await pg.click('#sheetIn .btn');await pg.waitForTimeout(400);ok(srv.rot===1&&(await pg.innerText('#cloudBox')).includes('N'.repeat(40)),'адрес MCP не сменился');
  await pg.click('#gOut');await pg.click('#sheetIn .btn');await pg.waitForTimeout(400);ok(await ev(pg,()=>!syncOn()&&S.meas.length===1),'выход стёр данные или не вышел');
  /* новый телефон: пусто, вход подтягивает данные из аккаунта и мастер не нужен */
- await pg.goto(BASE.replace('?demo=1',''));await pg.evaluate(()=>{localStorage.clear()});await pg.reload();await pg.waitForTimeout(500);await ev(pg,()=>{window.__gid=async()=>'good'});
+ await pg.goto(BASE.replace('?demo=1',''));await pg.evaluate(async()=>{localStorage.clear();await DBS.wipe()});await pg.reload();await pg.waitForTimeout(500);await ev(pg,()=>{window.__gid=async()=>'good'});
  await pg.click('#obG');await pg.waitForTimeout(900);ok(await ev(pg,()=>S.onb&&S.meas.length===1&&S.cx.length===4&&!document.getElementById('onb').classList.contains('on')),'данные аккаунта не загрузились на новый телефон')});
 
 await test('Главная: сводка дня, плитки разделов, кнопка старта, пустой план у нового',async pg=>{
@@ -363,6 +363,37 @@ await test('Умная камера: ракурс спереди, завал к�
  await pg.click('#bReset');const b=await run({kx:1,cave:0,dn:1.8,up:.9,reps:1});ok(b.st.reps===1&&/ровно/.test(b.log[0])&&/Опускание/.test(b.log[0])&&!/внутрь/.test(b.log[0]),'чистый повтор оценён неверно: '+b.log[0]);
  await pg.click('#bReset');const c=await run({kx:.15,cave:0,dn:1.6,up:.9,reps:1});ok(c.st.view==='side','ракурс не «сбоку»: '+c.st.view);ok(c.st.reps===1&&/Глубина/.test(c.log[0])&&!/ровно над стопами/.test(c.log[0]),'сбоку включились проверки вида спереди: '+c.log[0]);
  ok((await ev(pg,()=>__chk.tempo(.5,2.2,'curl')))[0][0]==='g','бицепс: опускание это обратная фаза')});
+
+await test('Хранение: IndexedDB, восстановление без localStorage, переполнение, авто-копии',async pg=>{
+ await pg.waitForTimeout(300);await ev(pg,()=>{S.meas.push({date:'2026-12-01',weight:101});save()});await pg.waitForTimeout(400);
+ ok(await ev(pg,async()=>JSON.parse(await DBS.get('state')).meas.length===1),'состояние не попало в IndexedDB');
+ ok((await ev(pg,()=>DBS.snaps())).length===1,'нет авто-копии дня');
+ /* localStorage стёрт: данные возвращаются из IndexedDB, мастер не показывается */
+ await ev(pg,()=>localStorage.clear());await pg.reload();await pg.waitForTimeout(700);
+ ok(await ev(pg,()=>S.meas.length===1&&S.meas[0].weight===101),'данные не восстановились из IndexedDB');ok(!(await pg.isVisible('#onb')),'после восстановления открылся мастер');
+ /* localStorage переполнен: сохраняется только в IndexedDB и после перезапуска всё на месте */
+ await ev(pg,()=>{const o=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='podhod-v2')throw new Error('QuotaExceededError');return o.call(this,k,v)};S.meas.push({date:'2026-12-02',weight:100.5});save()});await pg.waitForTimeout(400);
+ ok(await ev(pg,()=>localStorage.getItem('podhod-idb')==='1'&&!document.getElementById('toast').classList.contains('on')),'переполнение не обработано');
+ await pg.reload();await pg.waitForTimeout(700);ok(await ev(pg,()=>S.meas.length===2),'после переполнения данные потерялись: '+await ev(pg,()=>S.meas.length));
+ ok(await ev(pg,()=>!localStorage.getItem('podhod-idb')&&JSON.parse(localStorage.getItem('podhod-v2')).meas.length===2),'быстрая копия не вернулась');
+ /* авто-копия прошлого дня с одним замером: возвращаемся к ней */
+ await ev(pg,async()=>{const o=JSON.parse(JSON.stringify(S));o.meas=o.meas.slice(0,1);await DBS.put('snap:2026-12-10',JSON.stringify(o))});
+ await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));await pg.click('#snapBtn');await pg.waitForSelector('#sheet [data-snap]');ok(await pg.locator('#sheet [data-snap]').count()===2,'в списке не две копии: '+await pg.locator('#sheet [data-snap]').count());await pg.click('#sheet [data-snap="snap:2026-12-10"]');await pg.click('#askY');await pg.waitForTimeout(400);
+ ok(await ev(pg,()=>S.meas.length===1),'авто-копия не вернула данные')});
+
+await test('Питание: еда, вода, цели, частое, плитка на Главной',async pg=>{
+ await pg.click('#homeFood');ok(await pg.isVisible('#food.on'),'питание не открылось');
+ await pg.click('#fdAdd');await pg.fill('#feN','Гречка с курицей');await pg.fill('#feK','450');await pg.fill('#feP','35');await pg.click('#feOk');
+ await pg.click('#fdW');await pg.click('#food [data-fw="500"]');
+ let r=await ev(pg,()=>foodSum());ok(r.kcal===450&&r.p===35&&r.water===750,'сумма дня неверная: '+JSON.stringify(r));
+ await pg.click('#food [data-ffav="0"]');r=await ev(pg,()=>foodSum());ok(r.kcal===900&&r.n===2,'«часто ем» не добавило');
+ await pg.click('#food [data-fi="1"]');await pg.click('#feDel');ok((await ev(pg,()=>foodSum())).kcal===450,'удаление не сработало');
+ const g=await ev(pg,()=>foodGoals());ok(g.kcal>=1200&&g.kcal<=4000&&g.p>=60&&g.water>=1500,'цели по умолчанию странные: '+JSON.stringify(g));
+ await pg.click('#fdGoals');await pg.fill('#fgK','2000');await pg.click('#fgOk');ok((await ev(pg,()=>foodGoals())).kcal===2000,'своя цель не сохранилась');
+ await pg.click('#fdPrev');ok((await pg.innerText('#food')).includes('Пока пусто'),'вчера не пусто');await pg.click('#fdBack');
+ ok((await pg.innerText('#homeFood')).includes('450 из 2000'),'плитка не показывает итог: '+await pg.innerText('#homeFood'));
+ const m=await ev(pg,()=>{const a={food:{days:{'2026-12-01':{items:[{id:'a',n:'A',kcal:100}],water:500}}}},b={food:{days:{'2026-12-01':{items:[{id:'a',n:'A',kcal:100},{id:'b',n:'B',kcal:200}],water:250}}}};const x=merge(a,b).food.days['2026-12-01'];return[x.items.length,x.water]});
+ ok(m[0]===2&&m[1]===500,'слияние питания теряет записи: '+m)});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

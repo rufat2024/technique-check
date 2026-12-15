@@ -105,6 +105,8 @@ const TOOLS = [
   { name: 'set_schedule', description: 'Назначить комплекс на день недели (или null = отдых).', inputSchema: { type: 'object', required: ['day'], properties: { day: { description: '0–6 (0 = понедельник) или Пн…Вс' }, complex_id: { type: ['string', 'null'] } } } },
   { name: 'add_measurement', description: 'Записать замер (дата по умолчанию сегодня).', inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD' }, weight: { type: 'number' }, fat: { type: 'number' }, chest: { type: 'number' }, waist: { type: 'number' }, hips: { type: 'number' }, arm: { type: 'number' } } } },
   { name: 'update_profile', description: 'Изменить профиль: цель (lose|muscle|keep|strength), тренировок в неделю, возраст, рост, оборудование.', inputSchema: { type: 'object', properties: { goal: { type: 'string', enum: ['lose', 'muscle', 'keep', 'strength'] }, freq: { type: 'integer', minimum: 1, maximum: 7 }, age: { type: 'integer' }, height: { type: 'integer' }, equip: { type: 'array', items: { type: 'string' } } } } },
+  { name: 'get_nutrition', description: 'Дневник питания по дням за N дней: калории, белок (г), вода (мл), записи еды, а также цели на день. Пользователь ведёт его вручную.', inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 1, maximum: 90, default: 14 } } } },
+  { name: 'log_food', description: 'Записать еду или воду в дневник питания (дата по умолчанию сегодня). Для еды: name и kcal, по желанию protein_g. Для воды: water_ml.', inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD' }, name: { type: 'string' }, kcal: { type: 'number' }, protein_g: { type: 'number' }, water_ml: { type: 'number' } } } },
   { name: 'set_coach_note', description: 'Оставить сообщение от тренера; оно появится в приложении в карточке «ИИ-тренер». Пустой текст убирает сообщение.', inputSchema: { type: 'object', required: ['text'], properties: { text: { type: 'string' } } } },
 ];
 async function callTool(env, name, a = {}) {
@@ -114,15 +116,15 @@ async function callTool(env, name, a = {}) {
   }
   const s = await needState(env);
   /* что Rufat разрешил показывать Claude (галочки в приложении) */
-  const sh = Object.assign({ hist: true, plan: true, meas: true, profile: true, steps: true, sleep: true, hr: true, spo2: true, inv: true, med: false, photos: false, edit: true }, s.share || {});
-  const OFF = 'Пользователь отключил передачу этих данных (приложение → Аккаунт → Облако и Claude → «Что видит Claude»).';
+  const sh = Object.assign({ hist: true, plan: true, meas: true, profile: true, steps: true, sleep: true, hr: true, spo2: true, inv: true, med: false, food: true, photos: false, edit: true }, s.share || {});
+  const OFF = 'Пользователь отключил передачу этих данных (приложение → Аккаунт → Облако и ИИ → «Что видит ИИ»).';
   const hh = s.health || {};
   const v = { ...s, hist: sh.hist ? s.hist : [], meas: sh.meas ? s.meas : [], cx: sh.plan ? s.cx : [], week: sh.plan ? s.week : {}, profile: sh.profile ? { ...s.profile, equip: sh.inv ? (s.profile || {}).equip : undefined } : (sh.inv ? { equip: (s.profile || {}).equip } : {}), inv: sh.inv ? s.inv : undefined, med: sh.med ? s.med : undefined,
     health: { last: hh.last, steps: sh.steps ? hh.steps : [], sleep: sh.sleep ? hh.sleep : [], hr: sh.hr ? hh.hr : [], spo2: sh.spo2 ? hh.spo2 : null, kcal: sh.steps ? hh.kcal : [], wo: sh.hist ? hh.wo : [] } };
   if (!sh.hr) v.hist = v.hist.map(h => ({ ...h, hrAvg: undefined, hrMax: undefined }));
   const hidden = Object.keys(sh).filter(k => !sh[k] && k !== 'edit' && k !== 'photos');
   const need = (k) => { if (!sh[k]) throw new Error(OFF); };
-  if (['save_complex', 'delete_complex', 'set_schedule', 'add_measurement', 'update_profile'].includes(name)) need('edit');
+  if (['save_complex', 'delete_complex', 'set_schedule', 'add_measurement', 'update_profile', 'log_food'].includes(name)) need('edit');
   switch (name) {
     case 'get_overview': return { ...overview(v), inventory: v.inv ? { ...v.inv, note_units: 'кг; plates: w=вес блина, n=штук; dbHandle/bbBar=вес грифа' } : undefined, injuries_and_conditions: v.med, hidden_by_user: hidden };
     case 'get_history': need('hist'); return histView(v, a.days || 30);
@@ -162,6 +164,14 @@ async function callTool(env, name, a = {}) {
       for (const k of ['goal', 'freq', 'age', 'height', 'equip']) if (a[k] != null) s.profile[k] = a[k];
       await saveState(env, s); return { ok: true, profile: s.profile };
     }
+    case 'get_nutrition': { need('food'); const f = s.food || {}; const from = new Date(Date.now() - (a.days || 14) * 864e5).toISOString().slice(0, 10);
+      const days = Object.keys(f.days || {}).filter(d => d >= from).sort().map(d => { const x = f.days[d]; const it = x.items || [];
+        return { date: d, kcal: Math.round(it.reduce((q, i) => q + (+i.kcal || 0), 0)), protein_g: Math.round(it.reduce((q, i) => q + (+i.p || 0), 0)), water_ml: x.water || 0, items: it.map(i => ({ time: i.t, name: i.n, kcal: i.kcal, protein_g: i.p || 0 })) }; });
+      return { goals_per_day: f.goals && (f.goals.kcal || f.goals.p || f.goals.water) ? { kcal: f.goals.kcal || null, protein_g: f.goals.p || null, water_ml: f.goals.water || null, note: 'null = считает приложение из профиля' } : 'считает приложение из профиля', days, note: days.length ? undefined : 'Записей пока нет: дневник ведётся в приложении (Главная → Питание).' }; }
+    case 'log_food': { need('food'); const date = a.date || new Date().toISOString().slice(0, 10); const f = s.food = s.food || {}; f.days = f.days || {}; const x = f.days[date] = f.days[date] || { items: [], water: 0 };
+      if (a.water_ml) x.water = Math.max(0, (x.water || 0) + Number(a.water_ml));
+      if (a.kcal != null || a.name) x.items.push({ id: 'ai' + Date.now().toString(36), t: '', n: String(a.name || 'Еда').slice(0, 60), kcal: Math.max(0, Math.round(Number(a.kcal) || 0)), p: Math.max(0, Math.round(Number(a.protein_g) || 0)) });
+      await saveState(env, s); return { ok: true, date, kcal: Math.round(x.items.reduce((q, i) => q + (+i.kcal || 0), 0)), water_ml: x.water }; }
     case 'set_coach_note': {
       s.coachNote = a.text ? { text: String(a.text).slice(0, 2000), ts: Date.now() } : null; await saveState(env, s); return { ok: true };
     }
