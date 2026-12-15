@@ -6,7 +6,7 @@ compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
 [vars]
-GOOGLE_CLIENT_ID = "888518041363-7dbrq2rtla1po3rg4se73s0k99qjunbk.apps.googleusercontent.com"
+GOOGLE_CLIENT_ID = "888518041363-r29idjfqropbvfkrnbl9torfhg91o8h1.apps.googleusercontent.com"
 
 [[d1_databases]]
 binding = "DB"
