@@ -145,6 +145,17 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .dot.on{outline-color:var(--tx)}
 .stat2{background:var(--card2);border-radius:14px;padding:10px 4px}.stat2 b{display:block;font-size:19px}
 .chart .gl{stroke:var(--line);stroke-width:1}.chart .ax{fill:var(--mut);font-size:16px}.chart .vl{fill:var(--tx);font-size:22px;font-weight:700}
+.phg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.phg button{position:relative;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:var(--card2);padding:0}
+.phg img{width:100%;height:100%;object-fit:cover;display:block}
+.phg span{position:absolute;left:6px;bottom:6px;font-size:11px;background:rgba(0,0,0,.55);color:#fff;padding:2px 7px;border-radius:8px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.cmp img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;display:block;margin:6px 0}
+.cmp b{display:block;text-align:center}
+.stp{display:flex;gap:6px;align-items:flex-end;height:90px;margin:14px 0 6px}
+.stp>div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.stp i{display:block;width:100%;border-radius:6px 6px 3px 3px;background:var(--acc)}
+.stp span{font-size:11px;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -197,12 +208,14 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
  <div class="card" id="calBox"></div>
  <div class="card" id="achBox"></div>
  <div class="card" id="measBox"></div>
+ <div class="card" id="photoBox"></div>
+ <div class="card" id="healthBox"></div>
  <div class="card" id="doneBox"></div>
  <div class="card" id="cloudBox"></div>
  <div class="card"><h2>Данные</h2><div class="mut sm">Всё хранится только на телефоне. Сохрани копию, чтобы не потерять при переустановке.</div>
   <div class="grid2" style="margin-top:12px"><button class="btn sec" id="exp">Сохранить копию</button><button class="btn sec" id="imp">Загрузить копию</button></div>
   <input type="file" id="impFile" accept=".json,application/json" class="hidden"></div>
- <div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 3.1</div>
+ <div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 3.2</div>
 </section>
 
 <!-- ======== ПОЛНОЭКРАННЫЕ СТРАНИЦЫ ======== -->
@@ -246,5 +259,7 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 <script src="lib.js"></script>
 <script src="body.js"></script>
 <script src="app.js"></script>
+<script src="photos.js"></script>
+<script src="health.js"></script>
 </body>
 </html>

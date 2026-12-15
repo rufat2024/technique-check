@@ -416,6 +416,8 @@ function renderMe(){const p=S.profile;const w=curWeight();
  <div class="ach">${ACH.map(a=>`<div class="${got.includes(a)?'':'no'}" data-ach="${a.id}"><b>${a.ico}</b>${esc(a.n)}</div>`).join('')}</div>`;
  /* замеры */
  $('measBox').innerHTML=measHtml();$('measAdd').onclick=()=>addMeas();
+ if(typeof renderPhotos==='function')renderPhotos();
+ if(typeof renderHealth==='function')renderHealth();
  renderCloud();
  /* завершённые */
  const hs=S.hist.slice().reverse().slice(0,10);
@@ -587,7 +589,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
  <div class="card"><h3>Профиль и цели</h3>
   <div class="srow" data-go="prof" style="cursor:pointer"><div class="sp">Имя, рост, пол, цель, оборудование</div><span class="mut">›</span></div>
   <div class="srow" data-go="goalw" style="cursor:pointer"><div class="sp">Целевой вес</div><b>${s.goalWeight?num(s.goalWeight)+' кг':'не задан'}</b><span class="mut">›</span></div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 3.1<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 3.2<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;

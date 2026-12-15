@@ -78,5 +78,19 @@ await test('Комплексы: готовая программа сохраня
  await pg.click('nav [data-v=cx]');await pg.click('#cxTabs [data-t=tpl]');const n0=await ev(pg,()=>S.cx.length);await pg.click('#cxTpl [data-tpl="0"]');
  ok(await ev(pg,()=>S.cx.length)===n0+1,'программа не сохранилась');await pg.locator('#cxList [data-edit]').first().click();ok(await pg.isVisible('#cxeAdd'),'редактор не открылся')});
 
+await test('Фото прогресса: добавить два, сравнить, удалить',async pg=>{
+ await ev(pg,()=>{S.meas=[{date:'2026-11-01',weight:99},{date:today(),weight:97}];save()});await pg.click('nav [data-v=me]');
+ for(const [i,d] of [[0,'2026-11-01'],[1,null]]){await pg.click('#phAdd');if(d)await pg.fill('#phD',d);
+  const [fc]=await Promise.all([pg.waitForEvent('filechooser'),pg.click('#phPick')]);await fc.setFiles(path.join(ROOT,`app/tests/ph${i}.jpg`));await pg.waitForTimeout(700)}
+ ok(await pg.locator('#photoBox [data-ph]').count()===2,'фото не сохранились');
+ await pg.click('#phCmp');ok(await pg.locator('#sheetIn .cmp img').count()===2,'нет сравнения');ok((await pg.textContent('#sheetIn')).includes('−2')||(await pg.textContent('#sheetIn')).includes('-2'),'нет разницы веса');await pg.click('#sheetIn [data-close]');
+ await pg.reload();await pg.waitForTimeout(600);await pg.click('nav [data-v=me]');await pg.waitForTimeout(300);ok(await pg.locator('#photoBox [data-ph]').count()===2,'фото пропали после перезапуска');
+ await pg.locator('#photoBox [data-ph]').first().click();await pg.click('#phDel');await pg.waitForTimeout(300);ok(await pg.locator('#photoBox [data-ph]').count()===1,'фото не удалилось')});
+
+await test('Весы и браслет: карточка есть, без телефона не ломается',async pg=>{
+ await pg.click('nav [data-v=me]');ok(await pg.isVisible('#healthBox #hcOn'),'нет кнопки Health Connect');await pg.click('#hcOn');
+ await ev(pg,()=>{S.health={on:true,last:Date.now(),today:{date:today(),steps:0,km:3.2,rhr:62,sleep:415,spo2:97},steps7:[]};renderHealth()});
+ const tx=await pg.textContent('#healthBox');ok(tx.includes('3,2 км')&&tx.includes('62')&&tx.includes('6 ч 55'),'данные не показаны: '+tx)});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
