@@ -1,0 +1,244 @@
+/* Подход: сервер синхронизации, MCP для Claude и ИИ-анализ.
+   Cloudflare Worker + D1. Один пользователь, доступ по секретному токену (PODHOD_TOKEN). */
+import Anthropic from '@anthropic-ai/sdk';
+import { LIB, MUS, EQUIP } from './data.js';
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS',
+  'Access-Control-Allow-Headers': 'Authorization,Content-Type,Mcp-Session-Id,Mcp-Protocol-Version',
+  'Access-Control-Expose-Headers': 'Mcp-Session-Id',
+};
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...CORS } });
+const DAYN = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+const EXMAP = Object.fromEntries(LIB.map(e => [e.id, e]));
+
+function safeEq(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0;
+}
+
+/* ---------- хранилище ---------- */
+async function loadState(env) {
+  const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind('main').first();
+  return row ? { state: JSON.parse(row.json), updated: row.updated } : { state: null, updated: 0 };
+}
+async function saveState(env, state) {
+  const updated = Date.now(); state.updated = updated;
+  await env.DB.prepare('INSERT INTO state (id, json, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated = excluded.updated')
+    .bind('main', JSON.stringify(state), updated).run();
+  return updated;
+}
+async function needState(env) {
+  const { state } = await loadState(env);
+  if (!state) throw new Error('В базе пока нет данных. Открой приложение «Подход» и включи синхронизацию в разделе «Аккаунт».');
+  return state;
+}
+
+/* ---------- вычисления (как в приложении) ---------- */
+const exOf = (s, id) => EXMAP[id] || (s.custom || []).find(e => e.id === id) || { id, n: id, m: [], m2: [], eq: [] };
+function recovery(s) {
+  const now = Date.now(); const fat = {};
+  (s.hist || []).forEach(h => {
+    const t = h.ts || new Date(h.date + 'T19:00').getTime(); const age = (now - t) / 36e5; if (age > 120 || age < 0) return;
+    (h.ex || []).forEach(e => {
+      const E = exOf(s, e.id); let load = e.sets.length; if (E.id === 'bike') load = Math.min(4, (e.sets[0] ? e.sets[0].reps : 0) / 12);
+      const add = (m, k) => { if (!MUS[m]) return; if (s.recOv && s.recOv[m] && t <= s.recOv[m]) return; fat[m] = (fat[m] || 0) + Math.min(1, load * k / 8) * Math.max(0, 1 - age / MUS[m].h); };
+      E.m.forEach(m => add(m, 1)); (E.m2 || []).forEach(m => add(m, .45));
+    });
+  });
+  const r = {}; for (const m in MUS) r[MUS[m].n] = Math.round(100 * (1 - Math.min(1, fat[m] || 0))); return r;
+}
+function histView(s, days) {
+  const from = Date.now() - days * 864e5;
+  return (s.hist || []).filter(h => new Date(h.date + 'T12:00').getTime() >= from).map(h => ({
+    date: h.date, day: DAYN[(new Date(h.date + 'T12:00').getDay() + 6) % 7], title: h.title, minutes: Math.round((h.dur || 0) / 60),
+    exercises: (h.ex || []).map(e => ({ id: e.id, name: exOf(s, e.id).n, target: e.target, all_sets_clean: !!e.full, sets: e.sets.map(x => x.w ? `${x.reps}×${x.w}кг` : `${x.reps}`).join(', '), km: e.km })),
+  }));
+}
+function complexesView(s) {
+  return {
+    complexes: (s.cx || []).map(c => ({ id: c.id, name: c.name, days: Object.keys(s.week || {}).filter(d => s.week[d] === c.id).map(d => DAYN[d]), items: c.items.map(i => ({ ex: i.ex, name: exOf(s, i.ex).n, sets: i.sets, reps: i.reps, w: i.w, rest: i.rest })) })),
+    schedule: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(d => { const c = (s.cx || []).find(x => x.id === (s.week || {})[d]); return [DAYN[d], c ? c.name : 'отдых']; })),
+  };
+}
+function overview(s) {
+  const ws = (s.meas || []).filter(m => m.weight);
+  return {
+    profile: s.profile, current_weight: ws.length ? ws[ws.length - 1].weight : null, first_weight: ws.length ? ws[0].weight : null,
+    total_workouts: (s.hist || []).length, coach_note: s.coachNote || null,
+    ...complexesView(s), recovery_percent: recovery(s), last_14_days: histView(s, 14),
+  };
+}
+function snapshotForAI(s) {
+  return { today: new Date().toISOString().slice(0, 10), ...overview(s), last_60_days: histView(s, 60), measurements: (s.meas || []).slice(-20) };
+}
+
+/* ---------- изменения ---------- */
+const uid = () => Math.random().toString(36).slice(2, 9);
+function cleanItems(s, items) {
+  if (!Array.isArray(items) || !items.length) throw new Error('items: нужен непустой список упражнений');
+  return items.map(i => {
+    if (!exOf(s, i.ex).m.length && !EXMAP[i.ex]) throw new Error(`Неизвестное упражнение «${i.ex}». Посмотри list_exercises.`);
+    const n = (v, lo, hi, d) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+    return { ex: i.ex, sets: Math.round(n(i.sets, 1, 10, 3)), reps: Math.round(n(i.reps, 1, 600, 12)), w: n(i.w, 0, 400, 0), rest: Math.round(n(i.rest, 0, 600, 90)), step: n(i.step, .5, 20, EXMAP[i.ex] && EXMAP[i.ex].eq.includes('bb') ? 2.5 : 1) };
+  });
+}
+function dayIndex(d) {
+  if (typeof d === 'number' && d >= 0 && d <= 6) return d;
+  const i = DAYN.findIndex(x => x.toLowerCase() === String(d).slice(0, 2).toLowerCase());
+  if (i < 0) throw new Error(`Не понял день «${d}». Используй 0–6 (0 = понедельник) или Пн…Вс.`); return i;
+}
+
+/* ---------- MCP ---------- */
+const TOOLS = [
+  { name: 'get_overview', description: 'Сводка: профиль, текущий вес, комплексы и расписание недели, восстановление мышц в %, тренировки за 14 дней, заметка тренера.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'get_history', description: 'История тренировок за N дней: упражнения, подходы, веса, минуты.', inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 1, maximum: 365, default: 30 } } } },
+  { name: 'get_measurements', description: 'Замеры тела: вес, жир %, грудь, талия, бёдра, бицепс (см).', inputSchema: { type: 'object', properties: {} } },
+  { name: 'list_exercises', description: 'Библиотека упражнений с id, мышцами, оборудованием и уровнем. id нужны для save_complex.', inputSchema: { type: 'object', properties: { muscle: { type: 'string', description: 'id мышцы, например chest, quads' }, equipment: { type: 'string', description: 'db, bb, bench, none, bike, bar' } } } },
+  { name: 'save_complex', description: 'Создать или изменить комплекс (тренировку). Без id создаёт новый. Вес w в кг (0 = без веса), reps для планки в секундах, для велотренажёра в минутах.', inputSchema: { type: 'object', required: ['name', 'items'], properties: { id: { type: 'string' }, name: { type: 'string' }, items: { type: 'array', items: { type: 'object', required: ['ex'], properties: { ex: { type: 'string' }, sets: { type: 'integer' }, reps: { type: 'integer' }, w: { type: 'number' }, rest: { type: 'integer' }, step: { type: 'number' } } } } } } },
+  { name: 'delete_complex', description: 'Удалить комплекс по id.', inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } } },
+  { name: 'set_schedule', description: 'Назначить комплекс на день недели (или null = отдых).', inputSchema: { type: 'object', required: ['day'], properties: { day: { description: '0–6 (0 = понедельник) или Пн…Вс' }, complex_id: { type: ['string', 'null'] } } } },
+  { name: 'add_measurement', description: 'Записать замер (дата по умолчанию сегодня).', inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD' }, weight: { type: 'number' }, fat: { type: 'number' }, chest: { type: 'number' }, waist: { type: 'number' }, hips: { type: 'number' }, arm: { type: 'number' } } } },
+  { name: 'update_profile', description: 'Изменить профиль: цель (lose|muscle|keep|strength), тренировок в неделю, возраст, рост, оборудование.', inputSchema: { type: 'object', properties: { goal: { type: 'string', enum: ['lose', 'muscle', 'keep', 'strength'] }, freq: { type: 'integer', minimum: 1, maximum: 7 }, age: { type: 'integer' }, height: { type: 'integer' }, equip: { type: 'array', items: { type: 'string' } } } } },
+  { name: 'set_coach_note', description: 'Оставить сообщение от тренера; оно появится в приложении в карточке «ИИ-тренер». Пустой текст убирает сообщение.', inputSchema: { type: 'object', required: ['text'], properties: { text: { type: 'string' } } } },
+];
+async function callTool(env, name, a = {}) {
+  if (name === 'list_exercises') {
+    return LIB.filter(e => (!a.muscle || e.m.concat(e.m2 || []).includes(a.muscle)) && (!a.equipment || e.eq.includes(a.equipment)))
+      .map(e => ({ id: e.id, name: e.n, muscles: e.m.map(m => MUS[m].n), secondary: (e.m2 || []).map(m => MUS[m].n), equipment: e.eq.map(x => EQUIP[x]), level: e.lv, kind: e.k || 'reps' }));
+  }
+  const s = await needState(env);
+  switch (name) {
+    case 'get_overview': return overview(s);
+    case 'get_history': return histView(s, a.days || 30);
+    case 'get_measurements': return s.meas || [];
+    case 'save_complex': {
+      const items = cleanItems(s, a.items); let c = a.id && s.cx.find(x => x.id === a.id);
+      if (c) { c.name = a.name || c.name; c.items = items; } else { c = { id: uid(), name: a.name, user: true, items }; s.cx.push(c); }
+      await saveState(env, s); return { ok: true, id: c.id, name: c.name };
+    }
+    case 'delete_complex': {
+      const n = s.cx.length; s.cx = s.cx.filter(x => x.id !== a.id); if (n === s.cx.length) throw new Error('Нет комплекса с таким id');
+      for (const d in s.week) if (s.week[d] === a.id) s.week[d] = null; await saveState(env, s); return { ok: true };
+    }
+    case 'set_schedule': {
+      const d = dayIndex(a.day); if (a.complex_id && !s.cx.find(x => x.id === a.complex_id)) throw new Error('Нет комплекса с таким id');
+      s.week[d] = a.complex_id || null; await saveState(env, s); return { ok: true, schedule: complexesView(s).schedule };
+    }
+    case 'add_measurement': {
+      const date = a.date || new Date().toISOString().slice(0, 10); let m = s.meas.find(x => x.date === date); if (!m) { m = { date }; s.meas.push(m); }
+      for (const k of ['weight', 'fat', 'chest', 'waist', 'hips', 'arm']) if (a[k] != null) m[k] = Number(a[k]);
+      s.meas.sort((x, y) => x.date < y.date ? -1 : 1); await saveState(env, s); return { ok: true, measurement: m };
+    }
+    case 'update_profile': {
+      for (const k of ['goal', 'freq', 'age', 'height', 'equip']) if (a[k] != null) s.profile[k] = a[k];
+      await saveState(env, s); return { ok: true, profile: s.profile };
+    }
+    case 'set_coach_note': {
+      s.coachNote = a.text ? { text: String(a.text).slice(0, 2000), ts: Date.now() } : null; await saveState(env, s); return { ok: true };
+    }
+  }
+  throw new Error('Неизвестный инструмент ' + name);
+}
+async function mcp(req, env) {
+  if (req.method === 'GET') return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'POST', ...CORS } });
+  if (req.method === 'DELETE') return new Response(null, { status: 204, headers: CORS });
+  let msg; try { msg = await req.json(); } catch { return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, 400); }
+  const one = async m => {
+    if (m.id === undefined || m.id === null) return null; /* уведомление */
+    const ok = result => ({ jsonrpc: '2.0', id: m.id, result });
+    try {
+      switch (m.method) {
+        case 'initialize': return ok({
+          protocolVersion: (m.params && m.params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } },
+          serverInfo: { name: 'podhod', title: 'Подход: тренировки', version: '1.0.0' },
+          instructions: 'Данные тренировок Руфата из приложения «Подход». Начинай с get_overview. Меняй план через save_complex и set_schedule, используя id из list_exercises. Отвечай по-русски.',
+        });
+        case 'ping': return ok({});
+        case 'tools/list': return ok({ tools: TOOLS });
+        case 'tools/call': {
+          try { const r = await callTool(env, m.params.name, m.params.arguments || {}); return ok({ content: [{ type: 'text', text: JSON.stringify(r, null, 1) }] }); }
+          catch (e) { return ok({ content: [{ type: 'text', text: 'Ошибка: ' + e.message }], isError: true }); }
+        }
+        default: return { jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'Method not found: ' + m.method } };
+      }
+    } catch (e) { return { jsonrpc: '2.0', id: m.id, error: { code: -32603, message: e.message } }; }
+  };
+  if (Array.isArray(msg)) { const r = (await Promise.all(msg.map(one))).filter(Boolean); return r.length ? json(r) : new Response(null, { status: 202, headers: CORS }); }
+  const r = await one(msg); return r ? json(r) : new Response(null, { status: 202, headers: CORS });
+}
+
+/* ---------- ИИ ---------- */
+const PLAN_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['summary', 'complexes'],
+  properties: {
+    summary: { type: 'string' },
+    complexes: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'days', 'items'], properties: {
+      name: { type: 'string' }, days: { type: 'array', items: { type: 'integer' } },
+      items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['ex', 'sets', 'reps', 'w', 'rest'], properties: { ex: { type: 'string' }, sets: { type: 'integer' }, reps: { type: 'integer' }, w: { type: 'number' }, rest: { type: 'integer' } } } },
+    } } },
+  },
+};
+async function ai(req, env) {
+  if (!env.ANTHROPIC_API_KEY) return json({ error: 'no_key', message: 'На сервере не задан ключ Anthropic API (секрет ANTHROPIC_API_KEY).' }, 501);
+  const body = await req.json().catch(() => ({})); const mode = ['analyze', 'plan', 'ask'].includes(body.mode) ? body.mode : 'analyze';
+  const s = await needState(env);
+  const lib = LIB.map(e => `${e.id}: ${e.n} [${e.eq.join(',')}] ${e.k === 'time' ? '(reps = секунды)' : e.k === 'cardio' ? '(reps = минуты, sets = 1)' : ''}`).join('\n');
+  const system = `Ты персональный тренер в приложении «Подход». Пиши по-русски, коротко и конкретно, на «ты». Учитывай цель, вес, оборудование и восстановление мышц. Не давай медицинских диагнозов; при боли советуй врача.
+Упражнения, доступные в приложении (id: название [оборудование]):
+${lib}`;
+  const data = 'Данные пользователя (JSON):\n' + JSON.stringify(snapshotForAI(s));
+  const task = mode === 'plan'
+    ? `Составь недельный план тренировок под его цель, оборудование и уровень, с учётом истории и текущих рабочих весов. Используй только id упражнений из списка. days: 0 = понедельник … 6 = воскресенье. w в кг (0 = без веса). В summary в 3–6 предложениях объясни, что и почему поменял. ${body.question ? 'Пожелание: ' + String(body.question).slice(0, 1000) : ''}`
+    : mode === 'ask' ? String(body.question || '').slice(0, 2000)
+    : 'Проанализируй последние тренировки и замеры: что идёт хорошо, что мешает прогрессу, где пора прибавить вес, как скорректировать питание и кардио для похудения. До 250 слов, списком, в конце 3 конкретных шага на неделю.';
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+  const params = {
+    model: 'claude-opus-5-5', max_tokens: 16000,
+    betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+    output_config: mode === 'plan' ? { effort: 'medium', format: { type: 'json_schema', schema: PLAN_SCHEMA } } : { effort: 'medium' },
+    system, messages: [{ role: 'user', content: [{ type: 'text', text: data }, { type: 'text', text: task }] }],
+  };
+  let resp;
+  try { resp = await client.beta.messages.create(params); }
+  catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) return json({ error: 'auth', message: 'Ключ Anthropic API не подошёл.' }, 502);
+    if (e instanceof Anthropic.RateLimitError) return json({ error: 'rate', message: 'Слишком много запросов, попробуй через минуту.' }, 429);
+    if (e instanceof Anthropic.APIError) return json({ error: 'api', message: 'Ошибка ИИ: ' + e.message }, 502);
+    throw e;
+  }
+  if (resp.stop_reason === 'refusal') return json({ error: 'refusal', message: 'ИИ отказался отвечать на этот запрос.' }, 422);
+  const text = resp.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
+  const out = { mode, text };
+  if (mode === 'plan') {
+    try { const p = JSON.parse(text); p.complexes.forEach(c => { c.items = c.items.filter(i => EXMAP[i.ex]); c.days = c.days.filter(d => d >= 0 && d <= 6); }); out.plan = p; out.text = p.summary; }
+    catch { return json({ error: 'parse', message: 'ИИ вернул план в неверном формате, попробуй ещё раз.' }, 502); }
+  }
+  await env.DB.prepare('INSERT INTO ai_log (ts, mode, question, answer) VALUES (?, ?, ?, ?)').bind(Date.now(), mode, body.question || null, out.text).run();
+  return json(out);
+}
+
+/* ---------- маршруты ---------- */
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    if (url.pathname === '/' ) return new Response('Подход: сервер работает', { headers: { 'Content-Type': 'text/plain; charset=utf-8', ...CORS } });
+    if (!env.PODHOD_TOKEN) return json({ error: 'not_configured' }, 500);
+    const m = url.pathname.match(/^\/mcp\/([^/]+)\/?$/);
+    if (m) { if (!safeEq(m[1], env.PODHOD_TOKEN)) return json({ error: 'unauthorized' }, 401); return mcp(req, env); }
+    const tok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!safeEq(tok, env.PODHOD_TOKEN)) return json({ error: 'unauthorized' }, 401);
+    try {
+      if (url.pathname === '/api/state' && req.method === 'GET') return json(await loadState(env));
+      if (url.pathname === '/api/state' && req.method === 'PUT') {
+        const b = await req.json(); const cur = await loadState(env);
+        if (cur.updated && b.base != null && b.base < cur.updated && !b.force) return json({ error: 'conflict', ...cur }, 409);
+        const updated = await saveState(env, b.state); return json({ updated });
+      }
+      if (url.pathname === '/api/ai' && req.method === 'POST') return ai(req, env);
+      return json({ error: 'not_found' }, 404);
+    } catch (e) { return json({ error: 'server', message: e.message }, 500); }
+  },
+};

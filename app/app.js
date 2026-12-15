@@ -24,7 +24,7 @@ function defaults(){
       c('c3','Становая и бицепс',[{ex:'deadlift',sets:3,reps:10,w:30,rest:120,step:2.5},{ex:'curl',sets:3,reps:12,w:12,rest:75,step:1}]),
       c('c4','Велотренажёр',[{ex:'bike',sets:1,reps:35,w:0,rest:0}])],
   week:{0:'c1',1:'c4',2:'c2',3:'c4',4:'c3',5:'c4',6:null},
-  hist:[],meas:[],fav:[],recent:[],custom:[],notes:{},flags:{ach:[]},active:null,recOv:{}}}
+  hist:[],meas:[],fav:[],recent:[],custom:[],notes:{},flags:{ach:[]},active:null,recOv:{},sync:{url:'',token:'',base:0},updated:0}}
 let S=load();
 function load(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
  if(!s){s=defaults();try{const o=JSON.parse(localStorage.getItem('podhod-v1'));if(o)migrate(o,s)}catch(e){}}
@@ -37,7 +37,7 @@ function migrate(o,s){
   else s.hist.push({date:h.date,title:h.title,dur:h.dur,cx:map[h.day],ex:(h.ex||[]).map(e=>({id:e.id,target:e.target,full:!!e.full,sets:e.sets.filter(x=>x.done).map(x=>({reps:x.reps,w:x.w}))})).filter(e=>e.sets.length)})});
  (o.body||[]).forEach(b=>s.meas.push({date:b.date,weight:b.kg}));
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Не удалось сохранить')}checkAch()}
+function save(){S.updated=Date.now();S.dirty=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Не удалось сохранить')}checkAch();schedulePush()}
 
 /* ---------- упражнения ---------- */
 const allEx=()=>LIB.concat(S.custom);
@@ -152,7 +152,9 @@ function coachTips(){const t=[];const st=streaks();const goal=S.profile.freq||3;
   const m30=ws.filter(m=>(Date.now()-new Date(m.date+'T12:00'))/864e5<=31);if(m30.length>1){const ch=m30[m30.length-1].weight-m30[0].weight;t.push(ch<0?`За месяц ты сбросил ${num(Math.abs(ch).toFixed(1))} кг. Отличный темп!`:ch>0.5?`За месяц вес вырос на ${num(ch.toFixed(1))} кг. Проверь питание: дефицит 300–500 ккал в день.`:'Вес стоит на месте. Попробуй добавить ещё один день велика или уменьшить порции.')}}
  if(!S.flags.checked&&S.cx.some(c=>c.items.some(i=>EX(i.ex).chk)))t.push('Проверь технику камерой: вкладка «Упражнения» → упражнение → «Проверить технику».');
  return t}
-function coachCard(full){const t=coachTips();return`<div class="coach"><div class="hd">✦ ИИ-ТРЕНЕР</div><ul>${(full?t:t.slice(0,2)).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`}
+function coachCard(full){const t=coachTips();const n=S.coachNote;const on=syncOn();
+ return`<div class="coach"><div class="hd">✦ ИИ-ТРЕНЕР</div>${n&&n.text?`<div style="margin:6px 0 2px;font-size:14px;white-space:pre-wrap">${md(n.text)}</div><div class="mut xs">сообщение от Claude · ${new Date(n.ts).toLocaleDateString('ru-RU')}</div>`:''}<ul>${(full?t:t.slice(0,n&&n.text?1:2)).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+ <div class="row wrapf" style="gap:6px;margin-top:8px"><button class="pill acc" data-ai="analyze">🤖 Анализ</button><button class="pill acc" data-ai="plan">📋 Составить план</button><button class="pill acc" data-ai="ask">💬 Спросить</button></div>${on?'':'<div class="mut xs" style="margin-top:6px">ИИ работает после подключения сервера: «Аккаунт» → «Облако и ИИ»</div>'}</div>`}
 
 /* ================= ТРЕНИРОВКА (главная) ================= */
 let selDay=dow();
@@ -388,6 +390,7 @@ function renderMe(){const p=S.profile;const w=curWeight();
  if(ms.length>1){const ch=ms[ms.length-1][mKey]-ms[0][mKey];mh+=`<div class="mut sm">С ${dshort(ms[0].date)}: <b style="color:${ch<=0?'var(--ok)':'var(--warn)'}">${ch>0?'+':''}${num(ch.toFixed(1))} ${mu}</b></div>`}
  $('measBox').innerHTML=mh;
  $('measAdd').onclick=addMeas;
+ renderCloud();
  /* завершённые */
  const hs=S.hist.slice().reverse().slice(0,10);
  $('doneBox').innerHTML=`<h2>Завершённые тренировки</h2>${hs.length?'<div class="list">'+hs.map((h,k)=>`<div><div class="row"><div class="sp"><b>${esc(h.title)}</b><div class="mut xs">${DAYN[dow(h.date)]}, ${dshort(h.date)} · ${Math.round((h.dur||0)/60)} мин</div></div><button class="btn s out" data-rep="${S.hist.length-1-k}">↻ Повторить</button></div><div class="mut sm" style="margin-top:4px">${(h.ex||[]).map(e=>{const E=EX(e.id);const k2=kindOf(E);return esc(E.n)+': '+e.sets.map(s=>s.reps+(k2==='time'?' с':k2==='cardio'?' мин':'')+(s.w?'×'+num(s.w):'')).join(', ')}).join('<br>')}</div></div>`).join('')+'</div>':'<div class="mut">Здесь появятся твои тренировки.</div>'}`}
@@ -527,6 +530,78 @@ try{const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins
   for(const id of ['pick','exd','cxe','wo'])if($(id).classList.contains('on')){if(id==='wo')closeWorkout();else if(id==='cxe')$('cxeBack').click();else closeFull(id);return}
   if(view!=='home'){show('home');return}
   A.minimizeApp?A.minimizeApp():A.exitApp()})}catch(e){}
+
+/* ================= ОБЛАКО: синхронизация и ИИ ================= */
+const md=t=>esc(t).replace(/^#{1,4}\s*(.+)$/gm,"<b>$1</b>").replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
+const syncOn=()=>!!(S.sync&&S.sync.url&&S.sync.token);
+const apiUrl=p=>S.sync.url.replace(/\/+$/,'')+p;
+async function api(path,opt={}){const r=await fetch(apiUrl(path),{...opt,headers:{'Authorization':'Bearer '+S.sync.token,'Content-Type':'application/json',...(opt.headers||{})}});
+ let b=null;try{b=await r.json()}catch(e){}return{status:r.status,body:b}}
+function forServer(){const o=clone(S);delete o.sync;delete o.active;delete o.dirty;return o}
+function keyH(h){return h.ts?String(h.ts):h.date+'|'+h.title}
+function merge(server,local){const m=clone(server);
+ const hs=new Map();(server.hist||[]).forEach(h=>hs.set(keyH(h),h));(local.hist||[]).forEach(h=>{if(!hs.has(keyH(h)))hs.set(keyH(h),h)});
+ m.hist=[...hs.values()].sort((a,b)=>(a.ts||Date.parse(a.date))-(b.ts||Date.parse(b.date)));
+ const ms=new Map();(server.meas||[]).forEach(x=>ms.set(x.date,{...x}));(local.meas||[]).forEach(x=>ms.set(x.date,{...(ms.get(x.date)||{}),...x}));
+ m.meas=[...ms.values()].sort((a,b)=>a.date<b.date?-1:1);
+ m.fav=[...new Set((server.fav||[]).concat(local.fav||[]))];
+ const cs=new Map();(local.custom||[]).forEach(e=>cs.set(e.id,e));(server.custom||[]).forEach(e=>cs.set(e.id,e));m.custom=[...cs.values()];
+ m.notes={...(local.notes||{}),...(server.notes||{})};
+ m.flags={...(local.flags||{}),...(server.flags||{})};
+ return m}
+function adopt(st,updated){const keep={sync:S.sync,active:S.active};S=Object.assign(defaults(),st,keep);S.sync.base=updated;S.updated=updated;S.dirty=false;
+ try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+let pushT=null,syncBusy=false,syncMsg='';
+function schedulePush(){if(!syncOn())return;clearTimeout(pushT);pushT=setTimeout(()=>push(),2500)}
+async function push(force){if(!syncOn()||syncBusy)return;syncBusy=true;
+ try{const r=await api('/api/state',{method:'PUT',body:JSON.stringify({state:forServer(),base:S.sync.base||0,force:!!force})});
+  if(r.status===409&&r.body&&r.body.state){const m=merge(r.body.state,forServer());const keep={sync:S.sync,active:S.active};S=Object.assign(defaults(),m,keep);S.sync.base=r.body.updated;syncBusy=false;return push(true)}
+  if(r.status===200){S.sync.base=r.body.updated;S.dirty=false;localStorage.setItem(KEY,JSON.stringify(S));syncMsg='Синхронизировано '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
+  else syncMsg=r.status===401?'Неверный токен':'Ошибка сервера '+r.status}
+ catch(e){syncMsg='Нет связи с сервером'}finally{syncBusy=false}updSync()}
+async function pull(){if(!syncOn())return;
+ try{const r=await api('/api/state');if(r.status!==200){syncMsg=r.status===401?'Неверный токен':'Ошибка сервера '+r.status;updSync();return}
+  const {state,updated}=r.body;
+  if(!state){await push(true);return}
+  if(updated>(S.sync.base||0)){if(S.dirty){const m=merge(state,forServer());adopt(m,updated);S.dirty=true;await push(true)}else adopt(state,updated);render();
+   if(S.coachNote&&S.coachNote.ts>(S.flags.noteSeen||0)){S.flags.noteSeen=S.coachNote.ts;localStorage.setItem(KEY,JSON.stringify(S));toast('✦ Новое сообщение от тренера')}}
+  else if(S.dirty)await push();
+  syncMsg=syncMsg||'Синхронизировано'}catch(e){syncMsg='Нет связи с сервером'}updSync()}
+function updSync(){const e=$('syncStatus');if(e)e.textContent=syncMsg||(syncOn()?'Подключено':'Не подключено')}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
+
+function renderCloud(){const on=syncOn();const box=$('cloudBox');if(!box)return;
+ box.innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Облако и ИИ</h2><span class="pill ${on?'acc':''}" id="syncStatus">${esc(syncMsg||(on?'Подключено':'Не подключено'))}</span></div>
+ <div class="mut sm" style="margin-top:6px">Твой сервер хранит данные в базе, даёт Claude доступ к тренировкам (MCP) и включает ИИ-анализ.</div>
+ <label class="f">Адрес сервера</label><input id="cUrl" placeholder="https://podhod.….workers.dev" value="${esc(S.sync.url)}" autocapitalize="off" autocorrect="off">
+ <label class="f">Секретный токен</label><input id="cTok" type="password" value="${esc(S.sync.token)}" autocapitalize="off" autocorrect="off">
+ <div class="grid2" style="margin-top:12px"><button class="btn" id="cSave">${on?'Сохранить':'Подключить'}</button><button class="btn sec" id="cNow" ${on?'':'disabled'}>Синхр. сейчас</button></div>
+ ${on?`<div class="tip" style="word-break:break-all">Адрес MCP для Claude (Настройки → Коннекторы → Добавить свой):<br><b>${esc(apiUrl('/mcp/'+S.sync.token))}</b></div><button class="btn sec s" id="cCopy" style="margin-top:8px">Скопировать адрес MCP</button>`:''}`;
+ $('cSave').onclick=async()=>{S.sync.url=$('cUrl').value.trim();S.sync.token=$('cTok').value.trim();if(S.sync.url&&!/^https:\/\//.test(S.sync.url)){toast('Адрес должен начинаться с https://');return}
+  S.sync.base=0;localStorage.setItem(KEY,JSON.stringify(S));syncMsg='Подключаю…';renderCloud();await pull();renderCloud()};
+ $('cNow').onclick=async()=>{syncMsg='Синхронизирую…';updSync();await pull();if(S.dirty)await push();renderCloud()};
+ if($('cCopy'))$('cCopy').onclick=async()=>{try{await navigator.clipboard.writeText(apiUrl('/mcp/'+S.sync.token));toast('Скопировано')}catch(e){toast('Не получилось скопировать, выдели адрес вручную')}}}
+
+/* ИИ-кнопки */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ai]');if(!b)return;
+ if(!syncOn()){sheet(`<h2>Нужен сервер</h2><div class="mut">ИИ-анализ работает через твой сервер. Подключи его в разделе «Аккаунт» → «Облако и ИИ».</div><button class="btn" style="margin-top:14px" id="goAcc">Открыть</button>`,el=>el.querySelector('#goAcc').onclick=()=>{closeSheet();show('me');setTimeout(()=>$('cloudBox').scrollIntoView({behavior:'smooth'}),100)});return}
+ const mode=b.dataset.ai;
+ if(mode==='analyze')return aiRun('analyze');
+ sheet(`<h2>${mode==='plan'?'📋 Составить план':'💬 Спросить тренера'}</h2><textarea id="aiQ" placeholder="${mode==='plan'?'Пожелания (необязательно): например, 4 тренировки, без становой, упор на живот':'Например: почему не уходит вес? что есть после тренировки?'}"></textarea><button class="btn" id="aiGo" style="margin-top:12px">Отправить</button><button class="btn sec" data-close style="margin-top:10px">Отмена</button>`,el=>{
+  el.querySelector('#aiGo').onclick=()=>{const q=el.querySelector('#aiQ').value.trim();if(mode==='ask'&&!q){toast('Напиши вопрос');return}aiRun(mode,q)}})});
+async function aiRun(mode,q){if(S.dirty)await push();
+ sheet(`<div style="text-align:center;padding:30px 0"><div style="font-size:40px">🤖</div><h2>Тренер думает…</h2><div class="mut sm">Обычно 20–60 секунд</div></div>`);
+ let r;try{r=await api('/api/ai',{method:'POST',body:JSON.stringify({mode,question:q||''})})}catch(e){r={status:0,body:{message:'Нет связи с сервером'}}}
+ if(r.status!==200){sheet(`<h2>Не получилось</h2><div class="mut">${esc((r.body&&r.body.message)||'Ошибка '+r.status)}</div><button class="btn" data-close style="margin-top:14px">Закрыть</button>`);return}
+ const d=r.body;
+ if(mode==='plan'&&d.plan){const p=d.plan;
+  sheet(`<h2>📋 Новый план</h2><div class="sm" style="white-space:pre-wrap">${esc(p.summary)}</div>${p.complexes.map(c=>`<div class="card" style="background:var(--card2)"><div class="row"><h3 class="sp">${esc(c.name)}</h3><span class="pill acc">${c.days.map(x=>DAYN[x]).join(', ')||'—'}</span></div><div class="mut sm" style="margin-top:6px">${c.items.map(i=>esc(EX(i.ex).n)+' '+itemLine(i)).join('<br>')}</div></div>`).join('')}
+  <button class="btn" id="planApply">Применить план</button><button class="btn sec" data-close style="margin-top:10px">Не сейчас</button>`,el=>el.querySelector('#planApply').onclick=()=>{
+   for(const d in S.week)S.week[d]=null;
+   p.complexes.forEach(c=>{const id=uid();S.cx.push({id,name:c.name,user:true,ai:true,items:c.items.map(i=>({...i,step:EX(i.ex).eq.includes('bb')?2.5:1}))});c.days.forEach(d=>S.week[d]=id)});
+   save();closeSheet();render();toast('План применён: смотри «Комплексы»')});return}
+ sheet(`<h2>${mode==='ask'?'💬 Ответ тренера':'🤖 Анализ'}</h2><div style="white-space:pre-wrap;font-size:15px;line-height:1.5">${md(d.text)}</div><button class="btn" data-close style="margin-top:14px">Спасибо</button>`)}
+pull();
 
 render();
 if(S.active&&S.active.date===today())openWorkout();

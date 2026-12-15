@@ -1,0 +1,8 @@
+{
+  "name": "podhod-server",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy" },
+  "dependencies": { "@anthropic-ai/sdk": "latest" },
+  "devDependencies": { "wrangler": "^4" }
+}
