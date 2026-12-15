@@ -208,21 +208,23 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 <!-- ======== АККАУНТ ======== -->
 <section id="v-me" class="wrap hidden">
  <div class="row" style="margin-top:6px"><h1 class="sp">Аккаунт</h1><button class="ib" id="meSet" aria-label="Настройки" style="background:var(--card)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
- <div class="card" id="profBox"></div>
- <div class="card" id="invBox"></div>
- <div class="card" id="medBox"></div>
- <div id="coachBox2"></div>
- <div class="card" id="calBox"></div>
- <div class="card" id="achBox"></div>
- <div class="card" id="measBox"></div>
- <div class="card" id="photoBox"></div>
- <div class="card" id="healthBox"></div>
- <div class="card" id="doneBox"></div>
- <div class="card" id="cloudBox"></div>
- <div class="card"><h2>Данные</h2><div class="mut sm">Всё хранится только на телефоне. Сохрани копию, чтобы не потерять при переустановке.</div>
+ <div class="row hidden" id="meHead" style="margin:4px 0 10px"><button class="ib" id="meBack" aria-label="Назад" style="background:var(--card)">←</button><h2 class="sp" id="meTitle" style="margin:0"></h2></div>
+ <div class="card" id="profBox" data-grp="menu"></div>
+ <div class="card" id="invBox" data-grp="inv"></div>
+ <div class="card" id="medBox" data-grp="inv"></div>
+ <div id="coachBox2" data-grp="menu"></div>
+ <div id="meTiles" data-grp="menu"></div>
+ <div class="card" id="calBox" data-grp="hist"></div>
+ <div class="card" id="achBox" data-grp="hist"></div>
+ <div class="card" id="measBox" data-grp="body"></div>
+ <div class="card" id="photoBox" data-grp="photo"></div>
+ <div class="card" id="healthBox" data-grp="health"></div>
+ <div class="card" id="doneBox" data-grp="hist"></div>
+ <div class="card" id="cloudBox" data-grp="cloud"></div>
+ <div class="card" data-grp="cloud"><h2>Данные</h2><div class="mut sm">Всё хранится только на телефоне. Сохрани копию, чтобы не потерять при переустановке.</div>
   <div class="grid2" style="margin-top:12px"><button class="btn sec" id="exp">Сохранить копию</button><button class="btn sec" id="imp">Загрузить копию</button></div>
   <input type="file" id="impFile" accept=".json,application/json" class="hidden"></div>
- <div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 3.3</div>
+ 
 </section>
 
 <!-- ======== ПОЛНОЭКРАННЫЕ СТРАНИЦЫ ======== -->

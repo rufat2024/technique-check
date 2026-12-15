@@ -123,7 +123,7 @@ function ask(text,yes,no='Отмена'){return new Promise(r=>{sheet(`<h2>${tex
 let view='home';
 function show(v){view=v;['home','cx','lib','rec','me'].forEach(x=>$('v-'+x).classList.toggle('hidden',x!==v));
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo(0,0);render()}
-document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){if(b.dataset.v==='me')meGrp='';show(b.dataset.v)}});
 function render(){({home:renderHome,cx:renderCx,lib:renderLib,rec:renderRec,me:renderMe})[view]()}
 function openFull(id){$(id).classList.add('on');$(id).scrollTop=0}
 function closeFull(id){$(id).classList.remove('on');if(id==='exd')cancelAnimationFrame(animRaf);render()}
@@ -207,7 +207,7 @@ function renderHome(){
  const T=totals();const w=curWeight();
  $('stats').innerHTML=`<div class="stat"><b>${S.hist.length}</b><span class="mut xs">тренировок</span></div><div class="stat"><b>${num(T.tons.toFixed(1))}</b><span class="mut xs">тонн поднято</span></div><div class="stat"><b>${w?num(w):'—'}</b><span class="mut xs">${T.lost?(T.lost>0?'−':'+')+num(Math.abs(T.lost).toFixed(1))+' кг':'вес, кг'}</span></div>`}
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;selDay=+b.dataset.i;renderHome()});
-$('streakPill').onclick=()=>show('me');
+$('streakPill').onclick=()=>{meGrp='hist';show('me')};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-chkcx]');if(!b)return;const c=S.cx.find(x=>x.id===b.dataset.chkcx);if(!c)return;
  const L=c.items.map(i=>EX(i.ex)).filter(E=>E.chk||kindOf(E)==='reps');if(L.length===1)return openCheck(L[0].chk||'auto',L[0].n);
  sheet(`<h2>📷 Какое упражнение проверить?</h2><div class="mut sm">Поставь телефон сбоку, чтобы было видно тебя целиком.</div><div class="list" style="margin-top:8px">${L.map(E=>`<div class="row" data-act="check" data-id="${E.chk||'auto'}" data-nm="${esc(E.n)}" style="cursor:pointer"><div class="th">${thumb(E)}</div><h3 class="sp">${esc(E.n)}</h3><span class="pill acc">Проверить</span></div>`).join('')}</div><button class="btn sec" data-close style="margin-top:12px">Отмена</button>`)});
@@ -417,7 +417,22 @@ function measHtml(){const mu=(MKEYS[mKey]||CK[mKey])[1];const G=S.settings.goalW
  if(ms.length>1){const ch=mval(ms[ms.length-1],mKey)-mval(ms[0],mKey);h+=`<div class="mut sm">За период: <b style="color:${ch<=0?'var(--ok)':'var(--warn)'}">${ch>0?'+':''}${num(ch.toFixed(1))} ${mu}</b></div>`}
  if(all.length)h+=`<h3 style="margin-top:14px">Записи</h3><div class="list">${all.slice().reverse().slice(0,8).map(m=>`<div class="row" data-medit="${m.date}" style="cursor:pointer"><span class="sp">${dshort(m.date)}.${m.date.slice(0,4)}</span><b>${num(mval(m,mKey))} ${mu}</b><span class="mut">✎</span></div>`).join('')}</div>`;
  return h}
-function renderMe(){const p=S.profile;const w=curWeight();
+/* вкладка «Аккаунт» разбита на разделы: сверху сводка и плитки, раздел открывается отдельным экраном */
+let meGrp='';
+const ME_G={health:['❤️','Здоровье'],body:['⚖️','Замеры и состав тела'],photo:['📸','Фото прогресса'],hist:['🏆','История и достижения'],inv:['🏋️','Инвентарь и ограничения'],cloud:['☁️','Облако и ИИ']};
+function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'готовность '+R.ready.v+' из 100':hcState().on?'сон, пульс, шаги, калории':'подключить браслет'}
+ if(g==='body'){const w=curWeight(),f=lastM('fat');const c=w&&f!=null?bodyComp(w,f,S.profile):null;return w?num(w)+' кг'+(c?' · оценка тела '+c.score:''):'записать вес'}
+ if(g==='photo')return typeof PH!=='undefined'&&PH.list.length?PH.list.length+' фото':'добавить первое фото';
+ if(g==='hist')return S.hist.length?S.hist.length+' тренировок · серия '+streaks().cur+' нед':'пока пусто';
+ if(g==='inv')return invSummary()+(S.med.limits.length?' · беречь: '+S.med.limits.map(k=>LIMITS[k][0].toLowerCase()).join(', '):'');
+ if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
+function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
+ $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
+ $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 3.8</div>`;
+ if(g)window.scrollTo(0,0)}
+$('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
+$('meBack').onclick=()=>meOpen('');
+function renderMe(){meOpen(meGrp);const p=S.profile;const w=curWeight();
  $('profBox').innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Профиль</h2><button class="pill acc" id="profEdit">Изменить</button></div>
  <div class="row" style="margin-top:12px"><div style="width:52px;height:52px;border-radius:26px;background:var(--acc);color:#111;display:grid;place-items:center;font-size:22px;font-weight:800">${esc((p.name||'?')[0])}</div><div><h2 style="margin:0">${esc(p.name)}</h2><div class="mut sm">${p.age} лет · ${p.height} см${w&&p.height?' · ИМТ '+num((w/(p.height/100)**2).toFixed(1)):''}</div></div></div>
  <div class="grid3" style="margin-top:14px;text-align:center"><div><b>${GOALS[p.goal]}</b><div class="mut xs">цель</div></div><div><b>${w?num(w)+' кг':'—'}</b><div class="mut xs">вес</div></div><div><b>${p.freq}/нед</b><div class="mut xs">тренировок</div></div></div>`;
@@ -674,7 +689,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
  <div class="card"><h3>Профиль и цели</h3>
   <div class="srow" data-go="prof" style="cursor:pointer"><div class="sp">Имя, рост, пол, цель, оборудование</div><span class="mut">›</span></div>
   <div class="srow" data-go="goalw" style="cursor:pointer"><div class="sp">Целевой вес</div><b>${s.goalWeight?num(s.goalWeight)+' кг':'не задан'}</b><span class="mut">›</span></div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 3.7<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 3.8<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
@@ -704,9 +719,10 @@ function openCheck(id,name){try{localStorage.setItem('fitai-ex',id);localStorage
 try{const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
  if(A)A.addListener('backButton',()=>{
   if($('sheet').classList.contains('on')){closeSheet();return}
-  if($('rest').classList.contains('on')){$('rSkip').click();return}
+  if($('rest').classList.contains('on')){stopRest();return}
   if($('bk').classList.contains('on')){$('bk').classList.remove('on');renderWo();return}
   for(const id of ['pick','exd','cxe','stg','wo'])if($(id).classList.contains('on')){if(id==='wo')closeWorkout();else if(id==='cxe')$('cxeBack').click();else closeFull(id);return}
+  if(view==='me'&&meGrp){meOpen('');return}
   if(view!=='home'){show('home');return}
   A.minimizeApp?A.minimizeApp():A.exitApp()})}catch(e){}
 
