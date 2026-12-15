@@ -52,7 +52,7 @@ function recovery(s) {
 function histView(s, days) {
   const from = Date.now() - days * 864e5;
   return (s.hist || []).filter(h => new Date(h.date + 'T12:00').getTime() >= from).map(h => ({
-    date: h.date, day: DAYN[(new Date(h.date + 'T12:00').getDay() + 6) % 7], title: h.title, minutes: Math.round((h.dur || 0) / 60), heart_rate_avg: h.hrAvg, heart_rate_max: h.hrMax,
+    date: h.date, day: DAYN[(new Date(h.date + 'T12:00').getDay() + 6) % 7], title: h.title, minutes: Math.round((h.dur || 0) / 60), heart_rate_avg: h.hrAvg, heart_rate_max: h.hrMax, kcal: h.kcal,
     exercises: (h.ex || []).map(e => ({ id: e.id, name: exOf(s, e.id).n, target: e.target, all_sets_clean: !!e.full, effort_1_10: e.rate, sets: e.sets.map(x => (x.w ? `${x.reps}×${x.w}кг` : `${x.reps}`) + (x.rpe ? ` (тяжесть ${x.rpe}/10)` : '')).join(', '), km: e.km })),
   }));
 }

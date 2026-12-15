@@ -214,5 +214,27 @@ await test('Галочки «Что видит ИИ»: сохраняются, �
  await ev(pg,()=>{S.sync.url='https://x.invalid';S.sync.token='t';renderCloud()});await pg.click('nav [data-v=me]');await pg.click('#cloudBox [data-share=sleep]');
  ok(await ev(pg,()=>S.share.sleep===false&&JSON.parse(localStorage.getItem('podhod-v2')).share.sleep===false),'галочка не сохранилась');ok(await ev(pg,()=>!('photos' in forServer())),'фото уходят без разрешения')});
 
+await test('Состав тела: расчёт сходится с эталоном, шкалы раскрываются, сравнение и графики',async pg=>{
+ const c=await ev(pg,()=>bodyComp(97.05,30.8,{sex:'m',height:181,age:37}));
+ ok(c.score===47&&c.bmi===29.6&&Math.abs(c.water-49.3)<=.15&&Math.abs(c.bmr-1861)<=1&&c.visc===13&&Math.abs(c.protein-16.2)<=.15&&Math.abs(c.muscle-63.66)<=.1&&Math.abs(c.bone-3.42)<=.02&&c.bodyAge===46&&c.ideal===70.7&&c.type==='Плотное'&&c.bmrGoal===2038,'расхождение с эталоном: '+JSON.stringify(c));
+ await ev(pg,()=>{S.profile.height=181;S.profile.age=36;const d=n=>ds(new Date(Date.now()-n*864e5));S.meas=[{date:d(62),weight:102,fat:33},{date:d(5),weight:99.6,fat:31.6},{date:d(0),weight:99.3,fat:31.4}];save()});
+ await pg.click('nav [data-v=me]');ok(await pg.isVisible('#compBox'),'нет блока состава тела');ok(+(await pg.innerText('#compScore'))>0,'нет оценки');
+ ok(await pg.locator('#compBox details').count()===9,'показателей '+await pg.locator('#compBox details').count());
+ await pg.click('#compBox [data-ck=fat] summary');ok(await pg.isVisible('#compBox [data-ck=fat] .zb .zm')&&(await pg.innerText('#compBox [data-ck=fat]')).includes('сбросить'),'шкала жира не раскрылась');
+ const tx=await pg.innerText('#compBox');ok(tx.includes('С прошлого раза')&&tx.includes('За 60 дней')&&tx.includes('Плотное'),'нет сравнения: '+tx.slice(-300));
+ await pg.click('[data-mk=muscle]');ok(await pg.locator('#measBox svg, #v-me .chart svg').count()>0,'нет графика мышц')});
+
+await test('Велотренажёр: этап можно пропустить, пропущенное время не засчитывается',async pg=>{
+ await ev(pg,()=>startItems('Вело',[{ex:'bike',sets:1,reps:30,w:0,rest:0}],null));await pg.waitForTimeout(200);await ev(pg,()=>openBike(0));await pg.click('#bkGo');await pg.waitForTimeout(400);
+ const p0=await pg.innerText('#bkPhase');await pg.click('#bkSkip');await pg.waitForTimeout(400);const p1=await pg.innerText('#bkPhase');ok(p0!==p1&&/азминк/.test(p0),`этап не сменился: ${p0} → ${p1}`);
+ ok(await ev(pg,()=>bike.skip>=200&&bike.idx===1),'пропуск не учтён')});
+
+await test('Итоги тренировки: открываются после окончания, правятся и из истории',async pg=>{
+ await ev(pg,()=>{S.settings.rate=false;return startItems('Тест',[{ex:'curl',sets:2,reps:12,w:12,rest:0,step:1}],null)});await pg.waitForTimeout(200);
+ await pg.click('#wo .set[data-i="0"][data-j="0"]');await pg.click('#seOk');await ev(pg,()=>finishWorkout());await pg.waitForTimeout(900);
+ ok(await pg.isVisible('#heOk'),'нет экрана итогов');await pg.fill('#heDur','42');await pg.fill('#heKc','310');await pg.fill('#heHa','128');await pg.fill('[data-hs="0.0.reps"]','10');await pg.fill('[data-hs="0.0.w"]','14');await pg.click('[data-ha="0"]');await pg.click('#heOk');
+ const h=await ev(pg,()=>S.hist[S.hist.length-1]);ok(h.dur===2520&&h.kcal===310&&h.hrAvg===128&&h.ex[0].sets.length===2&&h.ex[0].sets[0].reps===10&&h.ex[0].sets[0].w===14,'правки не сохранились '+JSON.stringify(h));
+ await pg.click('nav [data-v=me]');await pg.click('#doneBox [data-hed]');await pg.fill('#heDur','45');await pg.click('#heOk');ok(await ev(pg,()=>S.hist[S.hist.length-1].dur===2700),'правка из истории не сохранилась')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

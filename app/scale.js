@@ -17,13 +17,13 @@ function fatFromImp(kg,imp,height,age,sex){if(!imp||!height||!age)return null;le
 const SC={on:false,lis:null,t:null,seen:{},best:null};
 async function scaleStop(){SC.on=false;clearTimeout(SC.t);try{const B=BLE();if(B)await B.stopLEScan()}catch(e){}try{if(SC.lis)await SC.lis.remove()}catch(e){}SC.lis=null}
 function scaleSave(r){const p=S.profile;const d=today();let rec=S.meas.find(m=>m.date===d);if(!rec){rec={date:d};S.meas.push(rec)}
- rec.weight=Math.round(r.kg*10)/10;rec.src=rec.src||{};rec.src.weight='ble';const fat=fatFromImp(r.kg,r.imp,p.height,p.age,p.sex);if(fat!=null){rec.fat=fat;rec.src.fat='ble'}
+ rec.weight=Math.round(r.kg*10)/10;rec.src=rec.src||{};rec.src.weight='ble';const fat=fatFromImp(r.kg,r.imp,p.height,p.age,p.sex);if(r.imp)rec.imp=r.imp;if(fat!=null){rec.fat=fat;rec.src.fat='ble'}
  S.meas.sort((a,b)=>a.date<b.date?-1:1);save();return{w:rec.weight,fat}}
 function scaleOnResult(res){const sd=res.serviceData||{};const nm=res.localName||(res.device&&res.device.name)||'';if(nm)SC.seen[nm]=1;
  for(const u in sd){const r=parseMiScale(u,sd[u]);if(!r||!(r.kg>10&&r.kg<300))continue;SC.found=true;const el=$('scW');if(el){el.textContent=num(r.kg.toFixed(1));$('scSt').textContent=r.removed?'Встань на весы':r.stable?'Готово!':'Стой ровно, взвешиваю…'}
   if(r.stable&&!r.removed){if(r.imp)SC.best=r;else if(!SC.best)SC.best=r;clearTimeout(SC.fin);SC.fin=setTimeout(scaleFinish,r.imp?300:2500)}}}
 async function scaleFinish(){if(!SC.best||!SC.on)return;const r=SC.best;await scaleStop();const o=scaleSave(r);beep(2,988);buzz(150);
- sheet(`<div style="text-align:center"><div class="mut">Записано в замеры</div><div style="font-size:54px;font-weight:800">${num(o.w)} <small style="font-size:22px">кг</small></div>${o.fat!=null?`<div style="font-size:20px">жир ≈ <b>${num(o.fat)}%</b></div><div class="mut xs">оценка по сопротивлению тела</div>`:'<div class="mut sm">Процент жира эти весы не передали (нужны весы с анализом состава тела и босые ноги).</div>'}</div><button class="btn" data-close style="margin-top:16px">Отлично</button>`);render()}
+ sheet(`<div style="text-align:center"><div class="mut">Записано в замеры</div><div style="font-size:54px;font-weight:800">${num(o.w)} <small style="font-size:22px">кг</small></div>${o.fat!=null?`<div style="font-size:20px">жир ≈ <b>${num(o.fat)}%</b></div>${(c=>c?`<div style="margin-top:6px">оценка тела <b>${c.score}</b> из 100 · мышцы ${num(c.muscle)} кг · вода ${num(c.water)}%</div>`:'')(bodyComp(o.w,o.fat,S.profile))}<div class="mut xs">полный разбор в «Замерах»: нажми на любой показатель</div>`:'<div class="mut sm">Процент жира эти весы не передали (нужны весы с анализом состава тела и босые ноги).</div>'}</div><button class="btn" data-close style="margin-top:16px">Отлично</button>`);render()}
 async function scaleStart(){const B=BLE();if(!B){toast('Весы по Bluetooth работают в приложении на телефоне');return}
  try{await B.initialize({androidNeverForLocation:false});const en=await B.isEnabled();if(!en.value){toast('Включи Bluetooth на телефоне');return}
   await scaleStop();SC.on=true;SC.seen={};SC.best=null;SC.found=false;

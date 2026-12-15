@@ -400,21 +400,22 @@ const bmiCat=b=>b<18.5?'недостаток':b<25?'норма':b<30?'избыт
 function navyFat(){const p=S.profile,w=lastM('waist'),n=lastM('neck'),hp=lastM('hips'),h=p.height;if(!w||!n||!h)return null;let v;
  if(p.sex==='f'){if(!hp)return null;v=495/(1.29579-.35004*Math.log10(w+hp-n)+.221*Math.log10(h))-450}else{if(w<=n)return null;v=495/(1.0324-.19077*Math.log10(w-n)+.15456*Math.log10(h))-450}
  return v>2&&v<60?v:null}
-function measHtml(){const mu=MKEYS[mKey][1];const G=S.settings.goalWeight;const w=curWeight();const b=bmi();const nf=navyFat();const lf=lastM('fat');
- const from=mPer?ds(new Date(Date.now()-mPer*864e5)):'0';const all=S.meas.filter(m=>m[mKey]!=null);const ms=all.filter(m=>m.date>=from);
+function measHtml(){const mu=(MKEYS[mKey]||CK[mKey])[1];const G=S.settings.goalWeight;const w=curWeight();const b=bmi();const nf=navyFat();const lf=lastM('fat');
+ const from=mPer?ds(new Date(Date.now()-mPer*864e5)):'0';const all=S.meas.filter(m=>mval(m,mKey)!=null);const ms=all.filter(m=>m.date>=from);
  let h=`<div class="row"><h2 class="sp" style="margin:0">Замеры</h2><button class="btn s" id="measAdd">+ Записать</button></div>
  <button class="btn out" data-scale style="margin-top:12px">⚖ Взвеситься на весах Xiaomi</button>
  <div class="grid3" style="margin-top:12px;text-align:center"><div class="stat2"><b>${w?num(w):'—'}</b><span class="mut xs">вес, кг</span></div>
  <div class="stat2"><b>${b?num(b.toFixed(1)):'—'}</b><span class="mut xs">ИМТ${b?' · '+bmiCat(b):''}</span></div>
  <div class="stat2" data-fatinfo style="cursor:pointer"><b>${lf!=null?num(lf)+'%':nf?'≈'+Math.round(nf)+'%':'—'}</b><span class="mut xs">жир${lf==null?' ⓘ':''}</span></div></div>`;
+ h+=compHtml();
  if(G&&w){const ws=S.meas.filter(m=>m.weight);const st=ws[0].weight;const dn=st===G?1:Math.max(0,Math.min(1,(st-w)/(st-G)));
   h+=`<div class="row sm" style="margin-top:12px"><span class="sp mut" data-goalw style="cursor:pointer">🎯 Цель: ${num(G)} кг ✎</span><b>${Math.abs(w-G)<.05||(st>G?w<G:w>G)?'Цель достигнута! 🎉':'осталось '+num(Math.abs(w-G).toFixed(1))+' кг'}</b></div><div class="bar"><i style="width:${dn*100}%;background:var(--acc)"></i></div>`}
  else h+=`<button class="pill" style="margin-top:10px" data-goalw>🎯 Задать целевой вес</button>`;
- h+=`<div class="chips" style="margin:14px 0 8px">${Object.entries(MKEYS).map(([k,v])=>`<button class="chip ${k===mKey?'on':''}" data-mk="${k}">${v[0]}</button>`).join('')}</div>
+ h+=`<div class="chips" style="margin:14px 0 8px">${Object.entries(MKEYS).slice(0,2).concat(Object.entries(CK),Object.entries(MKEYS).slice(2)).map(([k,v])=>`<button class="chip ${k===mKey?'on':''}" data-mk="${k}">${v[0]}</button>`).join('')}</div>
  <div class="seg">${[[30,'Месяц'],[90,'3 мес'],[365,'Год'],[0,'Всё']].map(([d,t])=>`<button class="${d===mPer?'on':''}" data-per="${d}">${t}</button>`).join('')}</div>`;
- h+=chart(ms.map(m=>({d:m.date,v:m[mKey]})),'var(--acc)',mu,mKey==='weight'?G:null);
- if(ms.length>1){const ch=ms[ms.length-1][mKey]-ms[0][mKey];h+=`<div class="mut sm">За период: <b style="color:${ch<=0?'var(--ok)':'var(--warn)'}">${ch>0?'+':''}${num(ch.toFixed(1))} ${mu}</b></div>`}
- if(all.length)h+=`<h3 style="margin-top:14px">Записи</h3><div class="list">${all.slice().reverse().slice(0,8).map(m=>`<div class="row" data-medit="${m.date}" style="cursor:pointer"><span class="sp">${dshort(m.date)}.${m.date.slice(0,4)}</span><b>${num(m[mKey])} ${mu}</b><span class="mut">✎</span></div>`).join('')}</div>`;
+ h+=chart(ms.map(m=>({d:m.date,v:mval(m,mKey)})),'var(--acc)',mu,mKey==='weight'?G:null);
+ if(ms.length>1){const ch=mval(ms[ms.length-1],mKey)-mval(ms[0],mKey);h+=`<div class="mut sm">За период: <b style="color:${ch<=0?'var(--ok)':'var(--warn)'}">${ch>0?'+':''}${num(ch.toFixed(1))} ${mu}</b></div>`}
+ if(all.length)h+=`<h3 style="margin-top:14px">Записи</h3><div class="list">${all.slice().reverse().slice(0,8).map(m=>`<div class="row" data-medit="${m.date}" style="cursor:pointer"><span class="sp">${dshort(m.date)}.${m.date.slice(0,4)}</span><b>${num(mval(m,mKey))} ${mu}</b><span class="mut">✎</span></div>`).join('')}</div>`;
  return h}
 function renderMe(){const p=S.profile;const w=curWeight();
  $('profBox').innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Профиль</h2><button class="pill acc" id="profEdit">Изменить</button></div>
@@ -437,12 +438,33 @@ function renderMe(){const p=S.profile;const w=curWeight();
  renderCloud();
  /* завершённые */
  const hs=S.hist.slice().reverse().slice(0,10);
- $('doneBox').innerHTML=`<h2>Завершённые тренировки</h2>${hs.length?'<div class="list">'+hs.map((h,k)=>`<div><div class="row"><div class="sp"><b>${esc(h.title)}</b><div class="mut xs">${DAYN[dow(h.date)]}, ${dshort(h.date)} · ${Math.round((h.dur||0)/60)} мин${h.hrAvg?' · ❤ '+h.hrAvg+' (макс. '+h.hrMax+')':''}</div></div><button class="btn s out" data-rep="${S.hist.length-1-k}">↻ Повторить</button></div><div class="mut sm" style="margin-top:4px">${(h.ex||[]).map(e=>{const E=EX(e.id);const k2=kindOf(E);return esc(E.n)+': '+e.sets.map(s=>s.reps+(k2==='time'?' с':k2==='cardio'?' мин':'')+(s.w?'×'+num(s.w):'')).join(', ')+(exRate(e)?' '+rateDot(exRate(e)):'')}).join('<br>')}</div></div>`).join('')+'</div>':'<div class="mut">Здесь появятся твои тренировки.</div>'}`}
+ $('doneBox').innerHTML=`<h2>Завершённые тренировки</h2>${hs.length?'<div class="list">'+hs.map((h,k)=>`<div><div class="row"><div class="sp"><b>${esc(h.title)}</b><div class="mut xs">${DAYN[dow(h.date)]}, ${dshort(h.date)} · ${Math.round((h.dur||0)/60)} мин${h.hrAvg?' · ❤ '+h.hrAvg+' (макс. '+h.hrMax+')':''}${h.kcal?' · '+h.kcal+' ккал':''}</div></div><button class="ib" data-hed="${S.hist.length-1-k}" aria-label="Изменить">✎</button><button class="btn s out" data-rep="${S.hist.length-1-k}">↻ Повторить</button></div><div class="mut sm" style="margin-top:4px">${(h.ex||[]).map(e=>{const E=EX(e.id);const k2=kindOf(E);return esc(E.n)+': '+e.sets.map(s=>s.reps+(k2==='time'?' с':k2==='cardio'?' мин':'')+(s.w?'×'+num(s.w):'')).join(', ')+(exRate(e)?' '+rateDot(exRate(e)):'')}).join('<br>')}</div></div>`).join('')+'</div>':'<div class="mut">Здесь появятся твои тренировки.</div>'}`}
 $('measBox').addEventListener('click',e=>{const t=e.target.closest('[data-mk],[data-per],[data-medit],[data-goalw],[data-fatinfo]');if(!t)return;const d=t.dataset;
  if(d.mk){mKey=d.mk;renderMe()}else if(d.per!=null){mPer=+d.per;renderMe()}else if(d.medit)addMeas(d.medit);else if(d.goalw!=null)setGoalW();
  else if(d.fatinfo!=null)sheet(`<h2>Процент жира</h2><div class="mut">Если есть умные весы или калипер, впиши процент в замерах. Если нет, Подход посчитает примерно по формуле ВМС США: нужны рост, обхват талии на уровне пупка и шеи под кадыком${S.profile.sex==='f'?', а также обхват бёдер':''}. Точность около ±3%.</div><button class="btn" data-close style="margin-top:14px">Понятно</button>`)});
 $('achBox').addEventListener('click',e=>{const b=e.target.closest('[data-ach]');if(!b)return;const a=ACH.find(x=>x.id===b.dataset.ach);toast(a.ico+' '+a.n+': '+a.d)});
-$('doneBox').addEventListener('click',e=>{const b=e.target.closest('[data-rep]');if(!b)return;const h=S.hist[+b.dataset.rep];
+/* итоги тренировки: всё можно поправить руками, сразу после окончания и потом из истории */
+function kcalEst(h){const w=curWeight()||80;let k=0;(h.ex||[]).forEach(e=>{const kd=kindOf(EX(e.id));if(kd==='cardio')k+=(e.sets[0]?e.sets[0].reps:0)/60*7*w;});const cardioMin=(h.ex||[]).reduce((s,e)=>s+(kindOf(EX(e.id))==='cardio'&&e.sets[0]?e.sets[0].reps:0),0);
+ k+=Math.max(0,(h.dur||0)/60-cardioMin)/60*4.5*w;return Math.round(k)}
+function editHist(idx,fresh){const h=S.hist[idx];if(!h)return;const d=clone(h);
+ const inp=(id,v,ph,st)=>`<input id="${id}" type="number" inputmode="decimal" step="${st||1}" value="${v!=null&&v!==''?v:''}" placeholder="${ph||''}">`;
+ sheet(`<h2>${fresh?'Итоги тренировки 💪':'Изменить тренировку'}</h2><div class="mut sm">${esc(d.title)} · ${dshort(d.date)}. Если что-то записалось не так, поправь.</div>
+ <div class="grid2"><div><label class="f">Длительность, мин</label>${inp('heDur',Math.round((d.dur||0)/60))}</div><div><label class="f">Калории, ккал</label>${inp('heKc',d.kcal,'≈ '+kcalEst(d))}</div>
+ <div><label class="f">Пульс средний</label>${inp('heHa',d.hrAvg,'нет данных')}</div><div><label class="f">Пульс макс.</label>${inp('heHm',d.hrMax,'нет данных')}</div></div>
+ ${d.ex.map((e,i)=>{const E=EX(e.id),k=kindOf(E);return`<div style="border-top:1px solid rgba(128,128,128,.18);margin-top:12px;padding-top:10px"><b>${esc(E.n)}</b>
+  ${k==='cardio'?`<div class="grid2"><div><label class="f">Минут</label>${inp('heM'+i,e.sets[0]?e.sets[0].reps:0)}</div><div><label class="f">Дистанция, км</label>${inp('heK'+i,e.km,'',0.1)}</div></div>`
+  :e.sets.map((s,j)=>`<div class="row" style="gap:8px;margin-top:6px"><span class="mut xs" style="width:18px">${j+1}</span><input data-hs="${i}.${j}.reps" type="number" inputmode="numeric" value="${s.reps}" aria-label="повторы"><span class="mut xs">${k==='time'?'с':'повт'}</span>${k==='reps'?`<input data-hs="${i}.${j}.w" type="number" inputmode="decimal" step="0.25" value="${s.w||0}" aria-label="вес"><span class="mut xs">кг</span>`:''}<button class="pill" data-hx="${i}.${j}">✕</button></div>`).join('')+`<button class="btn s out" data-ha="${i}" style="margin-top:8px">+ подход</button>`}
+  ${S.settings.rate&&k!=='cardio'?rateHtml('heR'+i,e.rate||0,'Тяжесть упражнения'):''}</div>`}).join('')}
+ <button class="btn" id="heOk" style="margin-top:16px">${fresh?'Готово':'Сохранить'}</button><div class="grid2" style="margin-top:10px"><button class="btn sec" id="heDel">Удалить тренировку</button><button class="btn sec" data-close>${fresh?'Закрыть':'Отмена'}</button></div>`,el=>{
+  const q=s=>el.querySelector(s);const nv=s=>{const x=parseFloat(String(q(s).value).replace(',','.'));return x>0?x:null};
+  const read=()=>{d.dur=(nv('#heDur')||0)*60;d.kcal=nv('#heKc')||undefined;d.hrAvg=nv('#heHa')||undefined;d.hrMax=nv('#heHm')||undefined;el.querySelectorAll('[data-hs]').forEach(i=>{const[a,b,c]=i.dataset.hs.split('.');const v=parseFloat(String(i.value).replace(',','.'));d.ex[+a].sets[+b][c]=v>=0?v:0})};
+  d.ex.forEach((e,i)=>rateBind(el,'heR'+i,v=>e.rate=v));
+  el.addEventListener('click',ev=>{let b;if(b=ev.target.closest('[data-hx]')){read();const[a,j]=b.dataset.hx.split('.');if(d.ex[+a].sets.length>1){d.ex[+a].sets.splice(+j,1);S.hist[idx]=d;editHist(idx,fresh)}else toast('Последний подход: удали упражнение через «Удалить тренировку» или оставь')}
+   else if(b=ev.target.closest('[data-ha]')){read();const e=d.ex[+b.dataset.ha];const l=e.sets[e.sets.length-1]||{reps:10,w:0};e.sets.push({reps:l.reps,w:l.w});S.hist[idx]=d;editHist(idx,fresh)}});
+  q('#heOk').onclick=()=>{read();
+   d.ex.forEach((e,i)=>{if(q('#heM'+i)){e.sets=[{reps:nv('#heM'+i)||1}];e.km=nv('#heK'+i)||undefined}e.full=e.sets.every(s=>s.reps>=(e.target||0))});S.hist[idx]=d;save();closeSheet();render();toast('Сохранено')};
+  q('#heDel').onclick=async()=>{if(await ask('Удалить эту тренировку из истории?','Удалить')){S.hist.splice(idx,1);save();render();toast('Удалено')}else editHist(idx,fresh)}})}
+$('doneBox').addEventListener('click',e=>{const he=e.target.closest('[data-hed]');if(he){editHist(+he.dataset.hed);return}const b=e.target.closest('[data-rep]');if(!b)return;const h=S.hist[+b.dataset.rep];
  startItems(h.title,h.ex.map(e=>({ex:e.id,sets:Math.max(1,e.sets.length),reps:e.target||e.sets[0].reps,w:Math.max(0,...e.sets.map(s=>s.w||0)),rest:90})),h.cx||null)});
 function editProfile(){const p=S.profile;
  sheet(`<h2>Профиль</h2><label class="f">Имя</label><input id="pN" value="${esc(p.name)}">
@@ -554,7 +576,8 @@ async function finishWorkout(){const a=S.active;if(!a)return;
  S.hist.push(rec);S.active=null;save();stopRest();closeWorkout();wake(false);
  const c=S.cx.find(x=>x.id===rec.cx);const ups=c?c.items.map(i=>({i,sg:suggestion(i)})).filter(x=>x.sg&&x.sg.up):[];
  if(ups.length&&await ask('Отличная тренировка! 💪<br><span class="mut sm" style="font-weight:400">Всё сделано чисто, можно прибавить вес:<br>'+ups.map(x=>`${esc(EX(x.i.ex).n)}: ${kg(x.i.w)} → ${kg(x.sg.nw)}`).join('<br>')+'</span>','Прибавить в комплексе','Пока оставить')){ups.forEach(x=>x.i.w=x.sg.nw);save();render();toast('Комплекс обновлён')}
- else toast(`Тренировка сохранена: ${Math.round(rec.dur/60)} мин 💪`)}
+ else toast(`Тренировка сохранена: ${Math.round(rec.dur/60)} мин 💪`);
+ const hi=S.hist.indexOf(rec);if(hi>=0)setTimeout(()=>editHist(hi,true),400)}
 
 /* таймер отдыха и таймер подхода на время */
 let rest={end:0,total:0,t:null,cb:null};
@@ -589,12 +612,15 @@ function tickBike(){const el=(Date.now()-bike.start)/1000;let acc=0,i=0;for(;i<b
  const left=acc+ph.s-el;$('bkPhase').textContent=ph.n;$('bkPhase').style.color=ph.c;$('bkLeft').textContent=fmt(Math.ceil(left));$('bkArc').style.stroke=ph.c;$('bkArc').style.strokeDashoffset=615.8*(1-left/ph.s);
  const nx=bike.phases[i+1];$('bkNext').textContent=ph.h+(nx?' · дальше: '+nx.n.toLowerCase():'');
  $('bkTotal').textContent='осталось '+fmt(bike.phases.reduce((a,x)=>a+x.s,0)-el)}
-function finishBike(auto){const el=bike.run?(Date.now()-bike.start)/1000:bike.paused;clearInterval(bike.t);bike.run=false;bike.paused=0;
+function finishBike(auto){const el=Math.max(0,(bike.run?(Date.now()-bike.start)/1000:bike.paused)-(bike.skip||0));clearInterval(bike.t);bike.run=false;bike.paused=0;bike.skip=0;
  if(el>=60&&S.active&&S.active.ex[bike.item]){const e=S.active.ex[bike.item];e.sets[0].reps=Math.max(1,Math.round(el/60));e.sets[0].done=true;const km=parseFloat(String($('bkKm').value).replace(',','.'));if(km>0)e.km=km;save();toast(`Велик: ${Math.round(el/60)} мин 🚴`)}
  if(auto){beep(4,988);buzz([400,150,400])}
  $('bkKm').value='';$('bk').classList.remove('on');setBikeMode(bike.mode);renderWo();
  if(S.active&&!nextSet())setTimeout(()=>finishWorkout(),300)}
 $('bkEnd').onclick=()=>finishBike(false);
+/* пропустить текущую фазу (разминку, интервал, заминку): пропущенное время в тренировку не засчитывается */
+$('bkSkip').onclick=()=>{if(!bike.run){toast('Сначала нажми «Старт»');return}const el=(Date.now()-bike.start)/1000;let acc=0,i=0;for(;i<bike.phases.length;i++){if(el<acc+bike.phases[i].s)break;acc+=bike.phases[i].s}
+ if(i>=bike.phases.length)return;const left=acc+bike.phases[i].s-el;bike.skip=(bike.skip||0)+left;bike.start-=left*1000;toast('Пропущено: '+bike.phases[i].n);tickBike()};
 $('bkClose').onclick=()=>{$('bk').classList.remove('on');renderWo()};
 
 
@@ -628,7 +654,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
  <div class="card"><h3>Профиль и цели</h3>
   <div class="srow" data-go="prof" style="cursor:pointer"><div class="sp">Имя, рост, пол, цель, оборудование</div><span class="mut">›</span></div>
   <div class="srow" data-go="goalw" style="cursor:pointer"><div class="sp">Целевой вес</div><b>${s.goalWeight?num(s.goalWeight)+' кг':'не задан'}</b><span class="mut">›</span></div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 3.4<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 3.5<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;

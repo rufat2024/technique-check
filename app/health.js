@@ -44,14 +44,14 @@ async function hcSync(loud){const H=HC();const h=hcState();if(!H||!h.on||hcBusy)
   const km={};di.forEach(x=>km[ds(new Date(x.startDate))]=Math.round((x.value||0)/100)/10);
   h.steps=st.map(x=>{const d=ds(new Date(x.startDate));return{d,v:Math.round(x.value||0),km:km[d]||0}});
   /* пульс: все замеры за 7 дней, по дням */
-  let hr=hcParseHr(await rd('heartRate',isoDay(dAgo(6)),5000));
-  if(!hr.length){const a=await agg('heartRate',isoDay(dAgo(6)),['average','min','max']);
+  let hr=hcParseHr(await rd('heartRate',isoDay(dAgo(13)),5000));
+  if(!hr.length){const a=await agg('heartRate',isoDay(dAgo(13)),['average','min','max']);
    hr=a.filter(x=>(x.values&&x.values.average)||x.value).map(x=>({d:ds(new Date(x.startDate)),avg:Math.round((x.values&&x.values.average)||x.value),min:Math.round((x.values&&x.values.min)||0),max:Math.round((x.values&&x.values.max)||0)}))}
-  const rh=await rd('restingHeartRate',isoDay(dAgo(6)),200);const rby={};rh.forEach(s=>rby[ds(new Date(s.startDate))]=Math.round(s.value));
+  const rh=await rd('restingHeartRate',isoDay(dAgo(13)),200);const rby={};rh.forEach(s=>rby[ds(new Date(s.startDate))]=Math.round(s.value));
   hr.forEach(x=>{x.rest=rby[x.d]||null});h.hr=hr;
   /* сон за 8 ночей */
   h.sleep=hcParseSleep(await rd('sleep',isoDay(dAgo(8)),200));
-  const ox=await rd('oxygenSaturation',isoDay(dAgo(2)),200);h.spo2=ox.length?Math.round(ox[ox.length-1].value):null;
+  const ox=await rd('oxygenSaturation',isoDay(dAgo(13)),500);h.spo2=ox.length?Math.round(ox[ox.length-1].value):null;
   h.last=Date.now();h.diag=diag;hcMsg='';save();
   if(loud)toast(added?`Из весов добавлено записей: ${added}`:'Данные обновлены');if(typeof render==='function')render()}
  catch(e){hcMsg='Не получилось прочитать данные: '+String(e.message||e).slice(0,80);h.diag=diag}finally{hcBusy=false;renderHealth()}}
@@ -136,8 +136,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-hc]');if(!
  sheet(`<div class="row"><div class="sp"><h2 style="margin:0">${c.ico} ${c.n}</h2><div style="font-size:30px;font-weight:800;color:${c.col}">${c.v}</div><div class="mut sm">${c.sub}</div></div></div>${ex}
  <h3 style="margin-top:14px">Что это значит и что делать</h3><ul style="margin:8px 0 0;padding-left:18px">${c.tips.map(t=>`<li style="margin:6px 0">${esc(t)}</li>`).join('')}</ul><button class="btn" data-close style="margin-top:14px">Понятно</button>`)});
 function hcDiagSheet(){const d=hcState().diag;if(!d){toast('Сначала нажми «Обновить»');return}const A=d.auth||{};
- const row=t=>{const x=d.types[t]||{n:0};const den=(A.readDenied||[]).includes(t);return`<div class="row"><span class="sp">${HC_NAMES[t]}</span><b style="color:${den||x.err?'var(--bad)':x.n?'var(--ok)':'var(--warn)'}">${den?'нет доступа':x.err?'ошибка':x.n?x.n+' зап.':'пусто'}</b></div>${x.err?`<div class="mut xs">${esc(x.err)}</div>`:''}${x.src&&x.src.length?`<div class="mut xs">источник: ${esc(x.src.join(', '))}</div>`:''}`};
- sheet(`<h2>Диагностика Health Connect</h2><div class="mut sm">Сколько записей Подход смог прочитать при последнем обновлении. «Пусто» значит, что приложение-источник не записало эти данные в Health Connect.</div><div class="list" style="margin-top:8px">${HC_READ.map(t=>`<div>${row(t)}</div>`).join('')}</div>
+ const row=t=>{const x=d.types[t]||{n:0};const den=(A.readDenied||[]).includes(t);return`<div class="row"><span class="sp">${HC_NAMES[t]}</span><b style="color:${den||x.err?'var(--bad)':x.n?'var(--ok)':'var(--warn)'}">${den?'нет доступа':x.err?'ошибка':x.n?x.n+' зап.':(A.readAuthorized||[]).includes(t)?'доступ есть, записей нет':'пусто'}</b></div>${x.err?`<div class="mut xs">${esc(x.err)}</div>`:''}${d.types[t+'Agg']&&d.types[t+'Agg'].err?`<div class="mut xs">сводка: ${esc(d.types[t+'Agg'].err)}</div>`:''}${x.src&&x.src.length?`<div class="mut xs">источник: ${esc(x.src.join(', '))}</div>`:''}`};
+ sheet(`<h2>Диагностика Health Connect</h2><div class="mut sm">Сколько записей Подход смог прочитать при последнем обновлении. «Нет доступа»: открой «Доступы» и включи этот пункт для Подхода. «Доступ есть, записей нет»: источник (Mi Fitness) не записал эти данные за 14 дней, открой его и потяни экран вниз для синхронизации.</div><div class="list" style="margin-top:8px">${HC_READ.map(t=>`<div>${row(t)}</div>`).join('')}</div>
  ${d.authErr?`<div class="mut xs">${esc(d.authErr)}</div>`:''}<div class="grid2" style="margin-top:14px"><button class="btn sec" id="dgCopy">Скопировать</button><button class="btn" data-close>Закрыть</button></div>`,el=>{
   el.querySelector('#dgCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(d));toast('Скопировано, пришли это Claude')}catch(e){toast('Не получилось скопировать')}}})}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&hcState().on&&Date.now()-(hcState().last||0)>15*6e4)hcSync()});
