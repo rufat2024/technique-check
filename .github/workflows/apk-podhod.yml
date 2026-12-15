@@ -35,6 +35,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build debug APK
         run: |
+          mkdir -p ~/.android && cp app/build/debug.keystore ~/.android/debug.keystore
           cd pbuild/android
           chmod +x gradlew
           for i in 1 2 3 4; do ./gradlew assembleDebug --no-daemon && break; echo "retry $i (Maven 429?)"; sleep 90; done
