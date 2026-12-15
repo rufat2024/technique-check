@@ -29,7 +29,7 @@ function demoDefaults(){
       c('c4','Велотренажёр',[{ex:'bike',sets:1,reps:35,w:0,rest:0}])],
   week:{0:'c1',1:'c4',2:'c2',3:'c4',4:'c3',5:'c4',6:null},
   hist:[],meas:[],fav:[],recent:[],custom:[],notes:{},flags:{ach:[]},active:null,recOv:{},sync:{url:'',token:'',base:0},updated:0,
-  settings:{sound:true,vibro:true,voice:false,rest:90,theme:'dark',accent:'#c8f04a',awake:true,duck:'duck',camSet:false,camDelay:5,rate:true,quickSet:true,remind:{on:false,time:'18:00'},goalWeight:null}}}
+  settings:{sound:true,vibro:true,voice:false,rest:90,theme:'light',accent:'#bf8068',skin:'sandS',awake:true,duck:'duck',camSet:false,camDelay:5,rate:true,quickSet:true,remind:{on:false,time:'18:00'},goalWeight:null}}}
 let S=load();
 function load(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
  if(!s){s=defaults();try{const o=JSON.parse(localStorage.getItem('podhod-v1'));if(o){migrate(o,s);s.onb=true}}catch(e){}}else if(s.onb==null)s.onb=true;
@@ -455,7 +455,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.1</div>`;
+ $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.1.1</div>`;
  if(g)window.scrollTo(0,0)}
 $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
 $('meBack').onclick=()=>meOpen('');
@@ -694,10 +694,10 @@ $('bkClose').onclick=()=>{$('bk').classList.remove('on');renderWo()};
 
 /* ================= НАСТРОЙКИ ================= */
 const ACCENTS=['#c8f04a','#7cc4ff','#ff9f43','#ff6b9a','#a78bfa','#34d399'];
-const SKINS={lime:['Графит и лайм','dark','#c8f04a'],ocean:['Океан','dark','#5eb8ff'],sand:['Песок','light','#d9623b'],lilac:['Сирень','light','#7458f5']};
+const SKINS={lime:['Графит и лайм','dark','#c8f04a'],limeS:['Лайм мягкий','dark','#a9bd72'],ocean:['Океан','dark','#5eb8ff'],oceanS:['Океан мягкий','dark','#7da3c4'],sand:['Песок','light','#d9623b'],sandS:['Песок мягкий','light','#bf8068'],lilac:['Сирень','light','#7458f5'],lilacS:['Сирень мягкая','light','#8c81c4']};
 function setSkin(k){const s=S.settings,K=SKINS[k];if(!K)return;s.skin=k;s.theme=K[1];s.accent=K[2];save();applyTheme()}
 function applyTheme(){const s=S.settings;const r=document.documentElement;r.dataset.theme=s.theme;r.style.setProperty('--acc',s.accent);if(s.skin&&s.skin!=='lime'&&SKINS[s.skin]&&SKINS[s.skin][1]===s.theme)r.dataset.skin=s.skin;else delete r.dataset.skin;
- const m=document.querySelector('meta[name=theme-color]');if(m)m.content=s.theme==='light'?'#f3f4f6':'#0e1013'}
+ const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(r).getPropertyValue('--bg').trim()||'#0e1013'}
 const tg=(k,on)=>`<button class="tg ${on?'on':''}" data-tg="${k}" aria-label="переключить"></button>`;
 /* время всегда в 24-часовом виде, независимо от языка телефона */
 function timeSel(id,val,st){const o=[];for(let h=5;h<24;h++)for(const m of['00','30'])o.push(String(h).padStart(2,'0')+':'+m);if(val&&!o.includes(val))o.push(val);o.sort();
@@ -730,7 +730,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow" data-go="onb" style="cursor:pointer"><div class="sp">Пройти настройку заново<div class="mut xs">мастер: профиль, инвентарь, замеры, план</div></div><span class="mut">›</span></div>
   <div class="srow" data-go="prof" style="cursor:pointer"><div class="sp">Имя, рост, пол, цель, оборудование</div><span class="mut">›</span></div>
   <div class="srow" data-go="goalw" style="cursor:pointer"><div class="sp">Целевой вес</div><b>${s.goalWeight?num(s.goalWeight)+' кг':'не задан'}</b><span class="mut">›</span></div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.1<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.1.1<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
@@ -869,6 +869,8 @@ async function aiRun(mode,q){if(S.dirty)await push();
    p.complexes.forEach(c=>{const id=uid();S.cx.push({id,name:c.name,user:true,ai:true,items:c.items.map(i=>({...i,step:EX(i.ex).eq.includes('bb')?2.5:1}))});c.days.forEach(d=>S.week[d]=id)});
    save();closeSheet();render();toast('План применён: смотри «Комплексы»')});return}
  sheet(`<h2>${mode==='ask'?'💬 Ответ тренера':'🤖 Анализ'}</h2><div style="white-space:pre-wrap;font-size:15px;line-height:1.5">${md(d.text)}</div><button class="btn" data-close style="margin-top:14px">Спасибо</button>`)}
+/* 4.1.1: оформление по умолчанию «Песок мягкий» (один раз, потом выбор пользователя не трогаем) */
+if(!S.flags.skin411){S.flags.skin411=1;const k=S.settings;k.skin='sandS';k.theme='light';k.accent=SKINS.sandS[2];localStorage.setItem(KEY,JSON.stringify(S))}
 applyTheme();if(S.settings.remind.on)setupRemind();
 pull();
 

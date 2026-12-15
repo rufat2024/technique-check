@@ -340,7 +340,7 @@ await test('Восстановление: лёгкие подходы не ув�
 
 await test('Мелочи: время 24 ч, фильтры переносятся, шаг профиля без пропуска, оформления',async pg=>{
  await ev(pg,()=>openSettings());const tv=await pg.locator('#stTime option').allTextContents();ok(tv.includes('18:00')&&!tv.some(x=>/AM|PM/i.test(x)),'время не в 24 ч');
- await pg.click('[data-skin-k=sand]');ok(await ev(pg,()=>document.documentElement.dataset.skin==='sand'&&S.settings.theme==='light'),'оформление не применилось');await ev(pg,()=>{setSkin('lime');closeFull('stg')});
+ await pg.click('[data-skin-k=sand]');ok(await ev(pg,()=>document.documentElement.dataset.skin==='sand'&&S.settings.theme==='light'),'оформление не применилось');ok(await pg.locator('[data-skin-k]').count()===8,'оформлений не 8');await pg.click('[data-skin-k=oceanS]');ok(await ev(pg,()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()==='#0b1220'&&S.settings.accent==='#7da3c4'),'мягкий вариант не применился');await ev(pg,()=>{setSkin('lime');closeFull('stg')});
  await pg.click('nav [data-v=lib]');await ev(pg,()=>{LF.t=['strength','core'];LF.eq=['bar'];LF.mine=true;renderLib()});
  const w=await ev(pg,()=>{const c=document.querySelector('#libBox .chips');return c.scrollWidth<=c.clientWidth+1});ok(w,'фильтры не помещаются');
  await ev(pg,()=>{LF.eq=['kb'];LF.t=['cardio'];renderLib()});ok(await pg.isVisible('#libBox .libl [data-clr]'),'нет кнопки сброса при пустом результате');
