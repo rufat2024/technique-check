@@ -1,11 +1,13 @@
 /* Подход: сервер синхронизации, MCP для Claude и ИИ-анализ.
-   Cloudflare Worker + D1. Один пользователь, доступ по секретному токену (PODHOD_TOKEN). */
+   Многопользовательский: вход через Google, у каждого свои данные и свой MCP-адрес.
+   Привязка к платформе минимальная: нужен только env.DB с интерфейсом prepare().bind().first()/run() (D1 или любая SQL-обёртка)
+   и стандартные fetch/crypto, поэтому код переносится на свой сервер без переписывания логики. */
 import Anthropic from '@anthropic-ai/sdk';
 import { LIB, MUS, EQUIP } from './data.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS',
+  'Access-Control-Allow-Methods': 'GET,PUT,POST,DELETE,OPTIONS',
   'Access-Control-Allow-Headers': 'Authorization,Content-Type,Mcp-Session-Id,Mcp-Protocol-Version',
   'Access-Control-Expose-Headers': 'Mcp-Session-Id',
 };
@@ -20,13 +22,13 @@ function safeEq(a, b) {
 
 /* ---------- хранилище ---------- */
 async function loadState(env) {
-  const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind('main').first();
+  const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind(env.SID || 'main').first();
   return row ? { state: JSON.parse(row.json), updated: row.updated } : { state: null, updated: 0 };
 }
 async function saveState(env, state) {
   const updated = Date.now(); state.updated = updated;
   await env.DB.prepare('INSERT INTO state (id, json, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated = excluded.updated')
-    .bind('main', JSON.stringify(state), updated).run();
+    .bind(env.SID || 'main', JSON.stringify(state), updated).run();
   return updated;
 }
 async function needState(env) {
@@ -178,7 +180,7 @@ async function mcp(req, env) {
         case 'initialize': return ok({
           protocolVersion: (m.params && m.params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'podhod', title: 'Подход: тренировки', version: '1.0.0' },
-          instructions: 'Данные тренировок Руфата из приложения «Подход». Начинай с get_overview, данные браслета и весов (шаги, сон, пульс, вес) в get_health. Меняй план через save_complex и set_schedule, используя id из list_exercises. Отвечай по-русски.',
+          instructions: 'Данные тренировок пользователя из приложения «Подход». Начинай с get_overview, данные браслета и весов (шаги, сон, пульс, вес) в get_health. Меняй план через save_complex и set_schedule, используя id из list_exercises. Отвечай по-русски.',
         });
         case 'ping': return ok({});
         case 'tools/list': return ok({ tools: TOOLS });
@@ -245,17 +247,67 @@ ${lib}`;
 }
 
 /* ---------- маршруты ---------- */
+/* ---------- аккаунты ---------- */
+const rnd = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(b => 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[b % 62]).join(''); };
+async function sha(t) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+const withUser = (env, sid) => { const e = Object.create(env); e.SID = sid; return e; };
+/* проверка входа Google: токен проверяет сам Google, мы сверяем, что он выдан именно нашему приложению */
+async function verifyGoogle(env, idToken) {
+  if (typeof idToken !== 'string' || idToken.length < 100 || idToken.length > 4096) throw new Error('bad_token');
+  const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken));
+  if (!r.ok) throw new Error('google_rejected');
+  const t = await r.json(); const ids = String(env.GOOGLE_CLIENT_ID || '').split(',').map(x => x.trim()).filter(Boolean);
+  if (!ids.includes(t.aud)) throw new Error('wrong_audience');
+  if (!['accounts.google.com', 'https://accounts.google.com'].includes(t.iss)) throw new Error('wrong_issuer');
+  if (!(+t.exp * 1000 > Date.now())) throw new Error('expired');
+  if (!t.sub) throw new Error('no_subject');
+  return { sub: String(t.sub), email: t.email_verified === 'true' || t.email_verified === true ? t.email : null, name: t.name || t.given_name || '' };
+}
+async function authGoogle(req, env) {
+  let g; try { const b = await req.json(); g = await verifyGoogle(env, b.idToken); } catch (e) { return json({ error: 'auth_failed', reason: e.message }, 401); }
+  let u = await env.DB.prepare('SELECT sub, mcp FROM users WHERE sub = ?').bind(g.sub).first();
+  if (!u) { u = { sub: g.sub, mcp: rnd(40) }; await env.DB.prepare('INSERT INTO users (sub, email, name, mcp, created) VALUES (?, ?, ?, ?, ?)').bind(g.sub, g.email, g.name, u.mcp, Date.now()).run(); }
+  else await env.DB.prepare('UPDATE users SET email = ?, name = ? WHERE sub = ?').bind(g.email, g.name, g.sub).run();
+  const token = rnd(48); await env.DB.prepare('INSERT INTO sessions (hash, sub, created) VALUES (?, ?, ?)').bind(await sha(token), g.sub, Date.now()).run();
+  const st = await loadState(withUser(env, 'u:' + g.sub));
+  return json({ token, mcp: u.mcp, user: { email: g.email, name: g.name }, hasState: !!st.state, updated: st.updated });
+}
+/* кто пришёл: общий токен владельца (старое подключение) или сессия пользователя */
+async function whoByToken(env, tok) {
+  if (!tok) return null;
+  if (env.PODHOD_TOKEN && safeEq(tok, env.PODHOD_TOKEN)) return { sid: 'main' };
+  const row = await env.DB.prepare('SELECT sub FROM sessions WHERE hash = ?').bind(await sha(tok)).first();
+  return row ? { sid: 'u:' + row.sub, sub: row.sub, hash: await sha(tok) } : null;
+}
+async function whoByMcp(env, tok) {
+  if (env.PODHOD_TOKEN && safeEq(tok, env.PODHOD_TOKEN)) return { sid: 'main' };
+  if (!/^[A-Za-z0-9]{40}$/.test(tok)) return null;
+  const row = await env.DB.prepare('SELECT sub FROM users WHERE mcp = ?').bind(tok).first();
+  return row ? { sid: 'u:' + row.sub, sub: row.sub } : null;
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (url.pathname === '/' ) return new Response('Подход: сервер работает', { headers: { 'Content-Type': 'text/plain; charset=utf-8', ...CORS } });
-    if (!env.PODHOD_TOKEN) return json({ error: 'not_configured' }, 500);
     const m = url.pathname.match(/^\/mcp\/([^/]+)\/?$/);
-    if (m) { if (!safeEq(m[1], env.PODHOD_TOKEN)) return json({ error: 'unauthorized' }, 401); return mcp(req, env); }
-    const tok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
-    if (!safeEq(tok, env.PODHOD_TOKEN)) return json({ error: 'unauthorized' }, 401);
     try {
+      if (m) { const w = await whoByMcp(env, m[1]); if (!w) return json({ error: 'unauthorized' }, 401); return mcp(req, withUser(env, w.sid)); }
+      if (url.pathname === '/api/auth/google' && req.method === 'POST') return authGoogle(req, env);
+    } catch (e) { return json({ error: 'server', message: e.message }, 500); }
+    const tok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+    let who; try { who = await whoByToken(env, tok); } catch (e) { return json({ error: 'server', message: e.message }, 500); }
+    if (!who) return json({ error: 'unauthorized' }, 401);
+    const top = env; env = withUser(top, who.sid);
+    try {
+      if (url.pathname === '/api/me' && req.method === 'GET') { const u = who.sub ? await top.DB.prepare('SELECT email, name, mcp FROM users WHERE sub = ?').bind(who.sub).first() : null; return json({ user: u ? { email: u.email, name: u.name } : null, mcp: u ? u.mcp : null, owner: who.sid === 'main' }); }
+      if (url.pathname === '/api/auth/logout' && req.method === 'POST') { if (who.hash) await top.DB.prepare('DELETE FROM sessions WHERE hash = ?').bind(who.hash).run(); return json({ ok: true }); }
+      if (url.pathname === '/api/mcp/rotate' && req.method === 'POST' && who.sub) { const mcpTok = rnd(40); await top.DB.prepare('UPDATE users SET mcp = ? WHERE sub = ?').bind(mcpTok, who.sub).run(); return json({ mcp: mcpTok }); }
+      /* удаление аккаунта со всеми данными: обязательное право пользователя */
+      if (url.pathname === '/api/account' && req.method === 'DELETE' && who.sub) {
+        await top.DB.prepare('DELETE FROM state WHERE id = ?').bind(who.sid).run(); await top.DB.prepare('DELETE FROM sessions WHERE sub = ?').bind(who.sub).run(); await top.DB.prepare('DELETE FROM users WHERE sub = ?').bind(who.sub).run(); return json({ ok: true });
+      }
       if (url.pathname === '/api/state' && req.method === 'GET') return json(await loadState(env));
       if (url.pathname === '/api/state' && req.method === 'PUT') {
         const b = await req.json(); const cur = await loadState(env);

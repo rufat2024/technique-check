@@ -432,7 +432,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 3.9</div>`;
+ $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.0</div>`;
  if(g)window.scrollTo(0,0)}
 $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
 $('meBack').onclick=()=>meOpen('');
@@ -694,7 +694,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow" data-go="onb" style="cursor:pointer"><div class="sp">Пройти настройку заново<div class="mut xs">мастер: профиль, инвентарь, замеры, план</div></div><span class="mut">›</span></div>
   <div class="srow" data-go="prof" style="cursor:pointer"><div class="sp">Имя, рост, пол, цель, оборудование</div><span class="mut">›</span></div>
   <div class="srow" data-go="goalw" style="cursor:pointer"><div class="sp">Целевой вес</div><b>${s.goalWeight?num(s.goalWeight)+' кг':'не задан'}</b><span class="mut">›</span></div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 3.9<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.0<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
@@ -734,7 +734,24 @@ try{const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins
 
 /* ================= ОБЛАКО: синхронизация и ИИ ================= */
 const md=t=>esc(t).replace(/^#{1,4}\s*(.+)$/gm,"<b>$1</b>").replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
+const SERVER='https://podhod.rufat2005.workers.dev';/* адрес сервера аккаунтов; при переезде на свой сервер меняется только эта строка */
+const GOOGLE_CLIENT_ID='888518041363-7dbrq2rtla1po3rg4se73s0k99qjunbk.apps.googleusercontent.com';
 const syncOn=()=>!!(S.sync&&S.sync.url&&S.sync.token);
+const mcpUrl=()=>apiUrl('/mcp/'+(S.sync.mcp||S.sync.token));
+/* ---------- вход через Google ---------- */
+async function googleIdToken(){if(window.__gid)return window.__gid();const P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.SocialLogin;if(!P)throw new Error('Вход через Google работает в приложении на телефоне');
+ await P.initialize({google:{webClientId:GOOGLE_CLIENT_ID,skipAuthOnlyAuthorizationAfterSignIn:true}});const r=await P.login({provider:'google',options:{}});const id=r&&r.result&&r.result.idToken;if(!id)throw new Error('Google не вернул подтверждение входа');return id}
+const localEmpty=()=>!S.hist.length&&!S.meas.length&&!S.cx.length;
+async function googleLogin(){let id;try{id=await googleIdToken()}catch(e){const m=String(e&&e.message||e);toast(/cancel|отмен/i.test(m)?'Вход отменён':'Не получилось войти: '+m.slice(0,90));return false}
+ let r;try{const f=await fetch(SERVER+'/api/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:id})});r={status:f.status,body:await f.json().catch(()=>null)}}catch(e){toast('Нет связи с сервером, попробуй позже');return false}
+ if(r.status!==200||!r.body||!r.body.token){toast('Сервер не принял вход'+(r.body&&r.body.reason?': '+r.body.reason:''));return false}
+ const b=r.body;S.sync={url:SERVER,token:b.token,mcp:b.mcp,user:b.user,base:0,google:true};if(!S.profile.name&&b.user&&b.user.name)S.profile.name=String(b.user.name).split(' ')[0];localStorage.setItem(KEY,JSON.stringify(S));
+ if(!b.hasState){/* первый вход: всё, что есть на телефоне, становится данными аккаунта */await push(true);toast('Вход выполнен, данные сохранены в аккаунт')}
+ else if(localEmpty()){await pull();toast('Вход выполнен, данные загружены из аккаунта')}
+ else{const how=await new Promise(res=>sheet(`<h2>В аккаунте уже есть данные</h2><div class="mut sm">На этом телефоне тоже есть тренировки и замеры. Что сделать?</div><button class="btn" data-h="merge" style="margin-top:14px">Объединить (ничего не потеряется)</button><button class="btn sec" data-h="server" style="margin-top:10px">Взять из аккаунта, заменить на телефоне</button><button class="btn sec" data-h="local" style="margin-top:10px">Оставить с телефона, заменить в аккаунте</button>`,el=>el.addEventListener('click',e=>{const x=e.target.closest('[data-h]');if(x){closeSheet();res(x.dataset.h)}})));
+  if(how==='local')await push(true);else{if(how==='merge')S.dirty=true;else S.dirty=false;await pull()}toast('Вход выполнен')}
+ render();return true}
+async function googleLogout(){try{await api('/api/auth/logout',{method:'POST'})}catch(e){}S.sync={url:'',token:'',base:0};syncMsg='';localStorage.setItem(KEY,JSON.stringify(S));render();toast('Ты вышел. Данные на телефоне остались')}
 const apiUrl=p=>S.sync.url.replace(/\/+$/,'')+p;
 async function api(path,opt={}){const r=await fetch(apiUrl(path),{...opt,headers:{'Authorization':'Bearer '+S.sync.token,'Content-Type':'application/json',...(opt.headers||{})}});
  let b=null;try{b=await r.json()}catch(e){}return{status:r.status,body:b}}
@@ -761,7 +778,7 @@ async function push(force){if(!syncOn()||syncBusy)return;syncBusy=true;
  try{const r=await api('/api/state',{method:'PUT',body:JSON.stringify({state:forServer(),base:S.sync.base||0,force:!!force})});
   if(r.status===409&&r.body&&r.body.state){const m=merge(r.body.state,forServer());const keep={sync:S.sync,active:S.active};S=Object.assign(defaults(),m,keep);S.onb=true;fixSettings(S);S.sync.base=r.body.updated;syncBusy=false;return push(true)}
   if(r.status===200){S.sync.base=r.body.updated;S.dirty=false;localStorage.setItem(KEY,JSON.stringify(S));syncMsg='Синхронизировано '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
-  else syncMsg=r.status===401?'Неверный токен':'Ошибка сервера '+r.status}
+  else syncMsg=r.status===401?(S.sync.google?'Нужно войти заново':'Неверный токен'):'Ошибка сервера '+r.status}
  catch(e){syncMsg='Нет связи с сервером'}finally{syncBusy=false}updSync()}
 async function pull(){if(!syncOn())return;
  try{const r=await api('/api/state');if(r.status!==200){syncMsg=r.status===401?'Неверный токен':'Ошибка сервера '+r.status;updSync();return}
@@ -776,17 +793,25 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 function renderCloud(){const on=syncOn();const box=$('cloudBox');if(!box)return;
  box.innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Облако и ИИ</h2><span class="pill ${on?'acc':''}" id="syncStatus">${esc(syncMsg||(on?'Подключено':'Не подключено'))}</span></div>
- <div class="mut sm" style="margin-top:6px">Твой бесплатный сервер хранит данные в базе и даёт Claude доступ к тренировкам (MCP): анализ и план делаешь в чате с Claude.</div>
- <label class="f">Адрес сервера</label><input id="cUrl" placeholder="https://podhod.….workers.dev" value="${esc(S.sync.url)}" autocapitalize="off" autocorrect="off">
- <label class="f">Секретный токен</label><input id="cTok" type="password" value="${esc(S.sync.token)}" autocapitalize="off" autocorrect="off">
- <div class="grid2" style="margin-top:12px"><button class="btn" id="cSave">${on?'Сохранить':'Подключить'}</button><button class="btn sec" id="cNow" ${on?'':'disabled'}>Синхр. сейчас</button></div>
+ <div class="mut sm" style="margin-top:6px">Аккаунт хранит копию твоих данных, переносит их на новый телефон и даёт твоему ИИ доступ к тренировкам по MCP: анализ и план делаешь в чате с ИИ.</div>
+ ${S.sync.google?`<div class="row" style="margin-top:12px"><div style="width:40px;height:40px;border-radius:20px;background:var(--acc);color:#111;display:grid;place-items:center;font-weight:800">${esc(((S.sync.user&&(S.sync.user.name||S.sync.user.email))||'?')[0].toUpperCase())}</div><div class="sp"><b>${esc((S.sync.user&&S.sync.user.name)||'Аккаунт Google')}</b><div class="mut xs" id="accMail">${esc((S.sync.user&&S.sync.user.email)||'')}</div></div></div>
+  <div class="grid2" style="margin-top:12px"><button class="btn" id="cNow">Синхр. сейчас</button><button class="btn sec" id="gOut">Выйти</button></div>`
+ :`${on?'':`<button class="btn" id="gIn" style="margin-top:12px">Войти через Google</button>`}
+  <details style="margin-top:12px" ${on?'open':''}><summary class="mut sm" style="cursor:pointer">Свой сервер (для разработчика)</summary>
+  <label class="f">Адрес сервера</label><input id="cUrl" placeholder="https://podhod.….workers.dev" value="${esc(S.sync.url)}" autocapitalize="off" autocorrect="off">
+  <label class="f">Секретный токен</label><input id="cTok" type="password" value="${esc(S.sync.token)}" autocapitalize="off" autocorrect="off">
+  <div class="grid2" style="margin-top:12px"><button class="btn sec" id="cSave">${on?'Сохранить':'Подключить'}</button><button class="btn sec" id="cNow" ${on?'':'disabled'}>Синхр. сейчас</button></div>${on?'<button class="btn out" id="gIn" style="margin-top:10px">Перейти на вход через Google</button>':''}</details>`}
  ${on?`<h3 style="margin-top:16px">Что видит ИИ</h3><div class="mut xs">Выключенное твой ИИ (Claude и другие) по MCP не получит. Резервная копия на твоём сервере остаётся полной.</div>${Object.entries(SHARE).map(([k,[n,d]])=>`<div class="srow"><div class="sp">${n}${d?`<div class="mut xs">${d}</div>`:''}</div><button class="tg ${S.share[k]?'on':''}" data-share="${k}" aria-label="${n}"></button></div>`).join('')}`:''}
- ${on?`<div class="tip" style="word-break:break-all">Адрес MCP для Claude (Настройки → Коннекторы → Добавить свой):<br><b>${esc(apiUrl('/mcp/'+S.sync.token))}</b></div><button class="btn sec s" id="cCopy" style="margin-top:8px">Скопировать адрес MCP</button>`:''}`;
+ ${on?`<div class="tip" style="word-break:break-all">Адрес MCP для Claude (Настройки → Коннекторы → Добавить свой):<br><b>${esc(mcpUrl())}</b></div><button class="btn sec s" id="cCopy" style="margin-top:8px">Скопировать адрес MCP</button>${S.sync.google?`<div class="mut xs" style="margin-top:8px">Адрес MCP работает как пароль к твоим данным: не публикуй его. Если он куда-то утёк, смени.</div><div class="grid2" style="margin-top:8px"><button class="btn sec s" id="cRot">Сменить адрес MCP</button><button class="btn sec s" id="cDel" style="color:#ef5350">Удалить аккаунт</button></div>`:''}`:''}`;
+ if($('gIn'))$('gIn').onclick=async()=>{if(await googleLogin())renderCloud()};
+ if($('gOut'))$('gOut').onclick=async()=>{if(await ask('Выйти из аккаунта? Данные на телефоне останутся, синхронизация остановится.','Выйти'))googleLogout()};
+ if($('cRot'))$('cRot').onclick=async()=>{if(!(await ask('Сменить адрес MCP? Старый перестанет работать, в настройках ИИ нужно будет вставить новый.','Сменить')))return;const r=await api('/api/mcp/rotate',{method:'POST'});if(r.status===200){S.sync.mcp=r.body.mcp;localStorage.setItem(KEY,JSON.stringify(S));renderCloud();toast('Адрес MCP сменён')}else toast('Не получилось, попробуй позже')};
+ if($('cDel'))$('cDel').onclick=async()=>{if(!(await ask('Удалить аккаунт и все данные на сервере? Это нельзя отменить. Данные на этом телефоне останутся.','Удалить навсегда')))return;const r=await api('/api/account',{method:'DELETE'});if(r.status===200){S.sync={url:'',token:'',base:0};localStorage.setItem(KEY,JSON.stringify(S));render();toast('Аккаунт удалён')}else toast('Не получилось, попробуй позже')};
  box.querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>{const k=b.dataset.share;S.share[k]=!S.share[k];save();b.classList.toggle('on',S.share[k]);toast(SHARE[k][0]+': '+(S.share[k]?'ИИ видит':'скрыто от ИИ'))});
- $('cSave').onclick=async()=>{S.sync.url=$('cUrl').value.trim();S.sync.token=$('cTok').value.trim();if(S.sync.url&&!/^https:\/\//.test(S.sync.url)){toast('Адрес должен начинаться с https://');return}
+ if($('cSave'))$('cSave').onclick=async()=>{S.sync.url=$('cUrl').value.trim();S.sync.token=$('cTok').value.trim();if(S.sync.url&&!/^https:\/\//.test(S.sync.url)){toast('Адрес должен начинаться с https://');return}
   S.sync.base=0;localStorage.setItem(KEY,JSON.stringify(S));syncMsg='Подключаю…';renderCloud();await pull();renderCloud()};
  $('cNow').onclick=async()=>{syncMsg='Синхронизирую…';updSync();await pull();if(S.dirty)await push();renderCloud()};
- if($('cCopy'))$('cCopy').onclick=async()=>{try{await navigator.clipboard.writeText(apiUrl('/mcp/'+S.sync.token));toast('Скопировано')}catch(e){toast('Не получилось скопировать, выдели адрес вручную')}}}
+ if($('cCopy'))$('cCopy').onclick=async()=>{try{await navigator.clipboard.writeText(mcpUrl());toast('Скопировано')}catch(e){toast('Не получилось скопировать, выдели адрес вручную')}}}
 
 /* ИИ-кнопки */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ai]');if(!b)return;

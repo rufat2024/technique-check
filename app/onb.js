@@ -12,7 +12,8 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  const inp=(key,label,ph,type)=>`<div><label class="f">${label}</label><input data-ob="${key}" ${type==='text'?'':'type="number" inputmode="decimal"'} value="${esc(String(d[key]??''))}" placeholder="${ph||''}"></div>`;
  let h='',next='Дальше',skip=true;
  if(k==='hi'){skip=false;next='Начать';h=`<div style="text-align:center;padding:30px 0 10px"><div style="font-size:64px">💪</div><h1 style="margin:10px 0 6px">Подход</h1><div class="mut">Настроим приложение под тебя за пару минут: профиль, инвентарь, первые замеры и план на неделю. Любой шаг можно пропустить и вернуться к нему позже.</div></div>
-  <button class="btn sec" id="obImp" style="margin-top:16px">У меня есть сохранённая копия</button>`}
+  ${syncOn()&&S.sync.google?`<div class="tip" style="margin-top:16px">✓ Ты вошёл как ${esc((S.sync.user&&S.sync.user.email)||'аккаунт Google')}</div>`:`<button class="btn out" id="obG" style="margin-top:16px">Войти через Google</button><div class="mut xs" style="margin-top:6px;text-align:center">Данные сохранятся в аккаунте и перенесутся на новый телефон. Можно и без входа, позже.</div>`}
+  <button class="btn sec" id="obImp" style="margin-top:12px">У меня есть сохранённая копия</button>`}
  if(k==='prof')h=`<h2>Расскажи о себе</h2><div class="mut sm">От этого зависят расчёт калорий, пульсовые зоны и состав тела.</div>${inp('name','Как тебя зовут','Имя','text')}
   <label class="f">Пол</label>${chips('obSex',{m:'Мужской',f:'Женский'},a=>d.sex===a)}
   <div class="grid3">${inp('age','Возраст','лет')}${inp('height','Рост, см','см')}${inp('weight','Вес, кг','кг')}</div>
@@ -44,6 +45,7 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  const go=n=>{OB.i=Math.max(0,Math.min(ONB_STEPS.length-1,OB.i+n));onbDraw()};
  if(q('#obBack'))q('#obBack').onclick=()=>{onbSave();go(-1)};
  if(q('#obSkip'))q('#obSkip').onclick=()=>go(1);
+ if(q('#obG'))q('#obG').onclick=async()=>{const had=localEmpty();if(!(await googleLogin()))return;if(had&&!localEmpty()){/* в аккаунте уже были данные: мастер не нужен */onbEnd();return}OB.d.name=OB.d.name||S.profile.name||'';onbDraw()};
  if(q('#obImp'))q('#obImp').onclick=()=>{S.onb=true;$('onb').classList.remove('on');$('impFile').click()};
  if(q('#obInv'))q('#obInv').onclick=()=>{onbSave();editInv()};
  if(q('#obHc'))q('#obHc').onclick=()=>{if(!HC()){toast('Работает в приложении на телефоне');return}hcConnect().then(()=>onbDraw())};

@@ -5,6 +5,9 @@ workers_dev = true
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+[vars]
+GOOGLE_CLIENT_ID = "888518041363-7dbrq2rtla1po3rg4se73s0k99qjunbk.apps.googleusercontent.com"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "podhod"

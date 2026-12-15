@@ -288,5 +288,22 @@ await test('Новый пользователь: чистый старт и ма
  ok(r.p.name==='Аня'&&r.p.sex==='f'&&r.p.age===29&&r.p.height===166&&r.p.goal==='muscle'&&r.w===64.5&&r.waist===72&&r.g===60&&r.med.join()==='knee'&&r.cx>=3&&r.days===3&&r.onb&&!r.bad&&!r.vis,'итог мастера: '+JSON.stringify(r));
  await pg.reload();await pg.waitForTimeout(400);ok(!(await pg.isVisible('#onb #obNext')),'мастер открылся повторно');ok((await pg.innerText('#hello')).includes('Аня'),'нет приветствия по имени')});
 
+await test('Вход через Google: первый вход переносит данные в аккаунт, MCP-адрес свой, выход и смена адреса',async pg=>{
+ const srv={state:null,puts:0,rot:0};await pg.route('https://podhod.rufat2005.workers.dev/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,s=200)=>rt.fulfill({status:s,contentType:'application/json',body:JSON.stringify(o)});
+  if(u.pathname==='/api/auth/google'){const b=rq.postDataJSON();return b.idToken==='good'?J({token:'sess1',mcp:'M'.repeat(40),user:{email:'user@example.com',name:'Аня Тест'},hasState:!!srv.state,updated:srv.state?5:0}):J({error:'auth_failed',reason:'wrong_audience'},401)}
+  if(rq.headers().authorization!=='Bearer sess1')return J({error:'unauthorized'},401);
+  if(u.pathname==='/api/state'&&rq.method()==='PUT'){srv.state=rq.postDataJSON().state;srv.puts++;return J({updated:Date.now()})}
+  if(u.pathname==='/api/state')return J({state:srv.state,updated:srv.state?5:0});if(u.pathname==='/api/mcp/rotate'){srv.rot++;return J({mcp:'N'.repeat(40)})}return J({ok:true})});
+ await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));ok(await pg.isVisible('#gIn'),'нет кнопки входа');
+ await ev(pg,()=>{window.__gid=async()=>'bad'});await pg.click('#gIn');await pg.waitForTimeout(400);ok(await ev(pg,()=>!syncOn()),'вход прошёл с плохим токеном');
+ await ev(pg,()=>{S.meas=[{date:today(),weight:80}];save();window.__gid=async()=>'good'});await pg.click('#gIn');await pg.waitForTimeout(800);
+ ok(await ev(pg,()=>S.sync.google&&S.sync.token==='sess1'&&S.sync.mcp.length===40),'не вошёл');ok(srv.puts>=1&&srv.state&&srv.state.meas[0].weight===80&&srv.state.cx.length===4,'данные телефона не ушли в аккаунт');ok(!('sync' in srv.state),'на сервер ушли токены');
+ const tx=await pg.innerText('#cloudBox');ok(tx.includes('user@example.com')&&tx.includes('/mcp/'+'M'.repeat(40))&&!tx.includes('sess1'),'карточка аккаунта: '+tx.slice(0,300));
+ await pg.click('#cRot');await pg.click('#sheetIn .btn');await pg.waitForTimeout(400);ok(srv.rot===1&&(await pg.innerText('#cloudBox')).includes('N'.repeat(40)),'адрес MCP не сменился');
+ await pg.click('#gOut');await pg.click('#sheetIn .btn');await pg.waitForTimeout(400);ok(await ev(pg,()=>!syncOn()&&S.meas.length===1),'выход стёр данные или не вышел');
+ /* новый телефон: пусто, вход подтягивает данные из аккаунта и мастер не нужен */
+ await pg.goto(BASE.replace('?demo=1',''));await pg.evaluate(()=>{localStorage.clear()});await pg.reload();await pg.waitForTimeout(500);await ev(pg,()=>{window.__gid=async()=>'good'});
+ await pg.click('#obG');await pg.waitForTimeout(900);ok(await ev(pg,()=>S.onb&&S.meas.length===1&&S.cx.length===4&&!document.getElementById('onb').classList.contains('on')),'данные аккаунта не загрузились на новый телефон')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

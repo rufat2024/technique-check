@@ -1,0 +1,44 @@
+// Тесты сервера без Cloudflare: node server/test.mjs. База и Google подменяются.
+import assert from 'node:assert';
+import worker from './src/index.js';
+const T={state:new Map(),users:new Map(),sessions:new Map()};
+const DB={prepare(sql){return{a:[],bind(...a){this.a=a;return this},
+ async first(){const a=this.a;if(/FROM state/.test(sql)){const r=T.state.get(a[0]);return r||null}
+  if(/FROM users WHERE sub/.test(sql))return T.users.get(a[0])||null;if(/FROM users WHERE mcp/.test(sql))return[...T.users.values()].find(u=>u.mcp===a[0])||null;
+  if(/FROM sessions/.test(sql))return T.sessions.get(a[0])||null;throw new Error('sql? '+sql)},
+ async run(){const a=this.a;if(/INSERT INTO state/.test(sql))T.state.set(a[0],{json:a[1],updated:a[2]});else if(/DELETE FROM state/.test(sql))T.state.delete(a[0]);
+  else if(/INSERT INTO users/.test(sql))T.users.set(a[0],{sub:a[0],email:a[1],name:a[2],mcp:a[3]});else if(/UPDATE users SET email/.test(sql))Object.assign(T.users.get(a[2]),{email:a[0],name:a[1]});
+  else if(/UPDATE users SET mcp/.test(sql))T.users.get(a[1]).mcp=a[0];else if(/DELETE FROM users/.test(sql))T.users.delete(a[0]);
+  else if(/INSERT INTO sessions/.test(sql))T.sessions.set(a[0],{sub:a[1]});else if(/DELETE FROM sessions WHERE hash/.test(sql))T.sessions.delete(a[0]);
+  else if(/DELETE FROM sessions WHERE sub/.test(sql))for(const[k,v]of T.sessions)if(v.sub===a[0])T.sessions.delete(k);else throw new Error('sql? '+sql)}}}};
+const CID='test-client.apps.googleusercontent.com';const env={DB,PODHOD_TOKEN:'owner-token-owner-token-owner-12',GOOGLE_CLIENT_ID:CID};
+const G={good1:{aud:CID,iss:'https://accounts.google.com',exp:String(Date.now()/1000+600|0),sub:'111',email:'a@example.com',email_verified:'true',name:'Аня'},
+ good2:{aud:CID,iss:'accounts.google.com',exp:String(Date.now()/1000+600|0),sub:'222',email:'b@example.com',email_verified:'true',name:'Боря'},
+ foreign:{aud:'other.apps.googleusercontent.com',iss:'accounts.google.com',exp:String(Date.now()/1000+600|0),sub:'333'},
+ old:{aud:CID,iss:'accounts.google.com',exp:String(Date.now()/1000-10|0),sub:'444'}};
+globalThis.fetch=async u=>{const id=decodeURIComponent(String(u).split('id_token=')[1]).slice(0,-120);return G[id]?{ok:true,json:async()=>G[id]}:{ok:false,json:async()=>({})}};
+const tk=k=>k+'x'.repeat(120);
+const call=async(path,{method='GET',token,body}={})=>{const r=await worker.fetch(new Request('https://x'+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined}),env);return{status:r.status,body:await r.json().catch(()=>null)}};
+const mcp=(tok,name,args)=>call('/mcp/'+tok,{method:'POST',body:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args||{}}}});
+const st=(name,extra)=>({v:2,profile:{name,age:30,height:170,goal:'keep',freq:3,equip:['none']},cx:[],week:{},hist:[],meas:[{date:'2026-12-01',weight:70}],custom:[],...extra});
+let n=0;const t=async(name,f)=>{try{await f();n++;console.log('✓',name)}catch(e){console.log('✗',name,'\n   ',e.message);process.exitCode=1}};
+
+await t('без токена и с чужим токеном доступа нет',async()=>{assert.equal((await call('/api/state')).status,401);assert.equal((await call('/api/state',{token:'nope'})).status,401);assert.equal((await mcp('a'.repeat(40),'get_overview')).status,401)});
+await t('вход Google: чужое приложение, просроченный и поддельный токены отклоняются',async()=>{for(const k of ['foreign','old','fake'])assert.equal((await call('/api/auth/google',{method:'POST',body:{idToken:tk(k)}})).status,401,k);assert.equal(T.users.size,0)});
+let A,B;
+await t('вход Google создаёт аккаунт, повторный вход даёт тот же MCP-адрес и новую сессию',async()=>{A=(await call('/api/auth/google',{method:'POST',body:{idToken:tk('good1')}})).body;assert.ok(A.token.length>=40&&A.mcp.length===40&&A.hasState===false&&A.user.name==='Аня');
+ const A2=(await call('/api/auth/google',{method:'POST',body:{idToken:tk('good1')}})).body;assert.equal(A2.mcp,A.mcp);assert.notEqual(A2.token,A.token);assert.equal(T.users.size,1);B=(await call('/api/auth/google',{method:'POST',body:{idToken:tk('good2')}})).body});
+await t('данные пользователей раздельные, владелец по старому токену отдельно',async()=>{
+ assert.equal((await call('/api/state',{method:'PUT',token:A.token,body:{state:st('Аня'),base:0}})).status,200);assert.equal((await call('/api/state',{method:'PUT',token:B.token,body:{state:st('Боря'),base:0}})).status,200);
+ assert.equal((await call('/api/state',{method:'PUT',token:env.PODHOD_TOKEN,body:{state:st('Руфат'),base:0}})).status,200);
+ assert.equal((await call('/api/state',{token:A.token})).body.state.profile.name,'Аня');assert.equal((await call('/api/state',{token:B.token})).body.state.profile.name,'Боря');assert.equal((await call('/api/state',{token:env.PODHOD_TOKEN})).body.state.profile.name,'Руфат');assert.equal(T.state.size,3)});
+await t('MCP: у каждого свой адрес и только свои данные',async()=>{const a=await mcp(A.mcp,'get_measurements'),b=await mcp(B.mcp,'update_profile',{age:41});assert.ok(a.body.result.content[0].text.includes('70'));assert.ok(!b.body.result.isError,JSON.stringify(b.body));
+ assert.equal((await call('/api/state',{token:B.token})).body.state.profile.age,41);assert.equal((await call('/api/state',{token:A.token})).body.state.profile.age,30);
+ const o=await mcp(env.PODHOD_TOKEN,'get_overview');assert.ok(o.body.result.content[0].text.includes('Руфат'))});
+await t('галочки: скрытое не отдаётся, запись запрещается',async()=>{const s=st('Аня',{share:{meas:false,edit:false}});await call('/api/state',{method:'PUT',token:A.token,body:{state:s,force:true}});
+ const m=await mcp(A.mcp,'get_measurements');assert.ok(m.body.result.isError&&/отключил/.test(m.body.result.content[0].text));const w=await mcp(A.mcp,'update_profile',{age:50});assert.ok(w.body.result.isError);
+ const ov=JSON.parse((await mcp(A.mcp,'get_overview')).body.result.content[0].text);assert.ok(ov.hidden_by_user.includes('meas'))});
+await t('смена MCP-адреса, выход, удаление аккаунта',async()=>{const r=(await call('/api/mcp/rotate',{method:'POST',token:A.token})).body;assert.equal((await mcp(A.mcp,'get_overview')).status,401);assert.equal((await mcp(r.mcp,'get_overview')).status,200);
+ assert.equal((await call('/api/auth/logout',{method:'POST',token:B.token})).status,200);assert.equal((await call('/api/state',{token:B.token})).status,401);
+ assert.equal((await call('/api/account',{method:'DELETE',token:A.token})).status,200);assert.equal((await call('/api/state',{token:A.token})).status,401);assert.ok(!T.state.has('u:111')&&!T.users.has('111'));assert.ok(T.state.has('u:222')&&T.state.has('main'))});
+console.log(n+' из 7');
