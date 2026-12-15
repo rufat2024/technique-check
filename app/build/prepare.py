@@ -1,0 +1,20 @@
+"""Assemble the Podhod web bundle: app/index.html at the root, the technique checker in check/."""
+import shutil, sys, pathlib
+root = pathlib.Path(sys.argv[1]); out = pathlib.Path(sys.argv[2])
+out.mkdir(parents=True, exist_ok=True)
+shutil.copy(root / 'app/index.html', out / 'index.html')
+chk = out / 'check'; chk.mkdir(exist_ok=True)
+for n in ['vision_bundle.js', 'pose_lite.task', 'pose_full.task']:
+    shutil.copy(root / n, chk / n)
+shutil.copytree(root / 'wasm', chk / 'wasm', dirs_exist_ok=True)
+html = (root / 'index.html').read_text(encoding='utf-8')
+back = ('<header><a href="../index.html" aria-label="Назад" style="flex:none;display:grid;place-items:center;'
+        'width:40px;height:40px;border-radius:12px;background:#c8f04a;color:#111;font:700 22px system-ui;'
+        'text-decoration:none">&larr;</a>')
+assert '<header>' in html
+html = html.replace('<header>', back, 1)
+hook = ('<script>try{var A=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;'
+        'if(A)A.addListener("backButton",function(){location.href="../index.html"})}catch(e){}</script></body>')
+html = html.replace('</body>', hook, 1)
+(chk / 'index.html').write_text(html, encoding='utf-8')
+print('bundle ready:', sorted(p.name for p in out.iterdir()))
