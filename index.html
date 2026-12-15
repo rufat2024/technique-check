@@ -226,7 +226,30 @@ const EX=[
  colors(m){return{torso:m.hipA>=165?'g':m.hipA>=150?'y':'n',thigh:m.hipA>=165?'g':m.hipA>=150?'y':'n'}},
  live(){return''},
  judge(a){return[a.hipA.max>=165?['g','Таз поднимаешь до прямой линии']:a.hipA.max>=152?['y','Поднимай таз чуть выше и сжимай ягодицы наверху']:['r','Таз поднимается мало: выталкивай его вверх до прямой линии']]},
- angleAt:'hip'}
+ angleAt:'hip'},
+/* универсальный режим: сам находит главный сустав движения, считает повторы, амплитуду, темп и раскачку */
+{id:'auto',name:'Любое упражнение',how:'Универсальный режим. Встань так, чтобы работающие руки или ноги были видны сбоку. Сделай 2 повтора: камера сама поймёт движение и начнёт считать. Оцениваются амплитуда, темп и раскачка корпуса.',need:['sh','hip'],noSide:true,auto:true,
+ J:{el:['sh','el','wr'],knee:['hip','knee','ank'],hipA:['sh','hip','knee'],shA:['hip','sh','el']},
+ get rep(){const s=this._s||{};return s.main?{m:'main',hi:s.hi,lo:s.lo}:{m:'main',hi:1e9,lo:-1e9}},
+ get angleAt(){const s=this._s||{};return{el:'el',knee:'knee',hipA:'hip',shA:'sh'}[s.main]||'sh'},
+ pre(P,s){s.vis={};for(const j in this.J)s.vis[j]=Math.min(...this.J[j].map(k=>P[k]?P[k].v??1:0))},
+ metrics(p,s){this._s=s;const t=performance.now()/1000;const a={};for(const j in this.J){const [x,y,z]=this.J[j];a[j]=p[x]&&p[y]&&p[z]?ang(p[x],p[y],p[z]):null}
+  s.buf=s.buf||[];s.buf.push({t,a,v:s.vis||{}});while(s.buf.length&&t-s.buf[0].t>6)s.buf.shift();
+  if(!s.main||t-(s.lastMove||t)>8){let best=null,br=0;for(const j in this.J){const xs=s.buf.filter(f=>f.a[j]!=null&&(f.v[j]??1)>.5).map(f=>f.a[j]).sort((q,w)=>q-w);if(xs.length<12)continue;
+    const lo=xs[Math.floor(xs.length*.05)],hi=xs[Math.floor(xs.length*.95)];if(hi-lo>br){br=hi-lo;best={j,lo,hi}}}
+   if(best&&br>=35&&(best.j!==s.main||!s.main)){s.main=best.j;s.mn=best.lo;s.mx=best.hi;s.lastMove=t}else if(best&&br<20&&s.main&&t-(s.lastMove||t)>8){s.main=null}}
+  let main=null;if(s.main&&a[s.main]!=null){main=a[s.main];const xs=s.buf.filter(f=>t-f.t<=4&&f.a[s.main]!=null).map(f=>f.a[s.main]).sort((q,w)=>q-w);if(xs.length>=10){s.mn=xs[Math.floor(xs.length*.05)];s.mx=xs[Math.floor(xs.length*.95)]}
+   const r=s.mx-s.mn;if(r>=25){s.lo=s.mn+r*.38;s.hi=s.mx-r*.28}else{s.lo=-1e9;s.hi=1e9}
+   if(s.pv!=null&&Math.abs(main-s.pv)>1.5)s.lastMove=t;s.pv=main}
+  return{main:main==null?(s.pm??180):(s.pm=main),lean:fromUp(p.hip,p.sh),t}},
+ colors(m){const j=(this._s||{}).main;return j==='el'?{upper:'g',fore:'g'}:j==='knee'?{thigh:'g',shin:'g'}:j==='hipA'?{torso:'g',thigh:'g'}:j==='shA'?{upper:'g',torso:'g'}:{torso:'n'}},
+ live(){return''},
+ judge(a){const s=this._s||{};const o=[];const rom=Math.round(a.main.max-a.main.min);const d=a.t.max-a.t.min;s.roms=s.roms||[];const ref=s.roms.length?Math.max(...s.roms):rom;s.roms.push(rom);
+  const nm={el:'в локте',knee:'в колене',hipA:'в тазу',shA:'в плече'}[s.main]||'';
+  if(rom<ref*.55)o.push(['r',`Половина амплитуды: ${rom}° против ${ref}° в лучшем повторе`]);else if(rom<ref*.8)o.push(['y',`Амплитуда короче: ${rom}° против ${ref}°`]);else o.push(['g',`Амплитуда ${rom}° ${nm}`]);
+  if(d<1.3)o.push(['y','Слишком быстро: опускай медленно, 2–3 секунды на повтор']);else if(d>7)o.push(['y','Долгий повтор: если тяжело, снизь вес']);else o.push(['g',`Темп хороший: ${d.toFixed(1)} с`]);
+  if((s.main==='el'||s.main==='shA')&&a.lean.max-a.lean.min>16)o.push(['y','Корпус раскачивается: помогаешь себе инерцией, возьми вес полегче']);
+  return o}}
 ];
 
 /* landmarks */
@@ -235,11 +258,11 @@ const PART={sh:'плечи',el:'локоть',wr:'кисть',hip:'таз',knee:
 const SEG={torso:['sh','hip'],thigh:['hip','knee'],shin:['knee','ank'],foot:['heel','toe'],upper:['sh','el'],fore:['el','wr']};
 const BONES=[[11,12],[11,23],[12,24],[23,24],[11,13],[13,15],[12,14],[14,16],[23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[27,31],[28,30],[30,32],[28,32]];
 
-let ex=EX[0];try{const s=localStorage.getItem('fitai-ex');ex=EX.find(e=>e.id===s)||ex}catch(e){}
+let ex=EX[0],autoName='';try{const s=localStorage.getItem('fitai-ex');ex=EX.find(e=>e.id===s)||ex;autoName=localStorage.getItem('fitai-exname')||''}catch(e){}
 let wsm=null,okStreak=0,loFrames=0,repStart=0,lastRep=0,hist=[],lm=null,smooth=null,side='L',st={},acc=null,phase=null,reps=0,logItems=[],src=null,stream=null,running=false,lastTs=0,lastSpoken=0,lastTip='',tipT=0,warnFrames=0;
 const cv=$('cv'),cx=cv.getContext('2d');
 
-function renderChips(){$('chips').innerHTML=EX.map(e=>`<button data-id="${e.id}" aria-pressed="${e===ex}">${e.name}</button>`).join('');$('exName').textContent=ex.name;$('exHow').textContent=ex.how}
+function renderChips(){$('chips').innerHTML=EX.map(e=>`<button data-id="${e.id}" aria-pressed="${e===ex}">${e.name}</button>`).join('');$('exName').textContent=ex.auto&&autoName?autoName:ex.name;$('exHow').textContent=ex.how}
 $('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ex=EX.find(x=>x.id===b.dataset.id);try{localStorage.setItem('fitai-ex',ex.id)}catch(e){}renderChips();resetReps();maybeDemo()});
 renderChips();
 
@@ -288,6 +311,9 @@ const DEMO={
  pushup:{poses:[{head:[158,134],sh:[145,140],el:[145,166],wr:[145,192],hip:[95,162],knee:[70,174],ank:[45,185],heel:[40,186],toe:[42,193]},{head:[158,172],sh:[145,175],el:[125,163],wr:[145,192],hip:[95,180],knee:[70,182],ank:[45,185],heel:[40,186],toe:[42,193]}],
   good:['Ладони чуть шире плеч, тело прямая линия от головы до пяток','Пресс и ягодицы напряжены','Опускайся грудью почти до пола','Локти под углом около 45° к корпусу'],
   bad:['Таз провисает вниз','Таз задран вверх','Короткая амплитуда']},
+ auto:{db:1,poses:[P_({},ST),P_({wr:[114,56]},ST)],
+  good:['Подходит для любого упражнения: камера сама находит главный сустав','Сделай первые 2 повтора медленно и с полной амплитудой, по ним идёт сравнение','Работающая рука или нога должна быть видна сбоку целиком','Смотри на счётчик: слабый повтор подсветится жёлтым или красным'],
+  bad:['Амплитуда укорачивается к концу подхода','Повторы быстрее секунды, работа инерцией','Раскачка корпуса в упражнениях на руки и плечи']},
  bridge:{poses:[{head:[40,180],sh:[55,182],el:[70,188],wr:[85,190],hip:[100,180],knee:[130,150],ank:[140,190],heel:[134,193],toe:[156,193]},{head:[40,180],sh:[55,182],el:[70,188],wr:[85,190],hip:[96,146],knee:[130,150],ank:[140,190],heel:[134,193],toe:[156,193]}],
   good:['Лёжа на спине, стопы на ширине таза ближе к ягодицам','Выталкивай таз вверх пятками до прямой линии плечи–таз–колени','Наверху сожми ягодицы на секунду','Опускайся медленно'],
   bad:['Таз поднимается мало','Прогиб в пояснице вместо работы ягодиц','Рывки и быстрые повторы']}
@@ -321,7 +347,13 @@ function closeDemo(){demoOn=false;$('demo').style.display='none'}
 $('bHow').onclick=openDemo;$('dClose').onclick=closeDemo;
 $('demo').addEventListener('click',e=>{if(e.target.id==='demo')closeDemo()});
 $('dSlow').onclick=()=>{demoSpeed=demoSpeed===1?.5:1;$('dSlow').textContent=demoSpeed===1?'Медленнее':'Обычная скорость'};
-function maybeDemo(){let seen=false;try{seen=!!localStorage.getItem('fitai-seen-'+ex.id)}catch(e){}if(!seen)openDemo()}
+/* режим «подход из тренировки» и пауза перед анализом (настройки приложения «Подход») */
+let SETM=null,cdSec=0,cdEnd=0,goodReps=0;try{SETM=JSON.parse(localStorage.getItem('podhod-set'));cdSec=+localStorage.getItem('podhod-chk-delay')||0}catch(e){}
+window.__chk={setReps:v=>{reps=v},state:()=>({ex:ex.id,cd:cdSec})};
+if(SETM){cdSec=SETM.delay||0;const b=document.createElement('button');b.id='bDone';b.className='main';b.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:50;padding:16px;font-size:17px;border-radius:14px;background:#c8f04a;border-color:#c8f04a;color:#111;font-weight:700';
+ const upd=()=>{b.textContent=`✓ Подход ${SETM.n} сделан · ${reps} из ${SETM.target} повт.`};setInterval(upd,300);document.body.appendChild(b);document.body.style.paddingBottom='84px';
+ b.onclick=()=>{try{localStorage.setItem('podhod-set-result',JSON.stringify({i:SETM.i,j:SETM.j,reps,good:logItems.filter(x=>x.lvl==='g').length,ts:Date.now()}));localStorage.removeItem('podhod-set')}catch(e){}stop();if(history.length>1)history.back();else location.href=location.pathname.includes('/check/')?'../index.html':'app/index.html'}}
+function maybeDemo(){if(SETM)return;let seen=false;try{seen=!!localStorage.getItem('fitai-seen-'+ex.id)}catch(e){}if(!seen)openDemo()}
 maybeDemo();
 
 /* model */
@@ -342,7 +374,7 @@ async function loadModel(full){
  }catch(e){$('status').textContent='Не удалось загрузить модель: '+(e&&e.message||e)}
  busy=false;
 }
-loadModel(false);
+loadModel(false).then(()=>{if(SETM&&landmarker)startCam()});
 $('oFull').onchange=e=>loadModel(e.target.checked);
 
 /* sources */
@@ -351,7 +383,7 @@ async function startCam(){
  stop();
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}},audio:false})}
  catch(e){$('status').textContent='Нет доступа к камере: разреши доступ в настройках сайта (значок замка в адресной строке) и нажми «Камера» снова.';return}
- vid.srcObject=stream;vid.loop=false;await vid.play();src='cam';go();
+ vid.srcObject=stream;vid.loop=false;await vid.play();src='cam';if(cdSec>0){cdEnd=performance.now()+cdSec*1000;say('Приготовься')}go();
 }
 function startFile(f){
  if(!f)return;stop();resetReps();vid.srcObject=null;vid.src=URL.createObjectURL(f);vid.loop=false;
@@ -375,12 +407,13 @@ function loop(){
   let ts=performance.now();if(ts<=lastTs)ts=lastTs+1;lastTs=ts;
   let res;try{res=landmarker.detectForVideo(vid,ts)}catch(e){res=null}
   cx.drawImage(vid,0,0,W,H);cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(0,0,W,H);
-  const raw=res&&res.landmarks&&res.landmarks[0];
+  let cd=false;if(cdEnd){const left=(cdEnd-performance.now())/1000;if(left>0){cd=true;showWarn('');cx.fillStyle='rgba(0,0,0,.45)';cx.fillRect(0,0,W,H);cx.fillStyle='#c8f04a';cx.textAlign='center';cx.font=`700 ${Math.round(H*.4)}px sans-serif`;cx.fillText(Math.ceil(left),W/2,H*.6);cx.font=`600 ${Math.round(H*.05)}px sans-serif`;cx.fillStyle='#fff';cx.fillText('Встань на место',W/2,H*.75);cx.textAlign='start'}else{cdEnd=0;resetReps();say('Начали')}}
+  const raw=!cd&&res&&res.landmarks&&res.landmarks[0];
   if(raw){
    if(!smooth)smooth=raw.map(p=>({...p}));else raw.forEach((p,i)=>{const s=smooth[i];s.x+=(p.x-s.x)*.5;s.y+=(p.y-s.y)*.5;s.visibility=p.visibility});
    const wl=res.worldLandmarks&&res.worldLandmarks[0];if(wl){if(!wsm)wsm=wl.map(p=>({...p}));else wl.forEach((p,i)=>{const q=wsm[i];q.x+=(p.x-q.x)*.45;q.y+=(p.y-q.y)*.45;q.z+=(p.z-q.z)*.35})}
    analyse(smooth,W,H,wsm);
-  }else{showWarn('Человек не найден. Встань в кадр целиком, в 2,5–3 метрах от телефона.');}
+  }else if(!cd){showWarn('Человек не найден. Встань в кадр целиком, в 2,5–3 метрах от телефона.');}
  }
  requestAnimationFrame(loop);
 }
@@ -410,12 +443,13 @@ function analyse(L,W,H,WL){
  drawSkeleton(L,W,H);
  if(miss.length){phase=null;acc=null;return}
  const P3={};if(WL){for(const k in I){const q=WL[I[k]];P3[k]={x:q.x,y:q.y,z:q.z}}const n=WL[0];P3.nose={x:n.x,y:n.y,z:n.z}}
+ if(ex.pre)ex.pre(P,st);
  const m=ex.metrics(WL?P3:P,st);
  const col=ex.colors(m);
  for(const k in col){const [a,b]=SEG[k];line(P[a],P[b],C[col[k]],Math.max(8,W/90))}
  for(const k of ex.need){dot(P[k],W)}
  /* angle label */
- const aj=ex.angleAt,ap=P[aj];const val=aj==='knee'?m.knee:aj==='hip'?m.hipA:m.el;
+ const aj=ex.angleAt,ap=P[aj];const val=m.main!=null?(st.main?m.main:null):aj==='knee'?m.knee:aj==='hip'?m.hipA:m.el;
  if(ap&&val!=null){cx.font=`700 ${Math.round(W/22)}px Geist,sans-serif`;cx.lineWidth=W/200;cx.strokeStyle='#000';cx.fillStyle='#fff';const t=Math.round(val)+'°';cx.strokeText(t,ap.x+W/40,ap.y);cx.fillText(t,ap.x+W/40,ap.y)}
 
  /* reps */

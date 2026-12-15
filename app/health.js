@@ -1,58 +1,144 @@
 'use strict';
-/* ================= ВЕСЫ И БРАСЛЕТ (Health Connect) =================
-   Zepp Life (весы Xiaomi) и Mi Fitness (Mi Band) пишут данные в Health Connect,
-   Подход их читает: вес, % жира, шаги, пульс, сон. Работает только в APK. */
+/* ================= ЗДОРОВЬЕ: весы и браслет (Health Connect) + анализ =================
+   Mi Fitness (Mi Band) и Google Fit / Zepp Life пишут данные в Health Connect, Подход их читает.
+   Чтение работает только в APK; анализ работает и по ручным замерам. */
 const HC=()=>window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Health;
 const HC_READ=['weight','bodyFat','steps','distance','heartRate','restingHeartRate','sleep','oxygenSaturation'];
+const HC_NAMES={weight:'Вес',bodyFat:'Жир',steps:'Шаги',distance:'Расстояние',heartRate:'Пульс',restingHeartRate:'Пульс в покое',sleep:'Сон',oxygenSaturation:'Кислород'};
+const STEP_GOAL=8000;
 let hcBusy=false,hcMsg='';
-function hcState(){S.health=S.health||{on:false,last:0,today:null,steps7:[]};return S.health}
+function hcState(){const h=S.health=S.health||{};h.steps=h.steps||[];h.hr=h.hr||[];h.sleep=h.sleep||[];return h}
 const isoDay=d=>new Date(d+'T00:00:00').toISOString();
+const dAgo=n=>ds(new Date(Date.now()-n*864e5));
+const fmH=m=>m?Math.floor(m/60)+' ч '+String(Math.round(m%60)).padStart(2,'0')+' мин':'—';
 async function hcConnect(){const H=HC();if(!H){toast('Это работает в приложении на телефоне');return}
  try{const a=await H.isAvailable();if(!a.available){sheet(`<h2>Нужен Health Connect</h2><div class="mut">На Android 14 и новее он встроен (Настройки → Безопасность и конфиденциальность → Health Connect). На старых версиях установи «Health Connect» из Google Play и вернись сюда.</div><button class="btn" data-close style="margin-top:14px">Понятно</button>`);return}
   const st=await H.requestAuthorization({read:HC_READ,write:[]});const h=hcState();
   if(!st.readAuthorized||!st.readAuthorized.length){toast('Доступ не выдан');return}
   h.on=true;save();await hcSync(true)}catch(e){toast('Health Connect: '+(e.message||'ошибка'))}}
+/* разбор сырых записей: вынесено отдельно, чтобы проверять автотестами */
+function hcParseSleep(samples){const by={};samples.forEach(s=>{const d=ds(new Date(s.endDate));const n=by[d]=by[d]||{d,min:0,deep:0,light:0,rem:0,awake:0,start:s.startDate,end:s.endDate};
+  if(s.startDate<n.start)n.start=s.startDate;if(s.endDate>n.end)n.end=s.endDate;
+  if(s.stages&&s.stages.length){s.stages.forEach(g=>{const m=g.durationMinutes||0;if(g.stage==='deep')n.deep+=m;else if(g.stage==='rem')n.rem+=m;else if(g.stage==='awake'||g.stage==='inBed')n.awake+=m;else n.light+=m});}
+  else if(s.sleepState==='awake'||s.sleepState==='inBed')n.awake+=s.value||0;else n.light+=s.value||0});
+ return Object.values(by).map(n=>{n.staged=n.deep+n.rem>0;n.min=Math.round(n.deep+n.light+n.rem);['deep','light','rem','awake'].forEach(k=>n[k]=Math.round(n[k]));return n}).filter(n=>n.min>=60).sort((a,b)=>a.d<b.d?-1:1)}
+function hcParseHr(samples){const by={};samples.forEach(s=>{const v=s.value;if(!(v>25&&v<240))return;const d=ds(new Date(s.startDate));const n=by[d]=by[d]||{d,sum:0,n:0,min:999,max:0,last:0,lastT:''};n.sum+=v;n.n++;n.min=Math.min(n.min,v);n.max=Math.max(n.max,v);if(s.startDate>=n.lastT){n.lastT=s.startDate;n.last=v}});
+ return Object.values(by).map(n=>({d:n.d,avg:Math.round(n.sum/n.n),min:Math.round(n.min),max:Math.round(n.max),last:Math.round(n.last),lastT:n.lastT})).sort((a,b)=>a.d<b.d?-1:1)}
 async function hcSync(loud){const H=HC();const h=hcState();if(!H||!h.on||hcBusy)return;hcBusy=true;hcMsg='Обновляю…';renderHealth();
- try{const now=new Date();const end=now.toISOString();const from=new Date(Date.now()-90*864e5).toISOString();
-  const rd=async(t,start,limit)=>{try{return(await H.readSamples({dataType:t,startDate:start,endDate:end,limit:limit||500,ascending:true})).samples||[]}catch(e){return[]}};
-  /* вес и жир -> замеры (не трогаем то, что записано вручную) */
-  let added=0;const put=(t,key)=>s=>{const d=ds(new Date(s.startDate));let v=s.value;if(!(v>0))return;v=Math.round(v*10)/10;
+ const diag={at:Date.now(),types:{},auth:null};
+ try{const end=new Date().toISOString();
+  try{diag.auth=await H.checkAuthorization({read:HC_READ,write:[]})}catch(e){diag.authErr=String(e.message||e)}
+  const rd=async(t,start,limit)=>{try{const r=(await H.readSamples({dataType:t,startDate:start,endDate:end,limit:limit||1000,ascending:true})).samples||[];
+    diag.types[t]={n:r.length,last:r.length?r[r.length-1].endDate||r[r.length-1].startDate:null,src:[...new Set(r.map(x=>x.sourceName).filter(Boolean))].slice(0,3)};return r}
+   catch(e){diag.types[t]={n:0,err:String(e.message||e).slice(0,120)};return[]}};
+  const agg=async(t,start,a)=>{try{return(await H.queryAggregated({dataType:t,startDate:start,endDate:end,bucket:'day',aggregation:a})).samples||[]}catch(e){diag.types[t+'Agg']={n:0,err:String(e.message||e).slice(0,120)};return[]}};
+  /* вес и жир -> замеры (ручные записи не трогаем) */
+  let added=0;const put=key=>s=>{const d=ds(new Date(s.startDate));let v=s.value;if(!(v>0))return;v=Math.round(v*10)/10;
    let r=S.meas.find(m=>m.date===d);if(!r){r={date:d};S.meas.push(r)}r.src=r.src||{};
    if(r[key]==null||r.src[key]==='hc'){if(r[key]!==v)added++;r[key]=v;r.src[key]='hc'}};
-  (await rd('weight',from)).forEach(put('weight','weight'));(await rd('bodyFat',from)).forEach(put('bodyFat','fat'));
+  (await rd('weight',isoDay(dAgo(90)),500)).forEach(put('weight'));(await rd('bodyFat',isoDay(dAgo(90)),500)).forEach(put('fat'));
   S.meas.sort((a,b)=>a.date<b.date?-1:1);
-  /* шаги по дням за неделю */
-  const wk=ds(new Date(Date.now()-6*864e5));let steps7=[];
-  try{steps7=((await H.queryAggregated({dataType:'steps',startDate:isoDay(wk),endDate:end,bucket:'day',aggregation:'sum'})).samples||[]).map(s=>({d:ds(new Date(s.startDate)),v:Math.round(s.value||0)}))}catch(e){}
-  const td=today();const t={date:td,steps:(steps7.find(x=>x.d===td)||{}).v||0};
-  try{const ag=(await H.queryAggregated({dataType:'distance',startDate:isoDay(td),endDate:end,bucket:'day',aggregation:'sum'})).samples||[];const m=ag.reduce((a,x)=>a+(x.value||0),0);if(m>0)t.km=Math.round(m/100)/10}catch(e){}
-  const ox=await rd('oxygenSaturation',new Date(Date.now()-2*864e5).toISOString(),50);if(ox.length)t.spo2=Math.round(ox[ox.length-1].value);
-  const hr=await rd('heartRate',isoDay(td),1000);if(hr.length){t.hr=Math.round(hr.reduce((a,s)=>a+s.value,0)/hr.length);t.hrMax=Math.round(Math.max(...hr.map(s=>s.value)))}
-  const rh=await rd('restingHeartRate',new Date(Date.now()-3*864e5).toISOString(),50);if(rh.length)t.rhr=Math.round(rh[rh.length-1].value);
-  const sl=await rd('sleep',new Date(Date.now()-30*36e5).toISOString(),200);
-  const asleep=sl.filter(s=>!['awake','inBed'].includes(s.sleepState));if(asleep.length)t.sleep=Math.round(asleep.reduce((a,s)=>a+(s.value||0),0));
-  h.today=t;h.steps7=steps7;h.last=Date.now();hcMsg='';save();
+  /* шаги и расстояние по дням за 14 дней */
+  const st=await agg('steps',isoDay(dAgo(13)),'sum');const di=await agg('distance',isoDay(dAgo(13)),'sum');
+  diag.types.steps={n:st.filter(x=>x.value>0).length};diag.types.distance={n:di.filter(x=>x.value>0).length};
+  const km={};di.forEach(x=>km[ds(new Date(x.startDate))]=Math.round((x.value||0)/100)/10);
+  h.steps=st.map(x=>{const d=ds(new Date(x.startDate));return{d,v:Math.round(x.value||0),km:km[d]||0}});
+  /* пульс: все замеры за 7 дней, по дням */
+  let hr=hcParseHr(await rd('heartRate',isoDay(dAgo(6)),5000));
+  if(!hr.length){const a=await agg('heartRate',isoDay(dAgo(6)),['average','min','max']);
+   hr=a.filter(x=>(x.values&&x.values.average)||x.value).map(x=>({d:ds(new Date(x.startDate)),avg:Math.round((x.values&&x.values.average)||x.value),min:Math.round((x.values&&x.values.min)||0),max:Math.round((x.values&&x.values.max)||0)}))}
+  const rh=await rd('restingHeartRate',isoDay(dAgo(6)),200);const rby={};rh.forEach(s=>rby[ds(new Date(s.startDate))]=Math.round(s.value));
+  hr.forEach(x=>{x.rest=rby[x.d]||null});h.hr=hr;
+  /* сон за 8 ночей */
+  h.sleep=hcParseSleep(await rd('sleep',isoDay(dAgo(8)),200));
+  const ox=await rd('oxygenSaturation',isoDay(dAgo(2)),200);h.spo2=ox.length?Math.round(ox[ox.length-1].value):null;
+  h.last=Date.now();h.diag=diag;hcMsg='';save();
   if(loud)toast(added?`Из весов добавлено записей: ${added}`:'Данные обновлены');if(typeof render==='function')render()}
- catch(e){hcMsg='Не получилось прочитать данные'}finally{hcBusy=false;renderHealth()}}
-function renderHealth(){const box=$('healthBox');if(!box)return;const h=hcState();const t=h.today&&h.today.date===today()?h.today:null;const nat=!!HC();
- const fm=m=>m?Math.floor(m/60)+' ч '+String(m%60).padStart(2,'0')+' мин':'—';
- let html=`<div class="row"><h2 class="sp" style="margin:0">Весы и браслет</h2>${h.on?`<button class="pill acc" id="hcNow">${hcBusy?'…':'↻ Обновить'}</button>`:''}</div>`;
- if(!h.on){html+=`<div class="mut sm" style="margin-top:6px">Пульс, сон, расстояние и кислород с Mi Band (через Mi Fitness), вес и % жира с весов Xiaomi (Zepp Life → Google Fit → Health Connect). Данные идут через Health Connect на телефоне.</div>
-  <button class="btn" id="hcOn" style="margin-top:12px">Подключить Health Connect</button>
-  <div class="mut xs" style="margin-top:8px">${nat?'Сначала включи передачу в Health Connect в Zepp Life и Mi Fitness.':'Работает в приложении на телефоне.'}</div>`}
- else{html+=`<div class="grid2" style="margin-top:12px;text-align:center">
-  ${t&&!t.steps&&t.km?`<div class="stat2"><b>${num(t.km)} км</b><span class="mut xs">пройдено сегодня</span></div>`:`<div class="stat2"><b>${t?t.steps.toLocaleString('ru-RU'):'—'}</b><span class="mut xs">шагов сегодня${t&&t.km?' · '+num(t.km)+' км':''}</span></div>`}
-  <div class="stat2"><b>${t&&t.rhr?t.rhr:t&&t.hr?t.hr:'—'}</b><span class="mut xs">${t&&t.rhr?'пульс в покое':'средний пульс'}</span></div>
-  <div class="stat2"><b>${t?fm(t.sleep):'—'}</b><span class="mut xs">сон${t&&t.spo2?' · SpO₂ '+t.spo2+'%':''}</span></div>
-  <div class="stat2"><b>${curWeight()?num(curWeight()):'—'}</b><span class="mut xs">вес, кг</span></div></div>`;
-  const s7=h.steps7||[];if(s7.length){const mx=Math.max(8000,...s7.map(x=>x.v));
-   html+=`<div class="stp">${s7.map(x=>`<div><i style="height:${Math.max(3,x.v/mx*100)}%;${x.v>=8000?'background:var(--ok)':''}"></i><span>${DAYN[dow(x.d)]}</span></div>`).join('')}</div><div class="mut xs">Цель: 8 000 шагов в день</div>`}
-  html+=`<div class="mut xs" style="margin-top:8px">${esc(hcMsg)||(h.last?'Обновлено '+new Date(h.last).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'')}</div>
-  <div class="grid2" style="margin-top:10px"><button class="btn sec s" id="hcSet">Доступы</button><button class="btn sec s" id="hcOff">Отключить</button></div>`}
- box.innerHTML=html;
- const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
- on('hcOn',hcConnect);on('hcNow',()=>hcSync(true));
+ catch(e){hcMsg='Не получилось прочитать данные: '+String(e.message||e).slice(0,80);h.diag=diag}finally{hcBusy=false;renderHealth()}}
+
+/* ---------- анализ ---------- */
+const avgOf=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+function restHr(x){return x?(x.rest||x.min||null):null}
+function sleepScore(n){if(!n)return null;const h=n.min/60;let s=h>=7&&h<=9?60:h<7?Math.max(0,60-(7-h)*22):Math.max(40,60-(h-9)*10);
+ if(n.staged){const dp=n.deep/n.min,rm=n.rem/n.min;s+=dp>=.15?16:dp>=.1?10:dp>=.05?5:0;s+=rm>=.18?12:rm>=.12?8:rm>=.06?4:0}else s+=18;
+ const aw=n.awake||0;s+=aw<=15?12:aw<=40?7:aw<=70?3:0;return Math.max(0,Math.min(100,Math.round(s)))}
+const scoreWord=s=>s>=85?'отлично':s>=70?'хорошо':s>=55?'средне':'плохо';
+const scoreCol=s=>s>=70?'var(--ok)':s>=55?'var(--warn)':'var(--bad)';
+function fatCat(f,sex){const T=sex==='f'?[21,33,39]:[8,20,25];return f<T[0]?'очень низкий':f<T[1]?'норма':f<T[2]?'повышен':'высокий'}
+function healthReport(){const h=hcState();const td=today();const R={cards:[],tips:[]};
+ /* сон */
+ const sl=h.sleep.filter(n=>n.d>=dAgo(7));const last=sl[sl.length-1];
+ if(last){const sc=sleepScore(last);const av=avgOf(sl.map(n=>n.min));const t=[];
+  if(last.min<360)t.push('Меньше 6 часов сна: сегодня тренируйся легче или возьми только велик. Мышцы и вес уходят лучше, когда спишь 7–9 часов.');
+  else if(last.min<420)t.push('Сна чуть меньше нормы. Попробуй лечь на 30–40 минут раньше.');
+  else t.push('По длительности сон в норме, организм восстановился.');
+  if(last.staged){const dp=Math.round(last.deep/last.min*100);if(dp<10)t.push(`Глубокого сна мало (${dp}%). Помогают: прохладная спальня, без экрана и еды за час до сна, без кофе после обеда.`);else if(dp>=15)t.push(`Глубокий сон ${dp}%: хороший показатель, это главное время восстановления мышц.`)}
+  if(last.awake>40)t.push(`Ночью ты не спал около ${last.awake} мин. Частые пробуждения бывают от духоты, алкоголя и плотного ужина.`);
+  if(sl.length>=4){const st=sl.map(n=>{const x=new Date(n.start);let m=x.getHours()*60+x.getMinutes();if(m<720)m+=1440;return m});const sp=Math.max(...st)-Math.min(...st);if(sp>90)t.push('Ты ложишься в разное время (разброс больше 1,5 часа). Постоянное время отбоя заметно улучшает сон.')}
+  if(av&&av<400&&sl.length>=3)t.push(`В среднем за неделю ${fmH(av)}. Хронический недосып повышает аппетит и мешает худеть.`);
+  R.cards.push({k:'sleep',ico:'😴',n:'Сон',v:fmH(last.min),sub:`оценка ${sc} из 100 · ${scoreWord(sc)}`,col:scoreCol(sc),score:sc,night:last,week:sl,tips:t})}
+ /* шаги */
+ const st7=h.steps.filter(x=>x.d>=dAgo(6)),stPrev=h.steps.filter(x=>x.d<dAgo(6));
+ if(st7.some(x=>x.v>0)){const full=st7.filter(x=>x.d!==td);const av=Math.round(avgOf((full.length?full:st7).map(x=>x.v)));const pv=stPrev.length>=4?Math.round(avgOf(stPrev.map(x=>x.v))):null;const hit=st7.filter(x=>x.v>=STEP_GOAL).length;const t=[];
+  if(av<4000)t.push(`В среднем ${av.toLocaleString('ru-RU')} шагов в день: это мало. Для похудения шаги важны не меньше тренировок. Начни с +1 500 шагов в день: 15 минут пешком после еды.`);
+  else if(av<STEP_GOAL)t.push(`В среднем ${av.toLocaleString('ru-RU')} шагов. До цели ${STEP_GOAL.toLocaleString('ru-RU')} не хватает около ${Math.round((STEP_GOAL-av)/100)} минут ходьбы в день.`);
+  else t.push(`В среднем ${av.toLocaleString('ru-RU')} шагов в день: цель выполняется, это около ${Math.round(av*.045)} ккал в день дополнительно.`);
+  if(pv){const ch=Math.round((av-pv)/Math.max(1,pv)*100);if(ch>=10)t.push(`Ты ходишь на ${ch}% больше, чем неделей раньше. Так держать!`);else if(ch<=-15)t.push(`Шагов на ${-ch}% меньше, чем неделей раньше.`)}
+  const low=st7.filter(x=>x.d!==td&&x.v<2500).length;if(low>=2)t.push(`${low} дня почти без движения. В дни без тренировки добавь прогулку 30 минут.`);
+  const tdS=(st7.find(x=>x.d===td)||{v:0,km:0});
+  R.cards.push({k:'steps',ico:'👟',n:'Шаги',v:tdS.v.toLocaleString('ru-RU'),sub:`сегодня${tdS.km?' · '+num(tdS.km)+' км':''} · среднее ${av.toLocaleString('ru-RU')}`,col:av>=STEP_GOAL?'var(--ok)':av>=5000?'var(--warn)':'var(--bad)',week:st7,hit,tips:t})}
+ /* пульс */
+ const hr=h.hr.filter(x=>x.d>=dAgo(6));const hL=hr[hr.length-1];
+ if(hL){const rs=hr.map(restHr).filter(Boolean);const rNow=restHr(hL);const base=rs.length>=3?Math.round(avgOf(rs.slice(0,-1))):null;const t=[];
+  if(rNow){if(rNow<60)t.push(`Пульс в покое ${rNow}: как у тренированного человека.`);else if(rNow<=75)t.push(`Пульс в покое ${rNow}: норма. По мере тренировок он будет снижаться, это признак роста выносливости.`);else t.push(`Пульс в покое ${rNow}: выше желаемого (до 75). Регулярный велотренажёр 3 раза в неделю обычно снижает его на 5–10 ударов за 2–3 месяца.`);
+   if(base&&rNow-base>=7)t.push(`Сегодня пульс в покое на ${rNow-base} выше обычного. Так бывает при недосыпе, стрессе или начале простуды: снизь нагрузку.`)}
+  const age=S.profile.age||35;const mx=220-age;t.push(`Твои зоны для велотренажёра: жиросжигание ${Math.round(mx*.6)}–${Math.round(mx*.7)}, кардио ${Math.round(mx*.7)}–${Math.round(mx*.8)} ударов в минуту.`);
+  if(hL.max>mx*.95)t.push(`Максимум за день ${hL.max}: близко к пределу (${mx}). Если это не интенсивная тренировка, следи за самочувствием.`);
+  R.cards.push({k:'hr',ico:'❤️',n:'Пульс',v:(rNow||hL.avg)+'',sub:`${rNow?'в покое':'средний'} · ${hL.min&&hL.max?'за день '+hL.min+'–'+hL.max:'среднее '+hL.avg}`,col:!rNow||rNow<=75?'var(--ok)':rNow<=85?'var(--warn)':'var(--bad)',week:hr,tips:t})}
+ /* состав тела (работает и по ручным замерам) */
+ const w=curWeight();if(w){const b=bmi();const f=lastM('fat')!=null?lastM('fat'):navyFat();const t=[];const G=S.settings.goalWeight;const p=S.profile;
+  const ws=S.meas.filter(m=>m.weight&&m.date>=dAgo(35));let rate=null;if(ws.length>=2){const days=(Date.parse(ws[ws.length-1].date)-Date.parse(ws[0].date))/864e5;if(days>=6)rate=(ws[ws.length-1].weight-ws[0].weight)/days*7}
+  if(b)t.push(`ИМТ ${num(b.toFixed(1))}: ${bmiCat(b)}. ${b>=25?'Здоровый вес для твоего роста: до '+Math.round(24.9*(p.height/100)**2)+' кг.':'Вес в здоровом диапазоне.'}`);
+  if(f!=null){t.push(`Жир ${Math.round(f)}%: ${fatCat(f,p.sex)}. Это около ${num((w*f/100).toFixed(1))} кг жира и ${num((w*(1-f/100)).toFixed(1))} кг сухой массы.`)}
+  if(rate!=null){if(rate<-1.1)t.push(`Вес уходит по ${num(Math.abs(rate).toFixed(1))} кг в неделю: быстрее безопасного темпа. Добавь еды, особенно белка, чтобы не терять мышцы.`);else if(rate<=-.3)t.push(`Темп ${num(Math.abs(rate).toFixed(1))} кг в неделю: идеальный для похудения без потери мышц.`);else if(rate<.2)t.push(p.goal==='lose'?'Вес стоит. Убери 300–400 ккал в день (сладкие напитки, перекусы) или добавь день велика.':'Вес стабилен.');else t.push(`Вес растёт на ${num(rate.toFixed(1))} кг в неделю.${p.goal==='lose'?' Проверь питание: похудение на 80% зависит от него.':''}`);
+   if(G&&rate<-.2&&w>G){const wk=Math.ceil((w-G)/Math.abs(rate));t.push(`При таком темпе цель ${num(G)} кг будет примерно через ${wk} нед.`)}}
+  else t.push('Взвешивайся раз в неделю утром натощак, тогда появится оценка темпа.');
+  t.push(`Белок: ${Math.round((G||w)*1.6)}–${Math.round((G||w)*2)} г в день, чтобы при похудении сохранялись мышцы.`);
+  R.cards.push({k:'body',ico:'⚖️',n:'Состав тела',v:num(w)+' кг',sub:(b?'ИМТ '+num(b.toFixed(1)):'')+(f!=null?' · жир '+Math.round(f)+'%':''),col:b&&b<25?'var(--ok)':b&&b<30?'var(--warn)':'var(--bad)',tips:t})}
+ /* готовность к тренировке */
+ const sc=last&&last.d>=dAgo(1)?sleepScore(last):null;const rN=restHr(hL),rB=hr.length>=3?avgOf(hr.slice(0,-1).map(restHr).filter(Boolean)):null;
+ if(sc!=null||(rN&&rB)){let r=sc!=null?sc:75;if(rN&&rB)r-=Math.max(0,rN-rB)*3;r=Math.max(10,Math.min(100,Math.round(r)));
+  R.ready={v:r,t:r>=75?'Готов к полной тренировке':r>=55?'Тренируйся, но без рекордов':'Сегодня лучше лёгкая нагрузка или отдых'}}
+ R.tips=R.cards.flatMap(c=>c.tips.slice(0,1));return R}
+
+/* ---------- экран ---------- */
+function bars(list,val,goal,lab){const mx=Math.max(goal||0,...list.map(val),1);return`<div class="stp">${list.map(x=>`<div><i style="height:${Math.max(3,val(x)/mx*100)}%;${goal&&val(x)>=goal?'background:var(--ok)':''}"></i><span>${lab(x)}</span></div>`).join('')}</div>`}
+function renderHealth(){const box=$('healthBox');if(!box)return;const h=hcState();const nat=!!HC();const R=healthReport();
+ let html=`<div class="row"><h2 class="sp" style="margin:0">Здоровье</h2>${h.on?`<button class="pill acc" id="hcNow">${hcBusy?'…':'↻ Обновить'}</button>`:''}</div>`;
+ if(R.ready)html+=`<div class="rdy"><div class="rdn" style="color:${scoreCol(R.ready.v)}">${R.ready.v}</div><div><b>Готовность</b><div class="mut sm">${R.ready.t}</div></div></div>`;
+ if(R.cards.length)html+=`<div class="grid2" style="margin-top:12px">${R.cards.map(c=>`<button class="stat2 hcard" data-hc="${c.k}"><span class="mut xs">${c.ico} ${c.n}</span><b style="color:${c.col}">${c.v}</b><span class="mut xs">${c.sub}</span></button>`).join('')}</div>
+  <div class="coach" style="margin-bottom:0"><div class="hd">✦ ВЫВОДЫ</div><ul>${R.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div><div class="mut xs" style="margin-top:6px">Нажми на карточку, чтобы увидеть разбор и советы. Это не медицинское заключение.</div>`;
+ if(!h.on)html+=`<div class="mut sm" style="margin-top:8px">Подключи браслет и весы: пульс, сон, шаги и вес будут приходить сами через Health Connect (Mi Fitness, Google Fit).</div>
+  <button class="btn" id="hcOn" style="margin-top:12px">Подключить Health Connect</button><div class="mut xs" style="margin-top:8px">${nat?'Сначала включи передачу в Health Connect в Mi Fitness и Google Fit.':'Работает в приложении на телефоне.'}</div>`;
+ else html+=`<div class="mut xs" style="margin-top:8px">${esc(hcMsg)||(h.last?'Обновлено '+new Date(h.last).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'')}</div>
+  <div class="grid3" style="margin-top:10px"><button class="btn sec s" id="hcDiag">Диагностика</button><button class="btn sec s" id="hcSet">Доступы</button><button class="btn sec s" id="hcOff">Отключить</button></div>`;
+ box.innerHTML=html;const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
+ on('hcOn',hcConnect);on('hcNow',()=>hcSync(true));on('hcDiag',hcDiagSheet);
  on('hcSet',()=>{const H=HC();if(H)H.openHealthConnectSettings().catch(()=>{})});
- on('hcOff',async()=>{if(await ask('Отключить весы и браслет? Уже полученные замеры останутся.','Отключить')){hcState().on=false;save();renderHealth()}})}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&hcState().on&&Date.now()-hcState().last>15*6e4)hcSync()});
+ on('hcOff',async()=>{if(await ask('Отключить браслет и весы? Уже полученные данные останутся.','Отключить')){hcState().on=false;save();renderHealth()}})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-hc]');if(!b)return;const c=healthReport().cards.find(x=>x.k===b.dataset.hc);if(!c)return;let ex='';
+ if(c.k==='sleep'){const n=c.night;const tm=s=>new Date(s).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  ex=`<div class="mut sm">${tm(n.start)} – ${tm(n.end)}</div>${n.staged?`<div class="slb"><i style="flex:${n.deep};background:#5b6cf0"></i><i style="flex:${n.light};background:#8fb4ff"></i><i style="flex:${n.rem};background:#c084fc"></i><i style="flex:${Math.max(1,n.awake)};background:#f59e0b"></i></div>
+  <div class="grid2 sm"><span>● Глубокий ${fmH(n.deep)}</span><span>● Лёгкий ${fmH(n.light)}</span><span>● Быстрый (REM) ${fmH(n.rem)}</span><span>● Не спал ${n.awake} мин</span></div>`:''}
+  <h3 style="margin-top:14px">Неделя</h3>${bars(c.week,x=>x.min,420,x=>DAYN[dow(x.d)])}<div class="mut xs">Зелёные столбики: 7 часов и больше</div>`}
+ if(c.k==='steps')ex=`${bars(c.week,x=>x.v,STEP_GOAL,x=>DAYN[dow(x.d)])}<div class="mut xs">Цель ${STEP_GOAL.toLocaleString('ru-RU')} шагов выполнена ${c.hit} из ${c.week.length} дн.</div>`;
+ if(c.k==='hr')ex=`${bars(c.week,x=>restHr(x)||x.avg,0,x=>DAYN[dow(x.d)])}<div class="mut xs">Пульс в покое по дням: ${c.week.map(x=>restHr(x)||x.avg).join(', ')}${hcState().spo2?' · кислород '+hcState().spo2+'%':''}</div>`;
+ sheet(`<div class="row"><div class="sp"><h2 style="margin:0">${c.ico} ${c.n}</h2><div style="font-size:30px;font-weight:800;color:${c.col}">${c.v}</div><div class="mut sm">${c.sub}</div></div></div>${ex}
+ <h3 style="margin-top:14px">Что это значит и что делать</h3><ul style="margin:8px 0 0;padding-left:18px">${c.tips.map(t=>`<li style="margin:6px 0">${esc(t)}</li>`).join('')}</ul><button class="btn" data-close style="margin-top:14px">Понятно</button>`)});
+function hcDiagSheet(){const d=hcState().diag;if(!d){toast('Сначала нажми «Обновить»');return}const A=d.auth||{};
+ const row=t=>{const x=d.types[t]||{n:0};const den=(A.readDenied||[]).includes(t);return`<div class="row"><span class="sp">${HC_NAMES[t]}</span><b style="color:${den||x.err?'var(--bad)':x.n?'var(--ok)':'var(--warn)'}">${den?'нет доступа':x.err?'ошибка':x.n?x.n+' зап.':'пусто'}</b></div>${x.err?`<div class="mut xs">${esc(x.err)}</div>`:''}${x.src&&x.src.length?`<div class="mut xs">источник: ${esc(x.src.join(', '))}</div>`:''}`};
+ sheet(`<h2>Диагностика Health Connect</h2><div class="mut sm">Сколько записей Подход смог прочитать при последнем обновлении. «Пусто» значит, что приложение-источник не записало эти данные в Health Connect.</div><div class="list" style="margin-top:8px">${HC_READ.map(t=>`<div>${row(t)}</div>`).join('')}</div>
+ ${d.authErr?`<div class="mut xs">${esc(d.authErr)}</div>`:''}<div class="grid2" style="margin-top:14px"><button class="btn sec" id="dgCopy">Скопировать</button><button class="btn" data-close>Закрыть</button></div>`,el=>{
+  el.querySelector('#dgCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(d));toast('Скопировано, пришли это Claude')}catch(e){toast('Не получилось скопировать')}}})}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&hcState().on&&Date.now()-(hcState().last||0)>15*6e4)hcSync()});
 if(hcState().on)setTimeout(()=>hcSync(),1500);

@@ -1,0 +1,35 @@
+'use strict';
+/* ================= ВЕСЫ XIAOMI ПО BLUETOOTH =================
+   Mi Smart Scale 2 (сервис 181D) и Mi Body Composition Scale 2 (181B) передают вес
+   в открытом виде в рекламных пакетах. Слушаем эфир, пока человек стоит на весах. */
+const BLE=()=>window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.BluetoothLe;
+const hexBytes=h=>{const o=[];String(h||'').replace(/[^0-9a-f]/gi,'').replace(/../g,b=>o.push(parseInt(b,16)));return o};
+/* -> {kg, stable, removed, imp} или null */
+function parseMiScale(uuid,hex){const b=hexBytes(hex);const u=String(uuid).toLowerCase();
+ if(u.includes('181d')&&b.length>=3){const c=b[0];const raw=b[1]|b[2]<<8;const kg=c&1?raw/100*.453592:c&16?raw/100/2:raw/200;return{kg,stable:!!(c&32),removed:!!(c&128),imp:null}}
+ if(u.includes('181b')&&b.length>=13){const c0=b[0],c1=b[1];const raw=b[11]|b[12]<<8;const kg=c0&1?raw/100*.453592:c0&16?raw/100/2:raw/200;const imp=b[9]|b[10]<<8;
+  return{kg,stable:!!(c1&32),removed:!!(c1&128),imp:c1&2&&imp>0&&imp<3000?imp:null}}
+ return null}
+/* оценка % жира по сопротивлению тела (формула семейства Mi Body Composition) */
+function fatFromImp(kg,imp,height,age,sex){if(!imp||!height||!age)return null;let lbm=height*9.058/100*(height/100)+kg*.32+12.226-imp*.0068-age*.0542;
+ const f=sex==='f';const c=f?(age<=49?9.25:7.25):.8;let k=1;if(!f&&kg<61)k=.98;else if(f&&kg>60){k=.96;if(height>160)k*=1.03}else if(f&&kg<50){k=1.02;if(height>160)k*=1.03}
+ let fat=(1-(lbm-c)*k/kg)*100;if(fat>63)fat=75;return fat>3&&fat<70?Math.round(fat*10)/10:null}
+const SC={on:false,lis:null,t:null,seen:{},best:null};
+async function scaleStop(){SC.on=false;clearTimeout(SC.t);try{const B=BLE();if(B)await B.stopLEScan()}catch(e){}try{if(SC.lis)await SC.lis.remove()}catch(e){}SC.lis=null}
+function scaleSave(r){const p=S.profile;const d=today();let rec=S.meas.find(m=>m.date===d);if(!rec){rec={date:d};S.meas.push(rec)}
+ rec.weight=Math.round(r.kg*10)/10;rec.src=rec.src||{};rec.src.weight='ble';const fat=fatFromImp(r.kg,r.imp,p.height,p.age,p.sex);if(fat!=null){rec.fat=fat;rec.src.fat='ble'}
+ S.meas.sort((a,b)=>a.date<b.date?-1:1);save();return{w:rec.weight,fat}}
+function scaleOnResult(res){const sd=res.serviceData||{};const nm=res.localName||(res.device&&res.device.name)||'';if(nm)SC.seen[nm]=1;
+ for(const u in sd){const r=parseMiScale(u,sd[u]);if(!r||!(r.kg>10&&r.kg<300))continue;SC.found=true;const el=$('scW');if(el){el.textContent=num(r.kg.toFixed(1));$('scSt').textContent=r.removed?'Встань на весы':r.stable?'Готово!':'Стой ровно, взвешиваю…'}
+  if(r.stable&&!r.removed){if(r.imp)SC.best=r;else if(!SC.best)SC.best=r;clearTimeout(SC.fin);SC.fin=setTimeout(scaleFinish,r.imp?300:2500)}}}
+async function scaleFinish(){if(!SC.best||!SC.on)return;const r=SC.best;await scaleStop();const o=scaleSave(r);beep(2,988);buzz(150);
+ sheet(`<div style="text-align:center"><div class="mut">Записано в замеры</div><div style="font-size:54px;font-weight:800">${num(o.w)} <small style="font-size:22px">кг</small></div>${o.fat!=null?`<div style="font-size:20px">жир ≈ <b>${num(o.fat)}%</b></div><div class="mut xs">оценка по сопротивлению тела</div>`:'<div class="mut sm">Процент жира эти весы не передали (нужны весы с анализом состава тела и босые ноги).</div>'}</div><button class="btn" data-close style="margin-top:16px">Отлично</button>`);render()}
+async function scaleStart(){const B=BLE();if(!B){toast('Весы по Bluetooth работают в приложении на телефоне');return}
+ try{await B.initialize({androidNeverForLocation:false});const en=await B.isEnabled();if(!en.value){toast('Включи Bluetooth на телефоне');return}
+  await scaleStop();SC.on=true;SC.seen={};SC.best=null;SC.found=false;
+  SC.lis=await B.addListener('onScanResult',scaleOnResult);await B.requestLEScan({allowDuplicates:true,scanMode:2});
+  sheet(`<div style="text-align:center"><h2>⚖ Встань на весы</h2><div class="mut sm">Босиком, на твёрдом полу. Zepp Life в это время лучше закрыть.</div><div style="font-size:64px;font-weight:800;margin:14px 0 0" id="scW">—</div><div class="mut" id="scSt">Ищу весы…</div></div><button class="btn sec" id="scX" style="margin-top:16px">Отмена</button>`,el=>el.querySelector('#scX').onclick=async()=>{await scaleStop();closeSheet()});
+  SC.t=setTimeout(async()=>{if(!SC.on)return;await scaleStop();const names=Object.keys(SC.seen).filter(n=>/mi|scale|xiaomi|xmtz|body/i.test(n));
+   sheet(`<h2>${SC.found?'Вес не зафиксировался':'Весы не найдены'}</h2><div class="mut">${SC.found?'Постой на весах неподвижно, пока цифра не перестанет мигать, и попробуй снова.':'Подход читает Mi Smart Scale 2 и Mi Body Composition Scale 2. Новые модели (S200, S400) шифруют данные, с ними напрямую не получится.'}${names.length?'<br><br>Рядом видны: '+esc(names.join(', ')):''}</div><button class="btn" id="scRe" style="margin-top:14px">Попробовать ещё раз</button><button class="btn sec" data-close style="margin-top:10px">Закрыть</button>`,el=>el.querySelector('#scRe').onclick=scaleStart)},45000)}
+ catch(e){await scaleStop();toast('Bluetooth: '+String(e.message||e).slice(0,80))}}
+document.addEventListener('click',e=>{if(e.target.closest('[data-scale]'))scaleStart()});

@@ -7,8 +7,8 @@ function phDb(){return PH.db||(PH.db=new Promise((ok,no)=>{const r=indexedDB.ope
  r.onupgradeneeded=()=>r.result.createObjectStore('p',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))}
 async function phTx(mode,fn){const db=await phDb();return new Promise((ok,no)=>{const t=db.transaction('p',mode);const st=t.objectStore('p');const r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})}
 async function phLoad(){try{PH.list=(await phTx('readonly',s=>s.getAll()))||[];PH.list.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.ts-b.ts)}catch(e){PH.list=[]}}
-function phResize(file){return new Promise((ok,no)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,900/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
- c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);ok(c.toDataURL('image/jpeg',.8))};img.onerror=no;img.src=URL.createObjectURL(file)})}
+function phResize(file){return new Promise((ok,no)=>{const img=new Image();img.onload=()=>{const mk=(mx,q)=>{const k=Math.min(1,mx/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+ c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)};const r={data:mk(900,.8),small:mk(420,.65)};URL.revokeObjectURL(img.src);ok(r)};img.onerror=no;img.src=URL.createObjectURL(file)})}
 function wOn(d){let w=null;S.meas.forEach(m=>{if(m.weight&&m.date<=d)w=m.weight});return w}
 function renderPhotos(){const box=$('photoBox');if(!box)return;const L=PH.list;const byDate={};L.forEach(p=>(byDate[p.date]=byDate[p.date]||[]).push(p));const dates=Object.keys(byDate).sort().reverse();
  box.innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Фото прогресса</h2><button class="btn s" id="phAdd">+ Фото</button></div>
@@ -26,7 +26,7 @@ function phAddSheet(){sheet(`<h2>Новое фото</h2><label class="f">Дат
  el.querySelector('#phPose').onclick=e=>{const b=e.target.closest('[data-pose]');if(!b)return;PH.pose=b.dataset.pose;el.querySelectorAll('[data-pose]').forEach(x=>x.classList.toggle('on',x===b))};
  el.querySelector('#phPick').onclick=()=>{PH.date=el.querySelector('#phD').value||today();$('phFile').click()}})}
 document.addEventListener('change',async e=>{if(e.target.id!=='phFile')return;const f=e.target.files[0];e.target.value='';if(!f)return;
- try{const data=await phResize(f);const p={id:uid(),date:PH.date||today(),pose:PH.pose,ts:Date.now(),data};await phTx('readwrite',s=>s.put(p));closeSheet();await phLoad();renderPhotos();toast('Фото сохранено')}
+ try{const im=await phResize(f);const p={id:uid(),date:PH.date||today(),pose:PH.pose,ts:Date.now(),data:im.data,small:im.small};await phTx('readwrite',s=>s.put(p));closeSheet();await phLoad();renderPhotos();if(S.share.photos)save();toast('Фото сохранено')}
  catch(x){toast('Не получилось сохранить фото')}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(!b)return;const p=PH.list.find(x=>x.id===b.dataset.ph);if(!p)return;
  sheet(`<div class="row"><h2 class="sp" style="margin:0">${dshort(p.date)}.${p.date.slice(0,4)} · ${POSES[p.pose]||''}</h2><span class="mut">${wOn(p.date)?num(wOn(p.date))+' кг':''}</span></div>

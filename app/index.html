@@ -156,6 +156,10 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .stp>div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
 .stp i{display:block;width:100%;border-radius:6px 6px 3px 3px;background:var(--acc)}
 .stp span{font-size:11px;color:var(--mut)}
+.hcard{text-align:left;padding:12px;display:block}.hcard b{font-size:22px;margin:2px 0}
+.rdy{display:flex;align-items:center;gap:14px;margin-top:12px;padding:12px;border-radius:14px;background:var(--card2)}
+.rdn{font-size:34px;font-weight:800;min-width:58px;text-align:center}
+.slb{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:12px 0 8px;gap:2px}.slb i{display:block}
 </style>
 </head>
 <body>
@@ -175,7 +179,8 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
  <h1 style="margin-top:6px">Комплексы</h1>
  <div class="tabs" id="cxTabs"><button data-t="mine" class="on">Мои комплексы</button><button data-t="tpl">Готовые программы</button></div>
  <div id="cxMine">
-  <div class="grid2" style="margin:10px 0"><button class="btn out" id="cxNew">+ Новый комплекс</button><button class="btn" id="cxGen">⚡ Подобрать</button></div>
+  <div class="grid2" style="margin:10px 0"><button class="btn out" id="cxNew">+ Новый комплекс</button><button class="btn out" id="cxGen">⚡ На свежие мышцы</button></div>
+  <button class="btn" id="cxPlan" style="margin-bottom:10px">🪄 Собрать план на неделю</button>
   <div id="cxList"></div>
   <div class="card"><h2>Расписание недели</h2><div class="mut sm" style="margin-bottom:8px">Какой комплекс в какой день</div><div id="weekBox"></div></div>
  </div>
@@ -204,6 +209,8 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 <section id="v-me" class="wrap hidden">
  <div class="row" style="margin-top:6px"><h1 class="sp">Аккаунт</h1><button class="ib" id="meSet" aria-label="Настройки" style="background:var(--card)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
  <div class="card" id="profBox"></div>
+ <div class="card" id="invBox"></div>
+ <div class="card" id="medBox"></div>
  <div id="coachBox2"></div>
  <div class="card" id="calBox"></div>
  <div class="card" id="achBox"></div>
@@ -231,6 +238,7 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
  <div class="phase" id="bkPhase">Готов?</div>
  <div class="ring"><svg width="220" height="220"><circle cx="110" cy="110" r="98" stroke="#22262d" stroke-width="14" fill="none"/><circle id="bkArc" cx="110" cy="110" r="98" stroke="#7cc4ff" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="615.8" stroke-dashoffset="0"/></svg><div class="t"><div><b id="bkLeft">0:00</b></div></div></div>
  <div class="mut" id="bkNext" style="text-align:center;min-height:22px"></div>
+ <div id="bkHr" style="text-align:center;margin:8px 0;min-height:30px"></div>
  <div class="card sm" id="bkPlan"></div>
  <label class="f">Дистанция, км (если тренажёр показывает)</label><input id="bkKm" type="number" inputmode="decimal" step="0.1" placeholder="необязательно">
  <div class="grid2" style="margin-top:14px"><button class="btn" id="bkGo">Старт</button><button class="btn sec" id="bkEnd">Завершить</button></div>
@@ -258,8 +266,13 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 <script src="data.js"></script>
 <script src="lib.js"></script>
 <script src="body.js"></script>
+<script src="inv.js"></script>
+<script src="plan.js"></script>
 <script src="app.js"></script>
 <script src="photos.js"></script>
 <script src="health.js"></script>
+<script src="scale.js"></script>
+<script src="hr.js"></script>
+
 </body>
 </html>

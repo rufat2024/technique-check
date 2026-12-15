@@ -33,13 +33,14 @@ jobs:
           mkdir -p pbuild && python3 app/build/prepare.py . pbuild/www
           cd pbuild
           npm init -y >/dev/null
-          npm i @capacitor/core@9.2.0 @capacitor/cli@9.2.0 @capacitor/android@9.2.0 @capacitor/app@9 @capacitor/local-notifications@9 @capacitor-community/text-to-speech@9 @capgo/capacitor-health@9
+          npm i @capacitor/core@9.2.0 @capacitor/cli@9.2.0 @capacitor/android@9.2.0 @capacitor/app@9 @capacitor/local-notifications@9 @capacitor-community/text-to-speech@9 @capgo/capacitor-health@9 @capacitor-community/bluetooth-le@8
           cat > capacitor.config.json <<'JSON'
           {"appId":"com.rufat.podhod","appName":"Подход","webDir":"www","backgroundColor":"#0e1013","android":{"allowMixedContent":false}}
           JSON
           npx cap add android
-          sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application#' android/app/src/main/AndroidManifest.xml
           python3 ../app/build/icons.py android/app/src/main/res
+          cp ../app/build/native/*.java android/app/src/main/java/com/rufat/podhod/
           npx cap sync android
           grep -n "CAMERA\|VIBRATE" android/app/src/main/AndroidManifest.xml
       - uses: gradle/actions/setup-gradle@v4

@@ -52,8 +52,8 @@ function recovery(s) {
 function histView(s, days) {
   const from = Date.now() - days * 864e5;
   return (s.hist || []).filter(h => new Date(h.date + 'T12:00').getTime() >= from).map(h => ({
-    date: h.date, day: DAYN[(new Date(h.date + 'T12:00').getDay() + 6) % 7], title: h.title, minutes: Math.round((h.dur || 0) / 60),
-    exercises: (h.ex || []).map(e => ({ id: e.id, name: exOf(s, e.id).n, target: e.target, all_sets_clean: !!e.full, sets: e.sets.map(x => x.w ? `${x.reps}×${x.w}кг` : `${x.reps}`).join(', '), km: e.km })),
+    date: h.date, day: DAYN[(new Date(h.date + 'T12:00').getDay() + 6) % 7], title: h.title, minutes: Math.round((h.dur || 0) / 60), heart_rate_avg: h.hrAvg, heart_rate_max: h.hrMax,
+    exercises: (h.ex || []).map(e => ({ id: e.id, name: exOf(s, e.id).n, target: e.target, all_sets_clean: !!e.full, effort_1_10: e.rate, sets: e.sets.map(x => (x.w ? `${x.reps}×${x.w}кг` : `${x.reps}`) + (x.rpe ? ` (тяжесть ${x.rpe}/10)` : '')).join(', '), km: e.km })),
   }));
 }
 function complexesView(s) {
@@ -95,6 +95,8 @@ const TOOLS = [
   { name: 'get_overview', description: 'Сводка: профиль, текущий вес, комплексы и расписание недели, восстановление мышц в %, тренировки за 14 дней, заметка тренера.', inputSchema: { type: 'object', properties: {} } },
   { name: 'get_history', description: 'История тренировок за N дней: упражнения, подходы, веса, минуты.', inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 1, maximum: 365, default: 30 } } } },
   { name: 'get_measurements', description: 'Замеры тела: вес, жир %, грудь, талия, бёдра, бицепс (см).', inputSchema: { type: 'object', properties: {} } },
+  { name: 'get_health', description: 'Данные с браслета и весов (Health Connect, Bluetooth): шаги и км по дням за 14 дней, пульс по дням (средний, мин, макс, в покое), сон по ночам (минуты, глубокий, лёгкий, REM, пробуждения), кислород, вес и жир по дням, время последнего обновления.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'get_progress_photos', description: 'Фото прогресса тела (последние, уменьшенные) с датой и ракурсом. Доступно, только если пользователь включил передачу фото.', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 12, default: 6 } } } },
   { name: 'list_exercises', description: 'Библиотека упражнений с id, мышцами, оборудованием и уровнем. id нужны для save_complex.', inputSchema: { type: 'object', properties: { muscle: { type: 'string', description: 'id мышцы, например chest, quads' }, equipment: { type: 'string', description: 'db, bb, bench, none, bike, bar' } } } },
   { name: 'save_complex', description: 'Создать или изменить комплекс (тренировку). Без id создаёт новый. Вес w в кг (0 = без веса), reps для планки в секундах, для велотренажёра в минутах.', inputSchema: { type: 'object', required: ['name', 'items'], properties: { id: { type: 'string' }, name: { type: 'string' }, items: { type: 'array', items: { type: 'object', required: ['ex'], properties: { ex: { type: 'string' }, sets: { type: 'integer' }, reps: { type: 'integer' }, w: { type: 'number' }, rest: { type: 'integer' }, step: { type: 'number' } } } } } } },
   { name: 'delete_complex', description: 'Удалить комплекс по id.', inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } } },
@@ -109,10 +111,32 @@ async function callTool(env, name, a = {}) {
       .map(e => ({ id: e.id, name: e.n, muscles: e.m.map(m => MUS[m].n), secondary: (e.m2 || []).map(m => MUS[m].n), equipment: e.eq.map(x => EQUIP[x]), level: e.lv, kind: e.k || 'reps' }));
   }
   const s = await needState(env);
+  /* что Rufat разрешил показывать Claude (галочки в приложении) */
+  const sh = Object.assign({ hist: true, plan: true, meas: true, profile: true, steps: true, sleep: true, hr: true, spo2: true, inv: true, med: false, photos: false, edit: true }, s.share || {});
+  const OFF = 'Пользователь отключил передачу этих данных (приложение → Аккаунт → Облако и Claude → «Что видит Claude»).';
+  const hh = s.health || {};
+  const v = { ...s, hist: sh.hist ? s.hist : [], meas: sh.meas ? s.meas : [], cx: sh.plan ? s.cx : [], week: sh.plan ? s.week : {}, profile: sh.profile ? { ...s.profile, equip: sh.inv ? (s.profile || {}).equip : undefined } : (sh.inv ? { equip: (s.profile || {}).equip } : {}), inv: sh.inv ? s.inv : undefined, med: sh.med ? s.med : undefined,
+    health: { last: hh.last, steps: sh.steps ? hh.steps : [], sleep: sh.sleep ? hh.sleep : [], hr: sh.hr ? hh.hr : [], spo2: sh.spo2 ? hh.spo2 : null } };
+  if (!sh.hr) v.hist = v.hist.map(h => ({ ...h, hrAvg: undefined, hrMax: undefined }));
+  const hidden = Object.keys(sh).filter(k => !sh[k] && k !== 'edit' && k !== 'photos');
+  const need = (k) => { if (!sh[k]) throw new Error(OFF); };
+  if (['save_complex', 'delete_complex', 'set_schedule', 'add_measurement', 'update_profile'].includes(name)) need('edit');
   switch (name) {
-    case 'get_overview': return overview(s);
-    case 'get_history': return histView(s, a.days || 30);
-    case 'get_measurements': return s.meas || [];
+    case 'get_overview': return { ...overview(v), inventory: v.inv ? { ...v.inv, note_units: 'кг; plates: w=вес блина, n=штук; dbHandle/bbBar=вес грифа' } : undefined, injuries_and_conditions: v.med, hidden_by_user: hidden };
+    case 'get_history': need('hist'); return histView(v, a.days || 30);
+    case 'get_measurements': need('meas'); return v.meas || [];
+    case 'get_progress_photos': { need('photos'); const ph = (s.photos || []).slice(-(a.limit || 6));
+      if (!ph.length) return { note: 'Фото пока нет: в приложении нужно добавить фото прогресса и дождаться синхронизации.' };
+      const content = []; ph.forEach(x => { const m = /^data:(image\/\w+);base64,(.+)$/.exec(x.data || ''); if (!m) return;
+        content.push({ type: 'text', text: `${x.date}, ракурс: ${x.pose}` }); content.push({ type: 'image', data: m[2], mimeType: m[1] }); });
+      return { __content: content }; }
+    case 'get_health': { const h = v.health; const s = v;
+      if (!h.last && !(s.meas || []).length) return { hidden_by_user: hidden, note: 'Данных пока нет: в приложении нужно подключить Health Connect (Аккаунт → Здоровье) и нажать «Обновить».' };
+      return { hidden_by_user: hidden, updated: h.last ? new Date(h.last).toISOString() : null, steps_by_day: (h.steps || []).map(x => ({ date: x.d, steps: x.v, km: x.km })),
+        heart_rate_by_day: (h.hr || []).map(x => ({ date: x.d, avg: x.avg, min: x.min, max: x.max, resting: x.rest || null })),
+        sleep_by_night: (h.sleep || []).map(n => ({ date: n.d, minutes: n.min, deep: n.deep, light: n.light, rem: n.rem, awake: n.awake, from: n.start, to: n.end, has_stages: !!n.staged })),
+        spo2: h.spo2 || null, weight_by_day: (s.meas || []).filter(m => m.weight || m.fat).slice(-60).map(m => ({ date: m.date, weight: m.weight, fat: m.fat })),
+        workouts_heart_rate: (s.hist || []).filter(x => x.hrAvg).slice(-20).map(x => ({ date: x.date, title: x.title, avg: x.hrAvg, max: x.hrMax })) }; }
     case 'save_complex': {
       const items = cleanItems(s, a.items); let c = a.id && s.cx.find(x => x.id === a.id);
       if (c) { c.name = a.name || c.name; c.items = items; } else { c = { id: uid(), name: a.name, user: true, items }; s.cx.push(c); }
@@ -153,12 +177,12 @@ async function mcp(req, env) {
         case 'initialize': return ok({
           protocolVersion: (m.params && m.params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'podhod', title: 'Подход: тренировки', version: '1.0.0' },
-          instructions: 'Данные тренировок Руфата из приложения «Подход». Начинай с get_overview. Меняй план через save_complex и set_schedule, используя id из list_exercises. Отвечай по-русски.',
+          instructions: 'Данные тренировок Руфата из приложения «Подход». Начинай с get_overview, данные браслета и весов (шаги, сон, пульс, вес) в get_health. Меняй план через save_complex и set_schedule, используя id из list_exercises. Отвечай по-русски.',
         });
         case 'ping': return ok({});
         case 'tools/list': return ok({ tools: TOOLS });
         case 'tools/call': {
-          try { const r = await callTool(env, m.params.name, m.params.arguments || {}); return ok({ content: [{ type: 'text', text: JSON.stringify(r, null, 1) }] }); }
+          try { const r = await callTool(env, m.params.name, m.params.arguments || {}); return ok({ content: r && r.__content ? r.__content : [{ type: 'text', text: JSON.stringify(r, null, 1) }] }); }
           catch (e) { return ok({ content: [{ type: 'text', text: 'Ошибка: ' + e.message }], isError: true }); }
         }
         default: return { jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'Method not found: ' + m.method } };

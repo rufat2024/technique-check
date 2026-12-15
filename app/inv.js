@@ -1,0 +1,53 @@
+/* ===== Инвентарь: что есть, какие веса можно собрать, ограничения ===== */
+const INV_DEF={dbHandle:2,dbCount:2,bbBar:5,plates:[{w:5,n:4},{w:2.5,n:4},{w:1.25,n:4}],dbFixed:[],kb:[],incline:true,note:''};
+/* травмы и болезни: что помечать и не ставить в автоплан */
+const LIMITS={knee:['Колени',/присед|выпад|прыж|зашагив|пистолет|разгибание ног|берпи|скалолаз/i],back:['Поясница',/станов|наклон.*(штанг|гантел)|гудмор|в наклоне|гиперэкст|мах.*гир|скручивани.*с весом/i],hernia:['Грыжа позвоночника',/станов|присед.*(штанг|плеч)|жим.*стоя|гудмор|в наклоне|прыж|мах.*гир|подъ[её]м.*ног|скручив/i],shoulder:['Плечи',/жим.*(сто|сид|над голов|арнольд)|из-за головы|отжимания на брус|протяжк|подтягив|разведени.*сто/i],elbow:['Локти',/французск|разгибани.*(рук|из-за)|отжимания на брус|узким хват/i],wrist:['Запястья',/отжиман|планк|стойка на рук|сгибани.*запяст/i],neck:['Шея',/шраг|из-за головы|мост/i],bp:['Высокое давление',/прыж|берпи|вниз головой|станов|спринт|интервал/i],heart:['Сердце',/берпи|прыж|спринт|интервал|скалолаз/i],joints:['Суставы, большой вес тела',/прыж|берпи|бег|скакал/i]};
+function fixMed(s){s.med=Object.assign({limits:[],note:''},s.med||{});if(s.inv&&s.inv.limits){if(!s.med.limits.length)s.med.limits=s.inv.limits;delete s.inv.limits}return s.med}
+function fixInv(s){s.inv=Object.assign({},JSON.parse(JSON.stringify(INV_DEF)),s.inv||{});if(!Array.isArray(s.inv.plates))s.inv.plates=JSON.parse(JSON.stringify(INV_DEF.plates));fixMed(s);return s.inv}
+/* все веса, которые собираются из грифа и блинов; per = на сколько снарядов делим блины */
+function invCombos(base,per){const set=new Set([base]);S.inv.plates.forEach(p=>{const k=Math.floor((p.n||0)/(2*per));if(!k||!(p.w>0))return;[...set].forEach(v=>{for(let i=1;i<=k;i++)set.add(+(v+2*i*p.w).toFixed(2))})});return[...set].sort((a,b)=>a-b)}
+function invOptions(E){const eq=S.profile.equip,I=S.inv;if(!E||!E.eq)return null;
+ if(E.eq.includes('bb')||E.eq.includes('ez'))return eq.includes('bb')||eq.includes('ez')?invCombos(I.bbBar||0,1):null;
+ if(E.eq.includes('db')){if(!eq.includes('db'))return null;const a=invCombos(I.dbHandle||0,/* одна гантель: все блины на неё */(E.one?1:I.dbCount)||1).concat(I.dbFixed||[]);return[...new Set(a)].sort((x,y)=>x-y)}
+ if(E.eq.includes('kb'))return(I.kb||[]).length?I.kb.slice().sort((x,y)=>x-y):null;return null}
+function invNext(E,w,dir){const o=invOptions(E);if(!o||o.length<2)return null;if(dir>0){const n=o.find(v=>v>w+.01);return n==null?{max:true,v:o[o.length-1]}:{v:n}}const r=o.filter(v=>v<w-.01);return{v:r.length?r[r.length-1]:0}}
+function invMissing(items){const eq=S.profile.equip;const miss=new Set();items.forEach(i=>EX(i.ex).eq.forEach(x=>{if(!eq.includes(x))miss.add(EQUIP[x])}));return[...miss]}
+function invLimit(E){return(S.med.limits||[]).filter(k=>LIMITS[k]&&LIMITS[k][1].test(E.n)).map(k=>LIMITS[k][0])}
+function invLine(E){const o=invOptions(E);if(!o||o.length<2)return'';return`Из твоего инвентаря собираются: ${o.slice(0,14).map(num).join(', ')}${o.length>14?' … до '+num(o[o.length-1]):''} кг`}
+function invSummary(){const I=S.inv,eq=S.profile.equip;const a=[];if(eq.includes('db')){const o=invCombos(I.dbHandle,I.dbCount||1).concat(I.dbFixed||[]);a.push(`гантели до ${num(Math.max(...o))} кг`)}if(eq.includes('bb')){const o=invCombos(I.bbBar,1);a.push(`штанга до ${num(o[o.length-1])} кг`)}
+ eq.filter(x=>!['db','bb','none'].includes(x)).forEach(x=>a.push(EQUIP[x].toLowerCase()));return a.join(' · ')||'только свой вес'}
+function renderInv(){const b=$('invBox');if(!b)return;b.innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Инвентарь</h2><button class="pill acc" id="invEdit">Настроить</button></div><div class="mut sm" style="margin-top:8px">${esc(invSummary())}</div>`;$('invEdit').onclick=editInv;
+ const m=$('medBox');if(m){const L=S.med.limits;m.innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Травмы и болезни</h2><button class="pill acc" id="medEdit">Указать</button></div><div class="mut sm" style="margin-top:8px">${L.length?esc(L.map(k=>LIMITS[k][0]).join(', ')):'Не указано'}${S.med.note?'<br>'+esc(S.med.note):''}</div>`;$('medEdit').onclick=editMed}}
+function editMed(){const M=clone(S.med);sheet(`<h2>Травмы и болезни</h2><div class="mut sm">Опасные для тебя упражнения получат пометку ⚠ и не попадут в автоплан, вместо них подберутся щадящие.</div>
+ <div class="row wrapf" style="gap:6px;margin-top:12px" id="mdL">${Object.entries(LIMITS).map(([a,[n]])=>`<button class="chip ${M.limits.includes(a)?'on':''}" data-l="${a}">${n}</button>`).join('')}</div>
+ <label class="f">Подробнее (диагноз, что запретил врач)</label><input id="mdN" value="${esc(M.note||'')}" placeholder="например: мениск справа, не приседать глубоко">
+ <div class="tip" style="margin-top:12px">Это не медицинская рекомендация. При травмах и хронических болезнях согласуй нагрузку с врачом. Данные хранятся у тебя; ИИ увидит их, только если включить галочку в «Облако и ИИ».</div>
+ <button class="btn" id="mdOk" style="margin-top:12px">Сохранить</button><button class="btn sec" data-close style="margin-top:10px">Отмена</button>`,el=>{
+  el.querySelector('#mdL').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;const k=b.dataset.l;M.limits=M.limits.includes(k)?M.limits.filter(x=>x!==k):M.limits.concat(k);b.classList.toggle('on')};
+  el.querySelector('#mdOk').onclick=()=>{M.note=el.querySelector('#mdN').value.trim();S.med=M;save();closeSheet();render();toast('Сохранено')}})}
+function editInv(){const I=clone(S.inv);const eq=new Set(S.profile.equip);
+ const nums=s=>String(s||'').split(/[;\s]+|,(?=\s)/).map(x=>parseFloat(x.replace(',','.'))).filter(x=>x>0);
+ const draw=el=>{el.querySelector('#ivPl').innerHTML=I.plates.map((p,k)=>`<div class="row" style="gap:8px;margin-top:6px"><input data-pw="${k}" type="number" inputmode="decimal" step="0.25" value="${p.w}" aria-label="Вес блина"><span class="mut">кг ×</span><input data-pn="${k}" type="number" inputmode="numeric" value="${p.n}" aria-label="Количество"><span class="mut">шт</span><button class="pill" data-pd="${k}">✕</button></div>`).join('')};
+ sheet(`<h2>Инвентарь</h2><div class="mut sm">По нему подбираются упражнения, программы и шаг прибавки веса.</div>
+ <label class="f">Что у меня есть</label><div class="row wrapf" style="gap:6px" id="ivE">${Object.entries(EQUIP).map(([a,n])=>`<button class="chip ${eq.has(a)?'on':''}" data-e="${a}">${n}</button>`).join('')}</div>
+ <label class="f">Блины (общие для гантелей и штанги)</label><div id="ivPl"></div><button class="btn s out" id="ivAdd" style="margin-top:8px">+ Добавить блин</button>
+ <div class="grid2"><div><label class="f">Гриф гантели, кг</label><input id="ivH" type="number" inputmode="decimal" step="0.25" value="${I.dbHandle}"></div><div><label class="f">Сколько гантелей</label><select id="ivC"><option ${I.dbCount==1?'selected':''}>1</option><option ${I.dbCount!=1?'selected':''}>2</option></select></div></div>
+ <label class="f">Гриф штанги, кг</label><input id="ivB" type="number" inputmode="decimal" step="0.25" value="${I.bbBar}">
+ <label class="f">Цельные гантели, кг (через пробел, если есть)</label><input id="ivF" value="${(I.dbFixed||[]).join(' ')}" placeholder="например 3 5 8">
+ <label class="f">Гири, кг (через пробел)</label><input id="ivK" value="${(I.kb||[]).join(' ')}" placeholder="например 16 24">
+ <div class="srow"><div class="sp">Скамья с наклоном</div><button class="tg ${I.incline?'on':''}" id="ivI" aria-label="Скамья с наклоном"></button></div>
+ <label class="f">Заметка (место, шум, соседи)</label><input id="ivN" value="${esc(I.note||'')}" placeholder="например: низкий потолок, нельзя прыгать">
+ <div class="tip" id="ivOut" style="margin-top:12px"></div>
+ <button class="btn" id="ivOk" style="margin-top:12px">Сохранить</button><button class="btn sec" data-close style="margin-top:10px">Отмена</button>`,el=>{
+  const q=s=>el.querySelector(s);const read=()=>{el.querySelectorAll('[data-pw]').forEach(i=>I.plates[+i.dataset.pw].w=parseFloat(i.value)||0);el.querySelectorAll('[data-pn]').forEach(i=>I.plates[+i.dataset.pn].n=parseInt(i.value)||0);
+   I.dbHandle=parseFloat(q('#ivH').value)||0;I.dbCount=+q('#ivC').value;I.bbBar=parseFloat(q('#ivB').value)||0;I.dbFixed=nums(q('#ivF').value);I.kb=nums(q('#ivK').value);I.note=q('#ivN').value.trim()};
+  const out=()=>{const keep=S.inv,ke=S.profile.equip;S.inv=I;S.profile.equip=[...eq];const d=invOptions({eq:['db']}),b=invOptions({eq:['bb']});S.inv=keep;S.profile.equip=ke;
+   q('#ivOut').innerHTML=(d?`<b>Одна гантель:</b> ${d.map(num).join(', ')} кг<br>`:'')+(b?`<b>Штанга:</b> ${b.map(num).join(', ')} кг`:'')||'Отметь гантели или штангу, чтобы увидеть доступные веса.'};
+  draw(el);out();
+  el.addEventListener('input',()=>{read();out()});
+  el.addEventListener('click',e=>{const t=e.target;let b;
+   if(b=t.closest('[data-e]')){eq.has(b.dataset.e)?eq.delete(b.dataset.e):eq.add(b.dataset.e);b.classList.toggle('on');out()}
+   else if(b=t.closest('[data-pd]')){read();I.plates.splice(+b.dataset.pd,1);draw(el);out()}
+   else if(t.id==='ivAdd'){read();I.plates.push({w:1,n:2});draw(el);out()}
+   else if(t.id==='ivI'){I.incline=!I.incline;t.classList.toggle('on',I.incline)}
+   else if(t.id==='ivOk'){read();I.plates=I.plates.filter(p=>p.w>0&&p.n>0).sort((a,b)=>b.w-a.w);S.inv=I;S.profile.equip=[...eq];save();closeSheet();render();toast('Инвентарь сохранён')}})})}
