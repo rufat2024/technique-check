@@ -99,7 +99,7 @@ await test('Здоровье: пульс, сон и шаги разбирают�
   const R=healthReport();return{hr:hr[0],sl:sl[0],keys:R.cards.map(c=>c.k),ready:R.ready,score:R.cards[0].score,tips:R.cards.map(c=>c.tips.length)}});
  ok(r.hr.min===58&&r.hr.max===95&&r.hr.last===72,'пульс разобран неверно '+JSON.stringify(r.hr));
  ok(r.sl.min===420&&r.sl.deep===80&&r.sl.staged,'сон разобран неверно '+JSON.stringify(r.sl));
- ok(r.keys.join()==='sleep,steps,hr,body','нет карточек: '+r.keys);ok(r.score>=70&&r.score<=100,'оценка сна '+r.score);ok(r.ready&&r.ready.v>0,'нет готовности');ok(r.tips.every(n=>n>0),'нет советов');
+ ok(['sleep','steps','hr','kcal','body'].every(k=>r.keys.includes(k)),'нет карточек: '+r.keys);ok(r.score>=70&&r.score<=100,'оценка сна '+r.score);ok(r.ready&&r.ready.v>0,'нет готовности');ok(r.tips.every(n=>n>0),'нет советов');
  await pg.click('nav [data-v=me]');for(const k of r.keys){await pg.click(`#healthBox [data-hc=${k}]`);ok((await pg.textContent('#sheetIn')).includes('Что это значит'),'не открылся разбор '+k);await pg.click('#sheetIn [data-close]')}
  ok((await pg.textContent('#healthBox')).includes('58'),'пульс не показан в карточке');
  await ev(pg,()=>{S.health.diag={at:1,types:{heartRate:{n:3},weight:{n:0}},auth:{readDenied:['bodyFat']}};renderHealth()});await pg.click('#hcDiag');
@@ -139,7 +139,7 @@ await test('Живой пульс: пакеты браслета, зоны, за
  await ev(pg,()=>{HR.id='x';for(const h of ['0064','0078','008c','0082','0078','0070'])hrOnValue(h)});ok((await pg.textContent('#wo .hrp'))?.includes('112'),'пульс не показан');
  await pg.click('#wo .set[data-i="0"][data-j="0"]');await pg.click('#seOk');await pg.click('#rSkip');await pg.click('#woFinish');await pg.waitForTimeout(300);if(await pg.isVisible('#askN'))await pg.click('#askN');
  const h=await ev(pg,()=>S.hist[0]);ok(h.hrAvg===120&&h.hrMax===140,'пульс не записан в тренировку '+JSON.stringify([h.hrAvg,h.hrMax]));
- await ev(pg,()=>{HR.id=null});await pg.click('nav [data-v=home]');await ev(pg,()=>startCx('c1'));await pg.click('#wo [data-hr]');ok((await pg.textContent('#sheetIn')).includes('Трансляция пульса'),'нет инструкции')});
+ await pg.waitForTimeout(600);await ev(pg,()=>{HR.id=null;closeSheet()});await pg.click('nav [data-v=home]');await ev(pg,()=>startCx('c1'));await pg.click('#wo [data-hr]');ok((await pg.textContent('#sheetIn')).includes('Трансляция пульса'),'нет инструкции')});
 
 await test('Камера, универсальный режим: сам находит сустав, считает повторы, ловит короткую амплитуду и спешку',async pg=>{
  const s=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');const a=s.indexOf('const C={g:'),b=s.indexOf('let demoOn=');
@@ -255,6 +255,17 @@ await test('Здоровье: пульс в покое считается по �
  await pg.click('nav [data-v=me]');ok(await pg.isVisible('#healthBox [data-hc=kcal]')&&await pg.isVisible('#healthBox [data-hc=wo]'),'нет карточек калорий и тренировок');
  await pg.click('#healthBox [data-hc=wo]');ok((await pg.innerText('#sheetIn')).includes('Велосипед')&&(await pg.innerText('#sheetIn')).includes('12,4 км'),'нет списка тренировок');await pg.click('#sheetIn [data-close]');
  await pg.click('#healthBox [data-hc=hr]');ok((await pg.innerText('#sheetIn')).includes('Жиросжигание'),'нет зон пульса')});
+
+await test('Калории и кардиобаллы: по пульсу, без пульса, расход за день, индекс за неделю',async pg=>{
+ const r=await ev(pg,()=>{S.profile.age=36;S.profile.sex='m';S.profile.height=181;S.meas=[{date:today(),weight:99.3,fat:31.4}];
+  const a=kcalEst({dur:2400,hrAvg:130,ex:[]}),b=kcalEst({dur:2400,ex:[{id:'curl',sets:[{reps:12,w:12}]}]}),c=kcalEst({dur:1800,ex:[{id:'bike',sets:[{reps:30}]}]});
+  S.hist=[{date:today(),ts:Date.now(),title:'Вело',dur:2400,hrAvg:135,hrMax:150,ex:[{id:'bike',kind:'cardio',sets:[{reps:40}]}]}];const h=hcState();h.on=true;h.last=Date.now();h.steps=[{d:today(),v:6000,km:4}];h.hr=[];save();renderHealth();
+  return{a,b,c,burn:dayBurn(),load:loadWeek().total}});
+ ok(r.a>=480&&r.a<=560,'по пульсу '+r.a);ok(r.b>=250&&r.b<=330,'силовая без пульса '+r.b);ok(r.c>=330&&r.c<=365,'велик без пульса '+r.c);
+ ok(r.burn.bmr>1850&&r.burn.bmr<1950&&r.burn.steps>=280&&r.burn.steps<=298&&r.burn.wo>450&&r.burn.total===r.burn.bmr+r.burn.steps+r.burn.wo,'расход за день '+JSON.stringify(r.burn));ok(r.load===27,'кардиобаллы '+r.load);
+ await pg.click('nav [data-v=me]');ok(await pg.isVisible('#healthBox [data-hc=load]')&&await pg.isVisible('#healthBox [data-hc=kcal]'),'нет карточек');
+ await pg.click('#healthBox [data-hc=kcal]');const kt=await pg.innerText('#sheetIn');ok(kt.includes('основной обмен')&&kt.includes('За 7 дней')&&await pg.locator('#sheetIn .kday').count()===7,'нет разбора расхода по дням');await pg.click('#sheetIn [data-close]');
+ ok((await pg.innerText('#doneBox')).includes('ккал'),'в истории нет калорий')});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

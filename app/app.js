@@ -438,18 +438,34 @@ function renderMe(){const p=S.profile;const w=curWeight();
  renderCloud();
  /* завершённые */
  const hs=S.hist.slice().reverse().slice(0,10);
- $('doneBox').innerHTML=`<h2>Завершённые тренировки</h2>${hs.length?'<div class="list">'+hs.map((h,k)=>`<div><div class="row"><div class="sp"><b>${esc(h.title)}</b><div class="mut xs">${DAYN[dow(h.date)]}, ${dshort(h.date)} · ${Math.round((h.dur||0)/60)} мин${h.hrAvg?' · ❤ '+h.hrAvg+' (макс. '+h.hrMax+')':''}${h.kcal?' · '+h.kcal+' ккал':''}</div></div><button class="ib" data-hed="${S.hist.length-1-k}" aria-label="Изменить">✎</button><button class="btn s out" data-rep="${S.hist.length-1-k}">↻ Повторить</button></div><div class="mut sm" style="margin-top:4px">${(h.ex||[]).map(e=>{const E=EX(e.id);const k2=kindOf(E);return esc(E.n)+': '+e.sets.map(s=>s.reps+(k2==='time'?' с':k2==='cardio'?' мин':'')+(s.w?'×'+num(s.w):'')).join(', ')+(exRate(e)?' '+rateDot(exRate(e)):'')}).join('<br>')}</div></div>`).join('')+'</div>':'<div class="mut">Здесь появятся твои тренировки.</div>'}`}
+ $('doneBox').innerHTML=`<h2>Завершённые тренировки</h2>${hs.length?'<div class="list">'+hs.map((h,k)=>`<div><div class="row"><div class="sp"><b>${esc(h.title)}</b><div class="mut xs">${DAYN[dow(h.date)]}, ${dshort(h.date)} · ${Math.round((h.dur||0)/60)} мин${h.hrAvg?' · ❤ '+h.hrAvg+' (макс. '+h.hrMax+')':''}${histKcal(h)?' · '+(h.kcal?'':'≈')+histKcal(h)+' ккал':''}</div></div><button class="ib" data-hed="${S.hist.length-1-k}" aria-label="Изменить">✎</button><button class="btn s out" data-rep="${S.hist.length-1-k}">↻ Повторить</button></div><div class="mut sm" style="margin-top:4px">${(h.ex||[]).map(e=>{const E=EX(e.id);const k2=kindOf(E);return esc(E.n)+': '+e.sets.map(s=>s.reps+(k2==='time'?' с':k2==='cardio'?' мин':'')+(s.w?'×'+num(s.w):'')).join(', ')+(exRate(e)?' '+rateDot(exRate(e)):'')}).join('<br>')}</div></div>`).join('')+'</div>':'<div class="mut">Здесь появятся твои тренировки.</div>'}`}
 $('measBox').addEventListener('click',e=>{const t=e.target.closest('[data-mk],[data-per],[data-medit],[data-goalw],[data-fatinfo]');if(!t)return;const d=t.dataset;
  if(d.mk){mKey=d.mk;renderMe()}else if(d.per!=null){mPer=+d.per;renderMe()}else if(d.medit)addMeas(d.medit);else if(d.goalw!=null)setGoalW();
  else if(d.fatinfo!=null)sheet(`<h2>Процент жира</h2><div class="mut">Если есть умные весы или калипер, впиши процент в замерах. Если нет, Подход посчитает примерно по формуле ВМС США: нужны рост, обхват талии на уровне пупка и шеи под кадыком${S.profile.sex==='f'?', а также обхват бёдер':''}. Точность около ±3%.</div><button class="btn" data-close style="margin-top:14px">Понятно</button>`)});
 $('achBox').addEventListener('click',e=>{const b=e.target.closest('[data-ach]');if(!b)return;const a=ACH.find(x=>x.id===b.dataset.ach);toast(a.ico+' '+a.n+': '+a.d)});
 /* итоги тренировки: всё можно поправить руками, сразу после окончания и потом из истории */
-function kcalEst(h){const w=curWeight()||80;let k=0;(h.ex||[]).forEach(e=>{const kd=kindOf(EX(e.id));if(kd==='cardio')k+=(e.sets[0]?e.sets[0].reps:0)/60*7*w;});const cardioMin=(h.ex||[]).reduce((s,e)=>s+(kindOf(EX(e.id))==='cardio'&&e.sets[0]?e.sets[0].reps:0),0);
- k+=Math.max(0,(h.dur||0)/60-cardioMin)/60*4.5*w;return Math.round(k)}
+function kcalEst(h){const p=S.profile,w=curWeight()||80,age=p.age||35,min=(h.dur||0)/60;if(!(min>0))return 0;
+ /* есть пульс: формула Keytel (пульс, вес, возраст, пол) */
+ if(h.hrAvg>=90){const perMin=p.sex==='f'?(-20.4022+.4472*h.hrAvg-.1263*w+.074*age)/4.184:(-55.0969+.6309*h.hrAvg+.1988*w+.2017*age)/4.184;return Math.max(0,Math.round(perMin*min))}
+ /* нет пульса: MET упражнения × вес × время */
+ let k=0,cm=0;(h.ex||[]).forEach(e=>{if(kindOf(EX(e.id))==='cardio'){const m=e.sets[0]?e.sets[0].reps:0;cm+=m;k+=m/60*7*w}});
+ const rs=(h.ex||[]).map(e=>e.rate).filter(Boolean);const ar=rs.length?rs.reduce((x,y)=>x+y,0)/rs.length:6;const met=ar>=8?6:ar>=5?4.5:3.5;
+ k+=Math.max(0,min-cm)/60*met*w;return Math.round(k)}
+const histKcal=h=>h.kcal||kcalEst(h);
+/* расход за день: основной обмен + шаги + тренировки */
+function dayBurn(d){d=d||today();const p=S.profile,w=curWeight()||80;const f=lastM('fat');const c=f!=null&&typeof bodyComp==='function'?bodyComp(w,f,p):null;
+ const bmr=c?c.bmr:Math.round(10*w+6.25*(p.height||175)-5*(p.age||35)+(p.sex==='f'?-161:5));const st=((S.health&&S.health.steps)||[]).find(x=>x.d===d);const hs=S.hist.filter(h=>h.date===d);
+ /* шаги во время тренировки уже учтены в её калориях: вычитаем долю времени тренировки из активных 16 часов */
+ const woMin=hs.reduce((s,h)=>s+(h.dur||0)/60,0);const steps=st?Math.round(st.v*.0005*w*Math.max(0,1-woMin/960)):0;
+ const wo=hs.reduce((s,h)=>s+histKcal(h),0);return{bmr,steps,wo,total:bmr+steps+wo}}
+/* свой индекс нагрузки «Кардиобаллы»: 100 за неделю = 150 минут умеренного пульса или 75 минут высокого */
+function loadDay(d){const mx=220-(S.profile.age||35);const hd=((S.health&&S.health.hr)||[]).find(x=>x.d===d);let hc=0;if(hd&&hd.zmin)hc=(hd.zmin[1]+hd.zmin[2])*.667+(hd.zmin[3]+hd.zmin[4])*1.333;
+ let wo=0;S.hist.filter(h=>h.date===d&&h.hrAvg).forEach(h=>{const pc=h.hrAvg/mx,m=(h.dur||0)/60;wo+=pc>=.8?m*1.333:pc>=.6?m*.667:0});return Math.round(Math.max(hc,wo))}
+function loadWeek(){const days=[];for(let i=6;i>=0;i--){const d=ds(new Date(Date.now()-i*864e5));days.push({d,v:loadDay(d)})}return{days,total:days.reduce((s,x)=>s+x.v,0)}}
 function editHist(idx,fresh){const h=S.hist[idx];if(!h)return;const d=clone(h);
  const inp=(id,v,ph,st)=>`<input id="${id}" type="number" inputmode="decimal" step="${st||1}" value="${v!=null&&v!==''?v:''}" placeholder="${ph||''}">`;
  sheet(`<h2>${fresh?'Итоги тренировки 💪':'Изменить тренировку'}</h2><div class="mut sm">${esc(d.title)} · ${dshort(d.date)}. Если что-то записалось не так, поправь.</div>
- <div class="grid2"><div><label class="f">Длительность, мин</label>${inp('heDur',Math.round((d.dur||0)/60))}</div><div><label class="f">Калории, ккал</label>${inp('heKc',d.kcal,'≈ '+kcalEst(d))}</div>
+ <div class="grid2"><div><label class="f">Длительность, мин</label>${inp('heDur',Math.round((d.dur||0)/60))}</div><div><label class="f">Калории, ккал</label>${inp('heKc',d.kcal,'≈ '+kcalEst(d))}<div class="mut xs">${d.hrAvg>=90?'посчитано по пульсу':'оценка по типу нагрузки и весу'}</div></div>
  <div><label class="f">Пульс средний</label>${inp('heHa',d.hrAvg,'нет данных')}</div><div><label class="f">Пульс макс.</label>${inp('heHm',d.hrMax,'нет данных')}</div></div>
  ${d.ex.map((e,i)=>{const E=EX(e.id),k=kindOf(E);return`<div style="border-top:1px solid rgba(128,128,128,.18);margin-top:12px;padding-top:10px"><b>${esc(E.n)}</b>
   ${k==='cardio'?`<div class="grid2"><div><label class="f">Минут</label>${inp('heM'+i,e.sets[0]?e.sets[0].reps:0)}</div><div><label class="f">Дистанция, км</label>${inp('heK'+i,e.km,'',0.1)}</div></div>`
@@ -572,8 +588,8 @@ function doneSet(){const E=S.active.ex[ed.i];const s=E.sets[ed.j];const was=s.do
  if(exDone)setTimeout(()=>rateExSheet(ed.i),350)}
 async function finishWorkout(){const a=S.active;if(!a)return;
  if(!a.ex.some(e=>e.sets.some(s=>s.done))){if(await ask('Ни одного подхода не отмечено. Отменить тренировку?','Отменить тренировку','Продолжить')){S.active=null;save();stopRest();closeWorkout();wake(false)}return}
- const rec={...(typeof hrSummary==='function'?hrSummary(a.start):{}),date:a.date,ts:Date.now(),cx:a.cx,title:a.title,dur:Math.round((Date.now()-a.start)/1000),ex:a.ex.map(e=>({id:e.id,kind:e.kind,target:e.target,km:e.km,full:e.sets.every(s=>s.done&&s.reps>=e.target),rate:exRate({rate:e.rate,sets:e.sets.filter(s=>s.done)})||undefined,sets:e.sets.filter(s=>s.done).map(s=>({reps:s.reps,w:s.w,rpe:s.rpe}))})).filter(e=>e.sets.length)};
- S.hist.push(rec);S.active=null;save();stopRest();closeWorkout();wake(false);
+ const rec={...(typeof hrSummary==='function'?hrSummary(a.start):{}),date:a.date,ts:Date.now(),cx:a.cx,title:a.title,dur:Math.round((Date.now()-a.start)/1000),kcal:undefined,ex:a.ex.map(e=>({id:e.id,kind:e.kind,target:e.target,km:e.km,full:e.sets.every(s=>s.done&&s.reps>=e.target),rate:exRate({rate:e.rate,sets:e.sets.filter(s=>s.done)})||undefined,sets:e.sets.filter(s=>s.done).map(s=>({reps:s.reps,w:s.w,rpe:s.rpe}))})).filter(e=>e.sets.length)};
+ rec.kcal=kcalEst(rec)||undefined;S.hist.push(rec);S.active=null;save();stopRest();closeWorkout();wake(false);
  const c=S.cx.find(x=>x.id===rec.cx);const ups=c?c.items.map(i=>({i,sg:suggestion(i)})).filter(x=>x.sg&&x.sg.up):[];
  if(ups.length&&await ask('Отличная тренировка! 💪<br><span class="mut sm" style="font-weight:400">Всё сделано чисто, можно прибавить вес:<br>'+ups.map(x=>`${esc(EX(x.i.ex).n)}: ${kg(x.i.w)} → ${kg(x.sg.nw)}`).join('<br>')+'</span>','Прибавить в комплексе','Пока оставить')){ups.forEach(x=>x.i.w=x.sg.nw);save();render();toast('Комплекс обновлён')}
  else toast(`Тренировка сохранена: ${Math.round(rec.dur/60)} мин 💪`);
@@ -658,7 +674,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
  <div class="card"><h3>Профиль и цели</h3>
   <div class="srow" data-go="prof" style="cursor:pointer"><div class="sp">Имя, рост, пол, цель, оборудование</div><span class="mut">›</span></div>
   <div class="srow" data-go="goalw" style="cursor:pointer"><div class="sp">Целевой вес</div><b>${s.goalWeight?num(s.goalWeight)+' кг':'не задан'}</b><span class="mut">›</span></div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 3.6<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 3.7<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;

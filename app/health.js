@@ -23,11 +23,12 @@ function hcParseSleep(samples){const by={};samples.forEach(s=>{const d=ds(new Da
   if(s.stages&&s.stages.length){s.stages.forEach(g=>{const m=g.durationMinutes||0;if(g.stage==='deep')n.deep+=m;else if(g.stage==='rem')n.rem+=m;else if(g.stage==='awake'||g.stage==='inBed')n.awake+=m;else n.light+=m});}
   else if(s.sleepState==='awake'||s.sleepState==='inBed')n.awake+=s.value||0;else n.light+=s.value||0});
  return Object.values(by).map(n=>{n.staged=n.deep+n.rem>0;n.min=Math.round(n.deep+n.light+n.rem);['deep','light','rem','awake'].forEach(k=>n[k]=Math.round(n[k]));return n}).filter(n=>n.min>=60).sort((a,b)=>a.d<b.d?-1:1)}
-function hcParseHr(samples,nights,age){const by={};const mx=220-(age||35);samples.forEach(s=>{const v=s.value;if(!(v>25&&v<240))return;const d=ds(new Date(s.startDate));const n=by[d]=by[d]||{d,sum:0,n:0,min:999,max:0,last:0,lastT:'',all:[],sl:[],z:[0,0,0,0,0]};n.sum+=v;n.n++;n.all.push(v);const p=v/mx;n.z[p<.6?0:p<.7?1:p<.8?2:p<.9?3:4]++;
+function hcParseHr(samples,nights,age){const by={};const mx=220-(age||35);samples.forEach(s=>{const v=s.value;if(!(v>25&&v<240))return;const d=ds(new Date(s.startDate));const n=by[d]=by[d]||{d,sum:0,n:0,min:999,max:0,last:0,lastT:'',all:[],sl:[],z:[0,0,0,0,0],zm:[0,0,0,0,0],pt:0};n.sum+=v;n.n++;n.all.push(v);const p=v/mx;const zi=p<.6?0:p<.7?1:p<.8?2:p<.9?3:4;n.z[zi]++;
+  const tt=Date.parse(s.startDate);const gap=n.pt?Math.min(5,Math.max(0,(tt-n.pt)/6e4)):1;n.pt=tt;n.zm[zi]+=gap;
   const ng=(nights||[]).find(x=>x.d===d);if(ng&&s.startDate>=ng.start&&s.startDate<=ng.end)n.sl.push(v);n.min=Math.min(n.min,v);n.max=Math.max(n.max,v);if(s.startDate>=n.lastT){n.lastT=s.startDate;n.last=v}});
  /* пульс в покое считаем сами: среднее по самым спокойным 20% замеров во сне, а если сна нет, по 10% за день */
  const low=(a,f)=>{if(a.length<5)return null;const s=a.slice().sort((x,y)=>x-y);const k=Math.max(3,Math.round(s.length*f));return Math.round(s.slice(0,k).reduce((x,y)=>x+y,0)/k)};
- return Object.values(by).map(n=>({d:n.d,avg:Math.round(n.sum/n.n),min:Math.round(n.min),max:Math.round(n.max),last:Math.round(n.last),lastT:n.lastT,calc:low(n.sl,.2)||low(n.all,.1),zones:n.z.map(x=>Math.round(x/n.n*100))})).sort((a,b)=>a.d<b.d?-1:1)}
+ return Object.values(by).map(n=>({d:n.d,avg:Math.round(n.sum/n.n),min:Math.round(n.min),max:Math.round(n.max),last:Math.round(n.last),lastT:n.lastT,calc:low(n.sl,.2)||low(n.all,.1),zones:n.z.map(x=>Math.round(x/n.n*100)),zmin:n.zm.map(x=>Math.round(x))})).sort((a,b)=>a.d<b.d?-1:1)}
 async function hcSync(loud){const H=HC();const h=hcState();if(!H||!h.on||hcBusy)return;hcBusy=true;hcMsg='Обновляю…';renderHealth();
  const diag={at:Date.now(),types:{},auth:null};
  try{const end=new Date().toISOString();
@@ -105,12 +106,18 @@ function healthReport(){const h=hcState();const td=today();const R={cards:[],tip
   const age=S.profile.age||35;const mx=220-age;t.push(`Твои зоны для велотренажёра: жиросжигание ${Math.round(mx*.6)}–${Math.round(mx*.7)}, кардио ${Math.round(mx*.7)}–${Math.round(mx*.8)} ударов в минуту.`);
   if(hL.max>mx*.95)t.push(`Максимум за день ${hL.max}: близко к пределу (${mx}). Если это не интенсивная тренировка, следи за самочувствием.`);
   R.cards.push({k:'hr',ico:'❤️',n:'Пульс',v:(rNow||hL.avg)+'',sub:`${rNow?'в покое':'средний'} · ${hL.min&&hL.max?'за день '+hL.min+'–'+hL.max:'среднее '+hL.avg}`,col:!rNow||rNow<=75?'var(--ok)':rNow<=85?'var(--warn)':'var(--bad)',week:hr,tips:t})}
- /* калории */
- const kc=(h.kcal||[]).filter(x=>x.d>=dAgo(6));if(kc.length){const tdK=kc.find(x=>x.d===td)||kc[kc.length-1];const full=kc.filter(x=>x.d!==td);const avA=Math.round(avgOf((full.length?full:kc).map(x=>x.act||0)));const avT=Math.round(avgOf((full.length?full:kc).filter(x=>x.total).map(x=>x.total))||0);const t=[];
-  if(avT)t.push(`В среднем ты тратишь около ${avT.toLocaleString('ru-RU')} ккал в день. Чтобы худеть на 0,5 кг в неделю, ешь примерно ${(Math.round((avT-500)/50)*50).toLocaleString('ru-RU')} ккал.`);
-  if(avA)t.push(avA<300?`Активных калорий в среднем ${avA} в день: маловато. Прогулка 40 минут добавит около 200.`:`Активных калорий в среднем ${avA} в день: хороший уровень.`);
-  t.push('Браслет считает калории приблизительно, по пульсу и движению. Смотри на тенденцию, а не на точную цифру.');
-  R.cards.push({k:'kcal',ico:'🔥',n:'Калории',v:String(tdK.act||tdK.total||0),sub:`${tdK.act?'активные':'всего'} ${tdK.d===td?'сегодня':dshort(tdK.d)}${avT?' · в день ≈ '+avT.toLocaleString('ru-RU'):''}`,col:'var(--acc)',week:kc,tips:t})}
+ /* расход калорий: свой расчёт (обмен + шаги + тренировки), данные браслета как справка */
+ {const b=dayBurn(td);const kc=(h.kcal||[]).filter(x=>x.d>=dAgo(6));const wk=[];for(let i=6;i>=0;i--){const d=dAgo(i);const x=dayBurn(d);wk.push({d,v:x.total,b:x})}const t=[];
+  t.push(`Сегодня: основной обмен ${b.bmr.toLocaleString('ru-RU')} + шаги ${b.steps} + тренировки ${b.wo} = ${b.total.toLocaleString('ru-RU')} ккал.`);
+  t.push(`Чтобы худеть на 0,5 кг в неделю, ешь примерно ${(Math.round((b.bmr*1.2+b.wo*.5-500)/50)*50).toLocaleString('ru-RU')} ккал в день. Ниже основного обмена (${b.bmr.toLocaleString('ru-RU')}) не опускайся.`);
+  const bk=kc.find(x=>x.d===td);if(bk&&(bk.total||bk.act))t.push(`Браслет за сегодня насчитал: ${bk.total?bk.total.toLocaleString('ru-RU')+' ккал всего':''}${bk.total&&bk.act?', ':''}${bk.act?bk.act+' активных':''}.`);
+  t.push('Калории за тренировку считаются по пульсу, весу, возрасту и полу, а без пульса по типу нагрузки. Это оценка с точностью 10–20%.');
+  R.cards.push({k:'kcal',ico:'🔥',n:'Расход за день',v:b.total.toLocaleString('ru-RU'),sub:`ккал · тренировки ${b.wo} · шаги ${b.steps}`,col:'var(--acc)',week:wk,tips:t})}
+ /* кардиобаллы */
+ {const L=loadWeek();if(L.total>0||hr.length){const t=[];t.push(L.total>=100?`${L.total} баллов за 7 дней: недельная норма нагрузки на сердце выполнена.`:`${L.total} из 100 баллов за 7 дней. До нормы не хватает примерно ${Math.round((100-L.total)/.667)} минут в зоне жиросжигания или ${Math.round((100-L.total)/1.333)} минут в высокой зоне.`);
+  t.push('Баллы начисляются за каждую минуту с повышенным пульсом: 60–80% от максимума дают 0,67 балла, выше 80% дают 1,33. 100 баллов равны 150 минутам умеренной нагрузки в неделю, это рекомендация ВОЗ.');
+  t.push(`Твой максимум пульса ${220-(S.profile.age||35)}. Баллы идут от ${Math.round((220-(S.profile.age||35))*.6)} ударов в минуту.`);
+  R.cards.push({k:'load',ico:'⚡',n:'Кардиобаллы',v:String(L.total),sub:'из 100 за 7 дней',col:L.total>=100?'var(--ok)':L.total>=50?'var(--warn)':'var(--bad)',week:L.days,tips:t})}}
  /* тренировки, записанные браслетом */
  const wo=(h.wo||[]).filter(x=>x.s.slice(0,10)>=dAgo(29));if(wo.length){const w7=wo.filter(x=>ds(new Date(x.s))>=dAgo(6));const mins=w7.reduce((a,x)=>a+x.min,0);const t=[];
   t.push(mins>=150?`За неделю ${mins} минут активности на браслете: норма ВОЗ (150 минут) выполнена.`:`За неделю ${mins} минут активности на браслете. Ориентир ВОЗ: 150 минут в неделю.`);
@@ -154,7 +161,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-hc]');if(!
   <div class="grid2 sm"><span>● Глубокий ${fmH(n.deep)}</span><span>● Лёгкий ${fmH(n.light)}</span><span>● Быстрый (REM) ${fmH(n.rem)}</span><span>● Не спал ${n.awake} мин</span></div>`:''}
   <h3 style="margin-top:14px">Неделя</h3>${bars(c.week,x=>x.min,420,x=>DAYN[dow(x.d)])}<div class="mut xs">Зелёные столбики: 7 часов и больше</div>`}
  if(c.k==='steps')ex=`${bars(c.week,x=>x.v,STEP_GOAL,x=>DAYN[dow(x.d)])}<div class="mut xs">Цель ${STEP_GOAL.toLocaleString('ru-RU')} шагов выполнена ${c.hit} из ${c.week.length} дн.</div>`;
- if(c.k==='kcal')ex=`${bars(c.week,x=>x.act||x.total||0,0,x=>DAYN[dow(x.d)])}<div class="mut xs">${c.week.some(x=>x.act)?'Активные калории':'Калории'} по дням: ${c.week.map(x=>x.act||x.total||0).join(', ')}</div>`;
+ if(c.k==='kcal')ex=`${bars(c.week,x=>x.v,0,x=>DAYN[dow(x.d)])}<div class="list sm" style="margin-top:8px"><div class="row mut xs"><span class="sp">день</span><span style="width:54px;text-align:right">обмен</span><span style="width:48px;text-align:right">шаги</span><span style="width:64px;text-align:right">трениров.</span><b style="width:56px;text-align:right">всего</b></div>${c.week.slice().reverse().map(x=>`<div class="row kday"><span class="sp">${DAYN[dow(x.d)]}, ${dshort(x.d)}</span><span style="width:54px;text-align:right">${x.b.bmr}</span><span style="width:48px;text-align:right">${x.b.steps}</span><span style="width:64px;text-align:right">${x.b.wo}</span><b style="width:56px;text-align:right">${x.v}</b></div>`).join('')}</div>
+  <div class="tip" style="margin-top:10px">За 7 дней: <b>${c.week.reduce((s,x)=>s+x.v,0).toLocaleString('ru-RU')} ккал</b>. Из них тренировки ${c.week.reduce((s,x)=>s+x.b.wo,0).toLocaleString('ru-RU')}, шаги ${c.week.reduce((s,x)=>s+x.b.steps,0).toLocaleString('ru-RU')}. В среднем ${Math.round(c.week.reduce((s,x)=>s+x.v,0)/7).toLocaleString('ru-RU')} в день.</div>`;
+ if(c.k==='load')ex=`${bars(c.week,x=>x.v,0,x=>DAYN[dow(x.d)])}<div class="mut xs">Баллы по дням: ${c.week.map(x=>x.v).join(', ')}</div>`;
  if(c.k==='wo')ex=`<div class="list">${c.list.map(x=>`<div class="row"><span class="sp"><b>${WO_N[x.t]||x.t||'Тренировка'}</b><div class="mut xs">${new Date(x.s).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</div></span><span class="sm">${x.min} мин${x.km?' · '+num(x.km)+' км':''}${x.kcal?' · '+x.kcal+' ккал':''}</span></div>`).join('')}</div>`;
  if(c.k==='hr'&&c.week.length&&c.week[c.week.length-1].zones){const zz=c.week[c.week.length-1].zones;const zn=['Покой','Жиросжигание','Кардио','Высокая','Максимум'],zc=['#7cc4ff','#7ed957','#f5b82e','#fb923c','#ef5350'];
   ex=`<div class="slb">${zz.map((v,i)=>`<i style="flex:${Math.max(.5,v)};background:${zc[i]}"></i>`).join('')}</div><div class="grid2 sm">${zz.map((v,i)=>`<span><span style="color:${zc[i]}">●</span> ${zn[i]} ${v}%</span>`).join('')}</div><div class="mut xs">Доля замеров пульса по зонам за ${dshort(c.week[c.week.length-1].d)}</div><h3 style="margin-top:14px">Пульс в покое по дням</h3>`}
