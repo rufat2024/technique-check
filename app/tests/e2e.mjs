@@ -346,5 +346,23 @@ await test('Мелочи: время 24 ч, фильтры переносятс�
  await ev(pg,()=>{LF.eq=['kb'];LF.t=['cardio'];renderLib()});ok(await pg.isVisible('#libBox .libl [data-clr]'),'нет кнопки сброса при пустом результате');
  await ev(pg,()=>{onbStart();OB.i=1;onbDraw()});ok(await pg.locator('#obSkip').count()===0,'на шаге профиля осталась кнопка пропуска')});
 
+await test('Умная камера: ракурс спереди, завал коленей, темп опускания',async pg=>{
+ await ev(pg,()=>{localStorage.setItem('fitai-ex','squat');localStorage.setItem('fitai-seen-squat','1')});await pg.goto(BASE.replace('/app/index.html','/index.html'));await pg.waitForTimeout(500);
+ /* синтетический человек: 33 точки, вид спереди (kx=1) или сбоку (kx=.15); cave = завал коленей; dn/up = секунды вниз и вверх */
+ const run=(o)=>ev(pg,async o=>{const W=720,H=1280,S=560;const fig=(th,cave)=>{const c=Math.cos(th),sn=Math.sin(th),T=.45;const w={};const set=(i,x,y,z)=>w[i]={x,y,z:z||0,visibility:1};
+   const hipY=T*2*(1-c)+0;/* таз опускается */set(23,.1,hipY);set(24,-.1,hipY);set(11,.2,hipY-.5);set(12,-.2,hipY-.5);set(0,0,hipY-.68);
+   for(const [h,k,a,he,to,sg] of [[23,25,27,29,31,1],[24,26,28,30,32,-1]]){const kx=sg*(.12-cave*sn);set(k,kx,hipY+T*c,-T*sn);set(a,sg*.13,hipY+2*T*c,0);set(he,sg*.13,hipY+2*T*c+.04,.03);set(to,sg*.15,hipY+2*T*c+.05,-.12)}
+   set(13,.24,hipY-.25);set(14,-.24,hipY-.25);set(15,.24,hipY-.02);set(16,-.24,hipY-.02);for(let i=0;i<33;i++)if(!w[i])set(i,0,hipY-.68);
+   const L=[],WL=[];for(let i=0;i<33;i++){const q=w[i];const x=o.kx===1?q.x:q.x*o.kx-q.z;L.push({x:.5+x*S/W,y:.42+q.y*S/H,z:0,visibility:1});WL.push({x:x,y:q.y,z:o.kx===1?q.z:q.x})}return[L,WL]};
+  const sl=ms=>new Promise(r=>setTimeout(r,ms));const feed=async(th)=>{const[L,WL]=fig(th,o.cave);__chk.frame(L,WL,W,H);await sl(30)};
+  for(let i=0;i<25;i++)await feed(0);
+  for(let r=0;r<o.reps;r++){let t0=performance.now(),t;while((t=(performance.now()-t0)/1000)<o.dn)await feed(t/o.dn*.9);t0=performance.now();while((t=(performance.now()-t0)/1000)<o.up)await feed((1-t/o.up)*.9);for(let i=0;i<12;i++)await feed(0)}
+  return{st:__chk.state(),log:__chk.log().map(x=>x.o.map(y=>y[0]+':'+y[1]).join(' | '))}},o);
+ const a=await run({kx:1,cave:.16,dn:.45,up:.9,reps:2});
+ ok(a.st.view==='front','ракурс не «спереди»: '+a.st.view);ok(a.st.reps===2,'повторов '+a.st.reps);ok(a.log.every(x=>/внутрь/.test(x)),'завал коленей не замечен: '+a.log[0]);ok(a.log.every(x=>/Бросаешь|медленнее/.test(x)),'быстрое опускание не замечено: '+a.log[0]);
+ await pg.click('#bReset');const b=await run({kx:1,cave:0,dn:1.8,up:.9,reps:1});ok(b.st.reps===1&&/ровно/.test(b.log[0])&&/Опускание/.test(b.log[0])&&!/внутрь/.test(b.log[0]),'чистый повтор оценён неверно: '+b.log[0]);
+ await pg.click('#bReset');const c=await run({kx:.15,cave:0,dn:1.6,up:.9,reps:1});ok(c.st.view==='side','ракурс не «сбоку»: '+c.st.view);ok(c.st.reps===1&&/Глубина/.test(c.log[0])&&!/ровно над стопами/.test(c.log[0]),'сбоку включились проверки вида спереди: '+c.log[0]);
+ ok((await ev(pg,()=>__chk.tempo(.5,2.2,'curl')))[0][0]==='g','бицепс: опускание это обратная фаза')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
