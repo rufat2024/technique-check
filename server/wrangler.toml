@@ -1,5 +1,7 @@
 name = "podhod"
 main = "src/index.js"
+account_id = "e620430c5a63fd08f263e04a1dd04359"
+workers_dev = true
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
