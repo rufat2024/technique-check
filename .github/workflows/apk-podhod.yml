@@ -14,6 +14,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Автотесты (APK не собирается, если хоть один упал)
+        run: |
+          mkdir -p /tmp/pwt && cd /tmp/pwt && npm init -y >/dev/null && npm i playwright@1 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+          cd $GITHUB_WORKSPACE && PW_PATH=/tmp/pwt/node_modules/playwright node app/tests/e2e.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-shots
+          path: test-shots
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
