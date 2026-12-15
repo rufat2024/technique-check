@@ -83,7 +83,8 @@ function figure(e,t){const ps=POSE[e.p]||POSE.squat;const q=lerp(ps[0],ps[1],t);
  if(e.w==='bb'&&q.w){if(e.p==='squat')s+=`<circle cx="${(q.s[0]-4).toFixed(1)}" cy="${(q.s[1]-4).toFixed(1)}" r="15" fill="#1f2329" opacity=".9"/>`;else s+=`<circle cx="${q.w[0].toFixed(1)}" cy="${q.w[1].toFixed(1)}" r="15" fill="#1f2329" opacity=".9"/><circle cx="${q.w[0].toFixed(1)}" cy="${q.w[1].toFixed(1)}" r="3" fill="#9aa3ad"/>`}
  return s}
 const svgFig=(e,t)=>`<svg viewBox="0 -12 200 200">${figure(e,t==null?.55:t)}</svg>`;
-const thumb=e=>e.img?`<img src="img/${e.img}/0.jpg" loading="lazy" alt="">`:svgFig(e);
+const hasAnim=e=>!String(e.id).startsWith('x_');
+const thumb=e=>e.img&&!hasAnim(e)?`<img src="img/${e.img}/0.jpg" loading="lazy" alt="">`:svgFig(e);
 const photoAnim=e=>`<div class="xf"><img src="img/${e.img}/0.jpg" alt=""><img src="img/${e.img}/1.jpg" alt="" class="b"></div>`;
 const heroImg=(items,seed)=>{const L=items.map(i=>EX(i.ex)).filter(e=>e.img);if(!L.length)return'';let h=0;for(const c of String(seed||''))h=(h*31+c.charCodeAt(0))>>>0;const E=L[h%L.length];return`<div class="himg"><img src="img/${E.img}/${h%2}.jpg" alt=""></div>`};
 let animRaf=null;
@@ -188,12 +189,16 @@ function renderHome(){
   html+=`<div class="hero">${heroImg(c.items,c.name)}<span class="pill acc">${DAYN[selDay]}${isToday?' · сегодня':''}</span><h2 style="margin:10px 0 2px">${esc(c.name)}</h2><div class="mut sm">${c.items.length} упр.${sets?' · '+sets+' подходов':''} · ~${mins} мин</div>
   ${cxCard(c)}${dd.length?'<div class="tip up">✓ Уже сделано</div>':''}
   <div style="margin-top:10px">${c.items.map(i=>{const E=EX(i.ex);const sg=suggestion(i);return`<div class="exr" data-ex="${E.id}"><div class="sp"><h3>${esc(E.n)}</h3><div class="mut sm">${itemLine(i)}</div>${sg?`<div class="tip ${sg.up?'up':''}">${esc(sg.t)}</div>`:''}</div><span class="mut">›</span></div>`}).join('')}</div>
-  ${S.active?'':`<button class="btn" style="margin-top:12px" data-act="start" data-cx="${c.id}">Начать тренировку</button>`}</div>`}
+  ${S.active?'':`<button class="btn" style="margin-top:12px" data-act="start" data-cx="${c.id}">Начать тренировку</button>`}
+  ${c.items.some(i=>EX(i.ex).chk)?`<button class="btn out" style="margin-top:10px" data-chkcx="${c.id}">📷 Проверить технику камерой</button>`:''}</div>`}
  $('nextBox').innerHTML=html;
  const T=totals();const w=curWeight();
  $('stats').innerHTML=`<div class="stat"><b>${S.hist.length}</b><span class="mut xs">тренировок</span></div><div class="stat"><b>${num(T.tons.toFixed(1))}</b><span class="mut xs">тонн поднято</span></div><div class="stat"><b>${w?num(w):'—'}</b><span class="mut xs">${T.lost?(T.lost>0?'−':'+')+num(Math.abs(T.lost).toFixed(1))+' кг':'вес, кг'}</span></div>`}
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;selDay=+b.dataset.i;renderHome()});
 $('streakPill').onclick=()=>show('me');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-chkcx]');if(!b)return;const c=S.cx.find(x=>x.id===b.dataset.chkcx);if(!c)return;
+ const L=c.items.map(i=>EX(i.ex)).filter(E=>E.chk);if(L.length===1)return openCheck(L[0].chk);
+ sheet(`<h2>📷 Какое упражнение проверить?</h2><div class="mut sm">Поставь телефон сбоку, чтобы было видно тебя целиком.</div><div class="list" style="margin-top:8px">${L.map(E=>`<div class="row" data-act="check" data-id="${E.chk}" style="cursor:pointer"><div class="th">${thumb(E)}</div><h3 class="sp">${esc(E.n)}</h3><span class="pill acc">Проверить</span></div>`).join('')}</div><button class="btn sec" data-close style="margin-top:12px">Отмена</button>`)});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
  if(a==='resume')openWorkout();if(a==='start')startCx(b.dataset.cx);if(a==='check')openCheck(b.dataset.id)});
 document.addEventListener('click',e=>{const r=e.target.closest('[data-ex]');if(!r||!r.isConnected||e.target.closest('button,.star,.chk'))return;if(r.closest('#pick'))return;openEx(r.dataset.ex)});
@@ -270,7 +275,8 @@ function bindLib(root,f,re){const q=root.querySelector('.lq');q.oninput=()=>{f.q
 function renderLib(listOnly){const box=$('libBox');
  const list=libFilter(allEx(),LF);const filtered=LF.q||LF.fav||LF.t.length||LF.eq.length||LF.m.length;
  const rec=S.recent.map(EX).filter(e=>e&&e.m).slice(0,3);
- const listHtml=`${!filtered&&rec.length?`<div class="card"><div class="row"><h2 class="sp" style="margin:0">Недавние</h2><button class="pill" data-clrrec>Очистить</button></div>${rec.map(e=>libRow(e)).join('')}</div>`:''}
+ const CHK=[['squat','Присед'],['press','Жим сидя'],['row','Тяга гантели'],['incline','Жим на наклонной'],['triceps','Трицепс над головой'],['deadlift','Становая'],['curl','Бицепс']];
+ const listHtml=`${!filtered?`<div class="card"><h2 style="margin:0">📷 Проверка техники камерой</h2><div class="mut sm" style="margin:4px 0 10px">Камера смотрит, как ты делаешь упражнение, и подсказывает ошибки. Телефон ставь сбоку.</div><div class="row wrapf" style="gap:8px">${CHK.map(([id,n])=>`<button class="chip" data-act="check" data-id="${id}">${n}</button>`).join('')}</div></div>`:''}${!filtered&&rec.length?`<div class="card"><div class="row"><h2 class="sp" style="margin:0">Недавние</h2><button class="pill" data-clrrec>Очистить</button></div>${rec.map(e=>libRow(e)).join('')}</div>`:''}
  <div class="card"><div class="row"><h2 class="sp" style="margin:0">${filtered?'Найдено: '+list.length:'Все упражнения'}</h2><button class="pill acc" data-newex>+ Своё</button></div>${list.map(e=>libRow(e)).join('')||'<div class="mut" style="padding:12px 0">Ничего не нашлось</div>'}</div>`;
  if(listOnly&&box.querySelector('.libl')){box.querySelector('.libl').innerHTML=listHtml;return}
  box.innerHTML=libControls(LF)+`<div class="libl">${listHtml}</div>`;
@@ -294,16 +300,19 @@ function openEx(id){const E=EX(id);S.recent=[id].concat(S.recent.filter(x=>x!==i
  const k=kindOf(E);
  $('exd').innerHTML=`<div class="topbar"><button class="ib" id="exBack">←</button><h2>${esc(E.n)}</h2><button class="star ${S.fav.includes(id)?'on':''}" id="exFav">★</button></div><div class="wrap" style="padding-top:0">
  <div class="demo" id="exAnim"></div>
+ ${hasAnim(E)&&E.img?`<div class="seg" id="exMode" style="margin:-4px 0 12px"><button data-md="a" class="on">Анимация</button><button data-md="p">Фото</button></div>`:''}
+ ${E.chk?`<button class="btn" data-act="check" data-id="${E.chk}" style="margin-bottom:12px">📷 Проверить технику камерой</button>`:''}
  <div class="row wrapf" style="gap:8px"><span class="pill">${lvl(E.lv)} ${LEVELS[E.lv]}</span><span class="pill">${TYPES[E.t]||''}</span>${E.eq.map(x=>`<span class="pill">${EQUIP[x]}</span>`).join('')}</div>
  ${E.aka?`<div class="mut sm" style="margin-top:8px">Также называют: ${esc(E.aka)}</div>`:''}
  <div class="card"><h3>Мышцы</h3><div class="mchips">${E.m.map(m=>`<span class="mchip"><i style="background:var(--acc)"></i>${MUS[m].n}</span>`).join('')}${(E.m2||[]).map(m=>`<span class="mchip"><i style="background:#5a6270"></i>${MUS[m].n}</span>`).join('')}</div></div>
- ${E.chk?`<button class="btn out" data-act="check" data-id="${E.chk}">📷 Проверить технику камерой</button>`:''}
  ${E.tips&&E.tips.length?`<div class="card"><h3 style="color:var(--ok)">Как правильно</h3><ul style="margin:8px 0 0;padding-left:18px">${E.tips.map(t=>`<li style="margin:4px 0">${esc(t)}</li>`).join('')}</ul>${E.bad&&E.bad.length?`<h3 style="color:var(--bad);margin-top:12px">Частые ошибки</h3><ul style="margin:8px 0 0;padding-left:18px">${E.bad.map(t=>`<li style="margin:4px 0">${esc(t)}</li>`).join('')}</ul>`:''}</div>`:''}
  <div class="card"><h3>Заметка</h3><textarea id="exNote" placeholder="Личные заметки и советы" style="margin-top:8px">${esc(S.notes[id]||'')}</textarea></div>
  ${hist.length?`<div class="card"><h3>История</h3><div class="list" style="margin-top:6px">${hist.map(({h,e})=>`<div class="row"><div class="sp sm">${e.sets.map(s=>s.reps+(k==='time'?' с':k==='cardio'?' мин':'')+(s.w?' × '+num(s.w):'')).join(', ')}</div><span class="mut xs">${dshort(h.date)}</span></div>`).join('')}</div></div>`:''}
  ${E.custom?'<button class="btn danger" id="exDel">Удалить своё упражнение</button>':''}
  <button class="btn" id="exAdd" style="margin:12px 0">+ Добавить в комплекс</button></div>`;
- openFull('exd');if(E.img)$('exAnim').innerHTML=photoAnim(E);else{animate($('exAnim').appendChild(document.createElementNS('http://www.w3.org/2000/svg','svg')),E);$('exAnim').firstChild.setAttribute('viewBox','0 -12 200 200')}
+ openFull('exd');const demo=md=>{cancelAnimationFrame(animRaf);const box=$('exAnim');box.innerHTML='';if(md==='p'&&E.img){box.innerHTML=photoAnim(E)}else{const sv=box.appendChild(document.createElementNS('http://www.w3.org/2000/svg','svg'));sv.setAttribute('viewBox','0 -12 200 200');animate(sv,E)}
+  if($('exMode'))$('exMode').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.md===md))};
+ demo(hasAnim(E)||!E.img?'a':'p');if($('exMode'))$('exMode').onclick=e=>{const b=e.target.closest('[data-md]');if(b)demo(b.dataset.md)};
  $('exBack').onclick=()=>closeFull('exd');
  $('exFav').onclick=()=>{S.fav=S.fav.includes(id)?S.fav.filter(x=>x!==id):S.fav.concat(id);save();$('exFav').classList.toggle('on')};
  $('exNote').onchange=()=>{S.notes[id]=$('exNote').value;save();toast('Заметка сохранена')};
@@ -474,7 +483,7 @@ function renderWo(){const a=S.active;if(!a)return;const nx=nextSet();
  const dn=a.ex.reduce((x,e)=>x+e.sets.filter(s=>s.done).length,0),all=a.ex.reduce((x,e)=>x+e.sets.length,0);
  $('wo').innerHTML=`<div class="topbar"><button class="ib" id="woClose">⌄</button><h2>${esc(a.title)}</h2><span class="pill" id="woClock">${fmt((Date.now()-a.start)/1000)}</span></div><div class="wrap" style="padding-top:0">
  <div class="mut sm">${dn} из ${all} подходов · нажми на подход, чтобы отметить</div><div class="bar" style="margin:8px 0 4px"><i style="width:${all?dn/all*100:0}%;background:var(--acc)"></i></div>
- ${a.ex.map((e,i)=>{const E=EX(e.id);const u=unitOf(e.kind);return`<div class="card"><div class="row"><div class="th" data-ex="${E.id}" style="cursor:pointer">${thumb(E)}</div><div class="sp" data-ex="${E.id}" style="cursor:pointer"><h3>${esc(E.n)}</h3><div class="mut sm">${e.kind==='cardio'?e.target+' мин':e.sets.length+'×'+e.target+(u?' '+u:'')+(e.kind==='reps'?' · '+kg(e.sets[0].w):'')}</div></div>${E.chk?`<button class="pill" data-act="check" data-id="${E.chk}">📷</button>`:''}</div>
+ ${a.ex.map((e,i)=>{const E=EX(e.id);const u=unitOf(e.kind);return`<div class="card"><div class="row"><div class="th" data-ex="${E.id}" style="cursor:pointer">${thumb(E)}</div><div class="sp" data-ex="${E.id}" style="cursor:pointer"><h3>${esc(E.n)}</h3><div class="mut sm">${e.kind==='cardio'?e.target+' мин':e.sets.length+'×'+e.target+(u?' '+u:'')+(e.kind==='reps'?' · '+kg(e.sets[0].w):'')}</div></div>${E.chk?`<button class="pill acc" data-act="check" data-id="${E.chk}" style="padding:7px 11px;font-size:13px">📷 Техника</button>`:''}</div>
  ${e.kind==='cardio'?(e.sets[0].done?`<div class="tip up">✓ ${e.sets[0].reps} мин${e.km?' · '+num(e.km)+' км':''}</div>`:`<button class="btn out" style="margin-top:12px" data-bike="${i}">▶ Запустить таймер велотренажёра</button>`):
  `<div class="sets">${e.sets.map((s,j)=>`<button class="set ${s.done?(s.reps>=e.target?'ok':'part'):''} ${nx&&nx[0]===i&&nx[1]===j?'next':''}" data-i="${i}" data-j="${j}"><b>${s.reps}${u?'<small> '+u+'</small>':''}</b>${s.w?num(s.w)+' кг':e.kind==='time'?'▶':'×'}</button>`).join('')}<button class="set" data-add="${i}"><b>+</b>подход</button></div>`}</div>`}).join('')}
  <button class="btn sec" id="woAddEx">+ Упражнение</button>
@@ -578,7 +587,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
  <div class="card"><h3>Профиль и цели</h3>
   <div class="srow" data-go="prof" style="cursor:pointer"><div class="sp">Имя, рост, пол, цель, оборудование</div><span class="mut">›</span></div>
   <div class="srow" data-go="goalw" style="cursor:pointer"><div class="sp">Целевой вес</div><b>${s.goalWeight?num(s.goalWeight)+' кг':'не задан'}</b><span class="mut">›</span></div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 3.0<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 3.1<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
