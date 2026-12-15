@@ -190,7 +190,43 @@ const EX=[
  judge(a){const o=[];o.push(a.el.min<=60?['g','Полная амплитуда']:a.el.min<=80?['y','Поднимай гантель выше']:['r','Слишком коротко']);
   if(a.ua.max>30)o.push(['r','Локоть уходит вперёд: прижми его к корпусу']);else if(a.ua.max>15)o.push(['y','Локоть немного гуляет']);
   if(a.sw.max>18)o.push(['r','Раскачиваешь корпус: возьми гантель полегче']);else if(a.sw.max>10)o.push(['y','Небольшая раскачка корпуса']);return o},
- angleAt:'el'}
+ angleAt:'el'},
+{id:'bike',name:'Велотренажёр',how:'Поставь телефон сбоку от тренажёра. Оцениваются высота седла по углу колена в нижней точке и наклон корпуса. Крути спокойно 20–30 секунд.',need:['sh','hip','knee','ank'],quiet:true,minRep:250,
+ rep:{m:'knee',hi:128,lo:105},
+ metrics(p){return{knee:ang(p.hip,p.knee,p.ank),lean:fromUp(p.hip,p.sh)}},
+ colors(m){return{thigh:m.knee>=128?(m.knee>158?'r':m.knee<138?'y':'g'):'n',shin:m.knee>=128?(m.knee>158?'r':m.knee<138?'y':'g'):'n',torso:lv(m.lean,50,65)}},
+ live(m){if(m.lean>65)return'Сядь ровнее, не ложись на руль';return''},
+ judge(a){const o=[];const k=a.knee.max;
+  o.push(k>160?['r','Седло высоко: опусти, внизу колено должно быть чуть согнуто']:k>155?['y','Седло чуть высоковато']:k>=140?['g','Высота седла правильная']:k>=132?['y','Седло чуть низковато: подними на 1–2 см']:['r','Седло низко: подними, внизу нога почти прямая']);
+  if(a.lean.max>65)o.push(['r','Сильный наклон: подними руль или сядь ровнее']);else if(a.lean.max>50)o.push(['y','Корпус сильно наклонён']);
+  if(a.knee.min<65)o.push(['y','Вверху колено сгибается очень сильно: седло низко или далеко вперёд']);return o},
+ angleAt:'knee'},
+{id:'lunge',name:'Выпады',how:'Встань боком к камере. Оценивается ближняя к камере нога: глубина, вынос колена вперёд и прямой корпус.',need:['sh','hip','knee','ank','heel','toe'],full:true,
+ rep:{m:'knee',hi:155,lo:125},
+ metrics(p){const shin=len(p.knee,p.ank);const dir=Math.sign(p.toe.x-p.heel.x)||1;return{knee:ang(p.hip,p.knee,p.ank),lean:fromUp(p.hip,p.sh),fwd:(p.knee.x-p.toe.x)*dir/shin}},
+ colors(m){const d=m.knee<150;return{torso:d?lv(m.lean,20,32):'g',thigh:m.knee<=100?'g':m.knee<=115?'y':'n',shin:d?lv(m.fwd,.25,.45):'g'}},
+ live(m){if(m.knee<150&&m.lean>32)return'Корпус ровнее, грудь вверх';if(m.knee<150&&m.fwd>.45)return'Шаг шире, колено не за носок';return''},
+ judge(a){const o=[];o.push(a.knee.min<=100?['g','Глубина хорошая']:a.knee.min<=115?['y','Опускайся чуть ниже, колено к 90°']:['r','Слишком мелко: опускайся ниже']);
+  if(a.fwd.max>.45)o.push(['r','Колено сильно уходит за носок: делай шаг шире']);else if(a.fwd.max>.25)o.push(['y','Колено немного выходит за носок']);
+  if(a.lean.max>32)o.push(['r','Корпус заваливается вперёд: держи его вертикально']);else if(a.lean.max>20)o.push(['y','Корпус немного наклонён']);return o},
+ angleAt:'knee'},
+{id:'pushup',name:'Отжимания',how:'Положи телефон на пол сбоку, чтобы было видно тебя от головы до стоп. Оцениваются глубина и прямая линия тела.',need:['sh','el','wr','hip','ank'],
+ rep:{m:'el',hi:150,lo:115},
+ metrics(p){const el=ang(p.sh,p.el,p.wr);const L=len(p.sh,p.ank);const t=((p.hip.x-p.sh.x)*(p.ank.x-p.sh.x)+(p.hip.y-p.sh.y)*(p.ank.y-p.sh.y))/(L*L);
+  const ly=p.sh.y+(p.ank.y-p.sh.y)*t;return{el,dev:(p.hip.y-ly)/L}},
+ colors(m){return{torso:m.dev>.12||m.dev<-.12?'r':Math.abs(m.dev)>.07?'y':'g',upper:m.el<=95?'g':'n',fore:'g'}},
+ live(m){if(m.dev>.12)return'Таз провисает, напряги пресс';if(m.dev<-.12)return'Опусти таз, тело в линию';return''},
+ judge(a){const o=[];o.push(a.el.min<=90?['g','Глубина хорошая']:a.el.min<=110?['y','Опускайся ниже, грудь почти к полу']:['r','Слишком мелко']);
+  if(a.dev.max>.12)o.push(['r','Таз провисает: напряги пресс и ягодицы']);else if(a.dev.max>.07)o.push(['y','Таз чуть провисает']);
+  if(a.dev.min<-.12)o.push(['r','Таз задран вверх: тело должно быть прямой линией']);else if(a.dev.min<-.07)o.push(['y','Таз немного поднят']);return o},
+ angleAt:'el'},
+{id:'bridge',name:'Ягодичный мост',how:'Ляг на коврик, телефон сбоку на полу. Оценивается, насколько высоко поднимается таз.',need:['sh','hip','knee'],noSide:true,
+ rep:{m:'hipA',hi:158,lo:142},
+ metrics(p){return{hipA:ang(p.sh,p.hip,p.knee)}},
+ colors(m){return{torso:m.hipA>=165?'g':m.hipA>=150?'y':'n',thigh:m.hipA>=165?'g':m.hipA>=150?'y':'n'}},
+ live(){return''},
+ judge(a){return[a.hipA.max>=165?['g','Таз поднимаешь до прямой линии']:a.hipA.max>=152?['y','Поднимай таз чуть выше и сжимай ягодицы наверху']:['r','Таз поднимается мало: выталкивай его вверх до прямой линии']]},
+ angleAt:'hip'}
 ];
 
 /* landmarks */
@@ -242,7 +278,19 @@ const DEMO={
   bad:['Круглая спина','Глубокий присед вместо наклона тазом назад','Штанга уходит от ног','Отклонение назад в верхней точке']},
  curl:{db:1,poses:[P_({},ST),P_({wr:[114,56]},ST)],
   good:['Локти прижаты к корпусу и не двигаются','Поднимай гантель силой бицепса, ладонь вверх','Наверху секундная пауза, опускай медленно до прямой руки','Руки по очереди'],
-  bad:['Раскачка корпусом','Локоть уходит вперёд','Неполная амплитуда']}
+  bad:['Раскачка корпусом','Локоть уходит вперёд','Неполная амплитуда']},
+ bike:{bike:1,poses:[{head:[130,52],sh:[120,70],el:[134,86],wr:[146,98],hip:[95,118],knee:[133,108],ank:[128,150],heel:[120,152],toe:[140,152]},{head:[130,52],sh:[120,70],el:[134,86],wr:[146,98],hip:[95,118],knee:[115,152],ank:[116,192],heel:[109,194],toe:[129,194]}],
+  good:['Седло на такой высоте, чтобы внизу колено было чуть согнуто (140–155°)','Колено над педалью, а не далеко впереди','Спина ровная, наклон умеренный, плечи расслаблены','Руль держи легко, не опирайся всем весом'],
+  bad:['Седло низко: колено сильно согнуто внизу, болят колени','Седло высоко: таз раскачивается из стороны в сторону','Сильный наклон и упор на руки']},
+ lunge:{db:1,poses:[{head:[100,30],sh:[100,52],el:[100,80],wr:[100,106],hip:[100,105],knee:[110,148],ank:[112,190],heel:[106,193],toe:[128,193]},{head:[100,66],sh:[100,88],el:[100,112],wr:[100,135],hip:[100,140],knee:[128,142],ank:[125,190],heel:[119,193],toe:[142,193]}],
+  good:['Широкий шаг вперёд, корпус вертикально','Опускайся вниз, а не вперёд: оба колена около 90°','Колено передней ноги над стопой','Отталкивайся пяткой передней ноги'],
+  bad:['Колено уходит далеко за носок','Корпус заваливается вперёд','Слишком короткий шаг и мелкая амплитуда']},
+ pushup:{poses:[{head:[158,134],sh:[145,140],el:[145,166],wr:[145,192],hip:[95,162],knee:[70,174],ank:[45,185],heel:[40,186],toe:[42,193]},{head:[158,172],sh:[145,175],el:[125,163],wr:[145,192],hip:[95,180],knee:[70,182],ank:[45,185],heel:[40,186],toe:[42,193]}],
+  good:['Ладони чуть шире плеч, тело прямая линия от головы до пяток','Пресс и ягодицы напряжены','Опускайся грудью почти до пола','Локти под углом около 45° к корпусу'],
+  bad:['Таз провисает вниз','Таз задран вверх','Короткая амплитуда']},
+ bridge:{poses:[{head:[40,180],sh:[55,182],el:[70,188],wr:[85,190],hip:[100,180],knee:[130,150],ank:[140,190],heel:[134,193],toe:[156,193]},{head:[40,180],sh:[55,182],el:[70,188],wr:[85,190],hip:[96,146],knee:[130,150],ank:[140,190],heel:[134,193],toe:[156,193]}],
+  good:['Лёжа на спине, стопы на ширине таза ближе к ягодицам','Выталкивай таз вверх пятками до прямой линии плечи–таз–колени','Наверху сожми ягодицы на секунду','Опускайся медленно'],
+  bad:['Таз поднимается мало','Прогиб в пояснице вместо работы ягодиц','Рывки и быстрые повторы']}
 };
 let demoOn=false,demoT0=0,demoSpeed=1;
 const dcx=$('dcv').getContext('2d');
@@ -255,6 +303,7 @@ function demoDraw(t){
  dcx.strokeStyle='#3a3d43';dcx.lineWidth=3;dcx.beginPath();dcx.moveTo(10,195);dcx.lineTo(200,195);dcx.stroke();
  dcx.lineWidth=6;
  if(d.seat||d.bench){dcx.beginPath();if(d.seat){dcx.moveTo(70,134);dcx.lineTo(130,134);dcx.moveTo(78,134);dcx.lineTo(78,195);dcx.moveTo(122,134);dcx.lineTo(122,195);dcx.moveTo(78,134);dcx.lineTo(74,70)}else{dcx.moveTo(30,150);dcx.lineTo(150,150);dcx.moveTo(40,150);dcx.lineTo(40,195);dcx.moveTo(140,150);dcx.lineTo(140,195);dcx.moveTo(62,145);dcx.lineTo(62,150)}dcx.stroke()}
+ if(d.bike){dcx.beginPath();dcx.moveTo(82,121);dcx.lineTo(108,121);dcx.moveTo(95,122);dcx.lineTo(112,170);dcx.lineTo(142,98);dcx.moveTo(136,98);dcx.lineTo(154,98);dcx.moveTo(80,195);dcx.lineTo(150,195);dcx.moveTo(112,170);dcx.lineTo(112,195);dcx.stroke();dcx.beginPath();dcx.arc(118,170,22,0,7);dcx.stroke()}
  if(d.incline){dcx.beginPath();dcx.moveTo(50,168);dcx.lineTo(108,96);dcx.moveTo(50,168);dcx.lineTo(50,195);dcx.moveTo(80,140);dcx.lineTo(80,195);dcx.stroke()}
  const seg=(a,b,w,col)=>{dcx.strokeStyle=col;dcx.lineWidth=w;dcx.beginPath();dcx.moveTo(...P[a]);dcx.lineTo(...P[b]);dcx.stroke()};
  if(P.hip&&P.knee){seg('hip','knee',8,C.g);seg('knee','ank',8,C.g);seg('heel','toe',6,C.g);seg('ank','heel',6,C.g)}
@@ -377,7 +426,7 @@ function analyse(L,W,H,WL){
  const g=ex.gate?ex.gate(P,st):true;
  if(!ok){phase=null;loFrames=0}
  else if(v>r.hi){
-  if(phase==='lo'&&t-repStart>700&&t-repStart<12000&&t-lastRep>500)finishRep();
+  if(phase==='lo'&&t-repStart>(ex.minRep||700)&&t-repStart<12000&&t-lastRep>500)finishRep();
   if(phase!=='hi'){acc=null}phase='hi';repStart=t;loFrames=0}
  else if(v<r.lo&&phase==='hi'){
   loFrames=g?loFrames+1:0;if(loFrames>=3)phase='lo'}
@@ -392,7 +441,7 @@ function finishRep(){
  const o=ex.judge(acc);const lvl=worst(...o.map(x=>x[0]));
  logItems.push({n:reps,lvl,o});renderLog();acc=null;lastRep=performance.now();
  const bad=o.find(x=>x[0]==='r')||o.find(x=>x[0]==='y');
- say(bad?`${reps}. ${bad[1].split(':')[0]}`:`${reps}. Хорошо`);lastSpoken=performance.now();
+ if(!ex.quiet||reps%10===0||lvl!==finishRep.lv){say(bad?`${reps}. ${bad[1].split(':')[0]}`:`${reps}. Хорошо`);lastSpoken=performance.now()}finishRep.lv=lvl;
 }
 
 function line(a,b,c,w){cx.lineCap='round';cx.strokeStyle='rgba(0,0,0,.7)';cx.lineWidth=w+6;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke();cx.strokeStyle=c;cx.lineWidth=w;cx.stroke()}

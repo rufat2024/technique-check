@@ -29,10 +29,10 @@ await test('Все картинки упражнений на месте',async 
 
 await test('Проверка техники: блок в «Упражнениях» с 7 упражнениями',async pg=>{
  await pg.click('nav [data-v=lib]');const ids=await pg.locator('#libBox [data-act=check]').evaluateAll(b=>b.map(x=>x.dataset.id));
- for(const id of ['squat','press','row','incline','triceps','deadlift','curl'])ok(ids.includes(id),'нет кнопки '+id)});
+ for(const id of ['squat','press','row','incline','triceps','deadlift','curl','bike','lunge','pushup','bridge'])ok(ids.includes(id),'нет кнопки '+id)});
 
 await test('Проверка техники: кнопка есть в карточке каждого упражнения с камерой',async pg=>{
- const ids=await ev(pg,()=>LIB.filter(e=>e.chk).map(e=>e.id));ok(ids.length>=15,'упражнений с камерой '+ids.length);
+ const ids=await ev(pg,()=>LIB.filter(e=>e.chk).map(e=>e.id));ok(ids.length>=22,'упражнений с камерой '+ids.length);
  for(const id of ids){await ev(pg,i=>openEx(i),id);ok(await pg.isVisible('#exd [data-act=check]'),'нет кнопки камеры у '+id);await pg.click('#exBack')}});
 
 await test('Проверка техники: кнопка открывает камеру с нужным упражнением',async pg=>{
@@ -91,6 +91,26 @@ await test('Весы и браслет: карточка есть, без тел
  await pg.click('nav [data-v=me]');ok(await pg.isVisible('#healthBox #hcOn'),'нет кнопки Health Connect');await pg.click('#hcOn');
  await ev(pg,()=>{S.health={on:true,last:Date.now(),today:{date:today(),steps:0,km:3.2,rhr:62,sleep:415,spo2:97},steps7:[]};renderHealth()});
  const tx=await pg.textContent('#healthBox');ok(tx.includes('3,2 км')&&tx.includes('62')&&tx.includes('6 ч 55'),'данные не показаны: '+tx)});
+
+await test('Проверка техники: у велотренажёра есть, где нет — понятная подпись',async pg=>{
+ await ev(pg,()=>openEx('bike'));ok(await pg.isVisible('#exd [data-act=check][data-id=bike]'),'нет камеры у велотренажёра');await pg.click('#exBack');
+ await ev(pg,()=>openEx('plank'));ok(await pg.isVisible('#noChk'),'нет подписи у планки');
+ const n=await ev(pg,()=>allEx().filter(e=>e.chk).length);ok(n>=60,'мало упражнений с камерой: '+n)});
+
+await test('Страница проверки техники: все упражнения на месте и открываются',async pg=>{
+ const ids=await ev(pg,()=>Object.keys(CHK_NAMES));
+ for(const id of ids){await pg.goto(BASE);await ev(pg,i=>localStorage.setItem('fitai-ex',i),id);await pg.goto(BASE.replace('/app/index.html','/index.html'));await pg.waitForTimeout(300);
+  const on=await pg.evaluate(()=>{const b=document.querySelector('#chips button[aria-pressed=true]');return b?b.dataset.id:null});ok(on===id,`на странице проверки не выбралось ${id} (выбрано ${on})`)}});
+
+await test('Проверка техники: движение из демо считается повтором и без красных ошибок',async pg=>{
+ const s=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');const a=s.indexOf('const C={g:'),b=s.indexOf('let demoOn=');
+ const code=s.slice(a,b).replace(/const \$=.*\n/,'').replace(/\/\* landmarks \*\/[\s\S]*?(?=\/\* demo)/,'');const {EX,DEMO}=new Function(code+';return{EX,DEMO}')();
+ ok(EX.length>=11,'упражнений в проверке '+EX.length);
+ for(const ex of EX){const d=DEMO[ex.id];ok(d,'нет демо '+ex.id);const acc={},st={};
+  for(let i=0;i<=20;i++){const k=i/20,[A,B]=d.poses,P={};for(const j in A){const q=B[j]||A[j];P[j]={x:A[j][0]+(q[0]-A[j][0])*k,y:A[j][1]+(q[1]-A[j][1])*k}}P.nose=P.head;
+   const m=ex.metrics(P,st);for(const q in m){const x=acc[q]||(acc[q]={min:1e9,max:-1e9});x.min=Math.min(x.min,m[q]);x.max=Math.max(x.max,m[q])}}
+  const r=acc[ex.rep.m];ok(r.max>ex.rep.hi&&r.min<ex.rep.lo,'не считается повтор: '+ex.id);
+  const red=ex.judge(acc).filter(x=>x[0]==='r');ok(!red.length,ex.id+': '+red.map(x=>x[1]).join('; '))}});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

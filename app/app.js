@@ -45,6 +45,11 @@ function save(){S.updated=Date.now();S.dirty=true;try{localStorage.setItem(KEY,J
 /* ---------- упражнения ---------- */
 if(typeof IMG!=='undefined')LIB.forEach(e=>{if(IMG[e.id])e.img=IMG[e.id]});
 const ALLX=LIB.concat(typeof LIB_EXTRA!=='undefined'?LIB_EXTRA:[]);
+/* проверка техники камерой: какие упражнения она умеет оценивать */
+const CHK_NAMES={squat:'Присед',press:'Жим сидя',row:'Тяга гантели',incline:'Жим на наклонной',triceps:'Трицепс над головой',deadlift:'Становая',curl:'Бицепс',bike:'Велотренажёр',lunge:'Выпады',pushup:'Отжимания',bridge:'Ягодичный мост'};
+Object.assign(LIB.find(e=>e.id==='bike')||{},{chk:'bike'});[['lunge','lunge'],['bulgarian','lunge'],['pushup','pushup'],['kneepush','pushup'],['bridge','bridge'],['hipthrust','bridge']].forEach(([id,c])=>{const e=LIB.find(x=>x.id===id);if(e&&!e.chk)e.chk=c});
+(typeof LIB_EXTRA!=='undefined'?LIB_EXTRA:[]).forEach(e=>{if(e.chk||/подбородк|от скамьи/i.test(e.n))return;
+ for(const [r,c] of [[/выпад|сплит-присед|болгарск/i,'lunge'],[/отжиман/i,'pushup'],[/ягодичн.*мост|подъём таза/i,'bridge'],[/присед/i,'squat'],[/становая|румынская/i,'deadlift'],[/француз|разгибани.*над головой/i,'triceps'],[/жим.*наклонн/i,'incline'],[/жим.*(сидя|арнольда|над головой|стоя)/i,'press'],[/тяга.*(в наклоне|гантели|одной рукой)/i,'row'],[/бицепс|молот/i,'curl']])if(r.test(e.n)){e.chk=c;break}});
 const allEx=()=>ALLX.concat(S.custom);
 const EX=id=>allEx().find(e=>e.id===id)||{id,n:id,m:[],m2:[],eq:[],lv:1,t:'strength',p:'squat',tips:[],bad:[]};
 const kindOf=e=>e.k||(e.t==='cardio'&&e.p==='bike'?'cardio':'reps');
@@ -275,7 +280,7 @@ function bindLib(root,f,re){const q=root.querySelector('.lq');q.oninput=()=>{f.q
 function renderLib(listOnly){const box=$('libBox');
  const list=libFilter(allEx(),LF);const filtered=LF.q||LF.fav||LF.t.length||LF.eq.length||LF.m.length;
  const rec=S.recent.map(EX).filter(e=>e&&e.m).slice(0,3);
- const CHK=[['squat','Присед'],['press','Жим сидя'],['row','Тяга гантели'],['incline','Жим на наклонной'],['triceps','Трицепс над головой'],['deadlift','Становая'],['curl','Бицепс']];
+ const CHK=Object.entries(CHK_NAMES);
  const listHtml=`${!filtered?`<div class="card"><h2 style="margin:0">📷 Проверка техники камерой</h2><div class="mut sm" style="margin:4px 0 10px">Камера смотрит, как ты делаешь упражнение, и подсказывает ошибки. Телефон ставь сбоку.</div><div class="row wrapf" style="gap:8px">${CHK.map(([id,n])=>`<button class="chip" data-act="check" data-id="${id}">${n}</button>`).join('')}</div></div>`:''}${!filtered&&rec.length?`<div class="card"><div class="row"><h2 class="sp" style="margin:0">Недавние</h2><button class="pill" data-clrrec>Очистить</button></div>${rec.map(e=>libRow(e)).join('')}</div>`:''}
  <div class="card"><div class="row"><h2 class="sp" style="margin:0">${filtered?'Найдено: '+list.length:'Все упражнения'}</h2><button class="pill acc" data-newex>+ Своё</button></div>${list.map(e=>libRow(e)).join('')||'<div class="mut" style="padding:12px 0">Ничего не нашлось</div>'}</div>`;
  if(listOnly&&box.querySelector('.libl')){box.querySelector('.libl').innerHTML=listHtml;return}
@@ -301,7 +306,7 @@ function openEx(id){const E=EX(id);S.recent=[id].concat(S.recent.filter(x=>x!==i
  $('exd').innerHTML=`<div class="topbar"><button class="ib" id="exBack">←</button><h2>${esc(E.n)}</h2><button class="star ${S.fav.includes(id)?'on':''}" id="exFav">★</button></div><div class="wrap" style="padding-top:0">
  <div class="demo" id="exAnim"></div>
  ${hasAnim(E)&&E.img?`<div class="seg" id="exMode" style="margin:-4px 0 12px"><button data-md="a" class="on">Анимация</button><button data-md="p">Фото</button></div>`:''}
- ${E.chk?`<button class="btn" data-act="check" data-id="${E.chk}" style="margin-bottom:12px">📷 Проверить технику камерой</button>`:''}
+ ${E.chk?`<button class="btn" data-act="check" data-id="${E.chk}" style="margin-bottom:12px">📷 Проверить технику камерой</button>`:`<div class="mut sm" id="noChk" style="margin:-2px 0 12px">📷 Для этого упражнения проверка камерой пока недоступна. Она есть для: ${Object.values(CHK_NAMES).join(', ').toLowerCase()}.</div>`}
  <div class="row wrapf" style="gap:8px"><span class="pill">${lvl(E.lv)} ${LEVELS[E.lv]}</span><span class="pill">${TYPES[E.t]||''}</span>${E.eq.map(x=>`<span class="pill">${EQUIP[x]}</span>`).join('')}</div>
  ${E.aka?`<div class="mut sm" style="margin-top:8px">Также называют: ${esc(E.aka)}</div>`:''}
  <div class="card"><h3>Мышцы</h3><div class="mchips">${E.m.map(m=>`<span class="mchip"><i style="background:var(--acc)"></i>${MUS[m].n}</span>`).join('')}${(E.m2||[]).map(m=>`<span class="mchip"><i style="background:#5a6270"></i>${MUS[m].n}</span>`).join('')}</div></div>
@@ -589,7 +594,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
  <div class="card"><h3>Профиль и цели</h3>
   <div class="srow" data-go="prof" style="cursor:pointer"><div class="sp">Имя, рост, пол, цель, оборудование</div><span class="mut">›</span></div>
   <div class="srow" data-go="goalw" style="cursor:pointer"><div class="sp">Целевой вес</div><b>${s.goalWeight?num(s.goalWeight)+' кг':'не задан'}</b><span class="mut">›</span></div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 3.2<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 3.3<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
