@@ -2,7 +2,9 @@
 import shutil, sys, pathlib
 root = pathlib.Path(sys.argv[1]); out = pathlib.Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)
-shutil.copy(root / 'app/index.html', out / 'index.html')
+for f in (root / 'app').iterdir():
+    if f.is_file():
+        shutil.copy(f, out / f.name)
 chk = out / 'check'; chk.mkdir(exist_ok=True)
 for n in ['vision_bundle.js', 'pose_lite.task', 'pose_full.task']:
     shutil.copy(root / n, chk / n)
