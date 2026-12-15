@@ -10,6 +10,9 @@ function invOptions(E){const eq=S.profile.equip,I=S.inv;if(!E||!E.eq)return null
  if(E.eq.includes('bb')||E.eq.includes('ez'))return eq.includes('bb')||eq.includes('ez')?invCombos(I.bbBar||0,1):null;
  if(E.eq.includes('db')){if(!eq.includes('db'))return null;const a=invCombos(I.dbHandle||0,/* одна гантель: все блины на неё */(E.one?1:I.dbCount)||1).concat(I.dbFixed||[]);return[...new Set(a)].sort((x,y)=>x-y)}
  if(E.eq.includes('kb'))return(I.kb||[]).length?I.kb.slice().sort((x,y)=>x-y):null;return null}
+/* стартовый вес для упражнения со снарядом, которого ещё нет в истории: лёгкий вариант из того, что реально собрать */
+const BIG_M=['quads','hams','glutes','lats','chest','lowback'];
+function invStart(E,lv){const o=(invOptions(E)||[]).filter(v=>v>0);if(!o.length)return 0;const f=BIG_M.includes(E.m[0])?.15+.1*((lv||1)-1):.05+.07*((lv||1)-1);return o[Math.min(o.length-1,Math.round((o.length-1)*f))]}
 function invNext(E,w,dir){const o=invOptions(E);if(!o||o.length<2)return null;if(dir>0){const n=o.find(v=>v>w+.01);return n==null?{max:true,v:o[o.length-1]}:{v:n}}const r=o.filter(v=>v<w-.01);return{v:r.length?r[r.length-1]:0}}
 function invMissing(items){const eq=S.profile.equip;const miss=new Set();items.forEach(i=>EX(i.ex).eq.forEach(x=>{if(!eq.includes(x))miss.add(EQUIP[x])}));return[...miss]}
 function invLimit(E){return(S.med.limits||[]).filter(k=>LIMITS[k]&&LIMITS[k][1].test(E.n)).map(k=>LIMITS[k][0])}

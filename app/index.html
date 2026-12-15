@@ -18,7 +18,7 @@ h1{font-size:28px;margin:0;font-weight:800;letter-spacing:-.02em}h2{font-size:19
 .mut{color:var(--mut)}.sm{font-size:13px}.xs{font-size:12px}
 .card{background:var(--card);border-radius:var(--r);padding:16px;margin:12px 0}
 .row{display:flex;align-items:center;gap:10px}.sp{flex:1;min-width:0}.wrapf{flex-wrap:wrap}
-.btn{background:var(--acc);color:#111;font-weight:700;border-radius:14px;padding:14px 18px;width:100%;font-size:17px;display:block;text-align:center}
+.btn{background:var(--acc);color:var(--onacc,#111);font-weight:700;border-radius:14px;padding:14px 18px;width:100%;font-size:17px;display:block;text-align:center}
 .btn.sec{background:var(--card2);color:var(--tx);font-weight:600}
 .btn.out{background:none;border:1.5px solid var(--acc);color:var(--acc)}
 .btn.s{width:auto;padding:9px 14px;font-size:14px;border-radius:11px;display:inline-block}
@@ -26,7 +26,7 @@ h1{font-size:28px;margin:0;font-weight:800;letter-spacing:-.02em}h2{font-size:19
 .pill{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:var(--card2);font-size:12px;color:var(--mut);white-space:nowrap}
 .pill.acc{background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--acc)}
 .chip{padding:8px 13px;border-radius:999px;border:1.5px solid var(--line);font-size:14px;color:var(--tx);white-space:nowrap}
-.chip.on{background:var(--acc);border-color:var(--acc);color:#111;font-weight:600}
+.chip.on{background:var(--acc);border-color:var(--acc);color:var(--onacc,#111);font-weight:600}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
 .chips::-webkit-scrollbar,.days::-webkit-scrollbar{display:none}
 .tabs{display:flex;border-bottom:1px solid var(--line);margin:4px 0 6px}
@@ -39,9 +39,9 @@ nav button.on{color:var(--acc)}
 .days{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px}
 .days button{min-width:42px;flex:1;padding:7px 0;border-radius:12px;background:var(--card);text-align:center;font-size:12px;color:var(--mut);position:relative}
 .days button b{display:block;font-size:15px;color:var(--tx)}
-.days button.on{background:var(--acc);color:#111}.days button.on b{color:#111}
+.days button.on{background:var(--acc);color:var(--onacc,#111)}.days button.on b{color:var(--onacc,#111)}
 .days button.done::after{content:'';position:absolute;left:50%;bottom:3px;width:6px;height:6px;margin-left:-3px;border-radius:3px;background:var(--ok)}
-.days button.on.done::after{background:#111}
+.days button.on.done::after{background:var(--onacc,#111)}
 .hero{background:linear-gradient(140deg,color-mix(in srgb,var(--acc) 16%,var(--card)),var(--card) 65%);overflow:hidden;border-radius:22px;padding:18px;margin:12px 0}
 .coach{background:linear-gradient(120deg,rgba(124,196,255,.14),color-mix(in srgb,var(--acc) 8%,transparent));border:1px solid rgba(124,196,255,.25);border-radius:16px;padding:12px 14px;margin:12px 0}
 .coach .hd{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--acc2)}
@@ -160,17 +160,36 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .rdy{display:flex;align-items:center;gap:14px;margin-top:12px;padding:12px;border-radius:14px;background:var(--card2)}
 .rdn{font-size:34px;font-weight:800;min-width:58px;text-align:center}
 .slb{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:12px 0 8px;gap:2px}.slb i{display:block}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.tile{background:var(--card);border:1px solid rgba(255,255,255,.035);border-radius:var(--r);padding:14px;text-align:left;display:flex;flex-direction:column;gap:4px;min-height:104px;position:relative;overflow:hidden}
+.tile .ti{font-size:22px;line-height:1}.tile b{font-size:15px}.tile .tv{font-size:20px;font-weight:800;letter-spacing:-.01em}
+.tile.wide{grid-column:1/-1;flex-direction:row;align-items:center;gap:14px;min-height:0}
+.tile.accent{background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 22%,var(--card)),var(--card))}
+.tile .bm{max-width:92px;gap:6px;flex:none}.tile .bm .mut{display:none}.tile .bm svg{margin:0}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.sum button{background:var(--card);border-radius:14px;padding:10px 4px;text-align:center}
+.sum b{display:block;font-size:17px;white-space:nowrap}.sum span{font-size:11px;color:var(--mut)}
+[data-theme=light] .tile,[data-theme=light] .sum button{border:0;box-shadow:0 1px 3px rgba(16,24,40,.07)}
+.set{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* оформления */
+[data-skin=ocean]{--nav:rgba(11,18,32,.96);--bg:#0b1220;--card:#131c2e;--card2:#1c2740;--line:#27344e;--tx:#eaf0fa;--mut:#8b98b0;--acc2:#8fd0ff;--onacc:#06182b}
+[data-skin=sand]{--nav:rgba(250,247,241,.95);--bg:#f5f1ea;--card:#fffdf9;--card2:#eee8dd;--line:#e2dacb;--tx:#2a2622;--mut:#80776a;--acc2:#2f7f93;--onacc:#fff}
+[data-skin=lilac]{--nav:rgba(250,249,254,.95);--bg:#f5f3fb;--card:#fff;--card2:#ece8f7;--line:#e1dcf0;--tx:#1d1a2e;--mut:#726d88;--acc2:#3f7fd6;--onacc:#fff}
+[data-skin] .tile.accent{background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 18%,var(--card)),var(--card))}
 </style>
 </head>
 <body>
 
 <!-- ======== ТРЕНИРОВКА (главная) ======== -->
 <section id="v-home" class="wrap">
- <div class="row" style="margin-top:6px"><div class="sp"><div class="mut sm" id="hello"></div><h1>Подход</h1></div><button class="pill acc" id="streakPill"></button></div>
+ <div class="row" style="margin-top:6px"><div class="sp"><div class="mut sm" id="hello"></div><h1 id="homeDate" style="font-size:23px">Сегодня</h1></div><button class="pill acc" id="streakPill"></button></div>
+ <div id="sumBox"></div>
  <div class="days" id="days" style="margin-top:12px"></div>
- <div id="coachBox"></div>
  <div id="nextBox"></div>
- <div class="grid2"><button class="btn sec" id="freeBtn">Другой комплекс</button><button class="btn sec" id="genBtn">⚡ На свежие мышцы</button></div>
+ <div class="grid2"><button class="btn sec" id="freeBtn" style="font-size:14px;padding:12px 8px">Другой комплекс</button><button class="btn sec" id="genBtn" style="font-size:14px;padding:12px 8px">⚡ На свежие мышцы</button></div>
+ <div id="coachBox"></div>
+ <h2 style="margin:18px 0 0">Разделы</h2>
+ <div class="tiles" id="homeTiles"></div>
  <div class="stats" id="stats" style="margin-top:12px"></div>
 </section>
 
@@ -195,11 +214,11 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 
 <!-- ======== ВОССТАНОВЛЕНИЕ ======== -->
 <section id="v-rec" class="wrap hidden">
- <h1 style="margin-top:6px">Восстановление</h1>
+ <div class="row" style="margin-top:6px"><button class="ib" id="recBack" aria-label="Назад" style="background:var(--card)">←</button><h1 class="sp">Восстановление</h1></div>
  <div class="mut sm">Оценка по последним подходам, повторам и весу. Нажми на мышцу, чтобы увидеть подробности.</div>
  <div class="card">
   <div class="body" id="bodyMap"></div>
-  <div class="legend"><span><i style="background:var(--bad)"></i>Уставшая</span><span><i style="background:var(--warn)"></i>Восстанавливается</span><span><i style="background:#c8f04a"></i>Свежая</span></div>
+  <div class="legend"><span><i style="background:var(--bad)"></i>Уставшая</span><span><i style="background:var(--warn)"></i>Восстанавливается</span><span><i style="background:#4cc35b"></i>Свежая</span></div>
   <button class="btn" id="recGen" style="margin-top:8px">⚡ Тренировка на восстановившиеся мышцы</button>
  </div>
  <div class="card" id="recList"></div>
@@ -212,7 +231,6 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
  <div class="card" id="profBox" data-grp="menu"></div>
  <div class="card" id="invBox" data-grp="inv"></div>
  <div class="card" id="medBox" data-grp="inv"></div>
- <div id="coachBox2" data-grp="menu"></div>
  <div id="meTiles" data-grp="menu"></div>
  <div class="card" id="calBox" data-grp="hist"></div>
  <div class="card" id="achBox" data-grp="hist"></div>
@@ -260,10 +278,9 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 <div class="toast" id="toast"></div>
 
 <nav>
+ <button data-v="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>Главная</button>
  <button data-v="cx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Комплексы</button>
  <button data-v="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v6l-4 7M12 13l4 7M6 10h12"/></svg>Упражнения</button>
- <button data-v="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg>Тренировка</button>
- <button data-v="rec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v5h-5"/></svg>Восстановление</button>
  <button data-v="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>Аккаунт</button>
 </nav>
 

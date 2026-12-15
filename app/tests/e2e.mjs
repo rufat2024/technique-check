@@ -11,14 +11,16 @@ const browser=await pw.chromium.launch();
 let fails=0,n=0;
 function ok(c,m){if(!c)throw new Error(m)}
 async function fresh(){const ctx=await browser.newContext({viewport:{width:390,height:844}});const pg=await ctx.newPage();pg.errs=[];
- pg.on('pageerror',e=>pg.errs.push(e.message));await pg.goto(BASE);await pg.waitForTimeout(400);return pg}
-async function test(name,fn){n++;const pg=await fresh();try{await fn(pg);ok(!pg.errs.length,'ошибки JS: '+pg.errs.join(' | '));console.log('✓',name)}
+ pg.on('pageerror',e=>pg.errs.push(e.message));await pg.goto(BASE);await pg.waitForTimeout(400);await pg.evaluate(()=>{S.settings.quickSet=false});return pg}
+async function test(name,fn){if(process.env.ONLY&&!name.includes(process.env.ONLY))return;n++;const pg=await fresh();try{await fn(pg);ok(!pg.errs.length,'ошибки JS: '+pg.errs.join(' | '));console.log('✓',name)}
  catch(e){fails++;console.log('✗',name,'\n   ',e.message.split('\n')[0]);try{fs.mkdirSync('test-shots',{recursive:true});await pg.screenshot({path:`test-shots/${n}.png`})}catch(x){}}
  await pg.context().close()}
 const ev=(pg,f,a)=>pg.evaluate(f,a);
 
-await test('Приложение открывается, все 5 вкладок рисуются',async pg=>{
- for(const v of ['cx','lib','home','rec','me']){await pg.click(`nav [data-v=${v}]`);ok(await pg.isVisible('#v-'+v),'не видна вкладка '+v)}});
+await test('Приложение открывается, 4 вкладки рисуются, восстановление открывается с Главной',async pg=>{
+ ok(await pg.locator('nav button').count()===4,'вкладок не 4');
+ for(const v of ['cx','lib','me','home']){await pg.click(`nav [data-v=${v}]`);ok(await pg.isVisible('#v-'+v),'не видна вкладка '+v)}
+ await pg.click('#homeTiles [data-hg=rec]');ok(await pg.isVisible('#v-rec'),'восстановление не открылось');await pg.click('#recBack');ok(await pg.isVisible('#v-home'),'назад не работает')});
 
 await test('Библиотека: 175+ упражнений, поиск работает',async pg=>{
  await pg.click('nav [data-v=lib]');const c=await pg.locator('#libBox .libl [data-ex]').count();ok(c>=175,'упражнений '+c);
@@ -28,7 +30,7 @@ await test('Все картинки упражнений на месте',async 
  for(const i of new Set(L))for(const k of [0,1])ok(fs.existsSync(path.join(ROOT,'app/img',i,k+'.jpg')),`нет фото ${i}/${k}`)});
 
 await test('Проверка техники: блок в «Упражнениях» с 7 упражнениями',async pg=>{
- await pg.click('nav [data-v=lib]');const ids=await pg.locator('#libBox [data-act=check]').evaluateAll(b=>b.map(x=>x.dataset.id));
+ await pg.click('nav [data-v=lib]');ok(await pg.locator('#libBox [data-act=check]').count()===0,'в каталоге остались кнопки камеры');await pg.click('#libChk');const ids=await pg.locator('#sheet [data-act=check]').evaluateAll(b=>b.map(x=>x.dataset.id));
  for(const id of ['squat','press','row','incline','triceps','deadlift','curl','bike','lunge','pushup','bridge'])ok(ids.includes(id),'нет кнопки '+id)});
 
 await test('Проверка техники: кнопка есть в карточке каждого упражнения с камерой',async pg=>{
@@ -59,8 +61,8 @@ await test('Тренировка: подход, отдых, завершение
  const h=await ev(pg,()=>({n:S.hist.length,active:S.active,sets:S.hist[0]&&S.hist[0].ex[0].sets.length}));ok(h.n===1&&!h.active&&h.sets===1,'история не сохранилась '+JSON.stringify(h))});
 
 await test('Восстановление: карта мышц спереди и сзади',async pg=>{
- await pg.click('nav [data-v=rec]');const ms=await pg.locator('#bodyMap polygon[data-m]').evaluateAll(p=>[...new Set(p.map(x=>x.dataset.m))]);ok(ms.length===14,'мышц на карте '+ms.length);
- await pg.locator('#bodyMap polygon[data-m=chest]').first().click();ok(await pg.isVisible('#msFresh'),'не открылась мышца')});
+ await ev(pg,()=>show('rec'));const ms=await pg.locator('#bodyMap polygon[data-m]').evaluateAll(p=>[...new Set(p.map(x=>x.dataset.m))]);ok(ms.length===14,'мышц на карте '+ms.length);
+ await pg.locator('#bodyMap polygon[data-m=chest]').first().click();ok(await pg.isVisible('#sheet.on h2'),'не открылась мышца')});
 
 await test('Замеры: запись, цель, правка, удаление, ИМТ',async pg=>{
  await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));await pg.click('#measAdd');await pg.fill('#sheetIn [data-k=weight]','99');await pg.fill('#sheetIn [data-k=waist]','108');await pg.fill('#sheetIn [data-k=neck]','42');await pg.click('#mOk');
@@ -304,6 +306,45 @@ await test('Вход через Google: первый вход переносит
  /* новый телефон: пусто, вход подтягивает данные из аккаунта и мастер не нужен */
  await pg.goto(BASE.replace('?demo=1',''));await pg.evaluate(()=>{localStorage.clear()});await pg.reload();await pg.waitForTimeout(500);await ev(pg,()=>{window.__gid=async()=>'good'});
  await pg.click('#obG');await pg.waitForTimeout(900);ok(await ev(pg,()=>S.onb&&S.meas.length===1&&S.cx.length===4&&!document.getElementById('onb').classList.contains('on')),'данные аккаунта не загрузились на новый телефон')});
+
+await test('Главная: сводка дня, плитки разделов, кнопка старта, пустой план у нового',async pg=>{
+ ok(await pg.locator('#sumBox .sum button').count()===4,'нет сводки дня');ok(await pg.locator('#homeTiles .tile').count()>=7,'мало плиток');
+ await ev(pg,()=>{S.week[dow()]='c1';selDay=dow();render()});ok(await pg.isVisible('#nextBox [data-act=start]'),'нет кнопки «Начать тренировку»');
+ await pg.click('#homeChk');ok(await pg.locator('#sheet [data-act=check]').count()>=8,'плитка камеры не открыла выбор');await ev(pg,()=>closeSheet());
+ await pg.click('#coachOpen');ok(await pg.isVisible('#sheet #coGo'),'советы тренера не открылись');await ev(pg,()=>closeSheet());
+ await pg.click('#homeTiles [data-hg=body]');ok(await pg.isVisible('#measBox'),'плитка «Вес» не открыла замеры');
+ ok(await pg.locator('#coachBox2').count()===0,'дубль ИИ-тренера в аккаунте');
+ await ev(pg,()=>{[0,1,2,3,4,5,6].forEach(d=>S.week[d]=null);show('home')});ok(await pg.isVisible('#homePlan'),'нет предложения собрать план');});
+
+await test('Быстрая отметка подхода: одно нажатие, долгое нажатие открывает правку',async pg=>{
+ await ev(pg,()=>{S.settings.quickSet=true;startItems('Тест',[{ex:'curl',sets:3,reps:12,w:12,rest:60,step:1}],null)});await pg.waitForTimeout(200);
+ await pg.click('#wo .set[data-i="0"][data-j="0"]');ok(await ev(pg,()=>S.active.ex[0].sets[0].done),'подход не отметился одним нажатием');ok(!(await pg.isVisible('#seOk')),'открылась шторка');
+ ok(await pg.isVisible('#rest'),'отдых не пошёл');await pg.click('#rSkip');
+ const b=await pg.locator('#wo .set[data-i="0"][data-j="1"]').boundingBox();await pg.mouse.move(b.x+10,b.y+10);await pg.mouse.down();await pg.waitForTimeout(650);await pg.mouse.up();
+ ok(await pg.isVisible('#seOk'),'долгое нажатие не открыло правку');ok(await ev(pg,()=>!S.active.ex[0].sets[1].done),'долгое нажатие отметило подход');
+ await ev(pg,()=>{closeSheet();S.settings.quickSet=false;renderWo()});await pg.click('#wo .set[data-i="0"][data-j="1"]');ok(await pg.isVisible('#seOk'),'переключатель не вернул шторку')});
+
+await test('Мастер плана: веса из инвентаря, спина и ноги в каждом плане',async pg=>{
+ const r=await ev(pg,()=>{S.hist=[];S.profile.equip=['db','bb','bench','none'];const a=planDefaults();a.freq=3;a.dur=45;a.plan=planBuild(a);
+  const its=a.plan.flatMap(p=>p.c.items);const bad=its.filter(i=>{const E=EX(i.ex);return kindOf(E)==='reps'&&invOptions(E)&&!(i.w>0)}).map(i=>EX(i.ex).n);
+  const days=a.plan.filter(p=>p.c.name!=='Кардио').map(p=>{const m=p.c.items.map(i=>EX(i.ex).m[0]);return m.some(x=>['lats','traps','lowback'].includes(x))&&m.some(x=>['quads','hams','glutes'].includes(x))});
+  const b=planDefaults();b.freq=4;b.plan=planBuild(b);const up=b.plan.find(p=>/Верх/.test(p.c.name));
+  return{bad,days,upBack:up?up.c.items.filter(i=>EX(i.ex).m[0]==='lats').length:-1}});
+ ok(!r.bad.length,'без веса: '+r.bad.join(', '));ok(r.days.length===3&&r.days.every(Boolean),'в дне нет спины или ног');ok(r.upBack>=2||r.upBack===-1,'мало спины в дне верха: '+r.upBack)});
+
+await test('Восстановление: лёгкие подходы не уводят в красное, тяжёлые восстанавливаются дольше',async pg=>{
+ const r=await ev(pg,()=>{const mk=(rpe,h)=>{S.hist=[{date:today(),ts:Date.now()-h*36e5,title:'т',dur:1800,ex:[{id:'squat',sets:[1,2,3,4].map(()=>({reps:12,w:20,rpe}))}]}];return recovery().quads};
+  return{easy:mk(4,1),hard:mk(9,1),hard80:mk(9,80),norm80:mk(6,80),bi:MUS.biceps.h,qd:MUS.quads.h}});
+ ok(r.easy>=50,'лёгкие подходы увели в красное: '+r.easy);ok(r.hard<r.easy,'тяжёлые не тяжелее лёгких');ok(r.hard80<100&&r.norm80===100,'тяжёлая работа не дольше: '+r.hard80+'/'+r.norm80);ok(r.bi<r.qd,'мелкие мышцы не быстрее крупных');
+ await ev(pg,()=>{S.hist=[];muscleSheet('quads')});ok(await pg.locator('#msFresh').count()===0,'кнопка «свежая» при 100%')});
+
+await test('Мелочи: время 24 ч, фильтры переносятся, шаг профиля без пропуска, оформления',async pg=>{
+ await ev(pg,()=>openSettings());const tv=await pg.locator('#stTime option').allTextContents();ok(tv.includes('18:00')&&!tv.some(x=>/AM|PM/i.test(x)),'время не в 24 ч');
+ await pg.click('[data-skin-k=sand]');ok(await ev(pg,()=>document.documentElement.dataset.skin==='sand'&&S.settings.theme==='light'),'оформление не применилось');await ev(pg,()=>{setSkin('lime');closeFull('stg')});
+ await pg.click('nav [data-v=lib]');await ev(pg,()=>{LF.t=['strength','core'];LF.eq=['bar'];LF.mine=true;renderLib()});
+ const w=await ev(pg,()=>{const c=document.querySelector('#libBox .chips');return c.scrollWidth<=c.clientWidth+1});ok(w,'фильтры не помещаются');
+ await ev(pg,()=>{LF.eq=['kb'];LF.t=['cardio'];renderLib()});ok(await pg.isVisible('#libBox .libl [data-clr]'),'нет кнопки сброса при пустом результате');
+ await ev(pg,()=>{onbStart();OB.i=1;onbDraw()});ok(await pg.locator('#obSkip').count()===0,'на шаге профиля осталась кнопка пропуска')});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

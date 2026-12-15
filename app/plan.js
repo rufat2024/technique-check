@@ -1,6 +1,6 @@
 /* ===== Мастер: план на неделю по правилам (без платного ИИ) + замена на аналог ===== */
 const PLAN_DAYS={1:[2],2:[0,3],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,4,5],6:[0,1,2,3,4,5],7:[0,1,2,3,4,5,6]};
-const SPLITS={full:['quads','chest','lats','shoulders','hams','abs','biceps','triceps','glutes'],upper:['chest','lats','shoulders','biceps','triceps','abs','traps'],lower:['quads','hams','glutes','calves','abs','lowback'],
+const SPLITS={full:['quads','chest','lats','shoulders','hams','abs','biceps','triceps','glutes'],upper:['chest','lats','shoulders','lats','biceps','triceps','abs','traps'],lower:['quads','hams','glutes','calves','abs','lowback'],
  push:['chest','shoulders','triceps','chest','abs','shoulders'],pull:['lats','biceps','traps','lats','lowback','forearms'],legs:['quads','hams','glutes','calves','abs','quads']};
 const SPLIT_N={full:'Всё тело',upper:'Верх тела',lower:'Низ тела',push:'Грудь, плечи, трицепс',pull:'Спина и бицепс',legs:'Ноги и пресс'};
 const FOCUS={all:'Всё тело равномерно',upper:'Больше верх',lower:'Больше ноги и ягодицы',core:'Больше пресс'};
@@ -12,14 +12,14 @@ function planScore(e,seed){let h=0;const s=e.id+seed;for(let i=0;i<s.length;i++)
  return(hasAnim(e)?3:0)+(e.chk?2:0)+(S.fav.includes(e.id)?2:0)+(lastFor(e.id)?1:0)+((e.m2||[]).length?1:0)+(h%1000)/1000*(seed>1?4:.5)}
 function planCands(m,lv,seed){return allEx().filter(e=>e.m[0]===m&&planOk(e,lv)).sort((a,b)=>planScore(b,seed)-planScore(a,seed))}
 function planItem(e,a){const it=newItem(e.id);const sc=SCHEME[a.goal]||SCHEME.keep;if(kindOf(e)==='reps'){it.sets=a.lv===1?Math.min(sc.sets,4):sc.sets;it.reps=e.t==='core'?15:(a.goal==='strength'&&a.lv===1?8:sc.reps);it.rest=e.t==='core'?45:sc.rest;
-  const o=invOptions(e);if(o&&it.w&&!o.includes(it.w)){const lo=o.filter(v=>v<=it.w);it.w=lo.length?lo[lo.length-1]:o[0]}}return it}
+  if(!lastFor(e.id))it.w=invStart(e,a.lv);const o=invOptions(e);if(o&&it.w&&!o.includes(it.w)){const lo=o.filter(v=>v<=it.w);it.w=lo.length?lo[lo.length-1]:o[0]}}return it}
 function planBuild(a){const days=(a.days&&a.days.length?a.days:PLAN_DAYS[a.freq]).slice().sort();const n=days.length;
  const types=n<=3?Array(n).fill('full'):n===4?['upper','lower','upper','lower']:['push','pull','legs','push','pull','legs','full'].slice(0,n);
  const sc=SCHEME[a.goal]||SCHEME.keep;const per=sc.sets*(40+sc.rest)+60;const cardioAfter=a.cardio==='after'?12:0;
  const cnt=Math.max(3,Math.min(8,Math.floor((a.dur-5-cardioAfter)*60/per)));const used=new Set();const bike=allEx().find(e=>kindOf(e)==='cardio'&&e.eq.every(x=>S.profile.equip.includes(x)));
  const out=[];const names={};
  types.forEach((tp,k)=>{let slots=SPLITS[tp].slice();
-  if(tp==='full'){/* A/B/C: чередуем порядок, чтобы дни отличались */const rot=k%3;if(rot===1)slots=['hams','lats','chest','shoulders','quads','abs','triceps','biceps','glutes'];if(rot===2)slots=['glutes','shoulders','lats','chest','quads','abs','biceps','triceps','hams'];
+  if(tp==='full'){/* A/B/C: чередуем порядок, чтобы дни отличались */const rot=k%3;if(rot===1)slots=['hams','lats','chest','shoulders','quads','abs','triceps','biceps','glutes'];if(rot===2)slots=['glutes','lats','chest','shoulders','quads','abs','biceps','triceps','hams'];
    if(a.focus==='upper')slots=slots.filter(m=>!['glutes','hams'].includes(m)||m===slots[0]).concat('traps');if(a.focus==='lower')slots=['quads','glutes','hams'].concat(slots.filter(m=>!['quads','glutes','hams','biceps'].includes(m)));if(a.focus==='core')slots.splice(3,0,'abs')}
   else if(a.focus==='core'&&!slots.includes('abs'))slots.splice(3,0,'abs');
   const items=[];const dayUsed=new Set();
@@ -44,7 +44,7 @@ function planWizard(){PW=PW||planDefaults();const a=PW;const days=a.days||PLAN_D
  <label class="f">Сколько тренировок в неделю</label>${seg('pwF',{2:'2',3:'3',4:'4',5:'5',6:'6'},days.length)}
  <label class="f">В какие дни</label><div class="row wrapf" style="gap:6px" id="pwD">${DAYN.map((n,d)=>`<button class="chip ${days.includes(d)?'on':''}" data-d="${d}">${n}</button>`).join('')}</div>
  <label class="f">Сколько длится тренировка</label>${seg('pwT',{20:'20 мин',30:'30 мин',45:'45 мин',60:'60 мин',75:'75 мин'},a.dur)}
- <label class="f">Во сколько удобно (для напоминания)</label><input id="pwTime" type="time" value="${a.time}">
+ <label class="f">Во сколько удобно (для напоминания)</label>${timeSel('pwTime',a.time)}
  <label class="f">Опыт</label>${seg('pwL',{1:'Новичок',2:'Средний',3:'Опытный'},a.lv)}
  <label class="f">Акцент</label>${seg('pwX',FOCUS,a.focus)}
  <label class="f">Кардио</label>${seg('pwC',{none:'Не надо',rest:'В дни отдыха',after:'После силовой'},a.cardio)}
@@ -58,14 +58,14 @@ function planWizard(){PW=PW||planDefaults();const a=PW;const days=a.days||PLAN_D
   el.querySelector('#pwInvE').onclick=()=>editInv();el.querySelector('#pwMedE').onclick=()=>editMed();
   el.querySelector('#pwGo').onclick=()=>{a.time=el.querySelector('#pwTime').value||a.time;a.plan=planBuild(a);planPreview()}})}
 function planPreview(){const a=PW,P=a.plan;const uniq=[...new Set(P.map(p=>p.c))];
- sheet(`<h2>Твой план</h2><div class="mut sm">${GOALS[a.goal]} · ${P.filter(p=>p.c.name!=='Кардио').length} силовых в неделю · напоминание в ${a.time}. Нажми ⇄, чтобы заменить упражнение на аналог.</div>
+ sheet(`<h2>Твой план</h2><div class="mut sm">${GOALS[a.goal]} · ${P.filter(p=>p.c.name!=='Кардио').length} силовых в неделю · напоминание в ${a.time}. Нажми ⇄, чтобы заменить упражнение на аналог. Веса стартовые, из твоего инвентаря: когда все подходы пойдут чисто, приложение само предложит прибавить.</div>
  ${uniq.map((c,ci)=>`<div class="card" style="margin-top:10px" data-pc="${ci}"><div class="row"><h3 class="sp">${esc(c.name)}</h3><span class="mut xs">≈ ${planMin(c)} мин</span></div>
-  <div class="row wrapf" style="gap:4px;margin:6px 0">${DAYN.map((n,d)=>`<button class="chip ${P.some(p=>p.c===c&&p.day===d)?'on':''}" data-pd="${d}" style="padding:4px 9px">${n}</button>`).join('')}</div>
+  <details ${a.od===ci?'open':''} data-od="${ci}"><summary class="row" style="cursor:pointer;list-style:none;margin:6px 0"><span class="pill acc">${P.filter(p=>p.c===c).map(p=>DAYN[p.day]).join(', ')}</span><span class="mut xs">изменить дни</span></summary><div class="row wrapf" style="gap:4px;margin:6px 0">${DAYN.map((n,d)=>`<button class="chip ${P.some(p=>p.c===c&&p.day===d)?'on':''}" data-pd="${d}" style="padding:4px 9px">${n}</button>`).join('')}</div></details>
   ${c.items.map((i,k)=>`<div class="row" style="margin:6px 0"><div class="sp"><b>${esc(EX(i.ex).n)}</b><div class="mut xs">${itemLine(i)}</div></div>${kindOf(EX(i.ex))==='cardio'?'':`<button class="ib" data-ps="${k}" aria-label="Заменить на аналог">⇄</button>`}</div>`).join('')}</div>`).join('')}
  <button class="btn" id="ppSave" style="margin-top:14px">Сохранить план</button><div class="grid2" style="margin-top:10px"><button class="btn sec" id="ppAgain">🎲 Другой вариант</button><button class="btn sec" id="ppBack">← К вопросам</button></div>`,el=>{
   el.addEventListener('click',e=>{const card=e.target.closest('[data-pc]');const c=card&&uniq[+card.dataset.pc];let b;
    if(c&&(b=e.target.closest('[data-ps]'))){if(planSwap(c.items,+b.dataset.ps,a.lv))planPreview();else toast('Аналогов под твой инвентарь нет')}
-   else if(c&&(b=e.target.closest('[data-pd]'))){const d=+b.dataset.pd;const i=P.findIndex(p=>p.c===c&&p.day===d);if(i>=0){if(P.filter(p=>p.c===c).length>1)P.splice(i,1);else return toast('У комплекса должен быть хотя бы один день')}else{const o=P.findIndex(p=>p.day===d);if(o>=0){const oc=P[o].c;if(P.filter(p=>p.c===oc).length>1)P.splice(o,1);else{/* меняем дни местами */const mine=P.find(p=>p.c===c);P[o].day=mine.day;mine.day=d;P.sort((x,y)=>x.day-y.day);return planPreview()}}P.push({day:d,c});P.sort((x,y)=>x.day-y.day)}planPreview()}});
+   else if(c&&(b=e.target.closest('[data-pd]'))){a.od=+card.dataset.pc;const d=+b.dataset.pd;const i=P.findIndex(p=>p.c===c&&p.day===d);if(i>=0){if(P.filter(p=>p.c===c).length>1)P.splice(i,1);else return toast('У комплекса должен быть хотя бы один день')}else{const o=P.findIndex(p=>p.day===d);if(o>=0){const oc=P[o].c;if(P.filter(p=>p.c===oc).length>1)P.splice(o,1);else{/* меняем дни местами */const mine=P.find(p=>p.c===c);P[o].day=mine.day;mine.day=d;P.sort((x,y)=>x.day-y.day);return planPreview()}}P.push({day:d,c});P.sort((x,y)=>x.day-y.day)}planPreview()}});
   el.querySelector('#ppAgain').onclick=()=>{a.seed++;a.plan=planBuild(a);planPreview()};
   el.querySelector('#ppBack').onclick=()=>planWizard();
   el.querySelector('#ppSave').onclick=async()=>{const had=S.cx.some(c=>c.gen);const hasWeek=Object.values(S.week).some(Boolean);

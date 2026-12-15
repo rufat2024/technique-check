@@ -10,11 +10,11 @@ function onbSave(){const d=OB.d,p=S.profile;const n=v=>{const x=parseFloat(Strin
 function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  const chips=(id,opts,has)=>`<div class="row wrapf" style="gap:8px" id="${id}">${Object.entries(opts).map(([a,n])=>`<button class="chip ${has(a)?'on':''}" data-v="${a}">${Array.isArray(n)?n[0]:n}</button>`).join('')}</div>`;
  const inp=(key,label,ph,type)=>`<div><label class="f">${label}</label><input data-ob="${key}" ${type==='text'?'':'type="number" inputmode="decimal"'} value="${esc(String(d[key]??''))}" placeholder="${ph||''}"></div>`;
- let h='',next='Дальше',skip=true;
+ let h='',next='Дальше',skip=k!=='prof';
  if(k==='hi'){skip=false;next='Начать';h=`<div style="text-align:center;padding:30px 0 10px"><div style="font-size:64px">💪</div><h1 style="margin:10px 0 6px">Подход</h1><div class="mut">Настроим приложение под тебя за пару минут: профиль, инвентарь, первые замеры и план на неделю. Любой шаг можно пропустить и вернуться к нему позже.</div></div>
   ${syncOn()&&S.sync.google?`<div class="tip" style="margin-top:16px">✓ Ты вошёл как ${esc((S.sync.user&&S.sync.user.email)||'аккаунт Google')}</div>`:`<button class="btn out" id="obG" style="margin-top:16px">Войти через Google</button><div class="mut xs" style="margin-top:6px;text-align:center">Данные сохранятся в аккаунте и перенесутся на новый телефон. Можно и без входа, позже.</div>`}
   <button class="btn sec" id="obImp" style="margin-top:12px">У меня есть сохранённая копия</button>`}
- if(k==='prof')h=`<h2>Расскажи о себе</h2><div class="mut sm">От этого зависят расчёт калорий, пульсовые зоны и состав тела.</div>${inp('name','Как тебя зовут','Имя','text')}
+ if(k==='prof')h=`<h2>Расскажи о себе</h2><div class="mut sm">От этого зависят расчёт калорий, пульсовые зоны и состав тела. Возраст и рост нужны обязательно.</div>${inp('name','Как тебя зовут','Имя','text')}
   <label class="f">Пол</label>${chips('obSex',{m:'Мужской',f:'Женский'},a=>d.sex===a)}
   <div class="grid3">${inp('age','Возраст','лет')}${inp('height','Рост, см','см')}${inp('weight','Вес, кг','кг')}</div>
   <label class="f">Главная цель</label>${chips('obGoal',GOALS,a=>d.goal===a)}`;
@@ -34,7 +34,7 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
   <label class="f">Сколько длится тренировка</label>${chips('obDu',{20:'20 мин',30:'30 мин',45:'45 мин',60:'60 мин'},a=>String(d.dur)===a)}`}
  if(k==='done'){skip=false;next='Поехали!';const days=Object.keys(S.week).filter(x=>S.week[x]).map(x=>DAYN[x]);h=`<div style="text-align:center;padding:30px 0 10px"><div style="font-size:64px">🎉</div><h1 style="margin:10px 0 6px">Всё готово${S.profile.name?', '+esc(S.profile.name):''}!</h1>
   <div class="mut">${days.length?'План на неделю собран: '+days.join(', ')+'.':'План можно собрать позже: Комплексы → «Собрать план на неделю».'}</div></div>
-  <div class="card" style="margin-top:14px"><b>С чего начать</b><ul style="margin:8px 0 0;padding-left:18px"><li>Вкладка «Тренировка»: кнопка «Начать» на сегодня.</li><li>В карточке упражнения есть анимация и проверка техники камерой.</li><li>Все настройки мастера лежат в «Аккаунте», их можно менять.</li></ul></div>`}
+  <div class="card" style="margin-top:14px"><b>С чего начать</b><ul style="margin:8px 0 0;padding-left:18px"><li>Главная: кнопка «Начать тренировку» на сегодня.</li><li>В карточке упражнения есть анимация и проверка техники камерой.</li><li>Все настройки мастера лежат в «Аккаунте», их можно менять.</li></ul></div>`}
  $('onb').innerHTML=`<div class="wrap" style="padding-bottom:110px">${OB.i>0&&k!=='done'?`<div class="row" style="margin:6px 0 14px"><button class="ib" id="obBack" aria-label="Назад" style="background:var(--card)">←</button><div class="sp" style="display:flex;gap:4px">${ONB_STEPS.slice(1,-1).map((_,j)=>`<i style="flex:1;height:4px;border-radius:2px;background:${j<OB.i?'var(--acc)':'rgba(128,128,128,.3)'}"></i>`).join('')}</div><span class="mut xs">${OB.i} из ${N}</span></div>`:''}${h}</div>
  <div style="position:fixed;left:0;right:0;bottom:0;padding:12px 16px 18px;background:var(--bg,#0e1013)"><button class="btn" id="obNext">${next}</button>${skip?'<button class="btn sec" id="obSkip" style="margin-top:8px">Пропустить шаг</button>':''}</div>`;
  const el=$('onb');el.scrollTop=0;const q=s=>el.querySelector(s);

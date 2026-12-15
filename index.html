@@ -399,13 +399,18 @@ function stop(){running=false;try{vid.pause()}catch(e){}if(stream){stream.getTra
 
 function go(){$('empty').style.display='none';running=true;smooth=null;wsm=null;hist=[];$('status').textContent=src==='cam'?'Камера работает. Отойди так, чтобы всё тело было в кадре.':'Разбираю видео…';requestAnimationFrame(loop)}
 
+/* бережём телефон: с живой камеры не чаще ~20 кадров в секунду; если точная модель не успевает, переходим на быструю */
+let lastInf=0,slowN=0;
+window.addEventListener('pagehide',()=>stop());
 function loop(){
  if(!running)return;
- if(vid.readyState>=2&&!busy&&landmarker){
+ if(src==='cam'&&performance.now()-lastInf<48){requestAnimationFrame(loop);return}
+ if(vid.readyState>=2&&!busy&&landmarker){lastInf=performance.now();
   const W=vid.videoWidth,H=vid.videoHeight;
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
   let ts=performance.now();if(ts<=lastTs)ts=lastTs+1;lastTs=ts;
   let res;try{res=landmarker.detectForVideo(vid,ts)}catch(e){res=null}
+  if(src==='cam'&&modelFull){const dt=performance.now()-lastInf;slowN=dt>83?slowN+1:Math.max(0,slowN-1);if(slowN>30){slowN=0;$('oFull').checked=false;loadModel(false).then(()=>{$('status').textContent='Телефон не успевает за точной моделью: включил быструю.'})}}
   cx.drawImage(vid,0,0,W,H);cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(0,0,W,H);
   let cd=false;if(cdEnd){const left=(cdEnd-performance.now())/1000;if(left>0){cd=true;showWarn('');cx.fillStyle='rgba(0,0,0,.45)';cx.fillRect(0,0,W,H);cx.fillStyle='#c8f04a';cx.textAlign='center';cx.font=`700 ${Math.round(H*.4)}px sans-serif`;cx.fillText(Math.ceil(left),W/2,H*.6);cx.font=`600 ${Math.round(H*.05)}px sans-serif`;cx.fillStyle='#fff';cx.fillText('Встань на место',W/2,H*.75);cx.textAlign='start'}else{cdEnd=0;resetReps();say('Начали')}}
   const raw=!cd&&res&&res.landmarks&&res.landmarks[0];
