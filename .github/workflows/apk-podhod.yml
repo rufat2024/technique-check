@@ -23,7 +23,7 @@ jobs:
           mkdir -p pbuild && python3 app/build/prepare.py . pbuild/www
           cd pbuild
           npm init -y >/dev/null
-          npm i @capacitor/core@9.2.0 @capacitor/cli@9.2.0 @capacitor/android@9.2.0 @capacitor/app@9
+          npm i @capacitor/core@9.2.0 @capacitor/cli@9.2.0 @capacitor/android@9.2.0 @capacitor/app@9 @capacitor/local-notifications@9 @capacitor-community/text-to-speech@9
           cat > capacitor.config.json <<'JSON'
           {"appId":"com.rufat.podhod","appName":"Подход","webDir":"www","backgroundColor":"#0e1013","android":{"allowMixedContent":false}}
           JSON

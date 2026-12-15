@@ -2,7 +2,7 @@ name: Deploy Podhod server
 on:
   push:
     branches: [main]
-    paths: ['server/**', 'app/data.js', '.github/workflows/deploy-server.yml']
+    paths: ['server/**', 'app/data.js', 'app/lib.js', '.github/workflows/deploy-server.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -31,7 +31,7 @@ jobs:
         working-directory: server
         run: |
           set -e
-          (cat ../app/data.js; echo; echo 'export {LIB,MUS,EQUIP,TEMPLATES,TYPES};') > src/data.js
+          (cat ../app/data.js; echo; cat ../app/lib.js; echo; echo 'const LIB_ALL=LIB.concat(LIB_EXTRA);'; echo 'export {LIB_ALL as LIB,MUS,EQUIP,TEMPLATES,TYPES};') > src/data.js
           npm ci --no-audit --no-fund
           DBID=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);const d=a.find(x=>x.name==="podhod");console.log(d?d.uuid:"")})')
           if [ -z "$DBID" ]; then

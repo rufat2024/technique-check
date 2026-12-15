@@ -8,7 +8,7 @@ const MUS={
  abs:{n:'Пресс',h:48},obliques:{n:'Косые',h:48},glutes:{n:'Ягодицы',h:72},quads:{n:'Квадрицепсы',h:72},
  hams:{n:'Задняя пов. бедра',h:72},calves:{n:'Икры',h:48}
 };
-const EQUIP={db:'Гантели',bb:'Штанга',bench:'Скамья',none:'Свой вес',bike:'Велотренажёр',bar:'Турник'};
+const EQUIP={db:'Гантели',bb:'Штанга',ez:'EZ-гриф',kb:'Гиря',bench:'Скамья',none:'Свой вес',bike:'Велотренажёр',bar:'Турник'};
 const TYPES={strength:'Силовое',cardio:'Кардио',core:'Пресс и кор'};
 const LEVELS=['','Новичок','Средний','Опытный'];
 

@@ -5,6 +5,7 @@ out.mkdir(parents=True, exist_ok=True)
 for f in (root / 'app').iterdir():
     if f.is_file():
         shutil.copy(f, out / f.name)
+shutil.copytree(root / 'app' / 'img', out / 'img', dirs_exist_ok=True)
 chk = out / 'check'; chk.mkdir(exist_ok=True)
 for n in ['vision_bundle.js', 'pose_lite.task', 'pose_full.task']:
     shutil.copy(root / n, chk / n)
