@@ -582,13 +582,15 @@ async function finishWorkout(){const a=S.active;if(!a)return;
 /* таймер отдыха и таймер подхода на время */
 let rest={end:0,total:0,t:null,cb:null};
 function startRest(sec,next){runTimer(sec,'Отдых',null,next)}
-function runTimer(sec,title,cb,next){rest.total=sec;rest.end=Date.now()+sec*1000;rest.warned=false;rest.cb=cb;$('rTitle').textContent=title;$('rNext').textContent=next||'';$('rSkip').textContent=cb?'Готово':'Дальше';
+function runTimer(sec,title,cb,next){rest.total=sec;rest.end=Date.now()+sec*1000;rest.warned=false;rest.over=false;rest.cb=cb;$('rLeft').style.color='';$('rTitle').textContent=title;$('rNext').textContent=next||'';$('rSkip').textContent=cb?'Готово':'Дальше';
  $('rArc').style.stroke=cb?'#7cc4ff':'#c8f04a';$('rest').classList.add('on');clearInterval(rest.t);rest.t=setInterval(tickRest,250);tickRest();if(!cb)restNotify(sec,next);if(cb){beep(1,660,.1);say('Поехали')}}
 function tickRest(){const left=(rest.end-Date.now())/1000;$('rLeft').textContent=fmt(Math.ceil(left));$('rArc').style.strokeDashoffset=615.8*(1-Math.max(0,left)/rest.total);
  if(left<=3.2&&!rest.warned){rest.warned=true;beep(1,660,.12)}
- if(left<=0){const cb=rest.cb;stopRest();beep(3,988);buzz([300,120,300]);if(cb){say('Стоп');cb()}else{toast('Отдых закончен, следующий подход!');say('Следующий подход')}}}
+ /* время вышло: только сигнал. Ничего не закрывается и не начинается само, таймер считает сверх плана до нажатия кнопки */
+ if(left<=0){if(!rest.over){rest.over=true;restNotify(0);beep(3,988);buzz([300,120,300]);$('rLeft').style.color='#ef4444';if(rest.cb){say('Время вышло');$('rTitle').textContent='Время вышло, нажми «Готово»'}else{say('Отдых закончен');$('rTitle').textContent='Отдых закончен, нажми «Дальше»'}}
+  $('rLeft').textContent='+'+fmt(Math.floor(-left));$('rArc').style.strokeDashoffset=0}}
 function stopRest(){restNotify(0);clearInterval(rest.t);$('rest').classList.remove('on')}
-$('rSkip').onclick=()=>{const cb=rest.cb;stopRest();if(cb)cb()};
+$('rSkip').onclick=()=>{const cb=rest.cb;const el=Math.round(rest.total-(rest.end-Date.now())/1000);stopRest();if(cb){if(typeof ed==='object'&&ed&&el>0)ed.reps=el;cb()}};
 $('rPlus').onclick=()=>{rest.end+=15000;rest.total+=15;tickRest()};
 $('rMinus').onclick=()=>{rest.end-=15000;tickRest()};
 
@@ -607,20 +609,22 @@ $('bkModes').addEventListener('click',e=>{const b=e.target.closest('button');if(
 $('bkGo').onclick=()=>{if(!bike.run){bike.run=true;bike.start=Date.now()-bike.paused*1000;bike.idx=-1;beep(1,660);clearInterval(bike.t);bike.t=setInterval(tickBike,300);$('bkGo').textContent='Пауза';tickBike()}
  else{bike.run=false;clearInterval(bike.t);bike.paused=(Date.now()-bike.start)/1000;$('bkGo').textContent='Продолжить';$('bkPhase').textContent='Пауза'}};
 function tickBike(){const el=(Date.now()-bike.start)/1000;let acc=0,i=0;for(;i<bike.phases.length;i++){if(el<acc+bike.phases[i].s)break;acc+=bike.phases[i].s}
- if(i>=bike.phases.length){finishBike(true);return}
+ if(i>=bike.phases.length){/* план выполнен: сигнал один раз, дальше считаем сверх плана до кнопки «Завершить» */
+  if(!bike.over){bike.over=true;beep(4,988);buzz([400,150,400]);say('План выполнен. Можно завершать');toast('План выполнен. Нажми «Завершить», когда закончишь')}
+  $('bkPhase').textContent='Сверх плана';$('bkPhase').style.color='#c8f04a';$('bkLeft').textContent='+'+fmt(Math.floor(el-acc));$('bkArc').style.stroke='#c8f04a';$('bkArc').style.strokeDashoffset=0;$('bkNext').textContent='Крути дальше или нажми «Завершить»';$('bkTotal').textContent='всего '+fmt(Math.floor(el-(bike.skip||0)));return}
  const ph=bike.phases[i];if(i!==bike.idx){if(bike.idx>=0){beep(ph.c==='#ef4444'?3:2,ph.c==='#ef4444'?1046:784);buzz([250,100,250])}if(bike.idx>=0||i===0)say(ph.n.replace(/\s*\d+\/\d+/,'')+'. '+ph.h);bike.idx=i}
  const left=acc+ph.s-el;$('bkPhase').textContent=ph.n;$('bkPhase').style.color=ph.c;$('bkLeft').textContent=fmt(Math.ceil(left));$('bkArc').style.stroke=ph.c;$('bkArc').style.strokeDashoffset=615.8*(1-left/ph.s);
  const nx=bike.phases[i+1];$('bkNext').textContent=ph.h+(nx?' · дальше: '+nx.n.toLowerCase():'');
  $('bkTotal').textContent='осталось '+fmt(bike.phases.reduce((a,x)=>a+x.s,0)-el)}
-function finishBike(auto){const el=Math.max(0,(bike.run?(Date.now()-bike.start)/1000:bike.paused)-(bike.skip||0));clearInterval(bike.t);bike.run=false;bike.paused=0;bike.skip=0;
+function finishBike(auto){const el=Math.max(0,(bike.run?(Date.now()-bike.start)/1000:bike.paused)-(bike.skip||0));clearInterval(bike.t);bike.run=false;bike.paused=0;bike.skip=0;bike.over=false;
  if(el>=60&&S.active&&S.active.ex[bike.item]){const e=S.active.ex[bike.item];e.sets[0].reps=Math.max(1,Math.round(el/60));e.sets[0].done=true;const km=parseFloat(String($('bkKm').value).replace(',','.'));if(km>0)e.km=km;save();toast(`Велик: ${Math.round(el/60)} мин 🚴`)}
  if(auto){beep(4,988);buzz([400,150,400])}
  $('bkKm').value='';$('bk').classList.remove('on');setBikeMode(bike.mode);renderWo();
- if(S.active&&!nextSet())setTimeout(()=>finishWorkout(),300)}
+ if(S.active&&!nextSet())toast('Все упражнения сделаны. Нажми «Закончить»')}
 $('bkEnd').onclick=()=>finishBike(false);
 /* пропустить текущую фазу (разминку, интервал, заминку): пропущенное время в тренировку не засчитывается */
 $('bkSkip').onclick=()=>{if(!bike.run){toast('Сначала нажми «Старт»');return}const el=(Date.now()-bike.start)/1000;let acc=0,i=0;for(;i<bike.phases.length;i++){if(el<acc+bike.phases[i].s)break;acc+=bike.phases[i].s}
- if(i>=bike.phases.length)return;const left=acc+bike.phases[i].s-el;bike.skip=(bike.skip||0)+left;bike.start-=left*1000;toast('Пропущено: '+bike.phases[i].n);tickBike()};
+ if(i>=bike.phases.length){toast('План уже выполнен');return}const left=acc+bike.phases[i].s-el;bike.skip=(bike.skip||0)+left;bike.start-=left*1000;toast('Пропущено: '+bike.phases[i].n);tickBike()};
 $('bkClose').onclick=()=>{$('bk').classList.remove('on');renderWo()};
 
 
@@ -654,7 +658,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
  <div class="card"><h3>Профиль и цели</h3>
   <div class="srow" data-go="prof" style="cursor:pointer"><div class="sp">Имя, рост, пол, цель, оборудование</div><span class="mut">›</span></div>
   <div class="srow" data-go="goalw" style="cursor:pointer"><div class="sp">Целевой вес</div><b>${s.goalWeight?num(s.goalWeight)+' кг':'не задан'}</b><span class="mut">›</span></div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 3.5<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 3.6<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;

@@ -116,7 +116,7 @@ async function callTool(env, name, a = {}) {
   const OFF = 'Пользователь отключил передачу этих данных (приложение → Аккаунт → Облако и Claude → «Что видит Claude»).';
   const hh = s.health || {};
   const v = { ...s, hist: sh.hist ? s.hist : [], meas: sh.meas ? s.meas : [], cx: sh.plan ? s.cx : [], week: sh.plan ? s.week : {}, profile: sh.profile ? { ...s.profile, equip: sh.inv ? (s.profile || {}).equip : undefined } : (sh.inv ? { equip: (s.profile || {}).equip } : {}), inv: sh.inv ? s.inv : undefined, med: sh.med ? s.med : undefined,
-    health: { last: hh.last, steps: sh.steps ? hh.steps : [], sleep: sh.sleep ? hh.sleep : [], hr: sh.hr ? hh.hr : [], spo2: sh.spo2 ? hh.spo2 : null } };
+    health: { last: hh.last, steps: sh.steps ? hh.steps : [], sleep: sh.sleep ? hh.sleep : [], hr: sh.hr ? hh.hr : [], spo2: sh.spo2 ? hh.spo2 : null, kcal: sh.steps ? hh.kcal : [], wo: sh.hist ? hh.wo : [] } };
   if (!sh.hr) v.hist = v.hist.map(h => ({ ...h, hrAvg: undefined, hrMax: undefined }));
   const hidden = Object.keys(sh).filter(k => !sh[k] && k !== 'edit' && k !== 'photos');
   const need = (k) => { if (!sh[k]) throw new Error(OFF); };
@@ -133,7 +133,8 @@ async function callTool(env, name, a = {}) {
     case 'get_health': { const h = v.health; const s = v;
       if (!h.last && !(s.meas || []).length) return { hidden_by_user: hidden, note: 'Данных пока нет: в приложении нужно подключить Health Connect (Аккаунт → Здоровье) и нажать «Обновить».' };
       return { hidden_by_user: hidden, updated: h.last ? new Date(h.last).toISOString() : null, steps_by_day: (h.steps || []).map(x => ({ date: x.d, steps: x.v, km: x.km })),
-        heart_rate_by_day: (h.hr || []).map(x => ({ date: x.d, avg: x.avg, min: x.min, max: x.max, resting: x.rest || null })),
+        heart_rate_by_day: (h.hr || []).map(x => ({ date: x.d, avg: x.avg, min: x.min, max: x.max, resting: x.rest || null, zones_percent: x.zones ? { rest: x.zones[0], fat_burn: x.zones[1], cardio: x.zones[2], hard: x.zones[3], max: x.zones[4] } : undefined })),
+        calories_by_day: (h.kcal || []).map(x => ({ date: x.d, active: x.act, total: x.total })), band_workouts: (h.wo || []).map(x => ({ type: x.t, start: x.s, minutes: x.min, kcal: x.kcal, km: x.km })),
         sleep_by_night: (h.sleep || []).map(n => ({ date: n.d, minutes: n.min, deep: n.deep, light: n.light, rem: n.rem, awake: n.awake, from: n.start, to: n.end, has_stages: !!n.staged })),
         spo2: h.spo2 || null, weight_by_day: (s.meas || []).filter(m => m.weight || m.fat).slice(-60).map(m => ({ date: m.date, weight: m.weight, fat: m.fat })),
         workouts_heart_rate: (s.hist || []).filter(x => x.hrAvg).slice(-20).map(x => ({ date: x.date, title: x.title, avg: x.hrAvg, max: x.hrMax })) }; }

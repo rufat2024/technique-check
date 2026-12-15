@@ -236,5 +236,25 @@ await test('Итоги тренировки: открываются после �
  const h=await ev(pg,()=>S.hist[S.hist.length-1]);ok(h.dur===2520&&h.kcal===310&&h.hrAvg===128&&h.ex[0].sets.length===2&&h.ex[0].sets[0].reps===10&&h.ex[0].sets[0].w===14,'правки не сохранились '+JSON.stringify(h));
  await pg.click('nav [data-v=me]');await pg.click('#doneBox [data-hed]');await pg.fill('#heDur','45');await pg.click('#heOk');ok(await ev(pg,()=>S.hist[S.hist.length-1].dur===2700),'правка из истории не сохранилась')});
 
+await test('Ничего не завершается само: отдых, таймер подхода, велотренажёр и тренировка ждут кнопку',async pg=>{
+ await ev(pg,()=>{S.settings.rate=false;return startItems('Тест',[{ex:'curl',sets:2,reps:12,w:12,rest:60,step:1},{ex:'bike',sets:1,reps:1,w:0,rest:0}],null)});await pg.waitForTimeout(200);
+ await pg.click('#wo .set[data-i="0"][data-j="0"]');await pg.click('#seOk');ok(await pg.isVisible('#rest'),'нет таймера отдыха');
+ await ev(pg,()=>{rest.end=Date.now()-3000});await pg.waitForTimeout(700);ok(await pg.isVisible('#rest'),'отдых закрылся сам');ok((await pg.innerText('#rLeft')).startsWith('+'),'нет счёта сверх времени: '+await pg.innerText('#rLeft'));
+ ok(await ev(pg,()=>!S.active.ex[0].sets[1].done),'следующий подход отметился сам');await pg.click('#rSkip');ok(!(await pg.isVisible('#rest')),'кнопка «Дальше» не закрыла отдых');
+ await pg.click('#wo .set[data-i="0"][data-j="1"]');await pg.click('#seOk');if(await pg.isVisible('#rest'))await pg.click('#rSkip');
+ await ev(pg,()=>openBike(1));await pg.click('#bkGo');await ev(pg,()=>{bike.start=Date.now()-(bike.phases.reduce((a,x)=>a+x.s,0)+125)*1000});await pg.waitForTimeout(800);
+ ok(await ev(pg,()=>document.getElementById('bk').classList.contains('on')&&bike.run&&!!S.active),'велотренажёр завершился сам');ok((await pg.innerText('#bkPhase')).includes('Сверх плана')&&(await pg.innerText('#bkLeft')).startsWith('+2:0'),'нет счёта сверх плана: '+await pg.innerText('#bkLeft'));
+ await pg.click('#bkEnd');await pg.waitForTimeout(700);ok(await ev(pg,()=>!!S.active&&S.active.ex[1].sets[0].done&&S.active.ex[1].sets[0].reps>=3),'велик не записался с фактическим временем');
+ ok(await ev(pg,()=>S.hist.length===0),'тренировка завершилась сама');await ev(pg,()=>finishWorkout());await pg.waitForTimeout(300);ok(await ev(pg,()=>S.hist.length===1),'кнопка «Закончить» не сработала')});
+
+await test('Здоровье: пульс в покое считается по сну, зоны, калории и тренировки с браслета',async pg=>{
+ const r=await ev(pg,()=>{const d=today();const st=new Date(d+'T01:00:00'),en=new Date(d+'T07:00:00');const sm=[];for(let i=0;i<120;i++)sm.push({startDate:new Date(st.getTime()+i*180000).toISOString(),value:52+(i%7)});
+  for(let i=0;i<60;i++)sm.push({startDate:new Date(en.getTime()+i*600000).toISOString(),value:i<50?80+(i%20):150});
+  const hr=hcParseHr(sm,[{d,start:st.toISOString(),end:en.toISOString()}],36);const h=hcState();h.on=true;h.last=Date.now();hr.forEach(x=>x.rest=x.calc);h.hr=hr;h.kcal=[{d,act:420,total:2650}];h.wo=[{t:'cycling',s:new Date().toISOString(),min:35,kcal:310,km:12.4}];save();renderHealth();return hr[hr.length-1]});
+ ok(r.calc>=52&&r.calc<=54,'пульс в покое '+r.calc);ok(r.zones.reduce((a,b)=>a+b,0)>=98&&r.zones[3]>0,'зоны '+r.zones);
+ await pg.click('nav [data-v=me]');ok(await pg.isVisible('#healthBox [data-hc=kcal]')&&await pg.isVisible('#healthBox [data-hc=wo]'),'нет карточек калорий и тренировок');
+ await pg.click('#healthBox [data-hc=wo]');ok((await pg.innerText('#sheetIn')).includes('Велосипед')&&(await pg.innerText('#sheetIn')).includes('12,4 км'),'нет списка тренировок');await pg.click('#sheetIn [data-close]');
+ await pg.click('#healthBox [data-hc=hr]');ok((await pg.innerText('#sheetIn')).includes('Жиросжигание'),'нет зон пульса')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
