@@ -154,7 +154,7 @@ function coachTips(){const t=[];const st=streaks();const goal=S.profile.freq||3;
  return t}
 function coachCard(full){const t=coachTips();const n=S.coachNote;const on=syncOn();
  return`<div class="coach"><div class="hd">✦ ИИ-ТРЕНЕР</div>${n&&n.text?`<div style="margin:6px 0 2px;font-size:14px;white-space:pre-wrap">${md(n.text)}</div><div class="mut xs">сообщение от Claude · ${new Date(n.ts).toLocaleDateString('ru-RU')}</div>`:''}<ul>${(full?t:t.slice(0,n&&n.text?1:2)).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
- <div class="row wrapf" style="gap:6px;margin-top:8px"><button class="pill acc" data-ai="analyze">🤖 Анализ</button><button class="pill acc" data-ai="plan">📋 Составить план</button><button class="pill acc" data-ai="ask">💬 Спросить</button></div>${on?'':'<div class="mut xs" style="margin-top:6px">ИИ работает после подключения сервера: «Аккаунт» → «Облако и ИИ»</div>'}</div>`}
+ <div class="mut xs" style="margin-top:6px">${on?'Анализ и новый план: попроси Claude в чате, он видит твои тренировки через MCP и может сам поменять комплексы.':'Подключи сервер в «Аккаунт» → «Облако и Claude», чтобы Claude видел твои тренировки и мог менять план.'}</div></div>`}
 
 /* ================= ТРЕНИРОВКА (главная) ================= */
 let selDay=dow();
@@ -571,8 +571,8 @@ function updSync(){const e=$('syncStatus');if(e)e.textContent=syncMsg||(syncOn()
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
 
 function renderCloud(){const on=syncOn();const box=$('cloudBox');if(!box)return;
- box.innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Облако и ИИ</h2><span class="pill ${on?'acc':''}" id="syncStatus">${esc(syncMsg||(on?'Подключено':'Не подключено'))}</span></div>
- <div class="mut sm" style="margin-top:6px">Твой сервер хранит данные в базе, даёт Claude доступ к тренировкам (MCP) и включает ИИ-анализ.</div>
+ box.innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Облако и Claude</h2><span class="pill ${on?'acc':''}" id="syncStatus">${esc(syncMsg||(on?'Подключено':'Не подключено'))}</span></div>
+ <div class="mut sm" style="margin-top:6px">Твой бесплатный сервер хранит данные в базе и даёт Claude доступ к тренировкам (MCP): анализ и план делаешь в чате с Claude.</div>
  <label class="f">Адрес сервера</label><input id="cUrl" placeholder="https://podhod.….workers.dev" value="${esc(S.sync.url)}" autocapitalize="off" autocorrect="off">
  <label class="f">Секретный токен</label><input id="cTok" type="password" value="${esc(S.sync.token)}" autocapitalize="off" autocorrect="off">
  <div class="grid2" style="margin-top:12px"><button class="btn" id="cSave">${on?'Сохранить':'Подключить'}</button><button class="btn sec" id="cNow" ${on?'':'disabled'}>Синхр. сейчас</button></div>
