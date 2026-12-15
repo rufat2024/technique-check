@@ -16,9 +16,13 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const clone=o=>JSON.parse(JSON.stringify(o));
 
 /* ---------- состояние ---------- */
-function defaults(){
+/* новый пользователь начинает с чистого листа и проходит мастер; демо-набор только для автотестов (?demo) */
+const DEMO=/[?&]demo/.test(location.search);
+function defaults(){const d=demoDefaults();if(DEMO)return d;
+ return Object.assign(d,{profile:{name:'',age:null,height:null,goal:'keep',freq:3,equip:['none']},cx:[],week:{0:null,1:null,2:null,3:null,4:null,5:null,6:null},onb:false})}
+function demoDefaults(){
  const c=(id,name,items)=>({id,name,items});
- return{v:2,profile:{name:'Руфат',age:36,height:181,goal:'lose',freq:3,equip:['db','bb','bench','none','bike']},
+ return{v:2,onb:true,profile:{name:'Руфат',age:36,height:181,goal:'lose',freq:3,equip:['db','bb','bench','none','bike']},
   cx:[c('c1','Ноги, плечи и спина',[{ex:'squat',sets:5,reps:15,w:0,rest:90,step:2},{ex:'press',sets:4,reps:12,w:17,rest:90,step:1},{ex:'row',sets:4,reps:10,w:16,rest:90,step:2}]),
       c('c2','Грудь и трицепс',[{ex:'bench',sets:5,reps:12,w:20,rest:90,step:1},{ex:'triceps',sets:4,reps:12,w:12,rest:75,step:1}]),
       c('c3','Становая и бицепс',[{ex:'deadlift',sets:3,reps:10,w:30,rest:120,step:2.5},{ex:'curl',sets:3,reps:12,w:12,rest:75,step:1}]),
@@ -28,7 +32,7 @@ function defaults(){
   settings:{sound:true,vibro:true,voice:false,rest:90,theme:'dark',accent:'#c8f04a',awake:true,duck:'duck',camSet:false,camDelay:5,rate:true,remind:{on:false,time:'18:00'},goalWeight:null}}}
 let S=load();
 function load(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
- if(!s){s=defaults();try{const o=JSON.parse(localStorage.getItem('podhod-v1'));if(o)migrate(o,s)}catch(e){}}
+ if(!s){s=defaults();try{const o=JSON.parse(localStorage.getItem('podhod-v1'));if(o){migrate(o,s);s.onb=true}}catch(e){}}else if(s.onb==null)s.onb=true;
  const d=defaults();for(const k in d)if(s[k]==null)s[k]=d[k];s.flags.ach=s.flags.ach||[];
  fixSettings(s,d);return s}
 function fixSettings(s,d){d=d||defaults();s.settings=Object.assign({},d.settings,s.settings||{});s.settings.remind=Object.assign({},d.settings.remind,s.settings.remind||{});s.profile.sex=s.profile.sex||'m';s.share=Object.assign({hist:true,plan:true,meas:true,profile:true,steps:true,sleep:true,hr:true,inv:true,med:false,spo2:true,photos:false,edit:true},s.share||{});delete s.photos;if(typeof fixInv==='function')fixInv(s)}
@@ -187,7 +191,7 @@ function cxCard(c,opts={}){const ms=[...new Set(c.items.flatMap(i=>EX(i.ex).m))]
  <div class="thumbs">${c.items.map(i=>`<div class="th">${thumb(EX(i.ex))}</div>`).join('')}</div>`}
 function itemLine(i){const E=EX(i.ex);const k=kindOf(E);if(k==='cardio')return`${i.reps} мин`;if(k==='time')return`${i.sets}×${i.reps} с`;return`${i.sets}×${i.reps} · ${kg(i.w)}`}
 function renderHome(){
- const h=new Date().getHours();$('hello').textContent=(h<5?'Доброй ночи':h<12?'Доброе утро':h<18?'Добрый день':'Добрый вечер')+', '+(S.profile.name||'');
+ const h=new Date().getHours();$('hello').textContent=(h<5?'Доброй ночи':h<12?'Доброе утро':h<18?'Добрый день':'Добрый вечер')+(S.profile.name?', '+S.profile.name:'');
  const st=streaks();$('streakPill').textContent=`🔥 Серия: ${st.cur} нед.`;
  const wd=weekDates();
  $('days').innerHTML=wd.map((d,i)=>`<button data-i="${i}" class="${i===selDay?'on':''} ${doneOn(d).length?'done':''}">${DAYN[i]}<b>${+d.slice(8)}</b></button>`).join('');
@@ -428,13 +432,13 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 3.8</div>`;
+ $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 3.9</div>`;
  if(g)window.scrollTo(0,0)}
 $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
 $('meBack').onclick=()=>meOpen('');
 function renderMe(){meOpen(meGrp);const p=S.profile;const w=curWeight();
  $('profBox').innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Профиль</h2><button class="pill acc" id="profEdit">Изменить</button></div>
- <div class="row" style="margin-top:12px"><div style="width:52px;height:52px;border-radius:26px;background:var(--acc);color:#111;display:grid;place-items:center;font-size:22px;font-weight:800">${esc((p.name||'?')[0])}</div><div><h2 style="margin:0">${esc(p.name)}</h2><div class="mut sm">${p.age} лет · ${p.height} см${w&&p.height?' · ИМТ '+num((w/(p.height/100)**2).toFixed(1)):''}</div></div></div>
+ <div class="row" style="margin-top:12px"><div style="width:52px;height:52px;border-radius:26px;background:var(--acc);color:#111;display:grid;place-items:center;font-size:22px;font-weight:800">${esc((p.name||'?')[0])}</div><div><h2 style="margin:0">${esc(p.name||'Без имени')}</h2><div class="mut sm">${p.age||'—'} лет · ${p.height||'—'} см${w&&p.height?' · ИМТ '+num((w/(p.height/100)**2).toFixed(1)):''}</div></div></div>
  <div class="grid3" style="margin-top:14px;text-align:center"><div><b>${GOALS[p.goal]}</b><div class="mut xs">цель</div></div><div><b>${w?num(w)+' кг':'—'}</b><div class="mut xs">вес</div></div><div><b>${p.freq}/нед</b><div class="mut xs">тренировок</div></div></div>`;
  $('profEdit').onclick=editProfile;renderInv();
  $('coachBox2').innerHTML=coachCard(true);
@@ -499,7 +503,7 @@ $('doneBox').addEventListener('click',e=>{const he=e.target.closest('[data-hed]'
  startItems(h.title,h.ex.map(e=>({ex:e.id,sets:Math.max(1,e.sets.length),reps:e.target||e.sets[0].reps,w:Math.max(0,...e.sets.map(s=>s.w||0)),rest:90})),h.cx||null)});
 function editProfile(){const p=S.profile;
  sheet(`<h2>Профиль</h2><label class="f">Имя</label><input id="pN" value="${esc(p.name)}">
- <div class="grid2"><div><label class="f">Возраст</label><input id="pA" type="number" inputmode="numeric" value="${p.age}"></div><div><label class="f">Рост, см</label><input id="pH" type="number" inputmode="numeric" value="${p.height}"></div></div>
+ <div class="grid2"><div><label class="f">Возраст</label><input id="pA" type="number" inputmode="numeric" value="${p.age||''}"></div><div><label class="f">Рост, см</label><input id="pH" type="number" inputmode="numeric" value="${p.height}"></div></div>
  <label class="f">Пол</label><select id="pS"><option value="m">Мужской</option><option value="f" ${p.sex==='f'?'selected':''}>Женский</option></select>
  <label class="f">Цель</label><select id="pG">${Object.entries(GOALS).map(([a,b])=>`<option value="${a}" ${p.goal===a?'selected':''}>${b}</option>`).join('')}</select>
  <label class="f">Тренировок в неделю (цель)</label><select id="pF">${[1,2,3,4,5,6,7].map(n=>`<option ${p.freq===n?'selected':''}>${n}</option>`).join('')}</select>
@@ -533,7 +537,7 @@ function chart(pts,color,unit,goal){if(pts.length<2)return`<div class="mut sm" s
  <text x="${P}" y="${H-6}" class="ax">${dshort(pts[0].d)}</text><text x="${W-P}" y="${H-6}" class="ax" text-anchor="end">${dshort(L.d)}</text></svg>`}
 $('exp').onclick=()=>{const blob=new Blob([JSON.stringify(S)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='podhod-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();toast('Копия сохранена в «Загрузки»')};
 $('imp').onclick=()=>$('impFile').click();
-$('impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.hist)throw 0;if(await ask('Заменить текущие данные загруженной копией?','Заменить')){if(d.plan&&!d.cx){const n=defaults();migrate(d,n);S=n}else S=Object.assign(defaults(),d);fixSettings(S);S.active=null;save();applyTheme();render();toast('Загружено')}}catch(x){toast('Это не файл копии Подхода')}e.target.value=''};
+$('impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.hist)throw 0;if(await ask('Заменить текущие данные загруженной копией?','Заменить')){if(d.plan&&!d.cx){const n=defaults();migrate(d,n);S=n}else S=Object.assign(defaults(),d);S.onb=true;fixSettings(S);S.active=null;save();applyTheme();render();toast('Загружено')}}catch(x){toast('Это не файл копии Подхода')}e.target.value=''};
 
 /* достижения: уведомление о новых */
 function checkAch(){try{const st=streaks();const x=Object.assign({bestStreak:st.best},totals());const got=ACH.filter(a=>a.f(S,x)).map(a=>a.id);const nw=got.filter(id=>!S.flags.ach.includes(id));
@@ -687,9 +691,10 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow"><div class="sp">Тема</div></div><div class="seg">${[['dark','Тёмная'],['light','Светлая']].map(([k,t])=>`<button class="${s.theme===k?'on':''}" data-th="${k}">${t}</button>`).join('')}</div>
   <div class="srow"><div class="sp">Цвет акцента</div></div><div class="row wrapf" style="gap:12px;padding-bottom:4px">${ACCENTS.map(c=>`<button class="dot ${s.accent===c?'on':''}" data-acc="${c}" style="background:${c}"></button>`).join('')}</div></div>
  <div class="card"><h3>Профиль и цели</h3>
+  <div class="srow" data-go="onb" style="cursor:pointer"><div class="sp">Пройти настройку заново<div class="mut xs">мастер: профиль, инвентарь, замеры, план</div></div><span class="mut">›</span></div>
   <div class="srow" data-go="prof" style="cursor:pointer"><div class="sp">Имя, рост, пол, цель, оборудование</div><span class="mut">›</span></div>
   <div class="srow" data-go="goalw" style="cursor:pointer"><div class="sp">Целевой вес</div><b>${s.goalWeight?num(s.goalWeight)+' кг':'не задан'}</b><span class="mut">›</span></div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 3.8<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 3.9<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
@@ -700,6 +705,7 @@ $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.
  else if(d.th){s.theme=d.th;save();applyTheme();renderSet()}
  else if(d.acc){s.accent=d.acc;save();applyTheme();renderSet()}
  else if(d.go==='prof')editProfile();
+ else if(d.go==='onb'){closeFull('stg');onbStart()}
  else if(d.go==='goalw')setGoalW(renderSet)});
 $('meSet').onclick=openSettings;
 /* напоминания (только в приложении) */
@@ -747,13 +753,13 @@ function merge(server,local){const m=clone(server);
  m.flags={...(local.flags||{}),...(server.flags||{})};
  if((local.health&&local.health.last||0)>(server.health&&server.health.last||0))m.health=local.health;
  return m}
-function adopt(st,updated){const keep={sync:S.sync,active:S.active};S=Object.assign(defaults(),st,keep);fixSettings(S);S.sync.base=updated;S.updated=updated;S.dirty=false;
+function adopt(st,updated){const keep={sync:S.sync,active:S.active};S=Object.assign(defaults(),st,keep);S.onb=true;fixSettings(S);S.sync.base=updated;S.updated=updated;S.dirty=false;
  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let pushT=null,syncBusy=false,syncMsg='';
 function schedulePush(){if(!syncOn())return;clearTimeout(pushT);pushT=setTimeout(()=>push(),2500)}
 async function push(force){if(!syncOn()||syncBusy)return;syncBusy=true;
  try{const r=await api('/api/state',{method:'PUT',body:JSON.stringify({state:forServer(),base:S.sync.base||0,force:!!force})});
-  if(r.status===409&&r.body&&r.body.state){const m=merge(r.body.state,forServer());const keep={sync:S.sync,active:S.active};S=Object.assign(defaults(),m,keep);fixSettings(S);S.sync.base=r.body.updated;syncBusy=false;return push(true)}
+  if(r.status===409&&r.body&&r.body.state){const m=merge(r.body.state,forServer());const keep={sync:S.sync,active:S.active};S=Object.assign(defaults(),m,keep);S.onb=true;fixSettings(S);S.sync.base=r.body.updated;syncBusy=false;return push(true)}
   if(r.status===200){S.sync.base=r.body.updated;S.dirty=false;localStorage.setItem(KEY,JSON.stringify(S));syncMsg='Синхронизировано '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
   else syncMsg=r.status===401?'Неверный токен':'Ошибка сервера '+r.status}
  catch(e){syncMsg='Нет связи с сервером'}finally{syncBusy=false}updSync()}

@@ -6,7 +6,7 @@ const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'../..')
 const MIME={'.html':'text/html','.js':'text/javascript','.json':'application/json','.jpg':'image/jpeg','.png':'image/png','.wasm':'application/wasm','.css':'text/css'};
 const srv=http.createServer((q,r)=>{const f=path.join(ROOT,decodeURIComponent(q.url.split('?')[0]));if(!f.startsWith(ROOT)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);r.end();return}
  r.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r)});
-await new Promise(r=>srv.listen(0,r));const BASE=`http://localhost:${srv.address().port}/app/index.html`;
+await new Promise(r=>srv.listen(0,r));const BASE=`http://localhost:${srv.address().port}/app/index.html?demo=1`;
 const browser=await pw.chromium.launch();
 let fails=0,n=0;
 function ok(c,m){if(!c)throw new Error(m)}
@@ -275,6 +275,18 @@ await test('Аккаунт: сводка и плитки разделов, ра�
  await pg.click('#meTiles [data-meg=inv]');await pg.click('#invEdit');await pg.click('#ivOk');ok(await pg.isVisible('#invBox')&&!(await pg.isVisible('#meTiles')),'после сохранения раздел закрылся');
  await pg.click('nav [data-v=home]');await pg.click('nav [data-v=me]');ok(await pg.isVisible('#meTiles'),'вкладка не вернулась к меню');
  await pg.click('#meTiles [data-meg=stg]');ok(await pg.isVisible('#stBack'),'настройки не открылись')});
+
+await test('Новый пользователь: чистый старт и мастер первого запуска до готового плана',async pg=>{
+ await pg.goto(BASE.replace('?demo=1',''));await pg.evaluate(()=>{localStorage.clear()});await pg.reload();await pg.waitForTimeout(500);
+ ok(await ev(pg,()=>S.cx.length===0&&!S.profile.name&&!S.onb&&S.hist.length===0),'у нового пользователя есть чужие данные');ok(await pg.isVisible('#onb #obNext'),'мастер не открылся');
+ await pg.click('#obNext');await pg.click('#obNext');ok(await pg.isVisible('[data-ob=age]'),'пустой профиль пропустили без возраста и роста');
+ await pg.fill('[data-ob=name]','Аня');await pg.click('#obSex [data-v=f]');await pg.fill('[data-ob=age]','29');await pg.fill('[data-ob=height]','166');await pg.fill('[data-ob=weight]','64.5');await pg.click('#obGoal [data-v=muscle]');await pg.click('#obNext');
+ await pg.click('#obEq [data-v=db]');await pg.click('#obEq [data-v=bench]');await pg.click('#obNext');await pg.click('#obMed [data-v=knee]');await pg.click('#obNext');
+ ok(await pg.isVisible('#obHc')&&await pg.isVisible('#obScale'),'нет шага устройств');await pg.click('#obSkip');await pg.fill('[data-ob=waist]','72');await pg.fill('[data-ob=goalW]','60');await pg.click('#obNext');
+ await pg.click('#obFr [data-v="3"]');await pg.click('#obDu [data-v="30"]');await pg.click('#obNext');ok((await pg.innerText('#onb')).includes('План на неделю собран'),'план не собран: '+(await pg.innerText('#onb')).slice(0,200));await pg.click('#obNext');
+ const r=await ev(pg,()=>({p:S.profile,w:curWeight(),waist:S.meas[0].waist,g:S.settings.goalWeight,med:S.med.limits,cx:S.cx.length,days:Object.values(S.week).filter(Boolean).length,onb:S.onb,bad:S.cx.flatMap(c=>c.items).filter(i=>!EX(i.ex).eq.every(x=>S.profile.equip.includes(x))||invLimit(EX(i.ex)).length).length,vis:document.getElementById('onb').classList.contains('on')}));
+ ok(r.p.name==='Аня'&&r.p.sex==='f'&&r.p.age===29&&r.p.height===166&&r.p.goal==='muscle'&&r.w===64.5&&r.waist===72&&r.g===60&&r.med.join()==='knee'&&r.cx>=3&&r.days===3&&r.onb&&!r.bad&&!r.vis,'итог мастера: '+JSON.stringify(r));
+ await pg.reload();await pg.waitForTimeout(400);ok(!(await pg.isVisible('#onb #obNext')),'мастер открылся повторно');ok((await pg.innerText('#hello')).includes('Аня'),'нет приветствия по имени')});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
