@@ -463,5 +463,13 @@ await test('Сводка лентой, шкалы, «О показателе», 
  await pg.click('#qsBike');await pg.waitForTimeout(300);ok(await ev(pg,()=>!!S.active&&S.active.title==='Кардио'),'быстрое кардио не началось');
  ok(await ev(pg,()=>!!SKINS.air),'нет светлой темы')});
 
+await test('Сон: график фаз по времени ночи и регулярность',async pg=>{
+ await ev(pg,()=>{const mk=(i)=>{const e=new Date(dAgo(i)+'T07:00:00').getTime(),s=e-8*36e5+i*6e5;const st=(a,b,k)=>({startDate:new Date(s+a*6e4).toISOString(),endDate:new Date(s+b*6e4).toISOString(),stage:k,durationMinutes:b-a});
+   return{startDate:new Date(s).toISOString(),endDate:new Date(e).toISOString(),value:400,stages:[st(0,60,'light'),st(60,150,'deep'),st(150,170,'awake'),st(170,300,'light'),st(300,380,'rem'),st(380,420,'light')]}};
+  S.health={on:true,last:Date.now(),hr:[],steps:[],sleep:hcParseSleep([0,1,2,3,4].map(mk))};save();show('hl')});
+ const n=await ev(pg,()=>S.health.sleep[S.health.sleep.length-1]);ok(n.tl&&n.tl.length===6&&n.tl[1][2]==='d'&&n.tl[1][0]===60&&n.tl[1][1]===90,'фазы не сохранены со временем: '+JSON.stringify(n.tl));
+ await pg.click('#healthBox [data-hc=sleep]');ok(await pg.locator('#met .hypp i').count()===6,'нет графика фаз');ok((await pg.innerText('#met')).includes('Регулярность сна'),'нет регулярности сна');
+ await pg.click('#mtPrev');ok(await pg.locator('#met .hypp i').count()===6,'нет графика фаз за вчера')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
