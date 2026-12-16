@@ -467,6 +467,12 @@ await test('Сводка: важное наверху, блоки страниц
  ok((await ev(pg,()=>layBlocks('home').map(e=>e.dataset.blk).join())).startsWith('now,days,quick,next'),'блоки тренировок не переставились');
  await pg.click('nav [data-v=eat]');ok(await pg.isVisible('#v-eat [data-layedit]')&&!(await pg.isVisible('#v-me [data-layedit]')),'кнопка правки не там');
  await ev(pg,()=>{const h=hcState();h.on=true;h.hr=[{d:today(),avg:124,min:110,max:140,n:30,rest:null}];show('sum')});ok((await pg.innerText('#sumPage .snm')).includes('нет данных')&&!(await pg.innerText('#sumPage .snm')).includes('124'),'средний пульс показан как пульс покоя');ok(await pg.isVisible('#sumPage .sban svg'),'нет картинки в шапке');
+ await ev(pg,()=>{const h=hcState();h.on=true;h.sleep=[{d:today(),min:440,deep:90,light:300,rem:50,awake:5,start:new Date(Date.now()-9*36e5).toISOString(),end:new Date(Date.now()-1.5*36e5).toISOString()}];delete S.layout;show('sum')});
+ await pg.click('#sumPage [data-blk=tips] [data-tip="met:sleep"]');ok(await pg.isVisible('#met.on #mtBig'),'подсказка про сон не открыла экран сна');await pg.click('#mtBack');
+ await pg.click('#sumPage .sban [data-sm="me:hist"]');ok(await pg.isVisible('#v-me #achBox'),'чип серии не открыл достижения');await pg.click('nav [data-v=sum]');await pg.click('#sumPage .sban [data-sm="go:home"]');ok(await pg.isVisible('#v-home'),'чип недели не открыл тренировки');
+ await ev(pg,()=>{S.sync={url:'https://x.invalid',token:'t'};window.schedulePush=()=>{};window.__cp='';navigator.clipboard.writeText=async t=>{window.__cp=t};show('sum')});ok(await pg.locator('#sumPage [data-blk=ai] [data-aiq]').count()===4&&!(await pg.locator('#sumPage [data-blk=ai] [data-sm="go:cloud"]').count()),'в блоке ИИ нет готовых просьб');
+ await pg.click('#sumPage [data-aiq="0"]');await pg.waitForTimeout(100);ok((await ev(pg,()=>window.__cp)).includes('за последние 7 дней'),'просьба не скопировалась');
+ await pg.click('#sumPage .nowAll');ok(await pg.locator('#sheetIn [data-aiq]').count()===4&&!(await pg.locator('#coGo').count()),'в шторке советов осталась кнопка настроек');await pg.click('#sheetIn [data-tip="met:sleep"]');ok(await pg.isVisible('#met.on'),'совет в шторке не кликается');await pg.click('#mtBack');await ev(pg,()=>{S.sync={}});
  await pg.click('nav [data-v=sum]');await pg.click('#sumHelp');ok((await pg.innerText('#sheetIn')).includes('Как всё устроено'),'нет помощи')});
 
 await test('Мои устройства и долгие достижения: без марок, редкость считается',async pg=>{
