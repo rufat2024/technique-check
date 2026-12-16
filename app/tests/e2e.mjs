@@ -49,7 +49,7 @@ await test('Проверка техники: на главной и во вре�
 
 await test('Анимация: у базовых упражнений главная и двигается, фото переключается',async pg=>{
  const ids=await ev(pg,()=>LIB.map(e=>e.id));
- for(const id of ids){await ev(pg,i=>openEx(i),id);await pg.waitForFunction(()=>{const s=document.querySelector('#exAnim svg');return s&&s.innerHTML.includes('<line')},null,{timeout:3000}).catch(()=>{});const a=await pg.locator('#exAnim svg').innerHTML().catch(()=>'');ok(a.includes('<line'),'нет анимации у '+id);
+ for(const id of ids){await ev(pg,i=>openEx(i),id);if(await pg.locator('#exMode [data-md=g]').count()){ok(await pg.locator('#exAnim .xf img').count()===2,'нет картинки у '+id);await pg.click('#exMode [data-md=a]')}await pg.waitForFunction(()=>{const s=document.querySelector('#exAnim svg');return s&&s.innerHTML.includes('<line')},null,{timeout:3000}).catch(()=>{});const a=await pg.locator('#exAnim svg').innerHTML().catch(()=>'');ok(a.includes('<line'),'нет анимации у '+id);
   if(id==='squat'){await pg.waitForTimeout(600);ok(a!==await pg.locator('#exAnim svg').innerHTML(),'анимация не двигается')}
   await pg.click('#exBack')}
  await ev(pg,()=>openEx('bench'));await pg.click('#exMode [data-md=p]');ok(await pg.locator('#exAnim img').count()===2,'нет двух кадров фото');
@@ -478,6 +478,12 @@ await test('Питание: показатели нажимаются и отк�
  await pg.click('#fnPrev');ok((await pg.innerText('#fnut')).includes('Обед'),'вчера');await pg.click('#fnut [data-fnk=kcal]');ok((await pg.innerText('#fnSt'))==='перебор','перебор не показан');await pg.click('#fnNext');
  await pg.click('#fnut [data-fnk=water]');await pg.click('#fnut [data-fnw="500"]');ok((await pg.innerText('#fnBig'))==='500','вода');await pg.click('#fnGoal');ok(await pg.isVisible('#sheet.on'),'цели не открылись');await pg.click('#sheetIn [data-close]');
  await pg.click('#fnBack');ok(!(await pg.isVisible('#fnut.on'))&&await pg.isVisible('#food'),'назад');});
+await test('Картинки упражнений в два кадра и жест обновления',async pg=>{
+ await ev(pg,()=>openEx('squat'));ok(await pg.locator('#exAnim .xf img').count()===2&&(await pg.getAttribute('#exAnim .xf img.b','src'))==='img/ex/squat-1.webp','нет двух кадров');ok(await ev(pg,async()=>(await fetch('img/ex/crunch-0.webp')).ok),'нет файла кадра');
+ await pg.click('#exMode [data-md=a]');ok(await pg.locator('#exAnim svg').count()===1,'схема не осталась запасом');await pg.click('#exMode [data-md=g]');ok(await pg.locator('#exAnim .xf img').count()===2,'картинка не вернулась');
+ await ev(pg,()=>openEx('deadlift'));ok(await pg.locator('#exAnim svg').count()===1,'без картинки должна быть схема');await ev(pg,()=>{closeFull('exd');show('lib')});ok(await pg.locator('#v-lib img.exart').count()>=10,'нет миниатюр');
+ await ev(pg,()=>show('hl'));const r=await ev(pg,async()=>{window.__r=0;const o=render;render=function(){window.__r++;return o.apply(this,arguments)};const d=await refreshAll();return{n:window.__r,d}});ok(r.n>=1&&Array.isArray(r.d),'обновление не сработало');
+ ok(await ev(pg,async()=>{const ev1=(t,y)=>document.dispatchEvent(new TouchEvent(t,{touches:t==='touchend'?[]:[new Touch({identifier:1,target:document.body,clientY:y})],bubbles:true}));window.scrollTo(0,0);window.__r=0;ev1('touchstart',100);ev1('touchmove',180);ev1('touchmove',260);ev1('touchend',260);await new Promise(q=>setTimeout(q,300));return window.__r>=1}),'жест не обновил');});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
