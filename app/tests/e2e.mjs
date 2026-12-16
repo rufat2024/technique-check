@@ -491,7 +491,7 @@ await test('Сводка лентой, шкалы, «О показателе», 
  await pg.click('nav [data-v=home]');ok(await pg.locator('#quickBox .qs').count()===5,'нет быстрого старта');ok((await pg.innerText('#histBox')).includes('Грудь'),'нет истории на «Тренировках»');
  await pg.click('#homeLoad');ok(await pg.isVisible('#met.on'),'нагрузка не открылась');await pg.click('#mtBack');
  await pg.click('#qsBike');await pg.waitForTimeout(300);ok(await ev(pg,()=>!!S.active&&S.active.title==='Кардио'),'быстрое кардио не началось');
- ok(await ev(pg,()=>!!SKINS.air),'нет светлой темы')});
+ ok(await ev(pg,()=>THEME_ACC.light==='#5b6cf0'&&!!THEME_ACC.dark),'нет светлой и тёмной темы')});
 
 await test('Сон: график фаз по времени ночи и регулярность',async pg=>{
  await ev(pg,()=>{const mk=(i)=>{const e=new Date(dAgo(i)+'T07:00:00').getTime(),s=e-8*36e5+i*6e5;const st=(a,b,k)=>({startDate:new Date(s+a*6e4).toISOString(),endDate:new Date(s+b*6e4).toISOString(),stage:k,durationMinutes:b-a});
