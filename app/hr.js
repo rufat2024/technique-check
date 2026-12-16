@@ -9,7 +9,6 @@ const hrMax=()=>220-(S.profile.age||35);
 function hrZone(v){const p=v/hrMax();return p<.6?['разминка','#7cc4ff']:p<.7?['жиросжигание','#22c55e']:p<.8?['кардио','#c8f04a']:p<.9?['тяжело','#f59e0b']:['предел','#ef4444']}
 function hrOnValue(hex){const v=parseHrm(hex);if(!v)return;HR.bpm=v;HR.at=Date.now();HR.log.push([HR.at,v]);if(HR.log.length%10===0&&typeof hrKeep==='function')hrKeep();if(HR.log.length>20000)HR.log.splice(0,5000);hrPaint()}
 function hrLive(){return HR.id&&Date.now()-HR.at<15000?HR.bpm:0}
-function hrPill(){const v=hrLive();const z=v?hrZone(v):null;return`<button class="pill hrp" data-hr style="${z?'color:'+z[1]:''}">❤ <b id="hrV">${v||(HR.busy?'…':'пульс')}</b></button>`}
 function hrPaint(){const v=hrLive();const z=v?hrZone(v):null;{const l=$('woHrL');if(l){const t=hrLine();l.textContent=t?(z?z[0]+' · ':'')+t:''}}document.querySelectorAll('.hrp').forEach(p=>{p.style.color=z?z[1]:'';const b=p.querySelector('b');if(b)b.textContent=v||(HR.busy?'…':p.classList.contains('big')?'—':p.classList.contains('wot')?'подключить':'пульс')});
  const e=$('bkHr');if(e)e.innerHTML=v?`<span style="color:${z[1]}">❤ <b style="font-size:26px">${v}</b> · ${z[0]}</span>`:'<button class="pill" data-hr>❤ Подключить пульс с браслета</button>'}
 const HR_ZN=['разминка','жиросжигание','кардио','тяжело','предел'],HR_ZC=['#7cc4ff','#22c55e','#c8f04a','#f59e0b','#ef4444'];

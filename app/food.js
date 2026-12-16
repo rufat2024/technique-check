@@ -9,7 +9,6 @@ function foodAuto(){const p=S.profile,w=curWeight()||80;const f=lastM('fat');con
  const kcal=p.goal==='lose'?Math.max(bmr,base-450):p.goal==='muscle'?base+250:base;const tw=S.settings.goalWeight&&p.goal==='lose'?Math.max(S.settings.goalWeight,w*.85):w;
  const K=Math.round(kcal/50)*50,P=Math.round(tw*(p.goal==='keep'?1.2:1.6)/5)*5,F=Math.round(K*.3/9/5)*5;return{kcal:K,p:P,f:F,c:Math.max(50,Math.round((K-P*4-F*9)/4/5)*5),water:Math.round(w*30/100)*100}}
 function foodGoals(){const a=foodAuto(),g=foodState().goals;return{kcal:g.kcal||a.kcal,p:g.p||a.p,f:g.f||a.f,c:g.c||a.c,water:g.water||a.water,auto:a}}
-function foodLine(){const s=foodSum(),g=foodGoals();return s.n||s.water?`${s.kcal} из ${g.kcal} ккал · белок ${s.p} из ${g.p} г · вода ${num((s.water/1000).toFixed(1))} л`:'записать еду и воду'}
 let FD=null;
 function openFood(d){FD=d||today();show('eat')}
 function foodBar(n,v,g,unit,col,over){const pc=Math.min(100,g?v/g*100:0);return`<div style="margin:12px 0"><div class="row"><span class="tpi" style="width:34px;height:34px;border-radius:17px;background:${col==='var(--acc)'?'#f5683c':col==='var(--acc2)'?'#ec6ead':col};color:#fff;margin-right:8px">${n.split(' ')[0]}</span><span class="sp">${n.split(' ').slice(1).join(' ')}</span><b>${v.toLocaleString('ru-RU')}</b><span class="mut sm">из ${g.toLocaleString('ru-RU')} ${unit}</span></div><div class="bar" style="height:12px;border-radius:6px;margin-top:6px"><i style="width:${pc}%;background:${over&&v>g*1.08?'var(--warn)':col==='var(--acc)'?'#f5683c':col==='var(--acc2)'?'#ec6ead':col}"></i></div></div>`}

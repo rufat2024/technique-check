@@ -615,6 +615,13 @@ await test('Подход на одном экране: гифка сменяет
  await pg.click('#srCancel');ok(await pg.isVisible('#woGo')&&await ev(pg,()=>!S.active.ex[0].sets[1].done),'отмена подхода не сработала');
  await ev(pg,()=>{S.settings.vc=true;vcHandle('начать подход')});await pg.waitForTimeout(300);ok(await ev(pg,()=>!!SR),'голос не начал подход');ok(await ev(pg,()=>vcHandle('готово одиннадцать'))&&await ev(pg,()=>!SR&&S.active.ex[0].sets[1].done&&S.active.ex[0].sets[1].reps===11),'голос не закончил подход')});
 
+await test('Карточка упражнения: старт, рекорды, прогресс, мышцы в процентах, аналоги',async pg=>{
+ await ev(pg,()=>{for(let k=3;k>=1;k--)S.hist.push({date:dAgo(k*3),ts:Date.now()-k*3*864e5,title:'Было',dur:600,ex:[{id:'bench',kind:'reps',sets:[{reps:12,w:20-k*2},{reps:10,w:20-k*2}]}]});save();openEx('bench')});await pg.waitForTimeout(300);
+ const t=await pg.innerText('#exd');ok(/Рекорды/.test(t)&&/18 кг/.test(t)&&/Прогресс/.test(t)&&/Рост на 4/.test(t),'нет рекордов или прогресса: '+t.slice(0,600));
+ ok(await pg.locator('#exd .exm').count()>=2&&/%/.test(await pg.innerText('#exd .exm >> nth=0')),'нет мышц в процентах');ok(await pg.locator('#exAlt [data-ex]').count()>=1,'нет аналогов');ok(await pg.locator('#exProg svg').count()===1,'нет графика');
+ await pg.click('#exAlt [data-ex] >> nth=0');await pg.waitForTimeout(300);ok(!/Жим гантелей лёжа/.test(await pg.innerText('#exd h2')),'аналог не открылся');
+ await ev(pg,()=>openEx('bench'));await pg.click('#exStart');await pg.waitForTimeout(400);ok(await ev(pg,()=>S.active&&S.active.ex.length===1&&S.active.ex[0].id==='bench'&&S.active.ex[0].sets[0].w===18)&&await pg.isVisible('#woGo'),'тренировка с упражнением не началась')});
+
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
