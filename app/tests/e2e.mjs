@@ -434,6 +434,7 @@ await test('Сводка: важное наверху, блоки страниц
  await pg.click('nav [data-v=home]');await pg.click('#v-home [data-layedit]');await pg.click('#sheetIn [data-lm=quick][data-dir="-1"]');await pg.click('#sheetIn [data-close]');
  ok((await ev(pg,()=>layBlocks('home').map(e=>e.dataset.blk).join())).startsWith('now,days,quick,next'),'блоки тренировок не переставились');
  await pg.click('nav [data-v=eat]');ok(await pg.isVisible('#v-eat [data-layedit]')&&!(await pg.isVisible('#v-me [data-layedit]')),'кнопка правки не там');
+ await ev(pg,()=>{const h=hcState();h.on=true;h.hr=[{d:today(),avg:124,min:110,max:140,n:30,rest:null}];show('sum')});ok((await pg.innerText('#sumPage .snm')).includes('нет данных')&&!(await pg.innerText('#sumPage .snm')).includes('124'),'средний пульс показан как пульс покоя');ok(await pg.isVisible('#sumPage .sban svg'),'нет картинки в шапке');
  await pg.click('nav [data-v=sum]');await pg.click('#sumHelp');ok((await pg.innerText('#sheetIn')).includes('Как всё устроено'),'нет помощи')});
 
 await test('Мои устройства и долгие достижения: без марок, редкость считается',async pg=>{
