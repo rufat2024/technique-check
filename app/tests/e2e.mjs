@@ -517,6 +517,13 @@ await test('Карточка тренировки: картинки и мышц�
  await pg.click('#v-home [data-msh]');ok(await pg.isVisible('#sheet.on'),'мышца не открылась');await ev(pg,()=>closeSheet());
  await pg.click('#v-home .thumbs [data-ex]');ok(await pg.isVisible('#exd.on'),'упражнение не открылось');
 });
+await test('Гифка упражнения и значки цикла',async pg=>{
+ await ev(pg,()=>openEx('bench'));ok(await pg.isVisible('#exAnim img.exani')&&await pg.locator('#exMode [data-md=v].on').count()===1,'гифка не показана первой');
+ ok(await ev(pg,async()=>(await fetch('img/an/bench.webp')).ok&&(await fetch('img/cy/cramp.webp')).ok&&(await fetch('img/cy/sick.webp')).ok),'нет файлов');
+ await pg.click('#exMode [data-md=a]');ok(await pg.locator('#exAnim svg').count()===1,'схема пропала');
+ await ev(pg,()=>{closeFull('exd');lifeMods().cycle=true;openLife('cycle');cyDaySheet(today(),1)});ok(await pg.locator('#sheetIn .cysy img').count()===10&&await pg.locator('#sheetIn .seg img.cyi').count()===8,'нет значков симптомов');
+ await ev(pg,()=>{closeSheet();openLife('mood')});ok(await pg.locator('#life img.cyi').count()>5,'нет лиц самочувствия');
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
