@@ -423,6 +423,20 @@ await test('Вкладка «Здоровье»: кольца, цели, сво�
  await pg.click('#healthBox [data-hgo=rec]');ok(await pg.isVisible('#v-rec'),'мышцы не открылись');await pg.click('nav [data-v=hl]');
  await pg.click('#healthBox [data-body]');ok(await pg.isVisible('#met.on')&&(await pg.innerText('#met')).includes('Тело'),'вес не открыл экран «Тело»')});
 
+await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
+ ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
+ await ev(pg,()=>{S.food={};FD=today();show('eat')});await pg.click('#fdAdd');await pg.fill('#feN','курица груд');ok(await pg.locator('#feRes [data-fr]').count()>=2,'нет подсказок');
+ await pg.click('#feRes [data-fr]:has-text("Курица грудка варёная")');await pg.fill('#feG','200');ok((await pg.inputValue('#feK'))==='274'&&(await pg.inputValue('#feP'))==='58','расчёт по граммам: '+await pg.inputValue('#feK'));
+ await pg.click('#fePor [data-fg="100"]');ok((await pg.inputValue('#feK'))==='137','кнопка граммов не пересчитала');await pg.check('#feStar');await pg.click('#feOk');
+ r=await ev(pg,()=>({s:foodSum(),it:foodDay(today()).items[0],st:foodState().star}));ok(r.s.kcal===137&&r.it.g===100&&r.it.k100===137&&r.st.length===1&&r.st[0].t==='p','продукт не записался: '+JSON.stringify(r));
+ await pg.click('#food [data-fs]');ok((await pg.inputValue('#feN'))==='Курица грудка варёная'&&await pg.isVisible('#feG'),'избранный продукт не открыл граммы');await pg.fill('#feG','150');await pg.click('#feOk');ok((await ev(pg,()=>foodSum().kcal))===137+206,'избранный продукт не добавился');
+ await pg.click('#fdAdd');await pg.fill('#feN','Мой суп');await pg.fill('#feK','300');await pg.fill('#feP','20');await pg.check('#feStar');await pg.click('#feOk');
+ await pg.click('#food [data-fst=d]');await pg.click('#food [data-fs]');ok((await ev(pg,()=>foodSum().kcal))===137+206+600,'избранное блюдо не добавилось');
+ await pg.click('#fmSave');await pg.fill('#fmN','Обед мой');await pg.uncheck('#sheetIn [data-fmi="0"]');await pg.click('#fmOk');r=await ev(pg,()=>foodState().meals);ok(r.length===1&&r[0].items.length===3&&r[0].n==='Обед мой','приём не сохранился: '+JSON.stringify(r));
+ await ev(pg,()=>{foodState().days={};renderFood()});await pg.click('#food [data-fst=m]');await pg.click('#food [data-fs]');ok((await ev(pg,()=>foodSum()).then(s=>s.kcal+'/'+s.n))==='806/3','приём не добавился целиком');
+ await pg.click('#fsEdit');await pg.click('#sheetIn [data-fsd]');await pg.click('#sheetIn [data-close]');ok((await ev(pg,()=>foodState().meals.length))===0,'приём не удалился');
+ await pg.click('#food [data-fi="0"]');ok(await pg.isVisible('#feG'),'запись продукта не открылась с граммами');await pg.fill('#feG','100');await pg.click('#feOk');ok((await ev(pg,()=>foodDay(today()).items[0].kcal))===137,'правка граммов не пересчитала')});
+
 await test('Сводка: важное наверху, блоки страниц можно скрывать и переставлять',async pg=>{
  await pg.click('nav [data-v=sum]');ok((await pg.innerText('#sumPage .attn')).includes('ТРЕБУЕТ ВНИМАНИЯ')||(await pg.innerText('#sumPage .attn')).includes('ВСЁ В ПОРЯДКЕ'),'нет блока внимания');
  let ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(ids==='attn,day,tr,nums,food,tips,ai','блоки сводки: '+ids);
