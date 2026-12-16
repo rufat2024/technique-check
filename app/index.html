@@ -95,6 +95,7 @@ body::before,.full.on::before{content:'';position:fixed;top:0;left:0;right:0;hei
 .ring .t{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
 .ring .t b{font-size:52px;font-variant-numeric:tabular-nums;line-height:1}
 #rest.min{display:none}
+.wostage.bkst{min-height:0;display:block}.bkst .exani{width:100%;max-height:46vh;object-fit:contain;background:#fff;filter:brightness(.55)}.bkbox{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(86%,320px);border-radius:26px;background:rgba(22,25,38,.9);color:#fff;padding:14px;text-align:center}.bkbox .ring{width:min(40vw,160px);height:min(40vw,160px);margin:6px auto}.bkbox .ring svg{width:100%;height:100%}.bkbox .ring .t b{font-size:40px;color:#fff}.bkbox .phase{font-size:20px;font-weight:800;margin:0}
 .exm{display:grid;grid-template-columns:38% 1fr 44px;gap:8px;align-items:center;width:100%;background:none;border:0;color:var(--tx);font:inherit;padding:7px 0;text-align:left}.exm b{text-align:right}.exm .bar{margin:0}
 .exrow{width:100%;background:none;border:0;color:var(--tx);font:inherit;gap:10px;padding:8px 0;text-align:left}.exrow .sp{text-align:left}
 .wop{margin:0 -16px;padding:0;border-radius:0!important;box-shadow:none!important;background:none!important}
@@ -368,19 +369,18 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 <div class="full" id="fnut"></div>
 <div id="ptr">↻</div>
 <div class="full" id="onb" style="z-index:60"></div>
-<div class="full" id="bk"><div class="wrap">
- <div class="row"><button class="ib" id="bkClose">✕</button><div class="sp"></div><span class="pill" id="bkTotal"></span></div>
- <h1 style="margin-top:8px">Велотренажёр</h1>
- <div class="row" style="margin-top:10px;gap:8px" id="bkModes"></div>
- <div class="phase" id="bkPhase">Готов?</div>
- <div class="ring"><svg width="220" height="220"><circle cx="110" cy="110" r="98" stroke="#22262d" stroke-width="14" fill="none"/><circle id="bkArc" cx="110" cy="110" r="98" stroke="#7cc4ff" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="615.8" stroke-dashoffset="0"/></svg><div class="t"><div><b id="bkLeft">0:00</b></div></div></div>
- <div class="mut" id="bkNext" style="text-align:center;min-height:22px"></div>
- <div id="bkHr" style="text-align:center;margin:8px 0;min-height:30px"></div>
+<div class="full" id="bk"><div class="topbar"><button class="ib" id="bkClose" aria-label="закрыть">✕</button><div class="sp"><div class="mut xs">Велотренажёр</div><b id="bkTotal"></b></div></div>
+ <div class="wostage bkst"><img class="exani" src="img/an/bike.webp" alt=""><div class="rbox bkbox">
+  <div class="phase" id="bkPhase">Готов?</div>
+  <div class="ring"><svg width="220" height="220" viewBox="0 0 220 220"><circle cx="110" cy="110" r="98" stroke="rgba(255,255,255,.16)" stroke-width="12" fill="none"/><circle id="bkArc" cx="110" cy="110" r="98" stroke="#7cc4ff" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="615.8" stroke-dashoffset="0"/></svg><div class="t"><div><b id="bkLeft">0:00</b></div></div></div>
+  <div class="sm" id="bkNext" style="min-height:20px;opacity:.85"></div></div></div>
+ <div class="wrap">
+ <div class="row" style="gap:8px" id="bkModes"></div>
+ <div id="bkHr" style="text-align:center;margin:10px 0;min-height:30px"></div>
  <div class="card sm" id="bkPlan"></div>
  <label class="f">Дистанция, км (если тренажёр показывает)</label><input id="bkKm" type="number" inputmode="decimal" step="0.1" placeholder="необязательно">
- <div class="grid2" style="margin-top:14px"><button class="btn" id="bkGo">Старт</button><button class="btn sec" id="bkEnd">Завершить</button></div>
- <button class="btn out" id="bkSkip" style="margin-top:10px">⏭ Пропустить этот этап</button>
-</div></div>
+ <button class="btn sec s" id="bkSkip" style="margin-top:12px">⏭ Пропустить этот этап</button>
+ </div><div class="wobar"><button class="btn sec" id="bkEnd" style="flex:none;width:auto;padding:0 18px">Завершить</button><button class="btn" id="bkGo">Старт</button></div></div>
 
 <!-- ======== ШТОРКИ ======== -->
 <div class="sheet" id="rest"><div class="rbox">
