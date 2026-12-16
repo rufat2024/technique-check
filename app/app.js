@@ -271,9 +271,9 @@ function chkPick(){const L=Object.entries(CHK_NAMES).concat([['auto','Любое
 
 /* ================= ТРЕНИРОВКА (главная) ================= */
 let selDay=dow();
-function cxCard(c,opts={}){const ms=[...new Set(c.items.flatMap(i=>EX(i.ex).m))];const rec=recovery();
- return`<div class="mchips">${ms.slice(0,6).map(m=>`<span class="mchip"><i style="background:${recColor(rec[m])}"></i>${MUS[m].n}</span>`).join('')}</div>
- <div class="thumbs">${c.items.map(i=>`<div class="th">${thumb(EX(i.ex))}</div>`).join('')}</div>`}
+function cxCard(c,opts={}){const lk=!opts.plain;const ms=[...new Set(c.items.flatMap(i=>EX(i.ex).m))];const rec=recovery();
+ return`<div class="mchips">${ms.slice(0,6).map(m=>`<span class="mchip"${lk?` data-msh="${m}" style="cursor:pointer"`:''}><i style="background:${recColor(rec[m])}"></i>${MUS[m].n}</span>`).join('')}</div>
+ <div class="thumbs">${c.items.map(i=>`<div class="th"${lk?` data-ex="${i.ex}" style="cursor:pointer"`:''}>${thumb(EX(i.ex))}</div>`).join('')}</div>`}
 function itemLine(i){const E=EX(i.ex);const k=kindOf(E);if(k==='cardio')return`${i.reps} мин`;if(k==='time')return`${i.sets}×${i.reps} с`;return`${i.sets}×${i.reps} · ${kg(i.w)}`}
 function homeSum(){let R=null;try{R=healthReport()}catch(e){}const b=dayBurn();const st=((S.health&&S.health.steps)||[]).find(x=>x.d===today());const w=curWeight();
  const itOld=[['health',R&&R.ready?R.ready.v:'—','готовность'],['health',b.total.toLocaleString('ru-RU'),'ккал за день'],['health',st?st.v.toLocaleString('ru-RU'):'—','шагов'],['body',w?num(w):'—','вес, кг']];
@@ -320,7 +320,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-chkcx]');i
  sheet(`<h2>📷 Какое упражнение проверить?</h2><div class="mut sm">Поставь телефон сбоку, чтобы было видно тебя целиком.</div><div class="list" style="margin-top:8px">${L.map(E=>`<div class="row" data-act="check" data-id="${E.chk||'auto'}" data-nm="${esc(E.n)}" style="cursor:pointer"><div class="th">${thumb(E)}</div><h3 class="sp">${esc(E.n)}</h3><span class="pill acc">Проверить</span></div>`).join('')}</div><button class="btn sec" data-close style="margin-top:12px">Отмена</button>`)});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
  if(a==='resume')openWorkout();if(a==='start')startCx(b.dataset.cx);if(a==='check')openCheck(b.dataset.id,b.dataset.nm)});
-document.addEventListener('click',e=>{const r=e.target.closest('[data-ex]');if(!r||!r.isConnected||e.target.closest('button,.star,.chk'))return;if(r.closest('#pick'))return;openEx(r.dataset.ex)});
+document.addEventListener('click',e=>{const mc=e.target.closest('[data-msh]');if(mc)return muscleSheet(mc.dataset.msh);const r=e.target.closest('[data-ex]');if(!r||!r.isConnected||e.target.closest('button,.star,.chk'))return;if(r.closest('#pick'))return;openEx(r.dataset.ex)});
 function homeBind(){$('qsBike').onclick=()=>{if(S.active){toast('Сначала закончи текущую тренировку');return}startItems('Кардио',[newItem('bike')])};$('qsChk').onclick=chkPick;$('qsPlan').onclick=()=>planWizard();$('homeHistAll').onclick=()=>{meGrp='hist';show('me')};if($('homeLoad'))$('homeLoad').onclick=()=>openMet('load','w');$('genBtn').onclick=()=>genFresh();$('freeBtn').onclick=()=>sheet(`<h2>Какой комплекс?</h2><div class="list">${S.cx.map(c=>`<div class="row" data-go="${c.id}" style="cursor:pointer"><div class="sp"><h3>${esc(c.name)}</h3><div class="mut sm">${c.items.map(i=>EX(i.ex).n).join(', ')}</div></div><span class="pill acc">Начать</span></div>`).join('')}</div>`,el=>el.addEventListener('click',e=>{const r=e.target.closest('[data-go]');if(r){closeSheet();startCx(r.dataset.go)}}));
 }
 
@@ -487,13 +487,13 @@ function genFresh(){const rec=recovery();const fresh=Object.keys(MUS).filter(m=>
  const used=new Set(),pick=[];for(const e of cand){if(pick.length>=5)break;if(used.has(e.m[0]))continue;used.add(e.m[0]);pick.push(e)}
  if(!pick.length){sheet(`<h2>Всё ещё восстанавливается</h2><div class="mut">Свежих мышц почти нет. Сегодня лучше велотренажёр в лёгком темпе или прогулка.</div><button class="btn" style="margin-top:14px" data-close>Понятно</button>`);return}
  const items=pick.map(e=>newItem(e.id));const c={id:uid(),name:'На свежие мышцы',items};
- sheet(`<h2>⚡ Тренировка на свежие мышцы</h2><div class="mut sm">${fresh.length} из ${Object.keys(MUS).length} мышц восстановились. Подобрал под твоё оборудование:</div>${cxCard(c)}<div class="list" style="margin-top:8px">${items.map(i=>`<div><b>${esc(EX(i.ex).n)}</b> <span class="mut sm">${itemLine(i)}</span></div>`).join('')}</div>
+ sheet(`<h2>⚡ Тренировка на свежие мышцы</h2><div class="mut sm">${fresh.length} из ${Object.keys(MUS).length} мышц восстановились. Подобрал под твоё оборудование:</div>${cxCard(c,{plain:1})}<div class="list" style="margin-top:8px">${items.map(i=>`<div><b>${esc(EX(i.ex).n)}</b> <span class="mut sm">${itemLine(i)}</span></div>`).join('')}</div>
  <button class="btn" id="gGo" style="margin-top:14px">▶ Начать</button><div class="grid2" style="margin-top:10px"><button class="btn sec" id="gSave">Сохранить</button><button class="btn sec" id="gAgain">Другой вариант</button></div>`,el=>{
   el.querySelector('#gGo').onclick=()=>{closeSheet();startItems(c.name,c.items,null)};
   el.querySelector('#gSave').onclick=()=>{S.cx.push(c);save();closeSheet();toast('Сохранено в «Мои комплексы»');render()};
   el.querySelector('#gAgain').onclick=()=>{cand.sort(()=>Math.random()-.5);const u=new Set(),p=[];for(const e of cand){if(p.length>=5)break;if(u.has(e.m[0]))continue;u.add(e.m[0]);p.push(e)}c.items=p.map(e=>newItem(e.id));
    closeSheet();setTimeout(()=>{sheet('<div></div>');genShow(c,fresh)},0)}})}
-function genShow(c,fresh){sheet(`<h2>⚡ Другой вариант</h2>${cxCard(c)}<div class="list" style="margin-top:8px">${c.items.map(i=>`<div><b>${esc(EX(i.ex).n)}</b> <span class="mut sm">${itemLine(i)}</span></div>`).join('')}</div><button class="btn" id="gGo" style="margin-top:14px">▶ Начать</button><button class="btn sec" id="gSave" style="margin-top:10px">Сохранить</button>`,el=>{
+function genShow(c,fresh){sheet(`<h2>⚡ Другой вариант</h2>${cxCard(c,{plain:1})}<div class="list" style="margin-top:8px">${c.items.map(i=>`<div><b>${esc(EX(i.ex).n)}</b> <span class="mut sm">${itemLine(i)}</span></div>`).join('')}</div><button class="btn" id="gGo" style="margin-top:14px">▶ Начать</button><button class="btn sec" id="gSave" style="margin-top:10px">Сохранить</button>`,el=>{
  el.querySelector('#gGo').onclick=()=>{closeSheet();startItems(c.name,c.items,null)};el.querySelector('#gSave').onclick=()=>{S.cx.push(c);save();closeSheet();toast('Сохранено');render()}})}
 
 /* ================= АККАУНТ ================= */
@@ -530,7 +530,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- const MEC={body:'#35c26b',photo:'#ec6ead',hist:'#f5a623',inv:'#5b6cf0',cloud:'#3a9be8'};$('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${MEC[k]};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile sgc" data-meg="stg" style="--c:#8b93a1;display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.23</div>`;
+ const MEC={body:'#35c26b',photo:'#ec6ead',hist:'#f5a623',inv:'#5b6cf0',cloud:'#3a9be8'};$('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${MEC[k]};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile sgc" data-meg="stg" style="--c:#8b93a1;display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.24</div>`;
  if(g)window.scrollTo(0,0)}
 $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
 $('meBack').onclick=()=>meOpen('');
@@ -830,7 +830,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow"><div class="sp">Пауза перед анализом<div class="mut xs">обратный отсчёт, чтобы встать на место</div></div><select id="stCamD" style="width:auto">${[0,3,5,10,15,20].map(n=>`<option value="${n}" ${s.camDelay==n?'selected':''}>${n?n+' с':'без паузы'}</option>`).join('')}</select></div></div>
  <div class="card"><h3>Напоминания</h3>
   <div class="srow"><div class="sp">Напоминать о тренировке<div class="mut xs">в дни из расписания недели</div></div>${tg('remind',r.on)}</div>
-  <div class="srow ${r.on?'':'dim'}"><div class="sp">Время</div>${timeSel('stTime',r.time,'width:110px')}</div></div>
+  <div class="srow ${r.on?'':'dim'}"><div class="sp">Время</div>${timeSel('stTime',r.time,'width:110px')}</div>${typeof remCard==='function'?remCard():''}</div>
  <div class="card"><h3>Внешний вид</h3>
   <div class="srow"><div class="sp">Оформление<div class="mut xs">«Как в телефоне» переключается вместе с системной тёмной темой</div></div></div><div class="seg">${[['light','☀ Светлая'],['dark','🌙 Тёмная'],['auto','📱 Как в телефоне']].map(([k,t])=>`<button class="${(s.mode||'auto')===k?'on':''}" data-th="${k}">${t}</button>`).join('')}</div></div>
  <div class="card"><h3>Профиль и цели</h3>
@@ -845,7 +845,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
  <div class="card" id="srcCard"><h3>Сторонние данные</h3>
   <div class="srow"><div class="sp">Health Connect<div class="mut xs">сон, пульс, шаги, калории и вес из других приложений здоровья на телефоне</div></div><button class="btn s ${typeof hcState==='function'&&hcState().on?'sec':''}" data-dev="hc">${typeof hcState==='function'&&hcState().on?'Подключено':'Подключить'}</button></div>
   <div class="mut xs" style="margin-top:8px">Подходит, если устройство напрямую не подключается: его приложение пишет данные в Health Connect, а мы их читаем. Только чтение.</div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.23</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0), three.js (MIT License, © 2010–2024 three.js authors). 3D-фигура построена на базовой модели MakeHuman (CC0).</div></details></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.24</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0), three.js (MIT License, © 2010–2024 three.js authors). 3D-фигура построена на базовой модели MakeHuman (CC0).</div></details></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
@@ -864,7 +864,7 @@ $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.
  else if(d.go==='goalw')setGoalW(renderSet)});
 $('meSet').onclick=openSettings;
 /* настройки свёрнуты по разделам: на экране только названия, раздел раскрывается нажатием */
-const STG_OPEN={},STG_HINT={'Тренировка':'отдых, звук, голос, вибрация, отметка подходов','Камера':'проверка техники при старте подхода','Напоминания':'дни и время','Внешний вид':'тема и цвета','Профиль и цели':'имя, рост, цель, целевой вес, мастер настройки','Мои устройства':'браслет, пульсометр, весы','Личные разделы':'самочувствие, цикл, близость','О приложении':'версия и лицензии'};
+const STG_OPEN={},STG_HINT={'Тренировка':'отдых, звук, голос, вибрация, отметка подходов','Камера':'проверка техники при старте подхода','Напоминания':'тренировки, еда, вода, вес, самочувствие','Внешний вид':'тема и цвета','Профиль и цели':'имя, рост, цель, целевой вес, мастер настройки','Мои устройства':'браслет, пульсометр, весы','Личные разделы':'самочувствие, цикл, близость','О приложении':'версия и лицензии'};
 function stgFold(){document.querySelectorAll('#stg .wrap>.card').forEach(c=>{const h=c.querySelector('h3');if(!h||c.tagName==='DETAILS')return;const k=h.textContent;const d=document.createElement('details');d.className='card fold';if(c.id)d.id=c.id;d.open=!!(STG_OPEN[k]||window.STG_ALL);
  const s=document.createElement('summary');s.innerHTML=`<span class="sp"><b>${esc(k)}</b><span class="mut xs" style="display:block">${STG_HINT[k]||''}</span></span><span class="mut ch">›</span>`;d.appendChild(s);h.remove();while(c.firstChild)d.appendChild(c.firstChild);d.addEventListener('toggle',()=>{STG_OPEN[k]=d.open});c.replaceWith(d)})}
 {const rs0=renderSet;renderSet=function(){rs0();stgFold()}}

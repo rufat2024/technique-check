@@ -495,6 +495,28 @@ await test('3D-фигура упражнения: модель, поза, пау
  await pg.click('#exAnim .m3c button:nth-of-type(2)');await pg.waitForFunction(()=>M3D.cur&&M3D.cur.sex==='f',null,{timeout:15000});
  await pg.click('#exMode [data-md=a]');ok(await ev(pg,()=>!M3D.cur)&&await pg.locator('#exAnim svg').count()===1,'схема-запас не открылась');
  await pg.click('#exMode [data-md="3"]');await pg.waitForFunction(()=>M3D.cur,null,{timeout:15000});await ev(pg,()=>closeFull('exd'));ok(await ev(pg,()=>!M3D.cur),'3D не остановилось при закрытии');});
+await test('Напитки, время приёма, блюда в избранном, напоминания',async pg=>{
+ await ev(pg,()=>{S.food={days:{},goals:{},fav:[],star:[{id:'x',t:'p',n:'Манты',k:225,p:10,f:9,c:25,g:250}]};FD=today();save();show('eat')});
+ ok(await ev(pg,()=>{const q=foodState().star[0];return q.t==='d'&&q.kcal===563}),'манты не стали блюдом');
+ ok(await ev(pg,()=>foodFind('редбулл').some(x=>x.n==='Энергетик')&&foodFind('red bull').length>0&&foodFind('американо').length>0),'поиск напитков');
+ ok(await pg.locator('#food [data-fdr]').count()===6,'нет быстрых напитков');await pg.click('#food [data-fdr="0"]');
+ ok(await pg.isVisible('#sheet.on #feT')&&(await pg.innerText('#fePor')).includes('мл'),'напиток: нет времени или мл');
+ await pg.fill('#feT','07:15');await pg.click('#feOk');ok(await ev(pg,()=>{const i=foodDay(today()).items;return i.length===1&&i[0].t==='07:15'&&/Кофе/.test(i[0].n)}),'время не сохранилось');
+ await ev(pg,()=>foodEdit(-1,null));await pg.fill('#feN','Манты');await pg.dispatchEvent('#feN','input');await pg.click('#feRes [data-fr]');await pg.check('#feStar');await pg.fill('#feT','13:40');await pg.click('#feOk');
+ ok(await ev(pg,()=>{const s=foodState().star;return s.every(x=>x.t==='d')&&foodDay(today()).items[1].t==='13:40'}),'блюдо из базы попало в продукты');
+ const r=await ev(pg,()=>{const R=remState();R.food.on=true;R.food.late=30;R.water.on=true;R.weigh.on=true;R.mood.on=true;const n=new Date();const at=new Date(n.getFullYear(),n.getMonth(),n.getDate(),6,0);const L=remPlan(at);
+  return{b:L.some(x=>x.id===200),l:L.some(x=>x.id===201),d:L.some(x=>x.id===202),tom:L.some(x=>x.id===210),w:L.filter(x=>x.id>=300&&x.id<400).length,wg:L.some(x=>x.id===400),m:L.some(x=>x.id===410),sl:remSlots().map(s=>s.n).join()}});
+ ok(!r.b&&!r.l&&r.d&&r.tom,'записанные приёмы не пропущены: '+JSON.stringify(r));ok(r.w===7&&r.wg&&r.m&&r.sl==='Завтрак,Обед,Ужин','план воды/веса: '+JSON.stringify(r));
+ await ev(pg,()=>{window.STG_ALL=true;openSettings()});ok(await pg.isVisible('#stg.on #remCard'),'нет настроек напоминаний');
+ await pg.click('#remCard [data-rtg=water]');ok(await ev(pg,()=>S.settings.rem.water.on===false),'переключатель воды');await pg.click('#remAdd');ok(await ev(pg,()=>S.settings.rem.food.t.length===4),'приём не добавился');
+ await pg.click('#remCard [data-rdel="3"]');await pg.fill('#remCard [data-rset="ft.0"]','08:10');await pg.dispatchEvent('#remCard [data-rset="ft.0"]','change');ok(await ev(pg,()=>S.settings.rem.food.t.join()==='08:10,13:30,19:30'),'время приёма не меняется');
+});
+await test('Карточка тренировки: картинки и мышцы нажимаются',async pg=>{
+ await ev(pg,()=>{selDay=Object.keys(S.week).map(Number).find(d=>S.week[d]);show('home')});
+ ok(await pg.locator('#v-home .thumbs [data-ex]').count()>0&&await pg.locator('#v-home [data-msh]').count()>0,'нет нажимаемых картинок');
+ await pg.click('#v-home [data-msh]');ok(await pg.isVisible('#sheet.on'),'мышца не открылась');await ev(pg,()=>closeSheet());
+ await pg.click('#v-home .thumbs [data-ex]');ok(await pg.isVisible('#exd.on'),'упражнение не открылось');
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);

@@ -77,6 +77,7 @@ details.fold>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list
 .sheet>div{background:var(--card);width:100%;max-width:640px;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + var(--sab));max-height:90vh;overflow:auto}
 .full{position:fixed;inset:0;background:var(--bg);z-index:15;overflow:auto;display:none;padding:var(--sat) 0 calc(20px + var(--sab))}
 .full.on{display:block}
+.full.on::after{content:'';position:fixed;left:0;right:0;bottom:0;height:var(--sab);background:var(--bg);z-index:3;pointer-events:none}
 /* содержимое не должно просвечивать под строкой состояния телефона */
 body::before,.full.on::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--sat);background:var(--bg);z-index:14;pointer-events:none}
 @keyframes pgIn{from{transform:translateX(28%);opacity:0}to{transform:none;opacity:1}}@keyframes vwIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -388,6 +389,7 @@ satFix();[400,1500,4000].forEach(function(t){setTimeout(satFix,t)});addEventList
 <script src="met.js"></script>
 <script src="sum.js"></script>
 <script src="life.js"></script>
+<script src="rem.js"></script>
 <script src="fnut.js"></script>
 <script src="art.js"></script>
 <script src="m3d.js"></script>
