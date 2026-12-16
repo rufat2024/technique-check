@@ -35,4 +35,6 @@ document.addEventListener('click',e=>{if(!e.target.closest('[data-hr]'))return;i
   <div class="mut sm" style="margin-top:12px">Зоны для тебя: жиросжигание ${Math.round(mx*.6)}–${Math.round(mx*.7)}, кардио ${Math.round(mx*.7)}–${Math.round(mx*.8)}, тяжело от ${Math.round(mx*.8)}.</div>
   <div class="grid2" style="margin-top:14px"><button class="btn sec" id="hrOff2">Отключить</button><button class="btn" data-close>Закрыть</button></div>`,el=>el.querySelector('#hrOff2').onclick=()=>{closeSheet();hrDisconnect()});return}
  if(S.settings.hrDevice)hrConnect();else hrHelp()});
+try{const L=JSON.parse(localStorage.getItem('podhod-chk-hr')||'[]').filter(x=>Date.now()-x[0]<3*3600e3);if(L.length)HR.log=L}catch(e){}
+function hrKeep(){try{if(HR.log.length)localStorage.setItem('podhod-chk-hr',JSON.stringify(HR.log.slice(-3000)))}catch(e){}}
 setInterval(()=>{if(HR.id||document.querySelector('.hrp'))hrPaint()},5000);

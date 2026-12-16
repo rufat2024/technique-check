@@ -27,6 +27,9 @@ canvas{display:block;width:100%;max-height:72vh;object-fit:contain}
 #count{position:absolute;top:10px;left:10px;background:rgba(0,0,0,.6);border-radius:14px;padding:6px 14px;text-align:center}
 #count b{display:block;font-size:44px;line-height:1}
 #count span{font-size:13px;color:var(--mute)}
+#hrBox{position:absolute;top:10px;right:10px;background:rgba(0,0,0,.6);border-radius:14px;padding:6px 14px;text-align:center;z-index:3}
+#hrBox b{display:block;font-size:44px;line-height:1;white-space:nowrap}
+#hrBox span{font-size:13px}
 #warn{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(239,68,68,.92);color:#fff;border-radius:12px;padding:10px 14px;font-weight:500;display:none}
 #tip{position:absolute;top:10px;right:10px;max-width:60%;background:rgba(0,0,0,.65);border-radius:12px;padding:8px 12px;font-size:15px;display:none}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
@@ -68,19 +71,24 @@ input[type=file]{display:none}
   <svg viewBox="0 0 120 120" fill="none" stroke-width="6" stroke-linecap="round"><circle cx="62" cy="18" r="9" stroke="#eceef0"/><path d="M60 30 52 62" stroke="#22c55e"/><path d="M52 62 82 66" stroke="#facc15"/><path d="M82 66 70 100" stroke="#ef4444"/><path d="M70 100h18" stroke="#22c55e"/><path d="M58 38 84 44" stroke="#9aa0a8"/></svg>
   Выбери упражнение и нажми «Камера». Поставь телефон в 2,5–3 м, боком к себе. «Фронтальная» — чтобы видеть себя на экране.</div></div>
  <div id="count"><b id="reps">0</b><span>повторов</span></div>
+ <div id="hrBox" style="display:none"></div>
  <div id="tip"></div>
  <div id="warn"></div>
 </div>
 <div class="row">
- <button id="bHow">Как делать</button>
- <button class="main" id="bCam">Камера</button>
+ <button class="main" id="bCam" style="flex:1">Камера</button>
+ <button id="bStop">Стоп</button>
  <button id="bFlip">Фронтальная</button>
+ <button id="bMore" aria-expanded="false">⋯ Ещё</button>
+</div>
+<div id="dbgBox" style="display:none;font:12px/1.4 monospace;color:#c8f04a;background:#111;border-radius:10px;padding:8px 10px;margin:8px 0;white-space:pre-wrap"></div>
+<div class="row" id="moreA" style="display:none">
+ <button id="bHow">Как делать</button>
  <button id="bRec">Записать видео</button>
  <button id="bOpen">Открыть видео</button>
- <button id="bStop">Стоп</button>
  <button id="bReset">Сбросить счёт</button>
 </div>
-<div class="row">
+<div class="row" id="moreB" style="display:none">
  <label class="opt"><input type="checkbox" id="oVoice" checked> Голос</label>
  <label class="opt"><input type="checkbox" id="oFull"> Точная модель (медленнее)</label>
  <label class="opt">Скорость видео <select id="oSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option></select></label>
@@ -152,7 +160,7 @@ const EX=[
   if(a.tor.max-a.tor.min>15)o.push(['y','Корпус разворачивается: тяни рукой, а не поворотом']);return o},
  angleAt:'el'},
 {id:'incline',name:'Жим лёжа на наклонной',how:'Поставь телефон сбоку от скамьи. Оцениваются амплитуда и вертикальность предплечий.',need:['sh','el','wr'],noSide:true,
- rep:{m:'el',hi:155,lo:110},
+ rep:{m:'el',hi:145,lo:115},visMin:.3,
  metrics(p){return{el:ang(p.sh,p.el,p.wr),fa:fromUp(p.el,p.wr)}},
  colors(m){return{fore:lv(m.fa,20,35),upper:m.el<=95?'g':'n',torso:'n'}},
  live(m){if(m.fa>35)return'Гантель над локтем';return''},
@@ -357,8 +365,19 @@ function maybeDemo(){if(SETM)return;let seen=false;try{seen=!!localStorage.getIt
 maybeDemo();
 
 /* model */
-let facing='environment';
-$('bFlip').onclick=()=>{facing=facing==='user'?'environment':'user';$('bFlip').textContent=facing==='user'?'Основная камера':'Фронтальная';if(src==='cam')startCam()};
+let facing='environment';try{if(localStorage.getItem('podhod-chk-facing')==='user')facing='user';if(localStorage.getItem('podhod-chk-voice')==='0')$('oVoice').checked=false}catch(e){}
+const flipLabel=()=>{$('bFlip').textContent='🔄 '+(facing==='user'?'Фронтальная':'Основная')};flipLabel();
+$('bFlip').onclick=()=>{facing=facing==='user'?'environment':'user';try{localStorage.setItem('podhod-chk-facing',facing);localStorage.setItem('podhod-chk-facing-ch','1')}catch(e){}flipLabel();dbgEv('flip '+facing);if(src==='cam')startCam()};
+$('bMore').onclick=()=>{const on=$('moreA').style.display==='none';$('moreA').style.display=$('moreB').style.display=on?'flex':'none';$('bMore').setAttribute('aria-expanded',on)};
+$('oVoice').onchange=()=>{try{localStorage.setItem('podhod-chk-voice',$('oVoice').checked?'1':'0')}catch(e){}};
+/* режим отладки: копим замеры камеры, чтобы потом разобрать, почему не считались повторы */
+let DBG=null,dbgT=0;try{if(localStorage.getItem('podhod-debug')==='1')DBG={ts:Date.now(),ex:'',name:'',ua:navigator.userAgent.slice(0,160),s:[],ev:[]}}catch(e){}
+function dbgEv(t){if(DBG&&DBG.ev.length<80)DBG.ev.push([Math.round((Date.now()-DBG.ts)/100)/10,t])}
+window.__dbgSave=()=>dbgSave();window.__dbgEv=t=>dbgEv(t);
+function dbgSave(){if(!DBG||!DBG.s.length)return;try{let L=JSON.parse(localStorage.getItem('podhod-dbg')||'[]').filter(x=>x.ts!==DBG.ts);L.push(DBG);L=L.slice(-2);localStorage.setItem('podhod-dbg',JSON.stringify(L))}catch(e){}}
+function dbgS(o){if(!DBG)return;const t=performance.now();if(t-dbgT<240)return;dbgT=t;DBG.ex=ex.id;DBG.name=autoName;const row=[Math.round((Date.now()-DBG.ts)/100)/10,o.v==null?-1:Math.round(o.v),o.ph||'-',okStreak>99?99:okStreak,Math.round(o.vis*100),reps,o.w||'',VW.v||'',side];if(DBG.s.length<700){DBG.s.push(row);if(DBG.s.length%20===0)dbgSave()}else if(!DBG.full){DBG.full=1;dbgEv('журнал полон')}
+ $('dbgBox').style.display='block';$('dbgBox').textContent=`ОТЛАДКА ${ex.id} · угол ${row[1]} (верх >${ex.rep.hi}, низ <${ex.rep.lo}) · фаза ${row[2]} · ок ${row[3]}/8\nвидимость ${row[4]}% · повторы ${reps} · вид ${row[7]||'?'} · сторона ${side}${o.w?'\n'+o.w:''}`;if(DBG.s.length%20===0)dbgSave()}
+
 let vision,landmarker,modelFull=false,busy=true;
 const base=new URL('./',location.href).href;
 async function loadModel(full){
@@ -383,7 +402,7 @@ async function startCam(){
  stop();
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}},audio:false})}
  catch(e){$('status').textContent='Нет доступа к камере: разреши доступ в настройках сайта (значок замка в адресной строке) и нажми «Камера» снова.';return}
- vid.srcObject=stream;vid.loop=false;await vid.play();src='cam';if(cdSec>0){cdEnd=performance.now()+cdSec*1000;say('Приготовься')}go();
+ vid.srcObject=stream;vid.loop=false;await vid.play();src='cam';try{const tr=stream.getVideoTracks()[0].getSettings();dbgEv('cam '+facing+' '+tr.width+'x'+tr.height+' model '+(modelFull?'full':'lite'))}catch(e){}if(cdSec>0){cdEnd=performance.now()+cdSec*1000;say('Приготовься')}go();
 }
 function startFile(f){
  if(!f)return;stop();resetReps();vid.srcObject=null;vid.src=URL.createObjectURL(f);vid.loop=false;
@@ -395,7 +414,7 @@ $('bCam').onclick=startCam;
 $('bRec').onclick=()=>$('fRec').click();$('bOpen').onclick=()=>$('fOpen').click();
 $('fRec').onchange=e=>startFile(e.target.files[0]);$('fOpen').onchange=e=>startFile(e.target.files[0]);
 $('bStop').onclick=stop;
-function stop(){running=false;try{vid.pause()}catch(e){}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+function stop(){dbgEv('stop reps='+reps);dbgSave();running=false;try{vid.pause()}catch(e){}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
 
 function go(){$('empty').style.display='none';running=true;smooth=null;wsm=null;hist=[];$('status').textContent=src==='cam'?'Камера работает. Отойди так, чтобы всё тело было в кадре.':'Разбираю видео…';requestAnimationFrame(loop)}
 
@@ -456,7 +475,7 @@ function analyse(L,W,H,WL){
  P.nose={x:L[0].x*W,y:L[0].y*H,nx:L[0].x,ny:L[0].y,v:vis(0)};
 
  /* framing */
- const miss=[...new Set(ex.need.filter(k=>{const q=P[k];return q.v<.5||q.nx<.01||q.nx>.99||q.ny<.01||q.ny>.99}).map(k=>PART[k]))];
+ const miss=[...new Set(ex.need.filter(k=>{const q=P[k];return q.v<(ex.visMin||.5)||q.nx<.01||q.nx>.99||q.ny<.01||q.ny>.99}).map(k=>PART[k]))];
  let warn='';
  if(ex.full&&(P.nose.ny<.01||P.nose.v<.3))miss.unshift('голова');
  if(miss.length)warn=`Не видно: ${miss.join(', ')}. Отодвинь телефон дальше (2,5–3 м), чтобы тело было целиком в кадре.`;
@@ -469,7 +488,7 @@ function analyse(L,W,H,WL){
  showWarn(warn);
 
  drawSkeleton(L,W,H);
- if(miss.length){phase=null;acc=null;return}
+ if(miss.length){dbgS({v:null,ph:phase,vis:Math.min(...ex.need.map(k=>P[k].v)),w:'не видно: '+miss.join(', ')});phase=null;acc=null;return}
  const P3={};if(WL){for(const k in I){const q=WL[I[k]];P3[k]={x:q.x,y:q.y,z:q.z}}const n=WL[0];P3.nose={x:n.x,y:n.y,z:n.z}}
  if(ex.pre)ex.pre(P,st);
  let m=ex.metrics(WL?P3:P,st);
@@ -488,10 +507,10 @@ function analyse(L,W,H,WL){
  const t=performance.now(),ok=okStreak>=8;
  if(!acc)acc={};
  for(const k in m){const a=acc[k]||(acc[k]={min:Infinity,max:-Infinity});a.min=Math.min(a.min,m[k]);a.max=Math.max(a.max,m[k])}
- const g=ex.gate?ex.gate(P,st):true;
+ const g=ex.gate?ex.gate(P,st):true;dbgS({v,ph:phase,vis:Math.min(...ex.need.map(k=>P[k].v)),w:warn});
  if(!ok){phase=null;loFrames=0}
  else if(v>r.hi){
-  if(phase==='lo'&&t-repStart>(ex.minRep||700)&&t-repStart<12000&&t-lastRep>500)finishRep();
+  if(phase==='lo'&&t-repStart>(ex.minRep||450)&&t-repStart<12000&&t-lastRep>500)finishRep();
   if(phase!=='hi'){acc=null}phase='hi';repStart=t;loFrames=0;TM.min=Infinity;TM.t=t}
  else if(v<TM.min&&ok){TM.min=v;TM.t=t}
  if(ok&&v<=r.hi&&v<r.lo&&phase==='hi'){
@@ -503,7 +522,7 @@ function analyse(L,W,H,WL){
 }
 
 function finishRep(){
- reps++;$('reps').textContent=reps;
+ reps++;$('reps').textContent=reps;dbgEv('rep '+reps);
  const k=src==='file'?(vid.playbackRate||1):1,tn=performance.now();
  const o=(VW.v==='front'&&ex.front?frontJudge(acc):ex.judge(acc)).concat(tempoJudge((TM.t-repStart)/1000*k,(tn-TM.t)/1000*k));const lvl=worst(...o.map(x=>x[0]));
  logItems.push({n:reps,lvl,o});renderLog();acc=null;lastRep=performance.now();
@@ -519,6 +538,23 @@ function drawSkeleton(L,W,H){
  const n=L[0];if((n.visibility??1)>.3){cx.beginPath();cx.arc(n.x*W,n.y*H,Math.max(8,W/60),0,7);cx.stroke()}
 }
 }
+
+/* ---- живой пульс с браслета (тот же датчик, что в приложении) ---- */
+const HRX={id:null,bpm:0,at:0,log:[]};
+function hrxZone(v){let age=35;try{age=JSON.parse(localStorage.getItem('podhod-v2')).profile.age||35}catch(e){}const p=v/(220-age);return p<.6?['разминка','#7cc4ff']:p<.7?['жиросжигание','#22c55e']:p<.8?['кардио','#c8f04a']:p<.9?['тяжело','#f59e0b']:['предел','#ef4444']}
+function hrxPaint(){const e=document.getElementById('hrBox');if(!e)return;const v=HRX.id&&Date.now()-HRX.at<15000?HRX.bpm:0;if(!HRX.id&&!v){e.style.display='none';return}e.style.display='block';const z=v?hrxZone(v):['ждём пульс','#9aa0a6'];e.style.color=z[1];e.innerHTML='<b>❤ '+(v||'…')+'</b><span>'+z[0]+'</span>'}
+function hrxVal(hex){const b=[];String(hex||'').replace(/[^0-9a-f]/gi,'').replace(/../g,x=>b.push(parseInt(x,16)));if(b.length<2)return;const v=b[0]&1?(b[1]|b[2]<<8):b[1];if(!(v>25&&v<250))return;HRX.bpm=v;HRX.at=Date.now();HRX.log.push([HRX.at,v]);
+ if(HRX.log.length%5===0){try{localStorage.setItem('podhod-chk-hr',JSON.stringify(HRX.log.slice(-3000)))}catch(e){}}hrxPaint()}
+async function hrxStart(){const B=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.BluetoothLe;let id=null;try{id=JSON.parse(localStorage.getItem('podhod-v2')).settings.hrDevice}catch(e){}if(!B||!id)return;
+ const S='0000180d-0000-1000-8000-00805f9b34fb',C='00002a37-0000-1000-8000-00805f9b34fb';HRX.id=id;hrxPaint();
+ try{await B.initialize({androidNeverForLocation:false});try{await B.connect({deviceId:id,timeout:12000})}catch(e){}
+  await B.addListener('notification|'+id+'|'+S+'|'+C,ev=>hrxVal(ev&&ev.value));await B.startNotifications({deviceId:id,service:S,characteristic:C});window.__dbgEv&&__dbgEv('пульс подключён')}
+ catch(e){HRX.id=null;hrxPaint();window.__dbgEv&&__dbgEv('пульс: '+(e&&e.message||e))}}
+try{HRX.log=JSON.parse(localStorage.getItem('podhod-chk-hr')||'[]').filter(x=>Date.now()-x[0]<3*3600e3)}catch(e){}
+window.addEventListener('pagehide',()=>window.__dbgSave&&__dbgSave());
+window.__hrx={val:hrxVal,st:()=>HRX,fake:()=>{HRX.id='t';hrxPaint()}};
+setInterval(hrxPaint,5000);hrxStart();
+window.addEventListener('pagehide',()=>{try{localStorage.setItem('podhod-chk-hr',JSON.stringify(HRX.log.slice(-3000)))}catch(e){}});
 </script>
 </body>
 </html>

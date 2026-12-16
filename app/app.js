@@ -530,7 +530,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- const MEC={body:'#35c26b',photo:'#ec6ead',hist:'#f5a623',inv:'#5b6cf0',cloud:'#3a9be8'};$('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${MEC[k]};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile sgc" data-meg="stg" style="--c:#8b93a1;display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.32</div>`;
+ const MEC={body:'#35c26b',photo:'#ec6ead',hist:'#f5a623',inv:'#5b6cf0',cloud:'#3a9be8'};$('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${MEC[k]};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile sgc" data-meg="stg" style="--c:#8b93a1;display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.33</div>`;
  if(g)window.scrollTo(0,0)}
 $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
 $('meBack').onclick=()=>meOpen('');
@@ -748,15 +748,21 @@ async function finishWorkout(){const a=S.active;if(!a)return;
 
 /* таймер отдыха и таймер подхода на время */
 let rest={end:0,total:0,t:null,cb:null};
-function startRest(sec,next){runTimer(sec,'Отдых',null,next)}
-function runTimer(sec,title,cb,next){rest.total=sec;rest.end=Date.now()+sec*1000;rest.warned=false;rest.over=false;rest.cb=cb;$('rLeft').style.color='';$('rTitle').textContent=title;$('rNext').textContent=next||'';$('rSkip').textContent=cb?'Готово':'Дальше';
+function restNextCard(){const nx=S.active&&nextSet();if(!nx)return'';const [i,j]=nx,e=S.active.ex[i],E=EX(e.id),s=e.sets[j];const an=EX_ANI.has(E.id)?`<img class="exani" src="img/an/${E.id}.webp" alt="">`:EX_ART.has(E.id)?artAnim(E):`<div class="woth">${thumb(E)}</div>`;
+ const tg=e.kind==='cardio'?`<b>${e.target}</b> мин`:e.kind==='time'?`<b>${s.reps}</b> с`:`<b>${s.reps}</b> повт.${s.w?` × <b>${num(s.w)}</b> кг`:''}`;
+ return`<div class="rnx"><div class="row"><span class="pill acc">Дальше</span><span class="mut sm sp" style="text-align:right">упражнение ${i+1} из ${S.active.ex.length}${e.kind==='cardio'?'':` · подход ${j+1} из ${e.sets.length}`}</span></div><div class="woan" data-ex="${E.id}">${an}</div><h2 style="margin:8px 0 2px">${esc(E.n)}</h2><div class="wotg">${tg}</div></div>`}
+function restMin(on){$('rest').classList.toggle('min',on);$('restMini').classList.toggle('on',on&&$('rest').classList.contains('on'))}
+function startRest(sec,next){runTimer(sec,'Отдых',null,next);$('rNextBox').innerHTML=restNextCard();if($('rNextBox').innerHTML)$('rNext').textContent='';$('rmNext').textContent=(next||'').replace(/^Дальше: /,'')}
+function runTimer(sec,title,cb,next){rest.total=sec;rest.end=Date.now()+sec*1000;rest.warned=false;rest.over=false;rest.cb=cb;$('rNextBox').innerHTML='';$('rmNext').textContent='';restMin(false);if(typeof hrPaint==='function')setTimeout(hrPaint,0);$('rLeft').style.color='';$('rTitle').textContent=title;$('rNext').textContent=next||'';$('rSkip').textContent=cb?'Готово':'Дальше';
  $('rArc').style.stroke=cb?'#7cc4ff':'#c8f04a';$('rest').classList.add('on');clearInterval(rest.t);rest.t=setInterval(tickRest,250);tickRest();if(!cb)restNotify(sec,next);if(cb){beep(1,660,.1);say('Поехали')}}
-function tickRest(){const left=(rest.end-Date.now())/1000;$('rLeft').textContent=fmt(Math.ceil(left));$('rArc').style.strokeDashoffset=615.8*(1-Math.max(0,left)/rest.total);
+function tickRest(){const left=(rest.end-Date.now())/1000;$('rLeft').textContent=fmt(Math.ceil(left));$('rmLeft').textContent=left>0?fmt(Math.ceil(left)):'+'+fmt(Math.floor(-left));$('rmLeft').style.color=left>0?'':'#ef4444';$('rmT').textContent=rest.cb?'Таймер':'Отдых';$('rmSkip').textContent=rest.cb?'Готово':'Дальше';$('rArc').style.strokeDashoffset=615.8*(1-Math.max(0,left)/rest.total);
  if(left<=3.2&&!rest.warned){rest.warned=true;beep(1,660,.12)}
  /* время вышло: только сигнал. Ничего не закрывается и не начинается само, таймер считает сверх плана до нажатия кнопки */
  if(left<=0){if(!rest.over){rest.over=true;restNotify(0);beep(3,988);buzz([300,120,300]);$('rLeft').style.color='#ef4444';if(rest.cb){say('Время вышло');$('rTitle').textContent='Время вышло, нажми «Готово»'}else{say('Отдых закончен');$('rTitle').textContent='Отдых закончен, нажми «Дальше»'}}
   $('rLeft').textContent='+'+fmt(Math.floor(-left));$('rArc').style.strokeDashoffset=0}}
-function stopRest(){restNotify(0);clearInterval(rest.t);$('rest').classList.remove('on')}
+function stopRest(){restNotify(0);clearInterval(rest.t);$('rest').classList.remove('on','min');$('restMini').classList.remove('on')}
+$('rMin').onclick=()=>restMin(true);$('rmOpen').onclick=()=>restMin(false);$('rmSkip').onclick=()=>$('rSkip').click();
+{let y0=null;$('rest').addEventListener('touchstart',e=>{y0=e.touches[0].clientY},{passive:true});$('rest').addEventListener('touchend',e=>{if(y0!=null&&e.changedTouches[0].clientY-y0>90)restMin(true);y0=null},{passive:true})}
 $('rSkip').onclick=()=>{const cb=rest.cb;const el=Math.round(rest.total-(rest.end-Date.now())/1000);stopRest();if(cb){if(typeof ed==='object'&&ed&&el>0)ed.reps=el;cb()}};
 $('rPlus').onclick=()=>{rest.end+=15000;rest.total+=15;tickRest()};
 $('rMinus').onclick=()=>{rest.end-=15000;tickRest()};
@@ -807,7 +813,7 @@ const tg=(k,on)=>`<button class="tg ${on?'on':''}" data-tg="${k}" aria-label="п
 function timeSel(id,val,st){const o=[];for(let h=5;h<24;h++)for(const m of['00','30'])o.push(String(h).padStart(2,'0')+':'+m);if(val&&!o.includes(val))o.push(val);o.sort();
  return`<select id="${id}" style="${st||''}">${o.map(v=>`<option ${v===val?'selected':''}>${v}</option>`).join('')}</select>`}
 function openSettings(){openFull('stg');renderSet()}
-document.addEventListener('change',e=>{if(e.target.id==='stCamD'){S.settings.camDelay=+e.target.value;save()}if(e.target.id==='stDuck'){S.settings.duck=e.target.value;save()}});
+document.addEventListener('change',e=>{if(e.target.id==='stCamD'){S.settings.camDelay=+e.target.value;save()}if(e.target.id==='stCamF'){S.settings.camFace=e.target.value;try{localStorage.setItem('podhod-chk-facing',e.target.value);localStorage.removeItem('podhod-chk-facing-ch')}catch(x){}save()}if(e.target.id==='stDuck'){S.settings.duck=e.target.value;save()}});
 /* свои устройства: тип, марка, модель; действие зависит от типа */
 const DEV_T={scale:['⚖','Весы'],band:['⌚','Браслет или часы'],hr:['❤','Датчик пульса'],bike:['🚴','Тренажёр'],other:['📟','Другое']};
 function devList(){if(!Array.isArray(S.devices)){const s=S.settings,L=[];if(s.scaleName)L.push({id:uid(),type:'scale',brand:'',model:s.scaleName});if(s.hrDevice)L.push({id:uid(),type:'hr',brand:'',model:s.hrName||''});try{if(hcState().on)L.push({id:uid(),type:'band',brand:'',model:''})}catch(e){}S.devices=L}return S.devices}
@@ -838,7 +844,9 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow"><div class="sp">Оценка подходов и упражнений<div class="mut xs">ползунок 1–10 после подхода</div></div>${tg('rate',s.rate)}</div></div>
  <div class="card"><h3>Камера</h3>
   <div class="srow"><div class="sp">Камера при старте подхода<div class="mut xs">нажал на подход: сразу открывается анализ техники, повторы запишутся сами</div></div>${tg('camSet',s.camSet)}</div>
-  <div class="srow"><div class="sp">Пауза перед анализом<div class="mut xs">обратный отсчёт, чтобы встать на место</div></div><select id="stCamD" style="width:auto">${[0,3,5,10,15,20].map(n=>`<option value="${n}" ${s.camDelay==n?'selected':''}>${n?n+' с':'без паузы'}</option>`).join('')}</select></div></div>
+  <div class="srow"><div class="sp">Пауза перед анализом<div class="mut xs">обратный отсчёт, чтобы встать на место</div></div><select id="stCamD" style="width:auto">${[0,3,5,10,15,20].map(n=>`<option value="${n}" ${s.camDelay==n?'selected':''}>${n?n+' с':'без паузы'}</option>`).join('')}</select></div>
+  <div class="srow"><div class="sp">Камера по умолчанию<div class="mut xs">фронтальная: видишь себя на экране; основная: точнее</div></div><select id="stCamF" style="width:auto"><option value="environment" ${s.camFace!=='user'?'selected':''}>основная</option><option value="user" ${s.camFace==='user'?'selected':''}>фронтальная</option></select></div>
+  <div class="srow"><div class="sp">Голос в камере<div class="mut xs">считает повторы и подсказывает ошибки вслух</div></div>${tg('camVoice',s.camVoice!==false)}</div></div>
  <div class="card"><h3>Напоминания</h3>
   <div class="srow"><div class="sp">Напоминать о тренировке<div class="mut xs">в дни из расписания недели</div></div>${tg('remind',r.on)}</div>
   <div class="srow ${r.on?'':'dim'}"><div class="sp">Время</div>${timeSel('stTime',r.time,'width:110px')}</div>${typeof remCard==='function'?remCard():''}</div>
@@ -853,16 +861,17 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <button class="btn out" id="devAdd" style="margin-top:10px">+ Добавить устройство</button>
   <div class="mut xs" style="margin-top:8px">Данные с твоего устройства всегда важнее сторонних: если показатель есть и там, и там, берём с устройства.</div></div>
  ${typeof lifeSetCard==='function'?lifeSetCard():''}
+ ${typeof dbgCard==='function'?dbgCard():''}
  <div class="card" id="srcCard"><h3>Сторонние данные</h3>
   <div class="srow"><div class="sp">Health Connect<div class="mut xs">сон, пульс, шаги, калории и вес из других приложений здоровья на телефоне</div></div><button class="btn s ${typeof hcState==='function'&&hcState().on?'sec':''}" data-dev="hc">${typeof hcState==='function'&&hcState().on?'Подключено':'Подключить'}</button></div>
   <div class="mut xs" style="margin-top:8px">Подходит, если устройство напрямую не подключается: его приложение пишет данные в Health Connect, а мы их читаем. Только чтение.</div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.32</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0), three.js (MIT License, © 2010–2024 three.js authors). 3D-фигура построена на базовой модели MakeHuman (CC0).</div></details></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.33</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0), three.js (MIT License, © 2010–2024 three.js authors). 3D-фигура построена на базовой модели MakeHuman (CC0).</div></details></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
  if(b.id==='devAdd'){devEdit();return}if(d.devdel){if(await ask('Убрать устройство из списка? Уже полученные данные останутся.','Убрать')){const x=devList().find(q=>q.id===d.devdel);S.devices=devList().filter(q=>q.id!==d.devdel);if(x&&x.type==='hr'&&!S.devices.some(q=>q.type==='hr')){s.hrDevice='';s.hrName='';if(typeof hrDisconnect==='function')hrDisconnect()}save();renderSet()}return}if(d.devedit){devEdit(d.devedit);return}
  if(d.tg){if(d.tg==='remind'){s.remind.on=!s.remind.on;save();const ok=await setupRemind();if(s.remind.on&&!ok)toast(window.Capacitor?'Разреши уведомления для Подхода в настройках телефона':'Напоминания работают в приложении на телефоне')}
-  else{s[d.tg]=!s[d.tg];save();if(d.tg==='voice'&&s.voice)say('Голосовые подсказки включены');if(d.tg==='sound'&&s.sound)beep(1,880);if(d.tg==='vibro'&&s.vibro)buzz(80)}
+  else{if(d.tg==='camVoice'&&s.camVoice==null)s.camVoice=true;s[d.tg]=!s[d.tg];save();if(d.tg==='voice'&&s.voice)say('Голосовые подсказки включены');if(d.tg==='sound'&&s.sound)beep(1,880);if(d.tg==='vibro'&&s.vibro)buzz(80)}
   renderSet();return}
  if(d.rest){s.rest=+d.rest;save();renderSet()}
  else if(d.th){s.mode=d.th;save();applyTheme();renderSet()}
@@ -875,7 +884,7 @@ $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.
  else if(d.go==='goalw')setGoalW(renderSet)});
 $('meSet').onclick=openSettings;
 /* настройки свёрнуты по разделам: на экране только названия, раздел раскрывается нажатием */
-const STG_OPEN={},STG_HINT={'Тренировка':'отдых, звук, голос, вибрация, отметка подходов','Камера':'проверка техники при старте подхода','Напоминания':'тренировки, еда, вода, вес, самочувствие','Внешний вид':'тема и цвета','Профиль и цели':'имя, рост, цель, целевой вес, мастер настройки','Мои устройства':'браслет, пульсометр, весы','Личные разделы':'самочувствие, цикл, близость','О приложении':'версия и лицензии'};
+const STG_OPEN={},STG_HINT={'Тренировка':'отдых, звук, голос, вибрация, отметка подходов','Камера':'проверка техники при старте подхода','Напоминания':'тренировки, еда, вода, вес, самочувствие','Внешний вид':'тема и цвета','Профиль и цели':'имя, рост, цель, целевой вес, мастер настройки','Мои устройства':'браслет, пульсометр, весы','Личные разделы':'самочувствие, цикл, близость','Отладка':'журнал камеры и ошибок для разбора проблем','О приложении':'версия и лицензии'};
 function stgFold(){document.querySelectorAll('#stg .wrap>.card').forEach(c=>{const h=c.querySelector('h3');if(!h||c.tagName==='DETAILS')return;const k=h.textContent;const d=document.createElement('details');d.className='card fold';if(c.id)d.id=c.id;d.open=!!(STG_OPEN[k]||window.STG_ALL);
  const s=document.createElement('summary');s.innerHTML=`<span class="sp"><b>${esc(k)}</b><span class="mut xs" style="display:block">${STG_HINT[k]||''}</span></span><span class="mut ch">›</span>`;d.appendChild(s);h.remove();while(c.firstChild)d.appendChild(c.firstChild);d.addEventListener('toggle',()=>{STG_OPEN[k]=d.open});c.replaceWith(d)})}
 {const rs0=renderSet;renderSet=function(){rs0();stgFold()}}
@@ -890,7 +899,7 @@ async function setupRemind(){const N=window.Capacitor&&Capacitor.Plugins&&Capaci
   if(list.length)await N.schedule({notifications:list});return true}catch(e){return false}}
 
 /* проверка техники */
-function openCheck(id,name){try{localStorage.setItem('fitai-ex',id);localStorage.setItem('fitai-exname',name||'');localStorage.setItem('podhod-chk-delay',S.settings.camDelay||0)}catch(e){}S.flags.checked=true;save();location.href=CHECK_URL}
+function openCheck(id,name){if(typeof hrKeep==='function')hrKeep();try{if(localStorage.getItem('podhod-chk-facing-ch')){S.settings.camFace=localStorage.getItem('podhod-chk-facing')||'environment';localStorage.removeItem('podhod-chk-facing-ch')}localStorage.setItem('podhod-chk-facing',S.settings.camFace||'environment');localStorage.setItem('podhod-chk-voice',S.settings.camVoice===false?'0':'1');localStorage.setItem('fitai-ex',id);localStorage.setItem('fitai-exname',name||'');localStorage.setItem('podhod-chk-delay',S.settings.camDelay||0)}catch(e){}S.flags.checked=true;save();location.href=CHECK_URL}
 
 /* кнопка «Назад» на Android */
 try{const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;

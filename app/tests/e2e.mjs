@@ -369,8 +369,8 @@ await test('Умная камера: ракурс спереди, завал к�
   return{st:__chk.state(),log:__chk.log().map(x=>x.o.map(y=>y[0]+':'+y[1]).join(' | '))}},o);
  const a=await run({kx:1,cave:.16,dn:.45,up:.9,reps:2});
  ok(a.st.view==='front','ракурс не «спереди»: '+a.st.view);ok(a.st.reps===2,'повторов '+a.st.reps);ok(a.log.every(x=>/внутрь/.test(x)),'завал коленей не замечен: '+a.log[0]);ok(a.log.every(x=>/Бросаешь|медленнее/.test(x)),'быстрое опускание не замечено: '+a.log[0]);
- await pg.click('#bReset');const b=await run({kx:1,cave:0,dn:1.8,up:.9,reps:1});ok(b.st.reps===1&&/ровно/.test(b.log[0])&&/Опускание/.test(b.log[0])&&!/внутрь/.test(b.log[0]),'чистый повтор оценён неверно: '+b.log[0]);
- await pg.click('#bReset');const c=await run({kx:.15,cave:0,dn:1.6,up:.9,reps:1});ok(c.st.view==='side','ракурс не «сбоку»: '+c.st.view);ok(c.st.reps===1&&/Глубина/.test(c.log[0])&&!/ровно над стопами/.test(c.log[0]),'сбоку включились проверки вида спереди: '+c.log[0]);
+ await ev(pg,()=>document.getElementById('bReset').click());const b=await run({kx:1,cave:0,dn:1.8,up:.9,reps:1});ok(b.st.reps===1&&/ровно/.test(b.log[0])&&/Опускание/.test(b.log[0])&&!/внутрь/.test(b.log[0]),'чистый повтор оценён неверно: '+b.log[0]);
+ await ev(pg,()=>document.getElementById('bReset').click());const c=await run({kx:.15,cave:0,dn:1.6,up:.9,reps:1});ok(c.st.view==='side','ракурс не «сбоку»: '+c.st.view);ok(c.st.reps===1&&/Глубина/.test(c.log[0])&&!/ровно над стопами/.test(c.log[0]),'сбоку включились проверки вида спереди: '+c.log[0]);
  ok((await ev(pg,()=>__chk.tempo(.5,2.2,'curl')))[0][0]==='g','бицепс: опускание это обратная фаза')});
 
 await test('Хранение: IndexedDB, восстановление без localStorage, переполнение, авто-копии',async pg=>{
@@ -542,6 +542,36 @@ await test('Экран тренировки: текущее упражнение
  ok((await pg.innerText('#wo .wohero')).includes('Планка')&&(await pg.innerText('#wo .wohero')).includes('упражнение 2 из 2'),'не перешло к следующему упражнению');
  await ev(pg,()=>{S.active.ex[1].sets[0].done=true;renderWo()});ok((await pg.innerText('#wo .wohero')).includes('Все подходы сделаны'),'нет итога');await ev(pg,()=>{S.active=null;closeFull('wo')});
 });
+await test('Камера: меньше кнопок, помнит камеру, отладка копит журнал, крупный пульс',async pg=>{
+ await ev(pg,()=>{openFull('stg');renderSet()});ok(await pg.locator('#stCamF').count()===1,'нет выбора камеры по умолчанию');await pg.selectOption('#stCamF','user');await pg.click('#stg [data-tg=camVoice]');
+ ok(await ev(pg,()=>S.settings.camFace==='user'&&S.settings.camVoice===false),'настройки камеры не сохранились');
+ await pg.click('#dbgCard [data-dbg=tg]');ok(await ev(pg,()=>S.settings.debug===true&&localStorage.getItem('podhod-debug')==='1'),'отладка не включилась');ok(await pg.isVisible('#dbgCard [data-dbg=copy]'),'нет кнопки журнала');
+ await ev(pg,()=>{localStorage.setItem('fitai-seen-incline','1');S.settings.hrDevice='dev1';save();closeFull('stg');openCheck(EX('bench').chk,'Жим гантелей лёжа')});await pg.waitForURL(/\/index\.html$/);await pg.waitForTimeout(600);
+ const st=await ev(pg,()=>({f:localStorage.getItem('podhod-chk-facing'),v:localStorage.getItem('podhod-chk-voice'),more:getComputedStyle(document.getElementById('moreA')).display,rec:document.getElementById('bRec').offsetParent!==null,flip:document.getElementById('bFlip').textContent}));
+ ok(st.f==='user'&&st.v==='0','камера не получила настройки: '+JSON.stringify(st));ok(st.more==='none'&&!st.rec,'редкие кнопки не спрятаны');ok(/фронт/i.test(st.flip),'кнопка не показывает фронтальную: '+st.flip);
+ await pg.click('#bMore');ok(await pg.isVisible('#bRec')&&await pg.isVisible('#bReset'),'«Ещё» не раскрывает кнопки');
+ await pg.click('#bFlip');ok(await ev(pg,()=>localStorage.getItem('podhod-chk-facing')==='environment'&&localStorage.getItem('podhod-chk-facing-ch')==='1'),'переключение камеры не запомнилось');
+ /* жим лёжа: локоть сгибается 165° → 85°, часть точек тела не видна */
+ const r=await ev(pg,async()=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));const fr=a=>{const L=[];for(let i=0;i<33;i++)L.push({x:.5,y:.6,z:0,visibility:.1});const t=a*Math.PI/180;
+   for(const[s,e,w,dx]of[[11,13,15,0],[12,14,16,.01]]){L[s]={x:.4+dx,y:.6,z:0,visibility:.6};L[e]={x:.4+dx,y:.45,z:0,visibility:.6};L[w]={x:.4+dx+.15*Math.sin(t),y:.45+.15*Math.cos(t)*1,z:0,visibility:.45}}
+   L[23]={x:.6,y:.6,z:0,visibility:.6};L[24]={x:.61,y:.6,z:0,visibility:.6};__chk.frame(L,null,1280,1280)};
+  for(let k=0;k<3;k++){for(let a=165;a>=85;a-=5){fr(a);await sl(40)}for(let a=85;a<=165;a+=5){fr(a);await sl(40)}}for(let i=0;i<6;i++){fr(165);await sl(40)}
+  __hrx.fake();__hrx.val('0078');return{reps:__chk.state().reps,dbg:document.getElementById('dbgBox').textContent,hr:document.getElementById('hrBox').textContent,hrFs:parseFloat(getComputedStyle(document.querySelector('#hrBox b')).fontSize)}});
+ ok(r.reps>=2,'жим лёжа: повторы не посчитаны: '+r.reps+' '+r.dbg);ok(/ОТЛАДКА/.test(r.dbg),'нет строки отладки');ok(/120/.test(r.hr)&&r.hrFs>=40,'нет крупного пульса: '+r.hr);
+ await pg.goBack();await pg.waitForTimeout(700);
+ const j=await ev(pg,()=>{const J=dbgJournal();return{n:J.cam.length,s:J.cam[0]&&J.cam[0].s.length,app:J.app,face:S.settings.camFace,hr:HR.log.length}});
+ ok(j.n>=1&&j.s>5,'журнал камеры пуст: '+JSON.stringify(j));ok(j.hr>=1,'пульс из камеры не вернулся в приложение')});
+
+await test('Отдых: во весь экран со следующим упражнением, сворачивается в полоску',async pg=>{
+ await ev(pg,()=>startItems('Тест',[{ex:'bench',sets:2,reps:12,w:17,rest:60,step:1},{ex:'triceps',sets:1,reps:10,w:12,rest:60,step:1}],null));await pg.waitForTimeout(200);await pg.click('#woDo');if(await pg.isVisible('#seOk'))await pg.click('#seOk');
+ ok(await pg.isVisible('#rest'),'отдых не открылся');const t=await pg.innerText('#rNextBox');ok(/Жим/.test(t)&&/подход 2 из 2/.test(t)&&/12/.test(t)&&/17/.test(t),'нет карточки следующего подхода: '+t);
+ ok(await pg.locator('#rNextBox img').count()>=1,'нет картинки следующего упражнения');ok(await pg.isVisible('#rest .hrp'),'нет пульса на отдыхе');
+ const h=await ev(pg,()=>document.querySelector('#rest>div').getBoundingClientRect().height/innerHeight);ok(h>.95,'отдых не во весь экран: '+h);
+ ok(await ev(pg,()=>{const b=document.getElementById('rSkip').getBoundingClientRect();return b.bottom<=innerHeight&&b.top>0}),'кнопка «Дальше» не видна');
+ await pg.click('#rMin');ok(!(await pg.isVisible('#rest'))&&await pg.isVisible('#restMini'),'отдых не свернулся');ok(await pg.isVisible('#wo .wohero'),'за свёрнутым отдыхом не видно тренировку');ok(/\d:\d\d/.test(await pg.innerText('#rmLeft')),'в полоске нет времени');
+ await pg.click('#rmOpen');ok(await pg.isVisible('#rest')&&!(await pg.isVisible('#restMini')),'отдых не развернулся');
+ await pg.click('#rMin');await pg.click('#rmSkip');ok(!(await pg.isVisible('#restMini'))&&!(await pg.isVisible('#rest')),'«Дальше» в полоске не закрыла отдых')});
+
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
