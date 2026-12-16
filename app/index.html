@@ -77,6 +77,7 @@ details.fold>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list
 .sheet>div{background:var(--card);width:100%;max-width:640px;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + var(--sab));max-height:90vh;overflow:auto}
 .full{position:fixed;inset:0;background:var(--bg);z-index:15;overflow:auto;display:none;padding:var(--sat) 0 calc(20px + var(--sab))}
 .full.on{display:block}
+.cysg{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.cysy{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;border-radius:14px;border:1.5px solid transparent;background:var(--card2);color:var(--tx);font:inherit;font-size:11px;line-height:1.15;text-align:center}.cysy i{position:relative;width:40px;height:40px;display:grid;place-items:center;font-size:24px;font-style:normal}.cysy i img{position:absolute;inset:0;width:100%;height:100%;border-radius:11px;background:var(--card2)}.cysy.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--card))}
 .full.on::after{content:'';position:fixed;left:0;right:0;bottom:0;height:var(--sab);background:var(--bg);z-index:3;pointer-events:none}
 /* содержимое не должно просвечивать под строкой состояния телефона */
 body::before,.full.on::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--sat);background:var(--bg);z-index:14;pointer-events:none}
