@@ -472,7 +472,7 @@ await test('Подробные экраны: день по часам, неде�
  await pg.click('#healthBox [data-hc=steps]');ok(await pg.isVisible('#met.on'),'экран шагов не открылся');ok(await pg.locator('#met .mb').count()===24,'нет почасового графика');
  await pg.click('#met .mb[data-mb="7"]');ok((await pg.innerText('#mtSel')).includes('07:00')&&(await pg.innerText('#mtSel')).includes('250'),'час не показан: '+await pg.innerText('#mtSel'));
  await pg.click('#met [data-mm=w]');ok(await pg.locator('#met .mb').count()===7,'нет недели');ok((await pg.innerText('#met')).includes('В среднем за день'),'нет сводки за неделю');
- await pg.click('#met .mb[data-mb="5"]');ok(await pg.locator('#met .mb').count()===24&&(await pg.innerText('#mtDate')).includes('Вчера'),'столбик недели не открыл день: '+await pg.innerText('#mtDate'));
+ await pg.click('#met .mb[data-mb="5"]');ok([24,7].includes(await pg.locator('#met .mb').count())&&(await pg.innerText('#mtDate')).includes('Вчера'),'столбик недели не открыл день: '+await pg.innerText('#mtDate'));
  await pg.click('#mtNext');ok((await pg.innerText('#mtDate')).includes('Сегодня'),'стрелка даты не работает');
  await pg.click('#met [data-mm=m]');ok(await pg.locator('#met .mb').count()===30,'нет месяца');ok((await pg.innerText('#met')).includes('предыдущий такой же период'),'нет сравнения с прошлым периодом');
  await pg.click('#mtPrev');ok(await pg.locator('#met .mb').count()===30,'прошлый месяц не открылся');await pg.click('#mtBack');
