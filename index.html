@@ -37,7 +37,7 @@ canvas{display:block;width:100%;max-height:72vh;object-fit:contain}
 #hrBox span{font-size:13px}
 #warn{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(239,68,68,.92);color:#fff;border-radius:12px;padding:10px 14px;font-weight:500;display:none}
 #tip{position:absolute;top:10px;right:10px;max-width:60%;background:rgba(0,0,0,.65);border-radius:12px;padding:8px 12px;font-size:15px;display:none}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.row>button{padding:8px 11px;white-space:nowrap}
 .row .main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:500}
 label.opt{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:15px;min-height:44px}
 label.opt input{width:20px;height:20px;accent-color:var(--acc)}
@@ -74,14 +74,14 @@ input[type=file]{display:none}
  <canvas id="cv" width="640" height="480"></canvas>
  <div id="empty"><div>
   <svg viewBox="0 0 120 120" fill="none" stroke-width="6" stroke-linecap="round"><circle cx="62" cy="18" r="9" stroke="#eceef0"/><path d="M60 30 52 62" stroke="#22c55e"/><path d="M52 62 82 66" stroke="#facc15"/><path d="M82 66 70 100" stroke="#ef4444"/><path d="M70 100h18" stroke="#22c55e"/><path d="M58 38 84 44" stroke="#9aa0a8"/></svg>
-  Выбери упражнение и нажми «Камера». Поставь телефон в 2,5–3 м, боком к себе. «Фронтальная» — чтобы видеть себя на экране.</div></div>
+  Нажми «Камера». Поставь телефон в 2,5–3 м, боком к себе. «Фронтальная» — чтобы видеть себя на экране.</div></div>
  <div id="count"><b id="reps">0</b><span>повторов</span></div>
  <div id="hrBox" style="display:none"></div>
  <div id="tip"></div>
  <div id="warn"></div>
 </div>
 <div class="row">
- <button class="main" id="bCam" style="flex:1">Камера</button>
+ <button class="main" id="bCam" style="flex:1 0 auto">📷 Камера</button>
  <button id="bStop">Стоп</button>
  <button id="bFlip">Фронтальная</button>
  <button id="bMore" aria-expanded="false">⋯ Ещё</button>
@@ -275,11 +275,12 @@ const PART={sh:'плечи',el:'локоть',wr:'кисть',hip:'таз',knee:
 const SEG={torso:['sh','hip'],thigh:['hip','knee'],shin:['knee','ank'],foot:['heel','toe'],upper:['sh','el'],fore:['el','wr']};
 const BONES=[[11,12],[11,23],[12,24],[23,24],[11,13],[13,15],[12,14],[14,16],[23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[27,31],[28,30],[30,32],[28,32]];
 
+let LOCK=false;try{LOCK=localStorage.getItem('podhod-chk-lock')==='1'}catch(e){}
 let ex=EX[0],autoName='';try{const s=localStorage.getItem('fitai-ex');ex=EX.find(e=>e.id===s)||ex;autoName=localStorage.getItem('fitai-exname')||''}catch(e){}
 let wsm=null,okStreak=0,loFrames=0,repStart=0,lastRep=0,hist=[],lm=null,smooth=null,side='L',st={},acc=null,phase=null,reps=0,logItems=[],src=null,stream=null,running=false,lastTs=0,lastSpoken=0,lastTip='',tipT=0,warnFrames=0;
 const cv=$('cv'),cx=cv.getContext('2d');
 
-function renderChips(){$('chips').innerHTML=EX.map(e=>`<button data-id="${e.id}" aria-pressed="${e===ex}">${e.name}</button>`).join('');$('exName').textContent=autoName||ex.name;$('chips').style.display=autoName?'none':'';$('exHow').textContent=ex.how}
+function renderChips(){$('chips').innerHTML=EX.map(e=>`<button data-id="${e.id}" aria-pressed="${e===ex}">${e.name}</button>`).join('');$('exName').textContent=autoName||ex.name;$('chips').style.display=autoName||LOCK?'none':'';$('exHow').textContent=ex.how}
 $('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ex=EX.find(x=>x.id===b.dataset.id);autoName='';try{localStorage.setItem('fitai-ex',ex.id)}catch(e){}renderChips();resetReps();maybeDemo()});
 renderChips();
 
@@ -405,7 +406,7 @@ async function loadModel(full){
   
   const opts=d=>({baseOptions:{modelAssetPath:base+(full?'pose_full.task':'pose_lite.task'),delegate:d},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minTrackingConfidence:.5});
   try{landmarker=await mp.PoseLandmarker.createFromOptions(vision,opts('GPU'))}catch(e){landmarker=await mp.PoseLandmarker.createFromOptions(vision,opts('CPU'))}
-  modelFull=full;$('status').textContent='Модель готова. Выбери упражнение и начни.';
+  modelFull=full;$('status').textContent=LOCK?'Модель готова. Нажми «Камера».':'Модель готова. Выбери упражнение и начни.';
  }catch(e){$('status').textContent='Не удалось загрузить модель: '+(e&&e.message||e)}
  busy=false;
 }
