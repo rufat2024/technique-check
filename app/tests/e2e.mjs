@@ -591,6 +591,7 @@ await test('Голосовое управление: команды отмеча
  ok(await ev(pg,()=>vcHandle('Подход сделан'))&&await ev(pg,()=>S.active.ex[0].sets[0].done&&S.active.ex[0].sets[0].reps===12),'«подход сделан» не сработало');ok(await pg.isVisible('#rest'),'отдых не начался');
  ok(await ev(pg,()=>vcHandle('плюс'))&&await ev(pg,()=>rest.total===45),'«плюс» не добавил отдых');
  ok(await ev(pg,()=>vcHandle('закончить отдых'))&&!(await pg.isVisible('#rest')),'«закончить отдых» не сработало');
+ await ev(pg,()=>startRest(30));ok(await ev(pg,()=>vcHandle('пропустить'))&&!(await pg.isVisible('#rest')),'«пропустить» не сработало');await ev(pg,()=>startRest(30));ok(await ev(pg,()=>vcHandle('хватит отдыхать'))&&!(await pg.isVisible('#rest')),'«хватит отдыхать» не сработало');
  ok(await ev(pg,()=>vcHandle('готово десять повторов'))&&await ev(pg,()=>S.active.ex[0].sets[1].reps===10),'число повторов не понято');await ev(pg,()=>vcHandle('дальше'));
  ok(await ev(pg,()=>vcHandle('какая сегодня погода'))==='','лишняя фраза принята за команду');
  await ev(pg,()=>vcHandle('закончить тренировку'));await pg.waitForTimeout(900);if(await pg.isVisible('#askN'))await pg.click('#askN');ok(await ev(pg,()=>!S.active&&S.hist.length===1),'«закончить тренировку» не сохранило')});
@@ -622,6 +623,16 @@ await test('Карточка упражнения: старт, рекорды, �
  await pg.click('#exAlt [data-ex] >> nth=0');await pg.waitForTimeout(300);ok(!/Жим гантелей лёжа/.test(await pg.innerText('#exd h2')),'аналог не открылся');
  await ev(pg,()=>openEx('bench'));await pg.click('#exStart');await pg.waitForTimeout(400);ok(await ev(pg,()=>S.active&&S.active.ex.length===1&&S.active.ex[0].id==='bench'&&S.active.ex[0].sets[0].w===18)&&await pg.isVisible('#woGo'),'тренировка с упражнением не началась')});
 
+await test('Отладка пишет события, плитки профиля и значки настроек, голос «пропустить»', async()=>{
+ const pg=await fresh();await ev(pg,()=>{S.settings.debug=true;save();dbgSync();show('me')});
+ ok(await pg.locator('#profBox [data-ptile]').count()===3,'плитки профиля не кнопки');
+ await pg.click('#profBox [data-ptile=w]');await pg.waitForTimeout(300);ok(await ev(pg,()=>!!document.querySelector('.full.on')),'плитка веса ничего не открыла');
+ await ev(pg,()=>{document.querySelectorAll('.full.on').forEach(e=>e.classList.remove('on'));openSettings()});await pg.waitForTimeout(300);
+ ok(await pg.locator('#stg details.fold .sgi').count()>=8,'нет значков в настройках');ok(await pg.locator('#stg .stgh').count()>=3,'нет групп в настройках');
+ await ev(pg,()=>{toast('проверка');dbgLog('голос','тест')});
+ const j=await ev(pg,()=>dbgJournal());ok(j.ev.some(x=>x[1]==='голос')&&j.ev.some(x=>x[1]==='экран'),'события не пишутся');ok(j.state&&j.state.sync&&j.state.voice,'нет состояния в журнале');
+ await ev(pg,()=>{vcHeard('закончить отдых','')});ok(await pg.isVisible('#vcHd.on'),'не показано, что услышано');
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);

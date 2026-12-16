@@ -1,7 +1,7 @@
 /* ===== Голосовое управление тренировкой: слушает только пока открыта тренировка и включено в настройках ===== */
 const VC={on:false,busy:false,last:0,mute:0,lis:[],heard:''};
 const vcPlug=()=>window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.SpeechRecognition;
-const VC_CMDS=[['«Дальше», «Закончить отдых»','заканчивает отдых'],['«Начать подход», «Старт»','открывает подход с таймером и камерой'],['«Готово», «Подход сделан», «Закончить подход»','отмечает текущий подход'],['«Сделал десять», «Готово, 8 повторов»','отмечает подход с этим числом повторов'],['«Плюс», «Ещё отдых»','добавляет 15 секунд отдыха'],['«Минус»','убирает 15 секунд'],['«Что дальше»','называет следующий подход'],['«Пульс»','называет пульс'],['«Закончить тренировку»','сохраняет тренировку']];
+const VC_CMDS=[['«Дальше», «Закончить отдых», «Пропустить», «Хватит»','заканчивает отдых'],['«Начать подход», «Старт»','открывает подход с таймером и камерой'],['«Готово», «Подход сделан», «Закончить подход»','отмечает текущий подход'],['«Сделал десять», «Готово, 8 повторов»','отмечает подход с этим числом повторов'],['«Плюс», «Ещё отдых»','добавляет 15 секунд отдыха'],['«Минус»','убирает 15 секунд'],['«Что дальше»','называет следующий подход'],['«Пульс»','называет пульс'],['«Закончить тренировку»','сохраняет тренировку']];
 const VC_NUM={один:1,одна:1,раз:1,два:2,две:2,три:3,четыре:4,пять:5,шесть:6,семь:7,восемь:8,девять:9,десять:10,одиннадцать:11,двенадцать:12,тринадцать:13,четырнадцать:14,пятнадцать:15,шестнадцать:16,восемнадцать:18,двадцать:20,тридцать:30};
 function vcNum(t){const m=t.match(/\d+/);if(m)return +m[0];for(const w of t.split(/\s+/))if(VC_NUM[w])return VC_NUM[w];return 0}
 function vcSay(t){const v=S.settings.voice;S.settings.voice=true;say(t);S.settings.voice=v}
@@ -13,6 +13,7 @@ function vcHandle(raw){const t=String(raw||'').toLowerCase().replace(/ё/g,'е')
  if(/(законч|заверш|сохрани)\S* трениров/.test(t)){did='закончить тренировку';if(resting&&!timed)stopRest();finishWorkout()}
  else if(/что дальше|что следующ|сколько остал/.test(t)){did='что дальше';vcSay(vcNextText())}
  else if(/пульс/.test(t)){did='пульс';const v=typeof hrLive==='function'?hrLive():0;vcSay(v?'Пульс '+v:'Пульс не подключён')}
+ else if(resting&&!timed&&/пропус|скип|хватит|вперед|следующ|останов|стоп|довольно|(кон\S*|выключ\S*|убер\S*|прекра\S*|заверш\S*) отдых|отдых\S* (законч|заверш|конч|стоп|хватит|все)/.test(t)&&!/трениров/.test(t)){did='отдых закончен';$('rSkip').click();vcSay(vcNextText())}
  else if(/плюс|добав|еще отдых|ещё отдых|подожди/.test(t)&&resting){did='+15 с';$('rPlus').click()}
  else if(/минус|убав|меньше/.test(t)&&resting){did='−15 с';$('rMinus').click()}
  else if(/готов|сделал|сделан|законч\S* подход|записа|есть/.test(t)){
@@ -22,13 +23,16 @@ function vcHandle(raw){const t=String(raw||'').toLowerCase().replace(/ё/g,'е')
   if(resting&&!timed){did='дальше';$('rSkip').click();if(/нач\S* подход|поехали|старт/.test(t)){const nx=curSet();if(nx&&S.active.ex[nx[0]].kind!=='cardio')setRun(nx[0],nx[1])}else vcSay(vcNextText())}
   else if(!resting){const nx=curSet();if(nx&&S.active.ex[nx[0]].kind!=='cardio'){did='начать подход';setRun(nx[0],nx[1])}}}
  if(did){VC.last=Date.now();VC.heard=did;toast('🎙 '+did);vcPaint()}return did}
+function vcLog(m){if(typeof dbgLog==='function'&&vcLog.l!==m){vcLog.l=m;dbgLog('голос',m)}}
+/* показывает на экране, что услышал микрофон, и сработала ли команда */
+function vcHeard(txt,ok){VC.txt=txt;vcLog((ok?'команда «'+ok+'»: ':'услышал: ')+txt);let e=$('vcHd');if(!e){e=document.createElement('div');e.id='vcHd';document.body.appendChild(e)}e.textContent=ok?'🎙 '+txt+' ✓':'🎙 '+txt;e.classList.toggle('ok',!!ok);e.classList.add('on');clearTimeout(vcHeard.t);vcHeard.t=setTimeout(()=>e.classList.remove('on'),ok?1800:3000)}
 function vcWant(){return!!(S.settings.vc&&S.active&&$('wo').classList.contains('on')&&!document.hidden)}
 function vcPaint(){document.querySelectorAll('.vcp').forEach(b=>{b.classList.toggle('on',VC.on);b.title=VC.on?'слушаю':'голос выключен'})}
 async function vcListen(){const P=vcPlug();if(!P||VC.busy||!vcWant())return;VC.busy=true;
- try{if(!VC.lis.length){VC.lis.push(await P.addListener('partialResults',d=>{if(Date.now()<VC.mute||Date.now()-VC.last<1800)return;for(const m of(d&&d.matches)||[]){if(vcHandle(m)){P.stop().catch(()=>{});break}}}));
-   VC.lis.push(await P.addListener('listeningState',d=>{if(d&&d.status==='stopped'){VC.on=false;vcPaint();setTimeout(vcListen,500)}}))}
+ try{if(!VC.lis.length){VC.lis.push(await P.addListener('partialResults',d=>{const M=(d&&d.matches)||[];if(!M.length)return;if(Date.now()<VC.mute){vcLog('пропущено (говорит приложение): '+M[0]);return}if(Date.now()-VC.last<1800)return;let ok='';for(const m of M){ok=vcHandle(m);if(ok){P.stop().catch(()=>{});break}}vcHeard(M[0],ok)}));
+   VC.lis.push(await P.addListener('listeningState',d=>{vcLog('микрофон: '+(d&&d.status));if(d&&d.status==='stopped'){VC.on=false;vcPaint();setTimeout(vcListen,500)}}))}
   await P.start({language:'ru-RU',maxResults:3,partialResults:true,popup:false});VC.on=true;VC.err=0}
- catch(e){VC.on=false;VC.err=(VC.err||0)+1;if(typeof dbgErr==='function')dbgErr('voice: '+(e&&e.message||e));if(VC.err<40)setTimeout(vcListen,VC.err>5?5000:1200)}
+ catch(e){VC.on=false;VC.err=(VC.err||0)+1;vcLog('ошибка запуска: '+(e&&e.message||e));if(VC.err<40)setTimeout(vcListen,VC.err>5?5000:1200)}
  finally{VC.busy=false;vcPaint()}}
 async function vcStop(){const P=vcPlug();VC.on=false;vcPaint();if(P){try{await P.stop()}catch(e){}}}
 async function vcEnable(){const P=vcPlug();if(!P){toast('Голосовое управление работает в приложении на телефоне');return false}
