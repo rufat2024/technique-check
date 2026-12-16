@@ -11,6 +11,8 @@
 <style>
 :root{color-scheme:light;--bg:#f3f4f6;--panel:#fff;--line:#e2e5e9;--ink:#14171c;--mute:#6b7280;--acc:#5b6cf0;--g:#22c55e;--y:#facc15;--r:#ef4444}
 :root[data-theme=dark]{color-scheme:dark;--bg:#0f1115;--panel:#191c22;--line:#2c313b;--ink:#eef0f4;--mute:#8d93a0;--acc:#7f8cff}
+html.embed header,html.embed #chips,html.embed main>*:not(#stage),html.embed #demo,html.embed #hrBox{display:none!important}html.embed body{background:#000}html.embed main{padding:0;max-width:none}html.embed #stage{border-radius:0;min-height:100vh}html.embed canvas{max-height:100vh}html.embed #empty{font-size:14px;padding:12px 12px 70px}html.embed #empty svg{width:70px;height:70px}
+#eStart{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:4;background:var(--acc);color:#fff;border:0;font-weight:800;font-size:18px;padding:12px 30px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.4)}#eFlip{position:absolute;right:10px;bottom:14px;z-index:4;background:rgba(0,0,0,.55);color:#fff;border:0;border-radius:999px;width:46px;padding:0}
 #bCam{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}#stage #empty{color:#c9ccd3}#stage #count{color:#fff}#stage #count span{color:#c9ccd3}button,select{border-radius:14px}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
@@ -361,10 +363,17 @@ $('dSlow').onclick=()=>{demoSpeed=demoSpeed===1?.5:1;$('dSlow').textContent=demo
 /* режим «подход из тренировки» и пауза перед анализом (настройки приложения «Подход») */
 let SETM=null,cdSec=0,cdEnd=0,goodReps=0;try{SETM=JSON.parse(localStorage.getItem('podhod-set'));cdSec=+localStorage.getItem('podhod-chk-delay')||0}catch(e){}
 window.__chk={setReps:v=>{reps=v},state:()=>({ex:ex.id,cd:cdSec,view:VW.v,reps}),frame:(L,WL,W,H)=>analyse(L,W||720,H||1280,WL),log:()=>logItems,tempo:(a,b,id)=>{const e0=ex;if(id)ex=EX.find(x=>x.id===id);const r=tempoJudge(a,b);ex=e0;return r}};
+const QP=new URLSearchParams(location.search),EMBED=QP.get('embed')==='1';
+if(EMBED){SETM=null;document.documentElement.classList.add('embed');ex=EX.find(e=>e.id===QP.get('ex'))||EX.find(e=>e.auto)||ex;autoName=QP.get('name')||'';cdSec=+QP.get('delay')||0;renderChips();$('empty').innerHTML='<div>Запускаю камеру…<br>Встань в кадр целиком, боком к телефону, и нажми «Старт».</div>';let started=false;
+ const b=document.createElement('button');b.id='eStart';b.textContent='▶ Старт';$('stage').appendChild(b);
+ const post=t=>{try{parent.postMessage({src:'podhod-chk',t,reps:started?reps:0,good:started?logItems.filter(x=>x.lvl==='g').length:0,last:started&&logItems.length?(logItems[logItems.length-1].o.filter(x=>x[0]!=='g').map(x=>x[1])[0]||''):'',cam:src==='cam',started},'*')}catch(e){}};
+ b.onclick=()=>{if(started)return;started=true;resetReps();b.style.display='none';if(cdSec>0){cdEnd=performance.now()+cdSec*1000;say('Приготовься')}post('start')};
+ const f=document.createElement('button');f.id='eFlip';f.textContent='🔄';f.setAttribute('aria-label','сменить камеру');f.onclick=()=>$('bFlip').click();$('stage').appendChild(f);
+ window.addEventListener('message',e=>{if(e.data&&e.data.src==='podhod'&&e.data.cmd==='start')b.click()});setInterval(()=>post('tick'),400)}
 if(SETM){cdSec=SETM.delay||0;const b=document.createElement('button');b.id='bDone';b.className='main';b.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:50;padding:16px;font-size:17px;border-radius:14px;background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700';
  const upd=()=>{b.textContent=`✓ Подход ${SETM.n} сделан · ${reps} из ${SETM.target} повт.`};setInterval(upd,300);document.body.appendChild(b);document.body.style.paddingBottom='84px';
  b.onclick=()=>{try{localStorage.setItem('podhod-set-result',JSON.stringify({i:SETM.i,j:SETM.j,reps,good:logItems.filter(x=>x.lvl==='g').length,ts:Date.now()}));localStorage.removeItem('podhod-set')}catch(e){}stop();if(history.length>1)history.back();else location.href=location.pathname.includes('/check/')?'../index.html':'app/index.html'}}
-function maybeDemo(){if(SETM)return;let seen=false;try{seen=!!localStorage.getItem('fitai-seen-'+ex.id)}catch(e){}if(!seen)openDemo()}
+function maybeDemo(){if(SETM||EMBED)return;let seen=false;try{seen=!!localStorage.getItem('fitai-seen-'+ex.id)}catch(e){}if(!seen)openDemo()}
 maybeDemo();
 
 /* model */
@@ -396,7 +405,7 @@ async function loadModel(full){
  }catch(e){$('status').textContent='Не удалось загрузить модель: '+(e&&e.message||e)}
  busy=false;
 }
-loadModel(false).then(()=>{if(SETM&&landmarker)startCam()});
+loadModel(false).then(()=>{if((SETM||EMBED)&&landmarker)startCam()});
 $('oFull').onchange=e=>loadModel(e.target.checked);
 
 /* sources */
@@ -405,7 +414,7 @@ async function startCam(){
  stop();
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}},audio:false})}
  catch(e){$('status').textContent='Нет доступа к камере: разреши доступ в настройках сайта (значок замка в адресной строке) и нажми «Камера» снова.';return}
- vid.srcObject=stream;vid.loop=false;await vid.play();src='cam';try{const tr=stream.getVideoTracks()[0].getSettings();dbgEv('cam '+facing+' '+tr.width+'x'+tr.height+' model '+(modelFull?'full':'lite'))}catch(e){}if(cdSec>0){cdEnd=performance.now()+cdSec*1000;say('Приготовься')}go();
+ vid.srcObject=stream;vid.loop=false;await vid.play();src='cam';try{const tr=stream.getVideoTracks()[0].getSettings();dbgEv('cam '+facing+' '+tr.width+'x'+tr.height+' model '+(modelFull?'full':'lite'))}catch(e){}if(cdSec>0&&!EMBED){cdEnd=performance.now()+cdSec*1000;say('Приготовься')}go();
 }
 function startFile(f){
  if(!f)return;stop();resetReps();vid.srcObject=null;vid.src=URL.createObjectURL(f);vid.loop=false;
@@ -556,7 +565,7 @@ async function hrxStart(){const B=window.Capacitor&&Capacitor.Plugins&&Capacitor
 try{HRX.log=JSON.parse(localStorage.getItem('podhod-chk-hr')||'[]').filter(x=>Date.now()-x[0]<3*3600e3)}catch(e){}
 window.addEventListener('pagehide',()=>window.__dbgSave&&__dbgSave());
 window.__hrx={val:hrxVal,st:()=>HRX,fake:()=>{HRX.id='t';hrxPaint()}};
-setInterval(hrxPaint,5000);hrxStart();
+setInterval(hrxPaint,5000);if(!location.search.includes('embed=1'))hrxStart();
 window.addEventListener('pagehide',()=>{try{localStorage.setItem('podhod-chk-hr',JSON.stringify(HRX.log.slice(-3000)))}catch(e){}});
 </script>
 </body>

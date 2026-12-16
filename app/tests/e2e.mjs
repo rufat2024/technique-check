@@ -204,11 +204,11 @@ await test('Оценка 1–10: ползунок подхода и упражн
 
 await test('Камера при старте подхода: настройка, пауза, повторы возвращаются в подход',async pg=>{
  await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));await pg.click('#meSet');await pg.click('#stg [data-tg=camSet]');await pg.selectOption('#stCamD','10');ok(await ev(pg,()=>S.settings.camSet&&S.settings.camDelay===10),'настройки не сохранились');await pg.click('#stBack');
- await ev(pg,()=>startItems('Тест',[{ex:'curl',sets:2,reps:12,w:12,rest:0,step:1}],null));await pg.waitForTimeout(200);await pg.click('#wo .set[data-i="0"][data-j="0"]');await pg.waitForURL(/\/index\.html$/);await pg.waitForTimeout(600);
- ok(!pg.url().includes('/app/'),'камера не открылась');const st=await ev(pg,()=>({...__chk.state(),btn:!!document.getElementById('bDone'),demo:getComputedStyle(document.getElementById('demo')).display}));
- ok(st.ex==='curl'&&st.cd===10&&st.btn&&st.demo==='none','режим подхода: '+JSON.stringify(st));
- await ev(pg,()=>__chk.setReps(11));await pg.waitForTimeout(400);ok((await pg.innerText('#bDone')).includes('11 из 12'),'кнопка не показывает счёт');await pg.click('#bDone');await pg.waitForURL(/\/app\/index\.html/);await pg.waitForTimeout(700);
- ok(await pg.isVisible('#seOk')&&(await pg.innerText('#seReps'))==='11','повторы не вернулись в подход: '+await pg.innerText('#sheetIn'));await pg.click('#seOk');
+ await ev(pg,()=>startItems('Тест',[{ex:'curl',sets:2,reps:12,w:12,rest:0,step:1}],null));await pg.waitForTimeout(200);await pg.click('#wo .set[data-i="0"][data-j="0"]');await pg.waitForTimeout(600);
+ ok(pg.url().includes('/app/')&&await pg.locator('#srFr').count()===1,'камера не открылась внутри тренировки');const src=await pg.getAttribute('#srFr','src');ok(/ex=curl/.test(src)&&/delay=10/.test(src),'камера не получила упражнение и паузу: '+src);
+ const fr=pg.frames().find(f=>/embed=1/.test(f.url()));await fr.click('#eStart');const st=await fr.evaluate(()=>({...__chk.state(),demo:getComputedStyle(document.getElementById('demo')).display}));ok(st.ex==='curl'&&st.demo==='none','режим подхода: '+JSON.stringify(st));
+ await fr.evaluate(()=>__chk.setReps(11));await pg.waitForTimeout(900);await pg.click('#srDone');await pg.waitForTimeout(300);
+ ok(await pg.isVisible('#seOk')&&(await pg.innerText('#seReps')).trim()==='11','повторы не вернулись в подход: '+await pg.innerText('#sheetIn'));await pg.click('#seOk');
  ok(await ev(pg,()=>S.active.ex[0].sets[0].done&&S.active.ex[0].sets[0].reps===11),'подход не записан')});
 
 await test('Галочки «Что видит ИИ»: сохраняются, сервер скрывает выключенное',async pg=>{
@@ -595,6 +595,20 @@ await test('Камера в стиле приложения, «назад» во
  const c=await ev(pg,()=>({bg:getComputedStyle(document.body).backgroundColor,cam:getComputedStyle(document.getElementById('bCam')).backgroundColor,chips:getComputedStyle(document.getElementById('chips')).display,n:document.getElementById('exName').textContent}));
  ok(c.bg==='rgb(243, 244, 246)'&&c.cam==='rgb(91, 108, 240)','камера не в цветах приложения: '+JSON.stringify(c));ok(c.chips==='none'&&c.n==='Жим гантелей лёжа','название упражнения не из тренировки: '+JSON.stringify(c));
  await pg.goBack();await pg.waitForTimeout(700);ok(await pg.isVisible('#wo .wohero'),'после камеры не открылась тренировка')});
+
+await test('Подход на одном экране: гифка сменяется камерой, таймер, результат, отдых',async pg=>{
+ await ev(pg,()=>{S.settings.rate=false;startItems('Тест',[{ex:'bench',sets:2,reps:12,w:17,rest:30,step:1},{ex:'plank',sets:1,reps:30,w:0,rest:0,step:1}].filter(x=>EX(x.ex)),null)});await pg.waitForTimeout(200);
+ ok(await pg.isVisible('#woGo')&&await pg.isVisible('#woDo'),'нет кнопок «Начать подход» и «Уже сделан»');await pg.click('#woGo');await pg.waitForTimeout(500);
+ ok(await pg.locator('#wo iframe#srFr').count()===1&&/embed=1&ex=incline/.test(await pg.getAttribute('#srFr','src')),'гифка не сменилась камерой');ok(pg.url().includes('/app/'),'открылась отдельная страница');
+ const fr=pg.frames().find(f=>/embed=1/.test(f.url()));ok(fr&&await fr.isVisible('#eStart'),'в камере нет кнопки «Старт»');ok(await fr.evaluate(()=>getComputedStyle(document.getElementById('bCam')).display==='none'||document.getElementById('bCam').offsetParent===null),'в камере лишние кнопки');
+ ok(await pg.isVisible('#wo .srun .hrp')&&await pg.isVisible('#srT'),'нет пульса или таймера подхода');ok(await ev(pg,()=>!SR.t0),'таймер пошёл до старта');
+ await fr.click('#eStart');await fr.evaluate(()=>__chk.setReps(9));await pg.waitForTimeout(900);ok(await ev(pg,()=>SR.t0>0&&SR.reps===9),'старт и повторы не дошли из камеры: '+JSON.stringify(await ev(pg,()=>[SR.t0,SR.reps])));ok(/9 из 12/.test(await pg.innerText('#srR')),'счёт повторов не виден');
+ await pg.click('#srDone');await pg.waitForTimeout(300);ok(await pg.isVisible('#seOk')&&(await pg.innerText('#seReps')).trim()==='9','нет окна результата с повторами камеры');ok(await pg.locator('#srFr').count()===0,'камера не выключилась');
+ await pg.click('#seOk');ok(await pg.isVisible('#rest')&&/подход 2 из 2/.test(await pg.innerText('#rNextBox')),'после результата нет отдыха со следующим подходом');await pg.click('#rSkip');
+ ok(await ev(pg,()=>S.active.ex[0].sets[0].reps===9&&S.active.ex[0].sets[0].done),'подход не записан');
+ await pg.click('#woGo');await pg.waitForTimeout(300);await pg.click('#srCamT');await pg.waitForTimeout(300);ok(await pg.locator('#srFr').count()===0&&await pg.locator('#wo .srv img').count()>=1&&await ev(pg,()=>SR.t0>0&&S.settings.camIn===false),'без камеры гифка и таймер не работают');
+ await pg.click('#srCancel');ok(await pg.isVisible('#woGo')&&await ev(pg,()=>!S.active.ex[0].sets[1].done),'отмена подхода не сработала');
+ await ev(pg,()=>{S.settings.vc=true;vcHandle('начать подход')});await pg.waitForTimeout(300);ok(await ev(pg,()=>!!SR),'голос не начал подход');ok(await ev(pg,()=>vcHandle('готово одиннадцать'))&&await ev(pg,()=>!SR&&S.active.ex[0].sets[1].done&&S.active.ex[0].sets[1].reps===11),'голос не закончил подход')});
 
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
