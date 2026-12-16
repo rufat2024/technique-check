@@ -255,6 +255,12 @@ function homeSum(){let R=null;try{R=healthReport()}catch(e){}const b=dayBurn();c
  const itOld=[['health',R&&R.ready?R.ready.v:'—','готовность'],['health',b.total.toLocaleString('ru-RU'),'ккал за день'],['health',st?st.v.toLocaleString('ru-RU'):'—','шагов'],['body',w?num(w):'—','вес, кг']];
  const sk=streaks(),rc=recovery(),LW=loadWeek();const it=[['hist',sk.thisWeek+' из '+(S.profile.freq||3),'трен. за неделю'],['hist',sk.cur,'серия, недель'],['hl',LW.total,'кардиобаллы'],['rec',Object.keys(MUS).filter(m=>rc[m]>=90).length,'мышц свежие']];
  return`<div class="sum">${it.map(([g,v,n])=>`<button data-hg="${g}"><b>${v}</b><span>${n}</span></button>`).join('')}</div>`}
+
+/* быстрый старт, история и нагрузка на «Тренировках» */
+function homeQuick(){const q=(id,ic,n,col)=>`<button class="qs" id="${id}"><span style="background:${col}">${ic}</span><b>${n}</b></button>`;
+ return`<div class="qsr">${q('freeBtn','🏋','Комплекс','#5b8def')}${q('genBtn','⚡','На свежие','#3bb273')}${q('qsBike','🚴','Кардио','#f5a623')}${q('qsChk','📷','Техника','#8b6cf0')}${q('qsPlan','🪄','План','#ef6b5e')}</div>`}
+function homeHist(){const L=S.hist.slice(-3).reverse();let ld='';try{const t=loadWeek().total;ld=`<button class="card" id="homeLoad" style="display:block;width:100%;text-align:left;margin-top:10px"><div class="row"><b class="sp">Нагрузка за 7 дней</b><b>${t}</b><span class="mut xs" style="margin-left:4px">кардиобаллов ›</span></div>${typeof metScale==='function'?metScale(t,[50,100,150],['Низкая','Средняя','Хорошая','Высокая'],['#7cc4ff','#8fd16a','#3bb273','#f5b82e']):''}</button>`}catch(e){}
+ return`<div class="card" style="margin-top:10px"><div class="row"><h3 class="sp">История</h3><button class="lnk" id="homeHistAll">Все ›</button></div>${L.length?`<div class="list" style="margin-top:4px">${L.map(h=>`<div class="row"><span class="sp"><b>${esc(h.title||'Тренировка')}</b><div class="mut xs">${DAYN[dow(h.date)]}, ${dshort(h.date)} · ${Math.round((h.dur||0)/60)} мин${histKcal(h)?' · '+histKcal(h)+' ккал':''}</div></span>${h.hrAvg?`<span class="sm mut">❤ ${h.hrAvg}</span>`:''}</div>`).join('')}</div>`:'<div class="mut sm" style="margin-top:6px">Здесь появятся твои тренировки. Первая уже сегодня?</div>'}</div>${ld}`}
 function homeTiles(){const rec=recovery();const all=Object.keys(MUS).length,fr=Object.keys(MUS).filter(m=>rec[m]>=90).length;const tired=Object.keys(MUS).filter(m=>rec[m]<50);
  const T=(g,ic,n,v,sub,cls)=>`<button class="tile ${cls||''}" data-hg="${g}"><span class="ti">${ic}</span><b>${n}</b>${v?`<span class="tv">${v}</span>`:''}<span class="mut xs">${esc(sub||'')}</span></button>`;
  return`<button class="tile wide accent" id="homeChk"><span style="font-size:34px">📷</span><span class="sp"><b style="font-size:17px">Проверить технику</b><div class="mut sm">Камера считает повторы и подсказывает ошибки</div></span><span class="mut">›</span></button>
@@ -265,7 +271,7 @@ function renderHome(){
  const st=streaks();$('streakPill').textContent=`🔥 Серия: ${st.cur} нед.`;
  const wd=weekDates();
  $('days').innerHTML=wd.map((d,i)=>`<button data-i="${i}" class="${i===selDay?'on':''} ${doneOn(d).length?'done':''}">${DAYN[i]}<b>${+d.slice(8)}</b></button>`).join('');
- $('sumBox').innerHTML=homeSum();$('coachBox').innerHTML=nowCard('home');$('homeTiles').innerHTML=homeTiles();
+ $('sumBox').innerHTML=homeSum();$('coachBox').innerHTML=nowCard('home');$('quickBox').innerHTML=homeQuick();$('histBox').innerHTML=homeHist();homeBind();$('homeTiles').innerHTML=homeTiles();
  let html='';
  if(S.active){const a=S.active;const dn=a.ex.reduce((x,e)=>x+e.sets.filter(s=>s.done).length,0),all=a.ex.reduce((x,e)=>x+e.sets.length,0);
   html+=`<div class="hero"><span class="pill acc">Идёт тренировка</span><h2 style="margin:10px 0 4px">${esc(a.title)}</h2><div class="mut sm">${dn} из ${all} подходов</div><button class="btn" style="margin-top:14px" data-act="resume">Продолжить</button></div>`}
@@ -291,8 +297,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-chkcx]');i
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
  if(a==='resume')openWorkout();if(a==='start')startCx(b.dataset.cx);if(a==='check')openCheck(b.dataset.id,b.dataset.nm)});
 document.addEventListener('click',e=>{const r=e.target.closest('[data-ex]');if(!r||!r.isConnected||e.target.closest('button,.star,.chk'))return;if(r.closest('#pick'))return;openEx(r.dataset.ex)});
-$('freeBtn').onclick=()=>sheet(`<h2>Какой комплекс?</h2><div class="list">${S.cx.map(c=>`<div class="row" data-go="${c.id}" style="cursor:pointer"><div class="sp"><h3>${esc(c.name)}</h3><div class="mut sm">${c.items.map(i=>EX(i.ex).n).join(', ')}</div></div><span class="pill acc">Начать</span></div>`).join('')}</div>`,el=>el.addEventListener('click',e=>{const r=e.target.closest('[data-go]');if(r){closeSheet();startCx(r.dataset.go)}}));
-$('genBtn').onclick=()=>genFresh();
+function homeBind(){$('qsBike').onclick=()=>{if(S.active){toast('Сначала закончи текущую тренировку');return}startItems('Кардио',[newItem('bike')])};$('qsChk').onclick=chkPick;$('qsPlan').onclick=()=>planWizard();$('homeHistAll').onclick=()=>{meGrp='hist';show('me')};if($('homeLoad'))$('homeLoad').onclick=()=>openMet('load','w');$('genBtn').onclick=()=>genFresh();$('freeBtn').onclick=()=>sheet(`<h2>Какой комплекс?</h2><div class="list">${S.cx.map(c=>`<div class="row" data-go="${c.id}" style="cursor:pointer"><div class="sp"><h3>${esc(c.name)}</h3><div class="mut sm">${c.items.map(i=>EX(i.ex).n).join(', ')}</div></div><span class="pill acc">Начать</span></div>`).join('')}</div>`,el=>el.addEventListener('click',e=>{const r=e.target.closest('[data-go]');if(r){closeSheet();startCx(r.dataset.go)}}));
+}
 
 /* ================= КОМПЛЕКСЫ ================= */
 let cxTab='mine';
@@ -504,7 +510,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.7</div>`;
+ $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.8</div>`;
  if(g)window.scrollTo(0,0)}
 $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
 $('meBack').onclick=()=>meOpen('');
@@ -757,7 +763,7 @@ $('bkClose').onclick=()=>{$('bk').classList.remove('on');renderWo()};
 
 /* ================= НАСТРОЙКИ ================= */
 const ACCENTS=['#c8f04a','#7cc4ff','#ff9f43','#ff6b9a','#a78bfa','#34d399'];
-const SKINS={lime:['Графит и лайм','dark','#c8f04a'],limeS:['Лайм мягкий','dark','#a9bd72'],ocean:['Океан','dark','#5eb8ff'],oceanS:['Океан мягкий','dark','#7da3c4'],sand:['Песок','light','#d9623b'],sandS:['Песок мягкий','light','#bf8068'],lilac:['Сирень','light','#7458f5'],lilacS:['Сирень мягкая','light','#8c81c4']};
+const SKINS={air:['Светлая','light','#5b6cf0'],lime:['Графит и лайм','dark','#c8f04a'],limeS:['Лайм мягкий','dark','#a9bd72'],ocean:['Океан','dark','#5eb8ff'],oceanS:['Океан мягкий','dark','#7da3c4'],sand:['Песок','light','#d9623b'],sandS:['Песок мягкий','light','#bf8068'],lilac:['Сирень','light','#7458f5'],lilacS:['Сирень мягкая','light','#8c81c4']};
 function setSkin(k){const s=S.settings,K=SKINS[k];if(!K)return;s.skin=k;s.theme=K[1];s.accent=K[2];save();applyTheme()}
 function applyTheme(){const s=S.settings;const r=document.documentElement;r.dataset.theme=s.theme;r.style.setProperty('--acc',s.accent);if(s.skin&&s.skin!=='lime'&&SKINS[s.skin]&&SKINS[s.skin][1]===s.theme)r.dataset.skin=s.skin;else delete r.dataset.skin;
  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(r).getPropertyValue('--bg').trim()||'#0e1013'}
@@ -798,7 +804,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow"><div class="sp">❤ Пульсометр (Bluetooth)<div class="mut xs">${s.hrDevice?'добавлен: '+esc(s.hrName||'пульсометр'):'нагрудный датчик, браслет или часы с трансляцией пульса'}</div></div>${s.hrDevice?'<button class="btn s sec" data-dev="hrDel">Убрать</button>':'<button class="btn s" data-dev="hr">Добавить</button>'}</div>
   <div class="srow"><div class="sp">⚖ Умные весы (Bluetooth)<div class="mut xs">${s.scaleName?'последние: '+esc(s.scaleName):'весы, которые передают вес по открытому стандарту; пары не требуют'}</div></div><button class="btn s" data-dev="scale">Взвеситься</button></div>
   <div class="mut xs" style="margin-top:8px">Устройства любой марки. Если твоё напрямую не подключается, его данные придут через Health Connect, а вес можно вписать вручную.</div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.7</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0).</div></details></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.8</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0).</div></details></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
@@ -950,7 +956,7 @@ async function aiRun(mode,q){if(S.dirty)await push();
    save();closeSheet();render();toast('План применён: смотри «Комплексы»')});return}
  sheet(`<h2>${mode==='ask'?'💬 Ответ тренера':'🤖 Анализ'}</h2><div style="white-space:pre-wrap;font-size:15px;line-height:1.5">${md(d.text)}</div><button class="btn" data-close style="margin-top:14px">Спасибо</button>`)}
 /* 4.1.1: оформление по умолчанию «Песок мягкий» (один раз, потом выбор пользователя не трогаем) */
-function skinOnce(){if(S.flags.skin411)return;S.flags.skin411=1;const k=S.settings;k.skin='sandS';k.theme='light';k.accent=SKINS.sandS[2];persist()}
+function skinOnce(){if(S.flags.skin48)return;S.flags.skin411=1;S.flags.skin48=1;const k=S.settings;k.skin='air';k.theme='light';k.accent=SKINS.air[2];persist()}
 skinOnce();
 /* после старта сверяемся с IndexedDB: если там данные новее (или localStorage пуст/переполнен), берём их */
 const storeReady=DBS.ready.then(async ok=>{if(ok){let idb=null;try{idb=JSON.parse(await DBS.get('state'))}catch(e){}

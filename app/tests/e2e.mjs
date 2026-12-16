@@ -341,7 +341,7 @@ await test('Восстановление: лёгкие подходы не ув�
 
 await test('Мелочи: время 24 ч, фильтры переносятся, шаг профиля без пропуска, оформления',async pg=>{
  await ev(pg,()=>openSettings());const tv=await pg.locator('#stTime option').allTextContents();ok(tv.includes('18:00')&&!tv.some(x=>/AM|PM/i.test(x)),'время не в 24 ч');
- await pg.click('[data-skin-k=sand]');ok(await ev(pg,()=>document.documentElement.dataset.skin==='sand'&&S.settings.theme==='light'),'оформление не применилось');ok(await pg.locator('[data-skin-k]').count()===8,'оформлений не 8');await pg.click('[data-skin-k=oceanS]');ok(await ev(pg,()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()==='#0b1220'&&S.settings.accent==='#7da3c4'),'мягкий вариант не применился');await ev(pg,()=>{setSkin('lime');closeFull('stg')});
+ await pg.click('[data-skin-k=sand]');ok(await ev(pg,()=>document.documentElement.dataset.skin==='sand'&&S.settings.theme==='light'),'оформление не применилось');ok(await pg.locator('[data-skin-k]').count()===9,'оформлений не 9');await pg.click('[data-skin-k=oceanS]');ok(await ev(pg,()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()==='#0b1220'&&S.settings.accent==='#7da3c4'),'мягкий вариант не применился');await ev(pg,()=>{setSkin('lime');closeFull('stg')});
  await pg.click('nav [data-v=lib]');await ev(pg,()=>{LF.t=['strength','core'];LF.eq=['bar'];LF.mine=true;renderLib()});
  const w=await ev(pg,()=>{const c=document.querySelector('#libBox .chips');return c.scrollWidth<=c.clientWidth+1});ok(w,'фильтры не помещаются');
  await ev(pg,()=>{LF.eq=['kb'];LF.t=['cardio'];renderLib()});ok(await pg.isVisible('#libBox .libl [data-clr]'),'нет кнопки сброса при пустом результате');
@@ -409,7 +409,7 @@ await test('Вкладка «Здоровье»: кольца, цели, сво�
  await pg.click('#healthBox .hl3 [data-hc=kcal]');ok((await pg.innerText('#met')).includes('Основной обмен'),'калории не открылись');await pg.click('#mtBack');
  await pg.click('#healthBox [data-hx=steps]');ok(await pg.isVisible('#met.on'),'шаги не открылись');await pg.click('#mtBack');
  await pg.click('#healthBox [data-hx=min]');ok((await pg.innerText('#met')).includes('Активность'),'минуты не открылись');await pg.click('#mtBack');
- await pg.click('#hlSum');ok((await pg.innerText('#sheetIn')).includes('Сводка'),'сводка не открылась');await ev(pg,()=>closeSheet());
+ await pg.click('#hlSum');ok((await pg.innerText('#met')).includes('Сводка о здоровье'),'сводка не открылась');await pg.click('#mtBack');
  for(const k of await pg.locator('#healthBox [data-hn]').evaluateAll(b=>b.map(x=>x.dataset.hn))){await pg.click(`#healthBox [data-hn=${k}]`);ok(await pg.isVisible('#sheet #hnGo'),'пустая карточка не объясняет: '+k);await ev(pg,()=>closeSheet())}
  await pg.click('#hlGoalsB');await pg.fill('#hgS','6000');await pg.click('#hgOk');ok((await pg.innerText('#healthBox .hl3')).replace(/\s/g,'').includes('/6000'),'цель шагов не применилась');
  await pg.click('#healthBox [data-hgo=rec]');ok(await pg.isVisible('#v-rec'),'мышцы не открылись');await pg.click('nav [data-v=hl]');
@@ -451,6 +451,17 @@ await test('Подробные экраны: день по часам, неде�
  await pg.click('#mtPrev');ok(await pg.locator('#met .mb').count()===30,'прошлый месяц не открылся');await pg.click('#mtBack');
  await ev(pg,()=>openMet('hr'));ok(await pg.locator('#met .mb i').count()===1,'нет почасового пульса');await pg.click('#met .mb[data-mb="7"]');ok((await pg.innerText('#mtSel')).includes('70–90'),'диапазон пульса за час не показан');await pg.click('#mtBack');
  for(const k of ['sleep','kcal','min','load','body']){await pg.evaluate(k=>openMet(k),k);ok(await pg.isVisible('#mtBig'),'не открылся экран '+k);await pg.click('#mtBack')}});
+
+await test('Сводка лентой, шкалы, «О показателе», быстрый старт и история',async pg=>{
+ await ev(pg,()=>{S.health={on:true,last:Date.now(),hr:[],sleep:[],steps:[],arc:{st:{},sl:{}}};for(let i=0;i<14;i++){S.health.arc.st[dAgo(i)]=i<7?2400:5200;S.health.arc.sl[dAgo(i)]=i<7?460:400}
+  S.hist=[{date:today(),ts:Date.now(),title:'Грудь',dur:1800,ex:[]}];save();show('hl')});
+ await pg.click('#hlSum');const tx=await pg.innerText('#met');ok(await pg.locator('#met .trc').count()>=2,'нет ленты изменений: '+await pg.locator('#met .trc').count());ok(tx.includes('Требует внимания')&&tx.includes('Всё хорошо'),'нет статусов');ok(tx.includes('меньше, чем неделей раньше'),'нет текста сравнения');
+ await pg.click('#met .trc[data-tr="steps|w"]');ok(await pg.locator('#met .mb').count()===7,'лента не открыла неделю шагов');ok(await pg.locator('#met details.fold').count()===1&&(await pg.textContent('#met')).includes('О показателе'),'нет блока «О показателе»');
+ await ev(pg,()=>openMet('load'));ok(await pg.locator('#met .msc').count()===1,'нет шкалы нагрузки');await pg.click('#mtBack');
+ await pg.click('nav [data-v=home]');ok(await pg.locator('#quickBox .qs').count()===5,'нет быстрого старта');ok((await pg.innerText('#histBox')).includes('Грудь'),'нет истории на «Тренировках»');
+ await pg.click('#homeLoad');ok(await pg.isVisible('#met.on'),'нагрузка не открылась');await pg.click('#mtBack');
+ await pg.click('#qsBike');await pg.waitForTimeout(300);ok(await ev(pg,()=>!!S.active&&S.active.title==='Кардио'),'быстрое кардио не началось');
+ ok(await ev(pg,()=>!!SKINS.air),'нет светлой темы')});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
