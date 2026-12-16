@@ -172,14 +172,14 @@ function renderHealth(){const box=$('healthBox');if(!box)return;const h=hcState(
  const none=(k,ic,bg,n,txt)=>card(`data-hn="${k}"`,ic,bg,n,'<span class="mut" style="font-size:15px;font-weight:600">нет данных</span>',txt);
  const warn=R.cards.filter(c=>/warn|bad/.test(c.col)).length;
  let html=`<div class="row" style="margin-top:6px"><h1 class="sp">Здоровье</h1>${h.on?`<button class="pill acc" id="hcNow">${hcBusy?'…':'↻ Обновить'}</button>`:''}<button class="pill" id="hlGoalsB">Цели</button></div>
- ${typeof nowCard==='function'?nowCard('hl'):''}
- <button class="hlr" data-hc="kcal" style="width:100%" aria-label="Кольца дня">${hlRings(t,g)}</button>
+ <div data-blk="now" data-bn="Сейчас: советы">${typeof nowCard==='function'?nowCard('hl'):''}</div>
+ <div data-blk="rings" data-bn="Кольца дня"><button class="hlr" data-hc="kcal" style="width:100%" aria-label="Кольца дня">${hlRings(t,g)}</button>
  <div class="card" style="margin-top:4px"><div class="hl3">
   <button data-hc="kcal"><span class="hk"><i style="background:${HL_C.kcal}"></i>Калории ›</span><b>${nf(t.kcal)}</b><span class="mut xs">/${nf(g.kcal)} ккал</span></button>
   <button data-hx="steps"><span class="hk"><i style="background:${HL_C.steps}"></i>Шаги ›</span><b>${nf(t.steps)}</b><span class="mut xs">/${nf(g.steps)}</span></button>
   <button data-hx="min"><span class="hk"><i style="background:${HL_C.min}"></i>Минуты ›</span><b>${t.min}</b><span class="mut xs">/${g.min} мин</span></button></div>
-  <button class="srow" id="hlBurn" data-hc="kcal" style="width:100%;text-align:left;margin-top:8px;padding-bottom:0"><span class="sp">🔥 Всего за день с основным обменом</span><b>${nf(t.burn.total)} ккал</b><span class="mut">›</span></button></div>
- <button class="card" id="hlSum" style="display:block;width:100%;text-align:left;margin:10px 0"><div class="row"><span style="font-size:26px">📋</span><div class="sp"><b>Сводка по здоровью</b><div class="mut sm">${R.ready?`Готовность ${R.ready.v} из 100. ${R.ready.t}.`:R.tips.length?'Разбор показателей и советы':'Появится, когда придут данные'}</div></div>${R.ready?`<b style="font-size:26px;color:${scoreCol(R.ready.v)}">${R.ready.v}</b>`:''}<span class="mut">›</span></div>${warn?`<div class="pill" style="margin-top:8px">${warn} ${warn===1?'показатель требует':'показателя требуют'} внимания</div>`:''}</button>
+  <button class="srow" id="hlBurn" data-hc="kcal" style="width:100%;text-align:left;margin-top:8px;padding-bottom:0"><span class="sp">🔥 Всего за день с основным обменом</span><b>${nf(t.burn.total)} ккал</b><span class="mut">›</span></button></div></div>
+ <button class="card" id="hlSum" data-blk="sum" data-bn="Сводка по здоровью" style="display:block;width:100%;text-align:left;margin:10px 0"><div class="row"><span style="font-size:26px">📋</span><div class="sp"><b>Сводка по здоровью</b><div class="mut sm">${R.ready?`Готовность ${R.ready.v} из 100. ${R.ready.t}.`:R.tips.length?'Разбор показателей и советы':'Появится, когда придут данные'}</div></div>${R.ready?`<b style="font-size:26px;color:${scoreCol(R.ready.v)}">${R.ready.v}</b>`:''}<span class="mut">›</span></div>${warn?`<div class="pill" style="margin-top:8px">${warn} ${warn===1?'показатель требует':'показателя требуют'} внимания</div>`:''}</button>
  <div class="hgrid">`;
  let c;
  html+=(c=C('sleep'))?card('data-hc="sleep"','🛏','#8b7cf6','Сон',c.v,dshort(c.night.d)+' · '+scoreWord(c.score),`<div class="qbar"><i style="left:${Math.max(3,Math.min(97,c.score))}%"></i></div>`):none('sleep','🛏','#8b7cf6','Сон','надень браслет на ночь');
@@ -194,14 +194,14 @@ function renderHealth(){const box=$('healthBox');if(!box)return;const h=hcState(
  {const rec=recovery();const all=Object.keys(MUS).length,fr=Object.keys(MUS).filter(m=>rec[m]>=90).length;html+=card('data-hgo="rec"','💪','#19b5a5','Мышцы',`${fr} из ${all}`,'свежие, готовы к нагрузке',`<div class="bar" style="margin-top:auto"><i style="width:${fr/all*100}%;background:#19b5a5"></i></div>`)}
  if((c=C('wo')))html+=card('data-hc="wo"','⌚','#3aa0e8','С браслета',c.v,c.sub);
  html+=card('data-hgo="photo"','📸','#e879a6','Фото прогресса',typeof PH!=='undefined'&&PH.list.length?PH.list.length:'<span class="mut" style="font-size:15px;font-weight:600">пока нет</span>','сравнение до и после');
- html+=`</div><div class="card"><h3>Браслет и весы</h3>`;
+ html+=`</div><div class="card" data-blk="dev" data-bn="Устройства и данные"><h3>Устройства и данные</h3>`;
  if(!h.on)html+=`<div class="mut sm" style="margin-top:8px">Подключи браслет и весы: пульс, сон, шаги и вес будут приходить сами через Health Connect из приложения твоего устройства.</div>
   <button class="btn" id="hcOn" style="margin-top:12px">Подключить Health Connect</button><div class="mut xs" style="margin-top:8px">${nat?'Сначала включи передачу в Health Connect в приложении своего браслета или часов.':'Работает в приложении на телефоне.'}</div>`;
  else html+=`<div class="mut xs" style="margin-top:8px">${esc(hcMsg)||(h.last?'Обновлено '+new Date(h.last).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'')}</div>
   ${h.diag&&h.diag.auth&&(h.diag.auth.readDenied||[]).length?`<button class="btn out" id="hcMore" style="margin-top:10px">Выдать доступ: ${h.diag.auth.readDenied.map(t=>HC_NAMES[t]||t).join(', ').toLowerCase()}</button>`:''}
   <details class="fold" style="margin-top:8px"><summary><span class="sp mut sm">Диагностика, доступы, отключение</span><span class="mut ch">›</span></summary><div class="grid3" style="margin-top:6px"><button class="btn sec s" id="hcDiag">Диагностика</button><button class="btn sec s" id="hcSet">Доступы</button><button class="btn sec s" id="hcOff">Отключить</button></div></details>`;
  html+=`<div class="grid2" style="margin-top:10px"><button class="btn sec s" id="hlScale" style="width:100%">⚖ Взвеситься</button><button class="btn sec s" id="hlMeas" style="width:100%">+ Замер</button></div></div><div class="mut xs" style="text-align:center;margin:8px 0 16px">Это не медицинское заключение.</div>`;
- box.innerHTML=html;const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
+ box.innerHTML=html;box.querySelectorAll('.hgrid>.hcd').forEach(el=>{const d=el.dataset;el.dataset.blk='c_'+(d.x||d.hc||d.hn||d.body||d.hgo||el.id);el.dataset.bn=el.querySelector('.hcn').textContent});const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
  on('hcOn',hcConnect);on('hcMore',hcConnect);on('hcNow',()=>hcSync(true));on('hcDiag',hcDiagSheet);
  on('hcSet',()=>{const H=HC();if(H)H.openHealthConnectSettings().catch(()=>{})});
  on('hcOff',async()=>{if(await ask('Отключить браслет и весы? Уже полученные данные останутся.','Отключить')){hcState().on=false;save();renderHealth()}});

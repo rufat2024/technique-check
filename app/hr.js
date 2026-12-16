@@ -16,7 +16,7 @@ function hrSummary(from){const L=HR.log.filter(x=>x[0]>=from);if(L.length<5)retu
 async function hrDisconnect(){const B=BLE();for(const l of HR.lis){try{await l.remove()}catch(e){}}HR.lis=[];if(B&&HR.id){try{await B.stopNotifications({deviceId:HR.id,service:HRS,characteristic:HRC})}catch(e){}try{await B.disconnect({deviceId:HR.id})}catch(e){}}HR.id=null;HR.bpm=0;hrPaint()}
 async function hrConnect(pick){const B=BLE();if(!B){toast('Пульс с браслета работает в приложении на телефоне');return}if(HR.busy)return;HR.busy=true;hrPaint();
  try{await B.initialize({androidNeverForLocation:false});if(!(await B.isEnabled()).value){toast('Включи Bluetooth на телефоне');return}
-  let id=!pick&&S.settings.hrDevice;if(!id){const d=await B.requestDevice({services:[HRS]});id=d.deviceId;S.settings.hrDevice=id;S.settings.hrName=d.name||'пульсометр';save()}
+  let id=!pick&&S.settings.hrDevice;if(!id){const d=await B.requestDevice({services:[HRS]});id=d.deviceId;S.settings.hrDevice=id;S.settings.hrName=d.name||'пульсометр';if(typeof devList==='function'&&!devList().some(q=>q.type==='hr'||q.type==='band'))devList().push({id:uid(),type:'hr',brand:'',model:d.name||''});save()}
   await B.connect({deviceId:id,timeout:12000});HR.id=id;
   HR.lis.push(await B.addListener(`notification|${id}|${HRS}|${HRC}`,ev=>hrOnValue(ev&&ev.value)));
   HR.lis.push(await B.addListener(`disconnected|${id}`,()=>{HR.id=null;HR.bpm=0;hrPaint();if(S.active)setTimeout(()=>hrConnect().catch(()=>{}),4000)}));

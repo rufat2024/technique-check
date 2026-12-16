@@ -19,18 +19,19 @@ const ev=(pg,f,a)=>pg.evaluate(f,a);
 
 await test('Приложение открывается, 4 вкладки рисуются, восстановление открывается с Главной',async pg=>{
  ok(await pg.locator('nav button').count()===5,'вкладок не 5');
- for(const v of ['cx','lib','me','hl','home']){await pg.click(`nav [data-v=${v}]`);ok(await pg.isVisible('#v-'+v),'не видна вкладка '+v)}
+ for(const v of ['eat','me','hl','sum','home']){await pg.click(`nav [data-v=${v}]`);ok(await pg.isVisible('#v-'+v),'не видна вкладка '+v)}
+ for(const v of ['cx','lib','home']){await pg.click(`.trTabs:visible [data-v=${v}]`);ok(await pg.isVisible('#v-'+v)&&(await pg.getAttribute('nav [data-v=home]','class')).includes('on'),'не видна подвкладка '+v)}
  await pg.click('#homeTiles [data-hg=rec]');ok(await pg.isVisible('#v-rec'),'восстановление не открылось');await pg.click('#recBack');ok(await pg.isVisible('#v-home'),'назад не работает')});
 
 await test('Библиотека: 175+ упражнений, поиск работает',async pg=>{
- await pg.click('nav [data-v=lib]');const c=await pg.locator('#libBox .libl [data-ex]').count();ok(c>=175,'упражнений '+c);
+ await pg.click('nav [data-v=home]');await pg.click('#v-home .trTabs [data-v=lib]');const c=await pg.locator('#libBox .libl [data-ex]').count();ok(c>=175,'упражнений '+c);
  await pg.fill('#libBox .lq','становая');await pg.waitForTimeout(200);ok(await pg.locator('#libBox .libl [data-ex="deadlift"]').count()===1,'поиск не нашёл становую')});
 
 await test('Все картинки упражнений на месте',async pg=>{const L=await ev(pg,()=>allEx().filter(e=>e.img).map(e=>e.img));ok(L.length>=170,'мало фото');
  for(const i of new Set(L))for(const k of [0,1])ok(fs.existsSync(path.join(ROOT,'app/img',i,k+'.jpg')),`нет фото ${i}/${k}`)});
 
 await test('Проверка техники: блок в «Упражнениях» с 7 упражнениями',async pg=>{
- await pg.click('nav [data-v=lib]');ok(await pg.locator('#libBox [data-act=check]').count()===0,'в каталоге остались кнопки камеры');await pg.click('#libChk');const ids=await pg.locator('#sheet [data-act=check]').evaluateAll(b=>b.map(x=>x.dataset.id));
+ await pg.click('nav [data-v=home]');await pg.click('#v-home .trTabs [data-v=lib]');ok(await pg.locator('#libBox [data-act=check]').count()===0,'в каталоге остались кнопки камеры');await pg.click('#libChk');const ids=await pg.locator('#sheet [data-act=check]').evaluateAll(b=>b.map(x=>x.dataset.id));
  for(const id of ['squat','press','row','incline','triceps','deadlift','curl','bike','lunge','pushup','bridge'])ok(ids.includes(id),'нет кнопки '+id)});
 
 await test('Проверка техники: кнопка есть в карточке каждого упражнения с камерой',async pg=>{
@@ -77,7 +78,7 @@ await test('Настройки: переключатели и тема сохр�
  ok(s.v===true&&s.t==='light'&&s.r===120,'настройки не сохранились '+JSON.stringify(s))});
 
 await test('Комплексы: готовая программа сохраняется, редактор открывается',async pg=>{
- await pg.click('nav [data-v=cx]');await pg.click('#cxTabs [data-t=tpl]');const n0=await ev(pg,()=>S.cx.length);await pg.click('#cxTpl [data-tpl="0"]');
+ await pg.click('nav [data-v=home]');await pg.click('#v-home .trTabs [data-v=cx]');await pg.click('#cxTabs [data-t=tpl]');const n0=await ev(pg,()=>S.cx.length);await pg.click('#cxTpl [data-tpl="0"]');
  ok(await ev(pg,()=>S.cx.length)===n0+1,'программа не сохранилась');await pg.locator('#cxList [data-edit]').first().click();ok(await pg.isVisible('#cxeAdd'),'редактор не открылся')});
 
 await test('Фото прогресса: добавить два, сравнить, удалить',async pg=>{
@@ -183,7 +184,7 @@ await test('Травмы: пометка упражнений, предупре�
  ok(await ev(pg,()=>S.share.med===false),'травмы должны быть скрыты от ИИ по умолчанию')});
 
 await test('Мастер «План на неделю»: вопросы, сборка под инвентарь и время, замена, дни, сохранение',async pg=>{
- await pg.click('nav [data-v=cx]');await pg.click('#cxPlan');await pg.click('#pwG [data-v=muscle]');await pg.click('#pwF [data-v="4"]');await pg.click('#pwT [data-v="30"]');await pg.click('#pwC [data-v=rest]');await pg.click('#pwGo');
+ await pg.click('nav [data-v=home]');await pg.click('#v-home .trTabs [data-v=cx]');await pg.click('#cxPlan');await pg.click('#pwG [data-v=muscle]');await pg.click('#pwF [data-v="4"]');await pg.click('#pwT [data-v="30"]');await pg.click('#pwC [data-v=rest]');await pg.click('#pwGo');
  const pl=await ev(pg,()=>PW.plan.map(p=>({d:p.day,n:p.c.name,k:p.c.items.length,min:planMin(p.c),bad:p.c.items.some(i=>!EX(i.ex).eq.every(x=>S.profile.equip.includes(x)))})));
  const st=pl.filter(p=>p.n!=='Кардио');ok(st.length===4,'силовых '+st.length);ok(pl.some(p=>p.n==='Кардио'),'нет кардио');ok(pl.every(p=>!p.bad),'есть упражнения не под инвентарь');ok(st.every(p=>p.k>=3&&p.min<=36),'длительность '+JSON.stringify(st));
  const before=await ev(pg,()=>PW.plan[0].c.items[0].ex);await pg.locator('#sheetIn [data-pc="0"] [data-ps="0"]').click();const after=await ev(pg,()=>PW.plan[0].c.items[0].ex);
@@ -346,7 +347,7 @@ await test('Восстановление: лёгкие подходы не ув�
 await test('Мелочи: время 24 ч, фильтры переносятся, шаг профиля без пропуска, оформления',async pg=>{
  await ev(pg,()=>openSettings());const tv=await pg.locator('#stTime option').allTextContents();ok(tv.includes('18:00')&&!tv.some(x=>/AM|PM/i.test(x)),'время не в 24 ч');
  await pg.click('[data-skin-k=sand]');ok(await ev(pg,()=>document.documentElement.dataset.skin==='sand'&&S.settings.theme==='light'),'оформление не применилось');ok(await pg.locator('[data-skin-k]').count()===9,'оформлений не 9');await pg.click('[data-skin-k=oceanS]');ok(await ev(pg,()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()==='#0b1220'&&S.settings.accent==='#7da3c4'),'мягкий вариант не применился');await ev(pg,()=>{setSkin('lime');closeFull('stg')});
- await pg.click('nav [data-v=lib]');await ev(pg,()=>{LF.t=['strength','core'];LF.eq=['bar'];LF.mine=true;renderLib()});
+ await pg.click('nav [data-v=home]');await pg.click('#v-home .trTabs [data-v=lib]');await ev(pg,()=>{LF.t=['strength','core'];LF.eq=['bar'];LF.mine=true;renderLib()});
  const w=await ev(pg,()=>{const c=document.querySelector('#libBox .chips');return c.scrollWidth<=c.clientWidth+1});ok(w,'фильтры не помещаются');
  await ev(pg,()=>{LF.eq=['kb'];LF.t=['cardio'];renderLib()});ok(await pg.isVisible('#libBox .libl [data-clr]'),'нет кнопки сброса при пустом результате');
  await ev(pg,()=>{onbStart();OB.i=1;onbDraw()});ok(await pg.locator('#obSkip').count()===0,'на шаге профиля осталась кнопка пропуска')});
@@ -387,7 +388,7 @@ await test('Хранение: IndexedDB, восстановление без loc
  ok(await ev(pg,()=>S.meas.length===1),'авто-копия не вернула данные')});
 
 await test('Питание: еда, вода, цели, частое, плитка на Главной',async pg=>{
- await pg.click('nav [data-v=hl]');await pg.click('#homeFood');ok(await pg.isVisible('#food.on'),'питание не открылось');
+ await pg.click('nav [data-v=hl]');await pg.click('#homeFood');ok(await pg.isVisible('#v-eat #fdAdd')&&(await pg.getAttribute('nav [data-v=eat]','class')).includes('on'),'питание не открылось');
  await pg.click('#fdAdd');await pg.fill('#feN','Гречка с курицей');await pg.fill('#feK','450');await pg.fill('#feP','35');await pg.click('#feOk');
  await pg.click('#fdW');await pg.click('#food [data-fw="500"]');
  let r=await ev(pg,()=>foodSum());ok(r.kcal===450&&r.p===35&&r.water===750,'сумма дня неверная: '+JSON.stringify(r));
@@ -395,7 +396,7 @@ await test('Питание: еда, вода, цели, частое, плитк
  await pg.click('#food [data-fi="1"]');await pg.click('#feDel');ok((await ev(pg,()=>foodSum())).kcal===450,'удаление не сработало');
  const g=await ev(pg,()=>foodGoals());ok(g.kcal>=1200&&g.kcal<=4000&&g.p>=60&&g.water>=1500,'цели по умолчанию странные: '+JSON.stringify(g));
  await pg.click('#fdGoals');await pg.fill('#fgK','2000');await pg.click('#fgOk');ok((await ev(pg,()=>foodGoals())).kcal===2000,'своя цель не сохранилась');
- await pg.click('#fdPrev');ok((await pg.innerText('#food')).includes('Пока пусто'),'вчера не пусто');await pg.click('#fdBack');
+ await pg.click('#fdPrev');ok((await pg.innerText('#food')).includes('Пока пусто'),'вчера не пусто');await pg.click('nav [data-v=sum]');ok((await pg.innerText('#sumPage [data-blk=food]')).includes('450'),'сводка не показывает питание');await pg.click('nav [data-v=hl]');
  ok((await pg.innerText('#homeFood')).includes('450 из 2000'),'плитка не показывает итог: '+await pg.innerText('#homeFood'));
  const m=await ev(pg,()=>{const a={food:{days:{'2026-12-01':{items:[{id:'a',n:'A',kcal:100}],water:500}}}},b={food:{days:{'2026-12-01':{items:[{id:'a',n:'A',kcal:100},{id:'b',n:'B',kcal:200}],water:250}}}};const x=merge(a,b).food.days['2026-12-01'];return[x.items.length,x.water]});
  ok(m[0]===2&&m[1]===500,'слияние питания теряет записи: '+m)});
@@ -419,8 +420,29 @@ await test('Вкладка «Здоровье»: кольца, цели, сво�
  await pg.click('#healthBox [data-hgo=rec]');ok(await pg.isVisible('#v-rec'),'мышцы не открылись');await pg.click('nav [data-v=hl]');
  await pg.click('#healthBox [data-body]');ok(await pg.isVisible('#met.on')&&(await pg.innerText('#met')).includes('Тело'),'вес не открыл экран «Тело»')});
 
+await test('Сводка: важное наверху, блоки страниц можно скрывать и переставлять',async pg=>{
+ await pg.click('nav [data-v=sum]');ok((await pg.innerText('#sumPage .attn')).includes('ТРЕБУЕТ ВНИМАНИЯ')||(await pg.innerText('#sumPage .attn')).includes('ВСЁ В ПОРЯДКЕ'),'нет блока внимания');
+ let ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(ids==='attn,day,tr,nums,food,tips,ai','блоки сводки: '+ids);
+ await ev(pg,()=>{S.meas=[];S.week={};render()});const at=await pg.innerText('#sumPage .attn');ok(at.includes('Нет веса')&&at.includes('Нет плана'),'внимание не показало вес и план');
+ await pg.click('#sumPage [data-layedit]');await pg.click('#sheetIn [data-lm=tips][data-dir="-1"]');await pg.click('#sheetIn [data-lm=tips][data-dir="-1"]');await pg.click('#sheetIn [data-lt=ai]');await pg.click('#sheetIn [data-close]');
+ ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(ids==='attn,day,tr,tips,nums,food,ai'||ids==='attn,day,tips,tr,nums,food,ai','порядок не поменялся: '+ids);
+ ok(!(await pg.isVisible('#sumPage [data-blk=ai]'))&&await pg.isVisible('#sumPage [data-blk=tips]'),'блок не скрылся');
+ await pg.click('nav [data-v=hl]');await pg.click('nav [data-v=sum]');ok(!(await pg.isVisible('#sumPage [data-blk=ai]')),'раскладка не сохранилась');
+ await pg.click('#sumPage [data-layedit]');await pg.click('#layReset');await pg.click('#sheetIn [data-close]');ok(await pg.isVisible('#sumPage [data-blk=ai]')&&(await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join()))==='attn,day,tr,nums,food,tips,ai','сброс не вернул');
+ await pg.click('nav [data-v=hl]');await pg.click('#v-hl [data-layedit]');const first=await ev(pg,()=>document.querySelector('#healthBox .hgrid .hcd').dataset.blk);await pg.click(`#sheetIn [data-lt=${first}]`);await pg.click('#sheetIn [data-lt=rings]');await pg.click('#sheetIn [data-close]');
+ ok(!(await pg.isVisible(`#healthBox [data-blk=${first}]`))&&!(await pg.isVisible('#healthBox .hlr')),'карточка здоровья не скрылась');await ev(pg,()=>renderHealth());ok(!(await pg.isVisible('#healthBox .hlr')),'после перерисовки блок вернулся');
+ await pg.click('nav [data-v=home]');await pg.click('#v-home [data-layedit]');await pg.click('#sheetIn [data-lm=quick][data-dir="-1"]');await pg.click('#sheetIn [data-close]');
+ ok((await ev(pg,()=>layBlocks('home').map(e=>e.dataset.blk).join())).startsWith('now,days,quick,next'),'блоки тренировок не переставились');
+ await pg.click('nav [data-v=eat]');ok(await pg.isVisible('#v-eat [data-layedit]')&&!(await pg.isVisible('#v-me [data-layedit]')),'кнопка правки не там');
+ await pg.click('nav [data-v=sum]');await pg.click('#sumHelp');ok((await pg.innerText('#sheetIn')).includes('Как всё устроено'),'нет помощи')});
+
 await test('Мои устройства и долгие достижения: без марок, редкость считается',async pg=>{
- await ev(pg,()=>{openSettings()});ok(await pg.isVisible('#devCard'),'нет карточки устройств');ok(await pg.locator('#devCard [data-dev]').count()===3,'не три устройства');
+ await ev(pg,()=>{openSettings()});ok(await pg.isVisible('#devCard'),'нет карточки устройств');ok(await pg.isVisible('#srcCard [data-dev=hc]'),'нет сторонних данных');
+ await pg.click('#devAdd');await pg.click('#sheetIn [data-dt=scale]');await pg.fill('#dvB','Марка');await pg.fill('#dvM','Модель 5');await pg.click('#dvOk');
+ await pg.click('#devAdd');await pg.click('#sheetIn [data-dt=hr]');await pg.fill('#dvM','Датчик');await pg.click('#dvOk');
+ let dv=await ev(pg,()=>S.devices.map(x=>x.type+':'+x.brand+':'+x.model).join('|'));ok(dv==='scale:Марка:Модель 5|hr::Датчик','устройства не сохранились: '+dv);
+ ok((await pg.innerText('#devCard')).includes('Марка Модель 5')&&await pg.isVisible('#devCard [data-dev=scale]')&&await pg.isVisible('#devCard [data-dev=hr]'),'у устройств нет действий');
+ await pg.click('#devCard [data-devdel]');await pg.click('#askY');ok((await ev(pg,()=>S.devices.length))===1,'устройство не убралось');
  const all=await ev(pg,()=>document.body.innerText+renderSet.toString()+renderHealth.toString()+(typeof hrHelp==='function'?hrHelp.toString():''));
  for(const w of ['Xiaomi','Mi Band','Mi Fitness','Zepp','Claude','Google Fit'])ok(!all.includes(w),'осталось упоминание: '+w);
  const r=await ev(pg,()=>{const d=new Date();S.hist=[];for(let i=0;i<260;i++){const x=new Date(d-i*2*864e5);S.hist.unshift({date:x.toISOString().slice(0,10),name:'т',dur:3600,ex:[]})}

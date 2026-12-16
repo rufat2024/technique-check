@@ -4,7 +4,7 @@ let OB={i:0,d:null};
 function onbStart(){OB={i:0,d:{name:S.profile.name||'',sex:S.profile.sex||'m',age:S.profile.age||'',height:S.profile.height||'',weight:curWeight()||'',goal:S.profile.goal||'lose',equip:new Set(S.profile.equip&&S.profile.equip.length?S.profile.equip:['none']),limits:new Set(S.med.limits||[]),waist:'',goalW:S.settings.goalWeight||'',freq:3,dur:45}};$('onb').classList.add('on');onbDraw()}
 /* выход из мастера без прохождения: уже сохранённые данные не трогаются */
 async function onbClose(){if(!S.onb&&!(await ask('Выйти из настройки? Её можно пройти позже: Настройки, «Профиль и цели».','Выйти','Продолжить настройку')))return;S.onb=true;save();$('onb').classList.remove('on');render()}
-function onbEnd(){S.onb=true;save();$('onb').classList.remove('on');show('home');render()}
+function onbEnd(){S.onb=true;save();$('onb').classList.remove('on');show('sum');render()}
 function onbSave(){const d=OB.d,p=S.profile;const n=v=>{const x=parseFloat(String(v).replace(',','.'));return x>0?x:null};
  p.name=String(d.name).trim()||p.name||'';p.sex=d.sex;if(n(d.age))p.age=Math.round(n(d.age));if(n(d.height))p.height=Math.round(n(d.height));p.goal=d.goal;p.equip=[...d.equip];if(!p.equip.length)p.equip=['none'];S.med.limits=[...d.limits];
  const w=n(d.weight),ws=n(d.waist);if(w||ws){let r=S.meas.find(m=>m.date===today());if(!r){r={date:today()};S.meas.push(r)}if(w&&!(r.src&&r.src.weight==='ble'))r.weight=Math.round(w*10)/10;if(ws)r.waist=ws}

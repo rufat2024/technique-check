@@ -203,30 +203,48 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .mini{display:flex;gap:3px;align-items:flex-end;height:34px;margin-top:auto;padding-top:8px}.mini i{flex:1;border-radius:3px;background:var(--acc);min-height:3px;opacity:.85}
 .qbar{position:relative;height:8px;border-radius:4px;margin-top:auto;background:linear-gradient(90deg,#ef4444,#f59e0b,#22c55e)}.qbar i{position:absolute;top:-4px;width:4px;height:16px;border-radius:2px;background:var(--tx);margin-left:-2px}
 [data-theme=light] .hcd{border:0;box-shadow:0 1px 3px rgba(16,24,40,.07)}
+.trTabs{margin:8px 0 12px}.layBtn{display:block;margin:14px auto 6px;color:var(--mut);font-size:13px;padding:8px 14px;border-radius:12px}.blkOff{display:none!important}
+.attn{border-radius:20px;padding:14px 16px;margin:10px 0;background:var(--card)}.attn .ar{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:9px 0;border-top:1px solid var(--line)}.attn .ar:first-of-type{border-top:0}.attn .ai{width:34px;height:34px;border-radius:17px;display:grid;place-items:center;font-size:16px;flex:none}
+.layRow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.layRow.off .sp{opacity:.45}
 </style>
 </head>
 <body>
 
+<!-- ======== СВОДКА ======== -->
+<section id="v-sum" class="wrap">
+ <div id="sumPage"></div>
+</section>
+
 <!-- ======== ЗДОРОВЬЕ ======== -->
-<section id="v-hl" class="wrap">
+<section id="v-hl" class="wrap hidden">
  <div id="healthBox"></div>
+ <button class="layBtn" data-layedit="hl">✎ Настроить страницу</button>
+</section>
+
+<!-- ======== ПИТАНИЕ ======== -->
+<section id="v-eat" class="wrap hidden">
+ <div id="food"></div>
+ <button class="layBtn" data-layedit="eat">✎ Настроить страницу</button>
 </section>
 
 <!-- ======== ТРЕНИРОВКА (главная) ======== -->
 <section id="v-home" class="wrap hidden">
  <div class="row" style="margin-top:6px"><div class="sp"><div class="mut sm" id="hello"></div><h1>Тренировки</h1></div><button class="pill acc" id="streakPill"></button><button class="pill" id="homeMore" aria-label="Ещё" style="margin-left:6px;font-weight:800">⋯</button></div>
- <div id="coachBox"></div>
- <div class="days" id="days" style="margin-top:12px"></div>
- <div id="nextBox"></div>
- <div id="quickBox"></div>
- <div id="histBox"></div>
- <div id="sumBox" style="margin-top:12px"></div>
- <div class="tiles" id="homeTiles"></div>
+ <div class="seg trTabs"><button data-v="home">Сегодня</button><button data-v="cx">Комплексы</button><button data-v="lib">Упражнения</button></div>
+ <div id="coachBox" data-blk="now" data-bn="Сейчас: советы"></div>
+ <div class="days" id="days" style="margin-top:12px" data-blk="days" data-bn="Дни недели"></div>
+ <div id="nextBox" data-blk="next" data-bn="Тренировка дня"></div>
+ <div id="quickBox" data-blk="quick" data-bn="Быстрый старт"></div>
+ <div id="histBox" data-blk="hist" data-bn="История и нагрузка"></div>
+ <div id="sumBox" style="margin-top:12px" data-blk="week" data-bn="Итоги недели"></div>
+ <div class="tiles" id="homeTiles" data-blk="tiles" data-bn="Техника и восстановление"></div>
+ <button class="layBtn" data-layedit="home">✎ Настроить страницу</button>
 </section>
 
 <!-- ======== КОМПЛЕКСЫ ======== -->
 <section id="v-cx" class="wrap hidden">
- <h1 style="margin-top:6px">Комплексы</h1>
+ <h1 style="margin-top:6px">Тренировки</h1>
+ <div class="seg trTabs"><button data-v="home">Сегодня</button><button data-v="cx">Комплексы</button><button data-v="lib">Упражнения</button></div>
  <div class="tabs" id="cxTabs"><button data-t="mine" class="on">Мои комплексы</button><button data-t="tpl">Готовые программы</button></div>
  <div id="cxMine">
   <div class="grid2" style="margin:10px 0"><button class="btn out" id="cxNew">+ Новый комплекс</button><button class="btn out" id="cxGen">⚡ На свежие мышцы</button></div>
@@ -239,7 +257,8 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 
 <!-- ======== УПРАЖНЕНИЯ ======== -->
 <section id="v-lib" class="wrap hidden">
- <h1 style="margin-top:6px">Упражнения</h1>
+ <h1 style="margin-top:6px">Тренировки</h1>
+ <div class="seg trTabs"><button data-v="home">Сегодня</button><button data-v="cx">Комплексы</button><button data-v="lib">Упражнения</button></div>
  <div id="libBox"></div>
 </section>
 
@@ -282,7 +301,6 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 <div class="full" id="pick"></div>
 <div class="full" id="wo"></div>
 <div class="full" id="stg"></div>
-<div class="full" id="food"></div>
 <div class="full" id="met"></div>
 <div class="full" id="onb" style="z-index:60"></div>
 <div class="full" id="bk"><div class="wrap">
@@ -311,10 +329,10 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 <div class="toast" id="toast"></div>
 
 <nav>
- <button data-v="hl" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Здоровье</button>
+ <button data-v="sum" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg>Сводка</button>
+ <button data-v="hl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Здоровье</button>
  <button data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg>Тренировки</button>
- <button data-v="cx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Комплексы</button>
- <button data-v="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v6l-4 7M12 13l4 7M6 10h12"/></svg>Упражнения</button>
+ <button data-v="eat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3v7a2 2 0 0 0 4 0V3M8 3v18M17 3c-2 2-3 4-3 7s1 3 3 3v8"/></svg>Питание</button>
  <button data-v="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>Аккаунт</button>
 </nav>
 
@@ -337,6 +355,7 @@ satFix();[400,1500,4000].forEach(function(t){setTimeout(satFix,t)});addEventList
 <script src="hr.js"></script>
 <script src="food.js"></script>
 <script src="met.js"></script>
+<script src="sum.js"></script>
 <script src="onb.js"></script>
 
 </body>

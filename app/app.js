@@ -123,17 +123,19 @@ function say(t){if(!S.settings.voice||!t)return;try{const T=window.Capacitor&&Ca
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)}
 
 /* ---------- шторка ---------- */
-function sheet(html,onReady){$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
+function sheet(html,onReady){$('sheetIn').onclick=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 function closeSheet(){$('sheet').classList.remove('on')}
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet();if(e.target.closest('[data-close]'))closeSheet()});
 function ask(text,yes,no='Отмена'){return new Promise(r=>{sheet(`<h2>${text}</h2><button class="btn" id="askY">${yes}</button><button class="btn sec" style="margin-top:10px" id="askN">${no}</button>`,el=>{el.querySelector('#askY').onclick=()=>{closeSheet();r(true)};el.querySelector('#askN').onclick=()=>{closeSheet();r(false)}})})}
 
 /* ---------- навигация ---------- */
-let view='hl';
-function show(v){view=v;['hl','home','cx','lib','rec','me'].forEach(x=>$('v-'+x).classList.toggle('hidden',x!==v));
- document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===(v==='rec'?'home':v)));window.scrollTo(0,0);render()}
+let view='sum';
+const TR_V=['home','cx','lib','rec'];
+function show(v){view=v;['sum','hl','home','cx','lib','rec','eat','me'].forEach(x=>$('v-'+x).classList.toggle('hidden',x!==v));
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===(TR_V.includes(v)?'home':v)));document.querySelectorAll('.trTabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo(0,0);render()}
+document.addEventListener('click',e=>{const b=e.target.closest('.trTabs button');if(b)show(b.dataset.v)});
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){if(b.dataset.v==='me')meGrp='';show(b.dataset.v)}});
-function render(){({hl:()=>{if(typeof renderHealth==='function')renderHealth()},home:renderHome,cx:renderCx,lib:renderLib,rec:renderRec,me:renderMe})[view]()}
+function render(){({sum:()=>{if(typeof renderSum==='function')renderSum()},eat:()=>{if(typeof renderFood==='function')renderFood()},hl:()=>{if(typeof renderHealth==='function')renderHealth()},home:renderHome,cx:renderCx,lib:renderLib,rec:renderRec,me:renderMe})[view]()}
 function openFull(id){$(id).classList.add('on');$(id).scrollTop=0}
 function closeFull(id){$(id).classList.remove('on');if(id==='exd')cancelAnimationFrame(animRaf);render()}
 
@@ -506,7 +508,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.10</div>`;
+ $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.11</div>`;
  if(g)window.scrollTo(0,0)}
 $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
 $('meBack').onclick=()=>meOpen('');
@@ -769,6 +771,22 @@ function timeSel(id,val,st){const o=[];for(let h=5;h<24;h++)for(const m of['00',
  return`<select id="${id}" style="${st||''}">${o.map(v=>`<option ${v===val?'selected':''}>${v}</option>`).join('')}</select>`}
 function openSettings(){openFull('stg');renderSet()}
 document.addEventListener('change',e=>{if(e.target.id==='stCamD'){S.settings.camDelay=+e.target.value;save()}if(e.target.id==='stDuck'){S.settings.duck=e.target.value;save()}});
+/* свои устройства: тип, марка, модель; действие зависит от типа */
+const DEV_T={scale:['⚖','Весы'],band:['⌚','Браслет или часы'],hr:['❤','Датчик пульса'],bike:['🚴','Тренажёр'],other:['📟','Другое']};
+function devList(){if(!Array.isArray(S.devices)){const s=S.settings,L=[];if(s.scaleName)L.push({id:uid(),type:'scale',brand:'',model:s.scaleName});if(s.hrDevice)L.push({id:uid(),type:'hr',brand:'',model:s.hrName||''});try{if(hcState().on)L.push({id:uid(),type:'band',brand:'',model:''})}catch(e){}S.devices=L}return S.devices}
+const devName=x=>[x.brand,x.model].filter(Boolean).join(' ')||DEV_T[x.type][1];
+function devRow(x){const s=S.settings,T=DEV_T[x.type]||DEV_T.other;let act='',sub=T[1];
+ if(x.type==='scale'){act='<button class="btn s" data-dev="scale">Взвеситься</button>';sub+=' · напрямую по Bluetooth'}
+ else if(x.type==='hr'){act=s.hrDevice?'<button class="btn s sec" data-dev="hrDel">Отключить</button>':'<button class="btn s" data-dev="hr">Подключить</button>';sub+=s.hrDevice?' · подключён'+(s.hrName?': '+esc(s.hrName):''):' · пульс вживую по Bluetooth'}
+ else if(x.type==='band'){act=s.hrDevice?'':'<button class="btn s sec" data-dev="hr">Пульс вживую</button>';sub+=' · сон и шаги придут через «Сторонние данные»'}
+ else if(x.type==='bike')sub+=' · учитывается в инвентаре и кардио';
+ return`<div class="srow"><button data-devedit="${x.id}" class="sp" style="text-align:left"><b>${T[0]} ${esc(devName(x))}</b><div class="mut xs">${sub}</div></button>${act}<button class="ib" data-devdel="${x.id}" aria-label="Убрать" style="width:34px;height:34px">✕</button></div>`}
+function devEdit(id){const x=id?devList().find(q=>q.id===id):null;let type=x?x.type:'scale';
+ const body=()=>`<h2>${x?'Устройство':'Новое устройство'}</h2><label class="f">Тип</label><div class="row wrapf" style="gap:8px">${Object.entries(DEV_T).map(([k,v])=>`<button class="chip ${k===type?'on':''}" data-dt="${k}">${v[0]} ${v[1]}</button>`).join('')}</div>
+ <label class="f">Марка</label><input id="dvB" placeholder="например, название производителя" value="${esc(x?x.brand||'':'')}"><label class="f">Модель</label><input id="dvM" placeholder="как написано на коробке" value="${esc(x?x.model||'':'')}">
+ <button class="btn" id="dvOk" style="margin-top:14px">Сохранить</button><button class="btn sec" data-close style="margin-top:10px">Отмена</button>`;
+ sheet(body(),el=>{el.onclick=e=>{const c=e.target.closest('[data-dt]');if(c){type=c.dataset.dt;el.querySelectorAll('[data-dt]').forEach(q=>q.classList.toggle('on',q===c));return}
+  if(e.target.closest('#dvOk')){const br=el.querySelector('#dvB').value.trim().slice(0,40),md=el.querySelector('#dvM').value.trim().slice(0,60);if(x){x.type=type;x.brand=br;x.model=md}else devList().push({id:uid(),type,brand:br,model:md});save();closeSheet();if($('stg').classList.contains('on'))renderSet();toast('Устройство сохранено')}}})}
 function renderSet(){const s=S.settings;const r=s.remind;
  $('stg').innerHTML=`<div class="topbar"><button class="ib" id="stBack">←</button><h2>Настройки</h2></div><div class="wrap" style="padding-top:0">
  <div class="card"><h3>Тренировка</h3>
@@ -796,14 +814,17 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow" data-go="prof" style="cursor:pointer"><div class="sp">Имя, рост, пол, цель, оборудование</div><span class="mut">›</span></div>
   <div class="srow" data-go="goalw" style="cursor:pointer"><div class="sp">Целевой вес</div><b>${s.goalWeight?num(s.goalWeight)+' кг':'не задан'}</b><span class="mut">›</span></div></div>
  <div class="card" id="devCard"><h3>Мои устройства</h3>
-  <div class="srow"><div class="sp">⌚ Браслет или часы<div class="mut xs">сон, пульс, шаги, калории через Health Connect: подходит любое устройство, чьё приложение туда пишет</div></div><button class="btn s ${typeof hcState==='function'&&hcState().on?'sec':''}" data-dev="hc">${typeof hcState==='function'&&hcState().on?'Подключено':'Подключить'}</button></div>
-  <div class="srow"><div class="sp">❤ Пульсометр (Bluetooth)<div class="mut xs">${s.hrDevice?'добавлен: '+esc(s.hrName||'пульсометр'):'нагрудный датчик, браслет или часы с трансляцией пульса'}</div></div>${s.hrDevice?'<button class="btn s sec" data-dev="hrDel">Убрать</button>':'<button class="btn s" data-dev="hr">Добавить</button>'}</div>
-  <div class="srow"><div class="sp">⚖ Умные весы (Bluetooth)<div class="mut xs">${s.scaleName?'последние: '+esc(s.scaleName):'весы, которые передают вес по открытому стандарту; пары не требуют'}</div></div><button class="btn s" data-dev="scale">Взвеситься</button></div>
-  <div class="mut xs" style="margin-top:8px">Устройства любой марки. Если твоё напрямую не подключается, его данные придут через Health Connect, а вес можно вписать вручную.</div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.10</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0).</div></details></div></div>`;
+  ${devList().length?devList().map(devRow).join(''):'<div class="mut sm" style="margin-top:8px">Добавь своё оборудование: весы, браслет, часы, датчик пульса, тренажёр. Любой марки.</div>'}
+  <button class="btn out" id="devAdd" style="margin-top:10px">+ Добавить устройство</button>
+  <div class="mut xs" style="margin-top:8px">Данные с твоего устройства всегда важнее сторонних: если показатель есть и там, и там, берём с устройства.</div></div>
+ <div class="card" id="srcCard"><h3>Сторонние данные</h3>
+  <div class="srow"><div class="sp">Health Connect<div class="mut xs">сон, пульс, шаги, калории и вес из других приложений здоровья на телефоне</div></div><button class="btn s ${typeof hcState==='function'&&hcState().on?'sec':''}" data-dev="hc">${typeof hcState==='function'&&hcState().on?'Подключено':'Подключить'}</button></div>
+  <div class="mut xs" style="margin-top:8px">Подходит, если устройство напрямую не подключается: его приложение пишет данные в Health Connect, а мы их читаем. Только чтение.</div></div>
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.11</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0).</div></details></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
+ if(b.id==='devAdd'){devEdit();return}if(d.devdel){if(await ask('Убрать устройство из списка? Уже полученные данные останутся.','Убрать')){const x=devList().find(q=>q.id===d.devdel);S.devices=devList().filter(q=>q.id!==d.devdel);if(x&&x.type==='hr'&&!S.devices.some(q=>q.type==='hr')){s.hrDevice='';s.hrName='';if(typeof hrDisconnect==='function')hrDisconnect()}save();renderSet()}return}if(d.devedit){devEdit(d.devedit);return}
  if(d.tg){if(d.tg==='remind'){s.remind.on=!s.remind.on;save();const ok=await setupRemind();if(s.remind.on&&!ok)toast(window.Capacitor?'Разреши уведомления для Подхода в настройках телефона':'Напоминания работают в приложении на телефоне')}
   else{s[d.tg]=!s[d.tg];save();if(d.tg==='voice'&&s.voice)say('Голосовые подсказки включены');if(d.tg==='sound'&&s.sound)beep(1,880);if(d.tg==='vibro'&&s.vibro)buzz(80)}
   renderSet();return}
@@ -844,7 +865,7 @@ try{const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins
   if($('rest').classList.contains('on')){stopRest();return}
   if($('bk').classList.contains('on')){$('bk').classList.remove('on');renderWo();return}
   if($('onb').classList.contains('on')){const bb=document.getElementById('obBack');if(bb)bb.click();else onbClose();return}
-  for(const id of ['pick','exd','cxe','stg','food','met','wo'])if($(id).classList.contains('on')){if(id==='wo')closeWorkout();else if(id==='cxe')$('cxeBack').click();else closeFull(id);return}
+  for(const id of ['pick','exd','cxe','stg','met','wo'])if($(id).classList.contains('on')){if(id==='wo')closeWorkout();else if(id==='cxe')$('cxeBack').click();else closeFull(id);return}
   if(view==='me'&&meGrp){meOpen('');return}
   if(view!=='hl'){show(view==='rec'||view==='cx'?'home':'hl');return}
   A.minimizeApp?A.minimizeApp():A.exitApp()})}catch(e){}
