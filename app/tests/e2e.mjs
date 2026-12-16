@@ -437,5 +437,13 @@ await test('Данные: пульс покоя не берётся из тре�
  ok(r.est>=400,'кардио час занижен: '+r.est);ok(r.band===450&&r.stored===450,'нет калорий из браслета: '+r.band);ok(r.man===300,'ручные калории затёрты');
  ok(r.sl<=540,'старый сон длиннее окна: '+r.sl);ok(r.rest===null,'старый пульс покоя остался')});
 
+await test('Подробные экраны: неделя, месяц, 3 месяца, история копится дольше 14 дней',async pg=>{
+ await ev(pg,()=>{S.health={on:true,last:Date.now(),hr:[],sleep:[],steps:[...Array(14)].map((_,i)=>({d:dAgo(13-i),v:4000+i*300,km:2})),arc:{st:{},sl:{},rh:{},kc:{}}};for(let i=14;i<80;i++){S.health.arc.st[dAgo(i)]=3000;S.health.arc.sl[dAgo(i)]=400}
+  hcArc();S.health.steps=S.health.steps.slice(-3);hcArc();save();show('hl')});
+ const n=await ev(pg,()=>Object.keys(S.health.arc.st).length);ok(n>=80,'история шагов не копится: '+n);
+ await pg.click('#healthBox [data-hc=steps]');ok(await pg.locator('#hpBox .stp>div').count()===7,'нет недели');
+ await pg.click('#hpBox [data-hp="30"]');ok(await pg.locator('#hpBox .stp>div').count()===30,'нет месяца');ok((await pg.innerText('#hpBox')).includes('в среднем'),'нет сводки за месяц');ok((await pg.innerText('#hpBox')).includes('предыдущие 30 дней'),'нет сравнения с прошлым периодом');
+ await pg.click('#hpBox [data-hp="90"]');ok(await pg.locator('#hpBox .stp>div').count()===90,'нет трёх месяцев')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
