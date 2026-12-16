@@ -423,6 +423,36 @@ await test('Вкладка «Здоровье»: кольца, цели, сво�
  await pg.click('#healthBox [data-hgo=rec]');ok(await pg.isVisible('#v-rec'),'мышцы не открылись');await pg.click('nav [data-v=hl]');
  await pg.click('#healthBox [data-body]');ok(await pg.isVisible('#met.on')&&(await pg.innerText('#met')).includes('Тело'),'вес не открыл экран «Тело»')});
 
+await test('Личные разделы: самочувствие, цикл, близость включаются в настройках',async pg=>{
+ await pg.click('nav [data-v=hl]');ok(await pg.isVisible('#healthBox [data-blk=mood]'),'нет карточки самочувствия');ok(await pg.locator('#healthBox [data-life=cycle].hcd,#healthBox [data-life=intim].hcd').count()===0,'личные разделы видны без включения');
+ await pg.click('#healthBox [data-blk=mood] [data-mood=happy]');await pg.click('#healthBox [data-blk=mood] [data-mood=tired]');ok(await ev(pg,()=>S.life.mood.length===2&&moodDay(today()).n===2),'отметки не записались');
+ await pg.click('#healthBox [data-blk=mood] [data-life=mood]');ok(await pg.isVisible('#life.on .lcal')&&(await pg.locator('#life .mdg [data-mood]').count())>=14,'нет экрана самочувствия');
+ await pg.click('#life .mdg [data-mood=energy]');ok(await ev(pg,()=>S.life.mood.length===3),'отметка с экрана');await pg.click('#life [data-mdel]');ok(await ev(pg,()=>S.life.mood.length===2),'отметка не убралась');await pg.click('#lfBack');
+ ok(await pg.isVisible('#healthBox [data-cyask="1"]'),'нет предложения цикла');ok((await pg.innerText('#healthBox [data-blk=cyask]')).includes(await ev(pg,()=>S.profile.sex==='f')?'Вести календарь':'партнёрши'),'текст предложения');
+ await pg.click('#healthBox [data-cyask="1"]');ok(await pg.isVisible('#life.on #cyNow')&&await ev(pg,()=>S.settings.mods.cycle===true&&S.settings.mods.partner===(S.profile.sex!=='f')),'цикл не включился');
+ ok((await pg.innerText('#life')).includes('не способ контрацепции'),'нет оговорки');
+ await ev(pg,()=>{S.life.cycle.periods=[{s:dAgo(60),e:dAgo(56)},{s:dAgo(32),e:dAgo(28)}];LFS.ym=today().slice(0,7);renderLife()});
+ let I=await ev(pg,()=>{const i=cyInfo();return{len:i.len,dur:i.dur,late:i.late,day:i.day,ph:i.phase}});ok(I.len===28&&I.dur===5&&I.late===4&&I.ph==='Задержка','расчёт цикла: '+JSON.stringify(I));ok((await pg.innerText('#cyBig')).includes('Задержка 4'),'задержка не показана');
+ await pg.click('#cyNow');I=await ev(pg,()=>{const i=cyInfo();return{on:i.on,day:i.day,n:i.P.length,len:i.len}});ok(I.on&&I.day===1&&I.n===3&&I.len===30,'начало не отмечено: '+JSON.stringify(I));
+ await pg.click('#cyDay');await pg.click('#sheetIn [data-cyp="3"]');await pg.click('#sheetIn [data-cys=cramp]');await pg.click('#cyOk');ok(await ev(pg,()=>{const x=S.life.cycle.days[today()];return x&&x.pain===3&&x.sym[0]==='cramp'}),'боль и симптомы не записались');
+ await pg.click('#cyNow');ok(await ev(pg,()=>S.life.cycle.periods.slice(-1)[0].e===today()),'конец не отмечен');await pg.click('#lfBack');
+ ok(await pg.isVisible('#healthBox .hcd[data-life=cycle]'),'нет карточки цикла');
+ await ev(pg,()=>{window.STG_ALL=true;openFull('stg');renderSet()});await pg.click('#lifeCard [data-lmod=intim]');ok(await ev(pg,()=>S.settings.mods.intim===true),'близость не включилась');await ev(pg,()=>closeFull('stg'));
+ await pg.click('#healthBox .hcd[data-life=intim]');await pg.click('#inAdd');await pg.click('#sheetIn [data-inf="5"]');await pg.click('#sheetIn [data-inc=pn][data-v="1"]');await pg.fill('#inDur','30');await pg.click('#inOk');
+ const r=await ev(pg,()=>{const x=S.life.intim[0];return{x,k:intimKcal(x),b0:dayBurn().total}});ok(r.x.type==='sex'&&r.x.feel===5&&r.x.n===1&&r.x.pn===2&&r.x.dur===30&&r.x.d&&r.x.t,'запись: '+JSON.stringify(r.x));ok(r.k>50&&r.k<300,'ккал '+r.k);
+ ok((await pg.innerText('#inBig'))==='1','счётчик за период');await pg.click('#inKc');ok(await ev(pg,b0=>dayBurn().total===b0+intimKcal(S.life.intim[0])&&dayBurn().intim>0,r.b0),'ккал не добавились к расходу');
+ await pg.click('#life [data-inid]');await pg.click('#sheetIn [data-int=solo]');await pg.click('#inOk');ok(await ev(pg,()=>S.life.intim.length===1&&S.life.intim[0].type==='solo'&&S.life.intim[0].pn===undefined),'правка записи');
+ await pg.click('#life [data-inid]');await pg.click('#inDel');ok(await ev(pg,()=>S.life.intim.length===0),'запись не удалилась');await pg.click('#lfBack');
+ await pg.click('nav [data-v=sum]');ok(await pg.isVisible('#sumPage [data-blk=mood]')&&await pg.isVisible('#sumPage [data-blk=life] [data-life=cycle]')&&await pg.isVisible('#sumPage [data-blk=life] [data-life=intim]'),'нет блоков на сводке');
+ ok(await ev(pg,()=>{const a={life:{mood:[{id:'a',d:'2026-01-01',t:'10:00',m:'ok'}],intim:[],cycle:{periods:[]}}},b={life:{mood:[{id:'b',d:'2026-01-02',t:'10:00',m:'sad'}],intim:[{id:'i',d:'2026-01-02',t:'1'}],cycle:{periods:[{s:'2026-01-01'}]}}};const base=JSON.parse(JSON.stringify(S));const m=merge(Object.assign({},base,b),Object.assign({},base,a));return m.life.mood.length===2&&m.life.intim.length===1}),'слияние теряет личные записи');
+ await ev(pg,()=>{S.settings.mods={mood:false,cycle:false,intim:false,cycleAsked:true};save();render()});ok(await pg.locator('#sumPage [data-blk=mood],#sumPage [data-blk=life]').count()===0,'выключенные разделы видны');});
+await test('Достижения: значок растёт по уровням',async pg=>{
+ await ev(pg,()=>{show('me');meOpen('hist')});const n0=await ev(pg,()=>S.hist.length);const lv=await ev(pg,()=>achFam(ACH_FAM[0],Object.assign({bestStreak:0},totals())));
+ ok(lv.lv===(n0>=500?6:n0>=250?5:n0>=100?4:n0>=50?3:n0>=10?2:n0>=1?1:0),'уровень '+JSON.stringify(lv)+' при '+n0);
+ const t0=await pg.innerText('#achBox [data-fam=w]');ok(t0.includes(lv.lv+'/6'),'нет уровня на значке: '+t0);ok((await pg.innerText('#achBox [data-fam=mood]')).includes('0/4'),'самочувствие не с нуля');
+ await ev(pg,()=>{lifeState();for(let i=0;i<50;i++)S.life.mood.push({id:'q'+i,d:today(),t:'10:00',m:'ok'});renderMe()});
+ const t1=await pg.innerText('#achBox [data-fam=mood]');ok(t1.includes('2/4')&&t1.includes('50 отметок состояния')&&t1.includes('50 из 200'),'значок не вырос: '+t1);
+ await pg.click('#achBox [data-fam=mood]');const s=await pg.innerText('#sheetIn');ok(s.includes('уровень 2 из 4')&&s.includes('200 отметок')&&s.includes('500 отметок'),'нет списка уровней: '+s.slice(0,200));});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
@@ -454,13 +484,13 @@ await test('Еда по фото: без своего ИИ подсказка, �
 
 await test('Сводка: важное наверху, блоки страниц можно скрывать и переставлять',async pg=>{
  await pg.click('nav [data-v=sum]');ok((await pg.innerText('#sumPage .attn')).includes('ТРЕБУЕТ ВНИМАНИЯ')||(await pg.innerText('#sumPage .attn')).includes('ВСЁ В ПОРЯДКЕ'),'нет блока внимания');
- let ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(ids==='attn,day,tr,nums,food,tips,ai','блоки сводки: '+ids);
+ let ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(ids==='attn,day,tr,nums,mood,food,tips,ai','блоки сводки: '+ids);
  await ev(pg,()=>{S.meas=[];S.week={};render()});const at=await pg.innerText('#sumPage .attn');ok(at.includes('Нет веса')&&at.includes('Нет плана'),'внимание не показало вес и план');
  await pg.click('#sumPage [data-layedit]');await pg.click('#sheetIn [data-lm=tips][data-dir="-1"]');await pg.click('#sheetIn [data-lm=tips][data-dir="-1"]');await pg.click('#sheetIn [data-lt=ai]');await pg.click('#sheetIn [data-close]');
- ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(ids==='attn,day,tr,tips,nums,food,ai'||ids==='attn,day,tips,tr,nums,food,ai','порядок не поменялся: '+ids);
+ ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(/^attn,day,(tr,tips|tips,tr),nums,mood,food,ai$/.test(ids)||/^attn,day,tr,nums,(tips,mood|mood,tips),food,ai$/.test(ids),'порядок не поменялся: '+ids);
  ok(!(await pg.isVisible('#sumPage [data-blk=ai]'))&&await pg.isVisible('#sumPage [data-blk=tips]'),'блок не скрылся');
  await pg.click('nav [data-v=hl]');await pg.click('nav [data-v=sum]');ok(!(await pg.isVisible('#sumPage [data-blk=ai]')),'раскладка не сохранилась');
- await pg.click('#sumPage [data-layedit]');await pg.click('#layReset');await pg.click('#sheetIn [data-close]');ok(await pg.isVisible('#sumPage [data-blk=ai]')&&(await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join()))==='attn,day,tr,nums,food,tips,ai','сброс не вернул');
+ await pg.click('#sumPage [data-layedit]');await pg.click('#layReset');await pg.click('#sheetIn [data-close]');ok(await pg.isVisible('#sumPage [data-blk=ai]')&&(await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join()))==='attn,day,tr,nums,mood,food,tips,ai','сброс не вернул');
  await pg.click('nav [data-v=hl]');await pg.click('#v-hl [data-layedit]');const first=await ev(pg,()=>document.querySelector('#healthBox .hgrid .hcd').dataset.blk);await pg.click(`#sheetIn [data-lt=${first}]`);await pg.click('#sheetIn [data-lt=rings]');await pg.click('#sheetIn [data-close]');
  ok(!(await pg.isVisible(`#healthBox [data-blk=${first}]`))&&!(await pg.isVisible('#healthBox .hlr')),'карточка здоровья не скрылась');await ev(pg,()=>renderHealth());ok(!(await pg.isVisible('#healthBox .hlr')),'после перерисовки блок вернулся');
  await pg.click('nav [data-v=home]');await pg.click('#v-home [data-layedit]');await pg.click('#sheetIn [data-lm=quick][data-dir="-1"]');await pg.click('#sheetIn [data-close]');

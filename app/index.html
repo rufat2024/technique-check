@@ -110,6 +110,7 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .ach>div{background:var(--card2);border-radius:14px;padding:12px 6px;text-align:center;font-size:12px}
 .ach>div b{display:block;font-size:28px;line-height:1.2}
 .ach>div.no{opacity:.35;filter:grayscale(1)}
+.ach>div[data-fam]{position:relative;cursor:pointer;box-shadow:inset 0 0 0 2px var(--c)}.ach>div[data-fam].no{opacity:.6;filter:none}.ach>div[data-fam].no b{filter:grayscale(1);opacity:.5}.alv{position:absolute;top:6px;right:8px;font-style:normal;font-size:10px;font-weight:700;color:var(--c)}.apr{display:block;height:5px;border-radius:3px;background:var(--bd,rgba(128,128,128,.2));margin:6px 8px 3px;overflow:hidden}.apr i{display:block;height:100%;background:var(--c);border-radius:3px}
 .wk{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:12px;color:var(--mut)}
 .wk i{display:block;margin-top:4px;aspect-ratio:1;border-radius:10px;background:var(--card2);line-height:2.7;font-style:normal;color:var(--tx);font-size:14px}
 .wk i.s{background:var(--ok);color:#06210f;font-weight:700}.wk i.t{outline:2px solid var(--acc)}
@@ -218,6 +219,10 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .sban.hidden{display:none}
 [data-theme=light] .sgc{background:linear-gradient(150deg,color-mix(in srgb,var(--c) 9%,#fff),#fff 60%)!important}[data-theme=light] .hcd{background:linear-gradient(155deg,color-mix(in srgb,var(--c,#fff) 10%,#fff),#fff 70%)!important}[data-theme=light] .snm button{background:linear-gradient(150deg,color-mix(in srgb,var(--c) 13%,#fff),color-mix(in srgb,var(--c) 3%,#fff))}[data-theme=light] .mhero{background:linear-gradient(160deg,color-mix(in srgb,var(--c) 12%,#fff),#fff 70%)}[data-theme=light] .now{background:linear-gradient(150deg,color-mix(in srgb,var(--acc) 8%,#fff),#fff 60%)!important}
 .tp[data-tip]{cursor:pointer}.tp[data-tip]:active{opacity:.6}.aiq{background:var(--card)!important}
+.lcal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:10px;text-align:center}.lcal .lw{font-size:11px;color:var(--mut)}.lcd{position:relative;aspect-ratio:1;border-radius:50%;font-size:14px;display:grid;place-items:center;color:var(--tx)}.lcd.td{font-weight:800;box-shadow:inset 0 0 0 2px var(--acc)}.lcd.fut{opacity:.75}.lcd i{position:absolute;bottom:4px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%}
+.mdg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.mdg button,.mdr button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;color:var(--mut);padding:8px 2px;border-radius:14px;background:var(--card2)}.mdg span,.mdr span{font-size:26px;line-height:1.1}.mdr{display:flex;gap:8px;overflow-x:auto;margin:10px -4px 0;padding:0 4px 4px;scrollbar-width:none}.mdr button{flex:none;min-width:66px;background:var(--card)}
+.mwk{display:flex;gap:8px;align-items:flex-end;height:90px;margin-top:12px}.mwk div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}.mwk i{width:100%;border-radius:8px;min-height:4px}.mwk span{font-size:11px;color:var(--mut)}
+.cybar{position:relative;height:12px;border-radius:6px;background:var(--card2);margin:14px 0 6px}.cybar i{position:absolute;top:0;bottom:0;border-radius:6px}.cybar b{position:absolute;top:-4px;width:6px;height:20px;margin-left:-3px;border-radius:3px;background:var(--tx)}
 </style>
 </head>
 <body>
@@ -314,6 +319,7 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 <div class="full" id="wo"></div>
 <div class="full" id="stg"></div>
 <div class="full" id="met"></div>
+<div class="full" id="life"></div>
 <div class="full" id="onb" style="z-index:60"></div>
 <div class="full" id="bk"><div class="wrap">
  <div class="row"><button class="ib" id="bkClose">✕</button><div class="sp"></div><span class="pill" id="bkTotal"></span></div>
@@ -369,6 +375,7 @@ satFix();[400,1500,4000].forEach(function(t){setTimeout(satFix,t)});addEventList
 <script src="food.js"></script>
 <script src="met.js"></script>
 <script src="sum.js"></script>
+<script src="life.js"></script>
 <script src="onb.js"></script>
 
 </body>

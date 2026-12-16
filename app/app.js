@@ -528,7 +528,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- const MEC={body:'#35c26b',photo:'#ec6ead',hist:'#f5a623',inv:'#5b6cf0',cloud:'#3a9be8'};$('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${MEC[k]};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile sgc" data-meg="stg" style="--c:#8b93a1;display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.16</div>`;
+ const MEC={body:'#35c26b',photo:'#ec6ead',hist:'#f5a623',inv:'#5b6cf0',cloud:'#3a9be8'};$('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${MEC[k]};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile sgc" data-meg="stg" style="--c:#8b93a1;display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.17</div>`;
  if(g)window.scrollTo(0,0)}
 $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
 $('meBack').onclick=()=>meOpen('');
@@ -544,7 +544,7 @@ function renderMe(){meOpen(meGrp);const p=S.profile;const w=curWeight();
  const T=totals();const x=Object.assign({bestStreak:st.best},T);const got=ACH.filter(a=>a.f(S,x));
  $('achBox').innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Достижения</h2><span class="mut sm">${got.length} из ${ACH.length}</span></div>
  <div class="grid3" style="margin:12px 0;text-align:center"><div class="stat" style="background:var(--card2)"><b>🔥 ${st.cur}</b><span class="mut xs">серия недель</span></div><div class="stat" style="background:var(--card2)"><b>${S.hist.length}</b><span class="mut xs">тренировок</span></div><div class="stat" style="background:var(--card2)"><b>${Math.round(T.bikeMin)}</b><span class="mut xs">мин на велике</span></div></div>
- <div class="ach">${ACH.map(a=>`<div class="${got.includes(a)?'':'no'}" data-ach="${a.id}"><b>${a.ico}</b>${esc(a.n)}${a.t>1?`<span class="xs" style="display:block;color:${ACH_T[a.t][1]}">${ACH_T[a.t][0]}</span>`:''}</div>`).join('')}</div>`;
+ <div class="ach">${ACH_FAM.map(F=>{const q=achFam(F,x);const a=ACH.find(z=>z.id===F.L[Math.max(0,q.lv-1)][0]);return`<div class="${q.lv?'':'no'}" data-fam="${F.k}" style="--c:${ACH_LC[q.lv]}"><i class="alv">${q.lv}/${F.L.length}</i><b>${a.ico}</b>${esc(q.lv?a.n:F.n)}<span class="apr"><i style="width:${q.pc}%"></i></span><span class="xs mut" style="display:block">${q.nx?num(q.val)+' из '+q.nx:'максимум'}</span></div>`}).join('')}${ACH.filter(a=>!ACH_FAM.some(F=>F.L.some(l=>l[0]===a.id))).map(a=>`<div class="${got.includes(a)?'':'no'}" data-ach="${a.id}"><b>${a.ico}</b>${esc(a.n)}${a.t>1?`<span class="xs" style="display:block;color:${ACH_T[a.t][1]}">${ACH_T[a.t][0]}</span>`:''}</div>`).join('')}</div>`;
  /* замеры */
  $('measBox').innerHTML=measHtml();$('measAdd').onclick=()=>addMeas();
  if(typeof renderPhotos==='function')renderPhotos();
@@ -556,7 +556,10 @@ function renderMe(){meOpen(meGrp);const p=S.profile;const w=curWeight();
 $('measBox').addEventListener('click',e=>{const t=e.target.closest('[data-mk],[data-per],[data-medit],[data-goalw],[data-fatinfo],[data-bodyopen]');if(!t)return;const d=t.dataset;if(d.bodyopen!=null){openBody('weight');return}
  if(d.mk){mKey=d.mk;renderMe()}else if(d.per!=null){mPer=+d.per;renderMe()}else if(d.medit)addMeas(d.medit);else if(d.goalw!=null)setGoalW();
  else if(d.fatinfo!=null)sheet(`<h2>Процент жира</h2><div class="mut">Если есть умные весы или калипер, впиши процент в замерах. Если нет, Подход посчитает примерно по формуле ВМС США: нужны рост, обхват талии на уровне пупка и шеи под кадыком${S.profile.sex==='f'?', а также обхват бёдер':''}. Точность около ±3%.</div><button class="btn" data-close style="margin-top:14px">Понятно</button>`)});
-$('achBox').addEventListener('click',e=>{const b=e.target.closest('[data-ach]');if(!b)return;const a=ACH.find(x=>x.id===b.dataset.ach);toast(a.ico+' '+a.n+(a.t>1?' ('+ACH_T[a.t][0]+')':'')+': '+a.d)});
+function achFam(F,x){const raw=+F.v(S,x)||0;const val=raw>=10?Math.floor(raw):Math.floor(raw*10)/10;let lv=0;F.L.forEach(l=>{if(raw>=l[1])lv++});const nx=lv<F.L.length?F.L[lv][1]:0;const pv=lv?F.L[lv-1][1]:0;return{val,lv,nx,pc:nx?Math.max(3,Math.min(100,(raw-pv)/(nx-pv)*100)):100}}
+function achSheet(k){const F=ACH_FAM.find(f=>f.k===k);const x=Object.assign({bestStreak:streaks().best},totals());const q=achFam(F,x);
+ sheet(`<h2>${esc(F.n)}</h2><div class="mut sm">Сейчас: ${num(q.val)} ${F.u} · уровень ${q.lv} из ${F.L.length}${q.nx?' · до следующего '+num(Math.max(0,Math.round((q.nx-q.val)*10)/10)):''}</div><div style="margin-top:10px">${F.L.map((l,i)=>{const a=ACH.find(z=>z.id===l[0]);const ok=i<q.lv;return`<div class="tp" style="${ok?'':'opacity:.5'}"><span class="tpi" style="background:${ok?ACH_LC[i+1]:'var(--card2)'}">${a.ico}</span><div class="sp"><b>${esc(a.n)}</b><div class="mut sm">${esc(a.d)}${a.t>1?' · '+ACH_T[a.t][0]:''}</div></div><span>${ok?'✓':i===q.lv?Math.round(q.pc)+'%':''}</span></div>`}).join('')}</div><button class="btn" data-close style="margin-top:14px">Закрыть</button>`)}
+$('achBox').addEventListener('click',e=>{const f=e.target.closest('[data-fam]');if(f){achSheet(f.dataset.fam);return}const b=e.target.closest('[data-ach]');if(!b)return;const a=ACH.find(x=>x.id===b.dataset.ach);toast(a.ico+' '+a.n+(a.t>1?' ('+ACH_T[a.t][0]+')':'')+': '+a.d)});
 /* итоги тренировки: всё можно поправить руками, сразу после окончания и потом из истории */
 /* минуты кардио в записи: по виду упражнения, а не только по велотренажёру */
 function cardioMin(h){let m=0;(h.ex||[]).forEach(e=>{const X=EX(e.id)||{};if(e.kind==='cardio'||kindOf(X)==='cardio')m+=e.sets.reduce((a,s)=>a+(+s.reps||0),0);else if(X.t==='cardio'&&(e.kind==='time'||kindOf(X)==='time'))m+=e.sets.reduce((a,s)=>a+(+s.reps||0),0)/60});return m}
@@ -836,10 +839,11 @@ function renderSet(){const s=S.settings;const r=s.remind;
   ${devList().length?devList().map(devRow).join(''):'<div class="mut sm" style="margin-top:8px">Добавь своё оборудование: весы, браслет, часы, датчик пульса, тренажёр. Любой марки.</div>'}
   <button class="btn out" id="devAdd" style="margin-top:10px">+ Добавить устройство</button>
   <div class="mut xs" style="margin-top:8px">Данные с твоего устройства всегда важнее сторонних: если показатель есть и там, и там, берём с устройства.</div></div>
+ ${typeof lifeSetCard==='function'?lifeSetCard():''}
  <div class="card" id="srcCard"><h3>Сторонние данные</h3>
   <div class="srow"><div class="sp">Health Connect<div class="mut xs">сон, пульс, шаги, калории и вес из других приложений здоровья на телефоне</div></div><button class="btn s ${typeof hcState==='function'&&hcState().on?'sec':''}" data-dev="hc">${typeof hcState==='function'&&hcState().on?'Подключено':'Подключить'}</button></div>
   <div class="mut xs" style="margin-top:8px">Подходит, если устройство напрямую не подключается: его приложение пишет данные в Health Connect, а мы их читаем. Только чтение.</div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.16</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0).</div></details></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.17</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0).</div></details></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
@@ -858,7 +862,7 @@ $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.
  else if(d.go==='goalw')setGoalW(renderSet)});
 $('meSet').onclick=openSettings;
 /* настройки свёрнуты по разделам: на экране только названия, раздел раскрывается нажатием */
-const STG_OPEN={},STG_HINT={'Тренировка':'отдых, звук, голос, вибрация, отметка подходов','Камера':'проверка техники при старте подхода','Напоминания':'дни и время','Внешний вид':'тема и цвета','Профиль и цели':'имя, рост, цель, целевой вес, мастер настройки','Мои устройства':'браслет, пульсометр, весы','О приложении':'версия и лицензии'};
+const STG_OPEN={},STG_HINT={'Тренировка':'отдых, звук, голос, вибрация, отметка подходов','Камера':'проверка техники при старте подхода','Напоминания':'дни и время','Внешний вид':'тема и цвета','Профиль и цели':'имя, рост, цель, целевой вес, мастер настройки','Мои устройства':'браслет, пульсометр, весы','Личные разделы':'самочувствие, цикл, близость','О приложении':'версия и лицензии'};
 function stgFold(){document.querySelectorAll('#stg .wrap>.card').forEach(c=>{const h=c.querySelector('h3');if(!h||c.tagName==='DETAILS')return;const k=h.textContent;const d=document.createElement('details');d.className='card fold';if(c.id)d.id=c.id;d.open=!!(STG_OPEN[k]||window.STG_ALL);
  const s=document.createElement('summary');s.innerHTML=`<span class="sp"><b>${esc(k)}</b><span class="mut xs" style="display:block">${STG_HINT[k]||''}</span></span><span class="mut ch">›</span>`;d.appendChild(s);h.remove();while(c.firstChild)d.appendChild(c.firstChild);d.addEventListener('toggle',()=>{STG_OPEN[k]=d.open});c.replaceWith(d)})}
 {const rs0=renderSet;renderSet=function(){rs0();stgFold()}}
@@ -882,7 +886,7 @@ try{const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins
   if($('rest').classList.contains('on')){stopRest();return}
   if($('bk').classList.contains('on')){$('bk').classList.remove('on');renderWo();return}
   if($('onb').classList.contains('on')){const bb=document.getElementById('obBack');if(bb)bb.click();else onbClose();return}
-  for(const id of ['pick','exd','cxe','stg','met','wo'])if($(id).classList.contains('on')){if(id==='wo')closeWorkout();else if(id==='cxe')$('cxeBack').click();else closeFull(id);return}
+  for(const id of ['pick','exd','cxe','stg','life','met','wo'])if($(id).classList.contains('on')){if(id==='wo')closeWorkout();else if(id==='cxe')$('cxeBack').click();else closeFull(id);return}
   if(view==='me'&&meGrp){meOpen('');return}
   if(view!=='hl'){show(view==='rec'||view==='cx'?'home':'hl');return}
   A.minimizeApp?A.minimizeApp():A.exitApp()})}catch(e){}
@@ -925,6 +929,7 @@ function merge(server,local){const m=clone(server);
   const sn=new Map(),rk={wait:1,done:2,del:3};for(const q of (sf.snaps||[]).concat(lf.snaps||[])){const o=sn.get(q.id);if(!o||(rk[q.st]||0)>(rk[o.st]||0))sn.set(q.id,q)}
   if(sf.days||lf.days||sn.size||lf.star||sf.star||lf.meals||sf.meals)m.food={days,goals:Object.keys(lf.goals||{}).length?lf.goals:(sf.goals||{}),fav:(lf.fav&&lf.fav.length?lf.fav:sf.fav)||[],star:lf.star||sf.star||[],meals:lf.meals||sf.meals||[],snaps:[...sn.values()]}}
  const cs=new Map();(local.custom||[]).forEach(e=>cs.set(e.id,e));(server.custom||[]).forEach(e=>cs.set(e.id,e));m.custom=[...cs.values()];
+ {const sl=server.life||{},ll=local.life||{};if(server.life||local.life){const un=(a,b)=>{const M=new Map();(a||[]).concat(b||[]).forEach(x=>M.set(x.id,x));return[...M.values()].sort((p,q)=>((p.d||'')+(p.t||''))<((q.d||'')+(q.t||''))?-1:1)};m.life={mood:un(sl.mood,ll.mood),intim:un(sl.intim,ll.intim),cycle:ll.cycle||sl.cycle||{}}}}
  m.notes={...(local.notes||{}),...(server.notes||{})};
  m.flags={...(local.flags||{}),...(server.flags||{})};
  if((local.health&&local.health.last||0)>(server.health&&server.health.last||0))m.health=local.health;
