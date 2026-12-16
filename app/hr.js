@@ -10,7 +10,7 @@ function hrZone(v){const p=v/hrMax();return p<.6?['разминка','#7cc4ff']:
 function hrOnValue(hex){const v=parseHrm(hex);if(!v)return;HR.bpm=v;HR.at=Date.now();HR.log.push([HR.at,v]);if(HR.log.length>20000)HR.log.splice(0,5000);hrPaint()}
 function hrLive(){return HR.id&&Date.now()-HR.at<15000?HR.bpm:0}
 function hrPill(){const v=hrLive();const z=v?hrZone(v):null;return`<button class="pill hrp" data-hr style="${z?'color:'+z[1]:''}">❤ <b id="hrV">${v||(HR.busy?'…':'пульс')}</b></button>`}
-function hrPaint(){const v=hrLive();const z=v?hrZone(v):null;document.querySelectorAll('.hrp').forEach(p=>{p.style.color=z?z[1]:'';const b=p.querySelector('b');if(b)b.textContent=v||(HR.busy?'…':'пульс')});
+function hrPaint(){const v=hrLive();const z=v?hrZone(v):null;document.querySelectorAll('.hrp').forEach(p=>{p.style.color=z?z[1]:'';const b=p.querySelector('b');if(b)b.textContent=v||(HR.busy?'…':p.classList.contains('wot')?'подключить':'пульс')});
  const e=$('bkHr');if(e)e.innerHTML=v?`<span style="color:${z[1]}">❤ <b style="font-size:26px">${v}</b> · ${z[0]}</span>`:'<button class="pill" data-hr>❤ Подключить пульс с браслета</button>'}
 function hrSummary(from){const L=HR.log.filter(x=>x[0]>=from);if(L.length<5)return{};return{hrAvg:Math.round(L.reduce((a,x)=>a+x[1],0)/L.length),hrMax:Math.max(...L.map(x=>x[1]))}}
 async function hrDisconnect(){const B=BLE();for(const l of HR.lis){try{await l.remove()}catch(e){}}HR.lis=[];if(B&&HR.id){try{await B.stopNotifications({deviceId:HR.id,service:HRS,characteristic:HRC})}catch(e){}try{await B.disconnect({deviceId:HR.id})}catch(e){}}HR.id=null;HR.bpm=0;hrPaint()}
