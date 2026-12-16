@@ -62,8 +62,8 @@ await test('Тренировка: подход, отдых, завершение
  const h=await ev(pg,()=>({n:S.hist.length,active:S.active,sets:S.hist[0]&&S.hist[0].ex[0].sets.length}));ok(h.n===1&&!h.active&&h.sets===1,'история не сохранилась '+JSON.stringify(h))});
 
 await test('Восстановление: карта мышц спереди и сзади',async pg=>{
- await ev(pg,()=>show('rec'));const ms=await pg.locator('#bodyMap polygon[data-m]').evaluateAll(p=>[...new Set(p.map(x=>x.dataset.m))]);ok(ms.length===14,'мышц на карте '+ms.length);
- await pg.locator('#bodyMap polygon[data-m=chest]').first().click();ok(await pg.isVisible('#sheet.on h2'),'не открылась мышца')});
+ await ev(pg,()=>show('rec'));const ms=await pg.locator('#bodyMap [data-m]').evaluateAll(p=>[...new Set(p.map(x=>x.dataset.m))]);ok(ms.length===14,'мышц на карте '+ms.length);
+ await pg.locator('#bodyMap [data-m=chest]').first().click();ok(await pg.isVisible('#sheet.on h2'),'не открылась мышца')});
 
 await test('Замеры: запись, цель, правка, удаление, ИМТ',async pg=>{
  await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));await pg.click('#measAdd');await pg.fill('#sheetIn [data-k=weight]','99');await pg.fill('#sheetIn [data-k=waist]','108');await pg.fill('#sheetIn [data-k=neck]','42');await pg.click('#mOk');
@@ -453,6 +453,14 @@ await test('Достижения: значок растёт по уровням'
  await ev(pg,()=>{lifeState();for(let i=0;i<50;i++)S.life.mood.push({id:'q'+i,d:today(),t:'10:00',m:'ok'});renderMe()});
  const t1=await pg.innerText('#achBox [data-fam=mood]');ok(t1.includes('2/4')&&t1.includes('50 отметок состояния')&&t1.includes('50 из 200'),'значок не вырос: '+t1);
  await pg.click('#achBox [data-fam=mood]');const s=await pg.innerText('#sheetIn');ok(s.includes('уровень 2 из 4')&&s.includes('200 отметок')&&s.includes('500 отметок'),'нет списка уровней: '+s.slice(0,200));});
+await test('Восстановление: фигура по телосложению и зоны мышц',async pg=>{
+ await ev(pg,()=>{S.profile.sex='m';S.profile.height=181;S.meas=[{date:today(),weight:98,fat:28}];show('rec')});ok(await ev(pg,()=>document.querySelector('#bodyMap .bm').dataset.bd)==='m8','фигура '+await ev(pg,()=>document.querySelector('#bodyMap .bm').dataset.bd));
+ ok(await ev(pg,()=>[...document.querySelectorAll('#bodyMap .bdf img')].map(i=>i.getAttribute('src')).join())==='img/bd/mf8.webp,img/bd/mb8.webp','картинки фигуры');
+ await ev(pg,()=>{S.meas=[{date:today(),weight:72,fat:11}];renderRec()});ok(await ev(pg,()=>bdType().n)===2,'худой атлет: '+await ev(pg,()=>bdType().n));
+ await ev(pg,()=>{S.profile.sex='f';S.profile.height=165;S.meas=[{date:today(),weight:60,fat:27}];renderRec()});ok(await ev(pg,()=>document.querySelector('#bodyMap .bm').dataset.bd)==='f5','женская фигура');
+ await ev(pg,()=>{S.meas=[];renderRec()});ok(await ev(pg,()=>bdType().n)===5,'без данных средняя');
+ ok(await ev(pg,async()=>{const r=await fetch('img/bd/fb9.webp');return r.ok}),'файл фигуры не найден');
+ await pg.locator('#bodyMap [data-m=glutes]').first().click({force:true});ok((await pg.innerText('#sheet.on h2')).includes('Ягодиц'),'не открылась мышца');});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
