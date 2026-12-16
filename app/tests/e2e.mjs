@@ -36,7 +36,7 @@ await test('Проверка техники: блок в «Упражнения�
 
 await test('Проверка техники: кнопка есть в карточке каждого упражнения с камерой',async pg=>{
  const ids=await ev(pg,()=>LIB.filter(e=>e.chk).map(e=>e.id));ok(ids.length>=22,'упражнений с камерой '+ids.length);
- for(const id of ids){await ev(pg,i=>openEx(i),id);ok(await pg.isVisible('#exd [data-act=check]'),'нет кнопки камеры у '+id);await pg.click('#exBack')}});
+ for(const id of ids){await ev(pg,i=>{window.EX_ALL=true;openEx(i)},id);ok(await pg.isVisible('#exd [data-act=check]'),'нет кнопки камеры у '+id);await pg.click('#exBack')}});
 
 await test('Проверка техники: кнопка открывает камеру с нужным упражнением',async pg=>{
  await ev(pg,()=>openEx('row'));await pg.click('#exd [data-act=check]');await pg.waitForURL(/\/index\.html$/);await pg.waitForTimeout(500);
@@ -49,7 +49,7 @@ await test('Проверка техники: на главной и во вре�
 
 await test('Анимация: у базовых упражнений главная и двигается, фото переключается',async pg=>{
  const ids=await ev(pg,()=>LIB.map(e=>e.id));
- for(const id of ids){await ev(pg,i=>openEx(i),id);await pg.click('#exMode [data-md=a]');await pg.waitForFunction(()=>{const s=document.querySelector('#exAnim svg');return s&&s.innerHTML.includes('<line')},null,{timeout:3000}).catch(()=>{});const a=await pg.locator('#exAnim svg').innerHTML().catch(()=>'');ok(a.includes('<line'),'нет анимации у '+id);
+ for(const id of ids){await ev(pg,i=>{window.EX_ALL=true;openEx(i)},id);await pg.click('#exMode [data-md=a]');await pg.waitForFunction(()=>{const s=document.querySelector('#exAnim svg');return s&&s.innerHTML.includes('<line')},null,{timeout:3000}).catch(()=>{});const a=await pg.locator('#exAnim svg').innerHTML().catch(()=>'');ok(a.includes('<line'),'нет анимации у '+id);
   if(id==='squat'){await pg.waitForTimeout(600);ok(a!==await pg.locator('#exAnim svg').innerHTML(),'анимация не двигается')}
   await pg.click('#exBack')}
  await ev(pg,()=>openEx('bench'));await pg.click('#exMode [data-md=p]');ok(await pg.locator('#exAnim img').count()===2,'нет двух кадров фото');
@@ -479,7 +479,7 @@ await test('Питание: показатели нажимаются и отк�
  await pg.click('#fnut [data-fnk=water]');await pg.click('#fnut [data-fnw="500"]');ok((await pg.innerText('#fnBig'))==='500','вода');await pg.click('#fnGoal');ok(await pg.isVisible('#sheet.on'),'цели не открылись');await pg.click('#sheetIn [data-close]');
  await pg.click('#fnBack');ok(!(await pg.isVisible('#fnut.on'))&&await pg.isVisible('#food'),'назад');});
 await test('Картинки упражнений в два кадра и жест обновления',async pg=>{
- await ev(pg,()=>openEx('squat'));await pg.click('#exMode [data-md=g]');ok(await pg.locator('#exAnim .xf img').count()===2&&(await pg.getAttribute('#exAnim .xf img.b','src'))==='img/ex/squat-1.webp','нет двух кадров');ok(await ev(pg,async()=>(await fetch('img/ex/crunch-0.webp')).ok),'нет файла кадра');
+ await ev(pg,()=>{window.EX_ALL=true;openEx('squat')});await pg.click('#exMode [data-md=g]');ok(await pg.locator('#exAnim .xf img').count()===2&&(await pg.getAttribute('#exAnim .xf img.b','src'))==='img/ex/squat-1.webp','нет двух кадров');ok(await ev(pg,async()=>(await fetch('img/ex/crunch-0.webp')).ok),'нет файла кадра');
  await pg.click('#exMode [data-md=a]');ok(await pg.locator('#exAnim svg').count()===1,'схема не осталась запасом');await pg.click('#exMode [data-md=g]');ok(await pg.locator('#exAnim .xf img').count()===2,'картинка не вернулась');
  await ev(pg,()=>{window.M3D_OFF=true;openEx('deadlift')});ok(await pg.locator('#exAnim svg').count()===1,'без 3D и картинки должна быть схема');await ev(pg,()=>{window.M3D_OFF=false});await ev(pg,()=>{closeFull('exd');show('lib')});ok(await pg.locator('#v-lib img.exart').count()>=10,'нет миниатюр');
  await ev(pg,()=>show('hl'));const r=await ev(pg,async()=>{window.__r=0;const o=render;render=function(){window.__r++;return o.apply(this,arguments)};const d=await refreshAll();return{n:window.__r,d}});ok(r.n>=1&&Array.isArray(r.d),'обновление не сработало');
@@ -489,7 +489,7 @@ await test('3D-фигура упражнения: модель, поза, пау
  const d=await ev(pg,async()=>{const D=await M3D.data('m');return{n:D.j.n,b:D.j.bones.length,m:D.j.morph.length,mus:D.j.mus.length,q:[...new Set(D.mu)].length}});ok(d.n>10000&&d.b===20&&d.m===5&&d.q>=14,'данные модели: '+JSON.stringify(d));
  ok(JSON.stringify(await ev(pg,()=>{const q=M3D.dirs(POSE.squat[1]);return[q.torso.length,!!q.L.ul,!!q.R.ll]}))==='[3,true,true]','направления костей');
  if(!(await ev(pg,()=>M3D_OK()))){console.log('   (WebGL в тестовом браузере нет: проверены только данные)');return}
- await ev(pg,()=>openEx('squat'));await pg.waitForFunction(()=>M3D.cur&&document.querySelector('#exAnim canvas')&&document.querySelector('#exAnim .m3c'),null,{timeout:15000});
+ await ev(pg,()=>{window.EX_ALL=true;openEx('squat')});await pg.click('#exMode [data-md="3"]');await pg.waitForFunction(()=>M3D.cur&&document.querySelector('#exAnim canvas')&&document.querySelector('#exAnim .m3c'),null,{timeout:15000});
  const a=await ev(pg,async()=>{const s=M3D.cur;s.paused=true;s.ph=0;await new Promise(r=>setTimeout(r,120));const y0=s.bones[0].position.y;s.ph=.5;await new Promise(r=>setTimeout(r,120));return{y0,y1:s.bones[0].position.y,sex:s.sex}});ok(a.y0-a.y1>2,'таз в приседе не опустился: '+JSON.stringify(a));
  await pg.click('#exAnim [data-m3=speed]');ok(await ev(pg,()=>M3D.cur.speed)===.5,'скорость');await pg.click('#exAnim [data-m3=pause]');ok(await ev(pg,()=>M3D.cur.paused)===false,'пауза');
  await pg.click('#exAnim .m3c button:nth-of-type(2)');await pg.waitForFunction(()=>M3D.cur&&M3D.cur.sex==='f',null,{timeout:15000});
@@ -520,7 +520,7 @@ await test('Карточка тренировки: картинки и мышц�
 await test('Гифка упражнения и значки цикла',async pg=>{
  await ev(pg,()=>openEx('bench'));ok(await pg.isVisible('#exAnim img.exani')&&await pg.locator('#exMode [data-md=v].on').count()===1,'гифка не показана первой');
  ok(await ev(pg,async()=>(await fetch('img/an/bench.webp')).ok&&(await fetch('img/cy/cramp.webp')).ok&&(await fetch('img/cy/sick.webp')).ok),'нет файлов');
- await pg.click('#exMode [data-md=a]');ok(await pg.locator('#exAnim svg').count()===1,'схема пропала');
+ ok(await pg.locator('#exMode [data-md=a],#exMode [data-md=p]').count()===0&&await pg.locator('#exMode [data-md=g]').count()===1,'схема и фото не убраны');await ev(pg,()=>openEx('plank'));ok(await pg.locator('#exMode [data-md=a]').count()===1&&await pg.locator('#exAnim svg').count()===1,'у упражнения без картинки нет схемы');
  await ev(pg,()=>{closeFull('exd');lifeMods().cycle=true;openLife('cycle');cyDaySheet(today(),1)});ok(await pg.locator('#sheetIn .cysy img').count()===10&&await pg.locator('#sheetIn .seg img.cyi').count()===8,'нет значков симптомов');
  await ev(pg,()=>{closeSheet();openLife('mood')});ok(await pg.locator('#life img.cyi').count()>5,'нет лиц самочувствия');
 });
