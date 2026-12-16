@@ -32,12 +32,12 @@ function hcParseSleep(samples){
   if(o.s<n.s){n.s=o.s;n.start=o.sd}if(o.e>n.e){n.e=o.e;n.end=o.ed}['deep','light','rem','awake'].forEach(k=>n[k]+=o[k])});
  return Object.values(by).map(n=>{const span=(n.e-n.s)/6e4,tot=n.deep+n.light+n.rem+n.awake;if(tot>span*1.02&&tot>0){const k=span/tot;['deep','light','rem','awake'].forEach(x=>n[x]*=k)}
   n.staged=n.deep+n.rem>0;n.min=Math.round(n.deep+n.light+n.rem);['deep','light','rem','awake'].forEach(k=>n[k]=Math.round(n[k]));delete n.s;delete n.e;return n}).filter(n=>n.min>=60).sort((a,b)=>a.d<b.d?-1:1)}
-function hcParseHr(samples,nights,age){const by={};const mx=220-(age||35);samples.forEach(s=>{const v=s.value;if(!(v>25&&v<240))return;const d=ds(new Date(s.startDate));const n=by[d]=by[d]||{d,sum:0,n:0,min:999,max:0,last:0,lastT:'',all:[],sl:[],z:[0,0,0,0,0],zm:[0,0,0,0,0],pt:0};n.sum+=v;n.n++;n.all.push(v);const p=v/mx;const zi=p<.6?0:p<.7?1:p<.8?2:p<.9?3:4;n.z[zi]++;
+function hcParseHr(samples,nights,age,wos){const by={};const inWo=t=>(wos||[]).some(w=>t>=w[0]-3e5&&t<=w[1]+18e5);const mx=220-(age||35);samples.forEach(s=>{const v=s.value;if(!(v>25&&v<240))return;const d=ds(new Date(s.startDate));const n=by[d]=by[d]||{d,sum:0,n:0,min:999,max:0,last:0,lastT:'',all:[],hrs:{},sl:[],z:[0,0,0,0,0],zm:[0,0,0,0,0],pt:0};n.sum+=v;n.n++;{const t0=Date.parse(s.startDate);if(!inWo(t0)){n.all.push(v);n.hrs[new Date(t0).getHours()]=1}}const p=v/mx;const zi=p<.6?0:p<.7?1:p<.8?2:p<.9?3:4;n.z[zi]++;
   const tt=Date.parse(s.startDate);const gap=n.pt?Math.min(5,Math.max(0,(tt-n.pt)/6e4)):1;n.pt=tt;n.zm[zi]+=gap;
   const ng=(nights||[]).find(x=>x.d===d);if(ng&&s.startDate>=ng.start&&s.startDate<=ng.end)n.sl.push(v);n.min=Math.min(n.min,v);n.max=Math.max(n.max,v);if(s.startDate>=n.lastT){n.lastT=s.startDate;n.last=v}});
  /* пульс в покое считаем сами: среднее по самым спокойным 20% замеров во сне, а если сна нет, по 10% за день */
  const low=(a,f)=>{if(a.length<5)return null;const s=a.slice().sort((x,y)=>x-y);const k=Math.max(3,Math.round(s.length*f));return Math.round(s.slice(0,k).reduce((x,y)=>x+y,0)/k)};
- return Object.values(by).map(n=>({d:n.d,avg:Math.round(n.sum/n.n),min:Math.round(n.min),max:Math.round(n.max),last:Math.round(n.last),lastT:n.lastT,calc:low(n.sl,.2)||low(n.all,.1),zones:n.z.map(x=>Math.round(x/n.n*100)),zmin:n.zm.map(x=>Math.round(x))})).sort((a,b)=>a.d<b.d?-1:1)}
+ return Object.values(by).map(n=>({d:n.d,avg:Math.round(n.sum/n.n),min:Math.round(n.min),max:Math.round(n.max),last:Math.round(n.last),lastT:n.lastT,calc:low(n.sl,.2)||(Object.keys(n.hrs).length>=8&&n.all.length>=40?low(n.all,.1):null),cover:Object.keys(n.hrs).length,zones:n.z.map(x=>Math.round(x/n.n*100)),zmin:n.zm.map(x=>Math.round(x))})).sort((a,b)=>a.d<b.d?-1:1)}
 async function hcSync(loud){const H=HC();const h=hcState();if(!H||!h.on||hcBusy)return;hcBusy=true;hcMsg='Обновляю…';renderHealth();
  const diag={at:Date.now(),types:{},auth:null};
  try{const end=new Date().toISOString();
@@ -58,12 +58,12 @@ async function hcSync(loud){const H=HC();const h=hcState();if(!H||!h.on||hcBusy)
   const km={};di.forEach(x=>km[ds(new Date(x.startDate))]=Math.round((x.value||0)/100)/10);
   h.steps=st.map(x=>{const d=ds(new Date(x.startDate));return{d,v:Math.round(x.value||0),km:km[d]||0}});
   /* пульс: все замеры за 7 дней, по дням */
-  h.sleep=hcParseSleep(await rd('sleep',isoDay(dAgo(14)),200));
-  let hr=hcParseHr(await rd('heartRate',isoDay(dAgo(13)),5000),h.sleep,S.profile.age);
+  h.sleep=hcParseSleep(await rd('sleep',isoDay(dAgo(14)),3000));
+  let hr=hcParseHr(await rd('heartRate',isoDay(dAgo(13)),20000),h.sleep,S.profile.age,hrWoSpans());
   if(!hr.length){const a=await agg('heartRate',isoDay(dAgo(13)),['average','min','max']);
    hr=a.filter(x=>(x.values&&x.values.average)||x.value).map(x=>({d:ds(new Date(x.startDate)),avg:Math.round((x.values&&x.values.average)||x.value),min:Math.round((x.values&&x.values.min)||0),max:Math.round((x.values&&x.values.max)||0)}))}
   const rh=await rd('restingHeartRate',isoDay(dAgo(13)),200);const rby={};rh.forEach(s=>rby[ds(new Date(s.startDate))]=Math.round(s.value));
-  hr.forEach(x=>{x.rest=rby[x.d]||x.calc||null});h.hr=hr;
+  hr.forEach(x=>{const r=rby[x.d];x.rest=(r&&r>=30&&r<=110&&(x.calc||x.cover>=8||r<=x.avg-10)?r:null)||x.calc||null});h.hr=hr;
   /* калории по дням и тренировки, записанные браслетом */
   const ka=await agg('calories',isoDay(dAgo(13)),'sum'),kt=await agg('totalCalories',isoDay(dAgo(13)),'sum');const kby={};
   ka.forEach(x=>{const d=ds(new Date(x.startDate));(kby[d]=kby[d]||{d}).act=Math.round(x.value||0)});kt.forEach(x=>{const d=ds(new Date(x.startDate));(kby[d]=kby[d]||{d}).total=Math.round(x.value||0)});
@@ -72,15 +72,20 @@ async function hcSync(loud){const H=HC();const h=hcState();if(!H||!h.on||hcBusy)
    h.wo=w.map(x=>({t:x.workoutType,s:x.startDate,min:Math.round((x.duration||(Date.parse(x.endDate)-Date.parse(x.startDate))/1000)/60),kcal:x.totalEnergyBurned?Math.round(x.totalEnergyBurned):null,km:x.totalDistance?Math.round(x.totalDistance/100)/10:null,src:x.sourceName})).filter(x=>x.min>0)}
   catch(e){diag.types.workouts={n:0,err:String(e.message||e).slice(0,120)}}
   const ox=await rd('oxygenSaturation',isoDay(dAgo(13)),500);h.spo2=ox.length?Math.round(ox[ox.length-1].value):null;
-  h.last=Date.now();h.diag=diag;hcMsg='';save();
+  if(typeof kcalFix==='function')kcalFix();h.last=Date.now();h.diag=diag;hcMsg='';save();
   if(loud)toast(added?`Из весов добавлено записей: ${added}`:'Данные обновлены');if(typeof render==='function')render()}
  catch(e){hcMsg='Не получилось прочитать данные: '+String(e.message||e).slice(0,80);h.diag=diag}finally{hcBusy=false;renderHealth()}}
 
 /* ---------- анализ ---------- */
 const avgOf=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
-function restHr(x){return x?(x.rest||x.min||null):null}
+function restHr(x){return x?(x.rest||null):null}
+/* отрезки тренировок (свои и записанные браслетом): замеры в них не годятся для пульса покоя */
+function hrWoSpans(){const a=[];(S.hist||[]).forEach(h=>{if(h.ts&&h.dur)a.push([h.ts-h.dur*1000,h.ts])});((S.health&&S.health.wo)||[]).forEach(w=>{const t=Date.parse(w.s);if(t)a.push([t,t+(w.min||0)*6e4])});return a}
+/* старые записи сна: не длиннее времени от засыпания до подъёма */
+function sleepFix(){const h=S.health;if(!h||!h.sleep)return;h.sleep.forEach(n=>{const span=(Date.parse(n.end)-Date.parse(n.start))/6e4;const tot=(n.deep||0)+(n.light||0)+(n.rem||0)+(n.awake||0);if(span>0&&(tot>span*1.02||n.min>span*1.02)){const k=span/Math.max(tot,n.min);['deep','light','rem','awake'].forEach(x=>n[x]=Math.round((n[x]||0)*k));n.min=Math.min(Math.round(span),tot>0?n.deep+n.light+n.rem:Math.round(n.min*k))}});
+ (h.hr||[]).forEach(x=>{if(x.rest&&x.cover==null&&(x.rest>90||x.rest>=x.avg-3))x.rest=null})}
 function sleepScore(n){if(!n)return null;const h=n.min/60;let s=h>=7&&h<=9?60:h<7?Math.max(0,60-(7-h)*22):Math.max(40,60-(h-9)*10);
- if(n.staged){const dp=n.deep/n.min,rm=n.rem/n.min;s+=dp>=.15?16:dp>=.1?10:dp>=.05?5:0;s+=rm>=.18?12:rm>=.12?8:rm>=.06?4:0}else s+=18;
+ if(n.staged){const dp=n.deep/n.min,rm=n.rem/n.min;s+=dp>=.15?16:dp>=.1?10:dp>=.05?5:0;s+=!(n.rem>0)?8:rm>=.18?12:rm>=.12?8:rm>=.06?4:0}else s+=18;
  const aw=n.awake||0;s+=aw<=15?12:aw<=40?7:aw<=70?3:0;return Math.max(0,Math.min(100,Math.round(s)))}
 const scoreWord=s=>s>=85?'отлично':s>=70?'хорошо':s>=55?'средне':'плохо';
 const scoreCol=s=>s>=70?'var(--ok)':s>=55?'var(--warn)':'var(--bad)';
@@ -112,9 +117,10 @@ function healthReport(){const h=hcState();const td=today();const R={cards:[],tip
  if(hL){const rs=hr.map(restHr).filter(Boolean);const rNow=restHr(hL);const base=rs.length>=3?Math.round(avgOf(rs.slice(0,-1))):null;const t=[];
   if(rNow){if(rNow<60)t.push(`Пульс в покое ${rNow}: как у тренированного человека.`);else if(rNow<=75)t.push(`Пульс в покое ${rNow}: норма. По мере тренировок он будет снижаться, это признак роста выносливости.`);else t.push(`Пульс в покое ${rNow}: выше желаемого (до 75). Регулярный велотренажёр 3 раза в неделю обычно снижает его на 5–10 ударов за 2–3 месяца.`);
    if(base&&rNow-base>=7)t.push(`Сегодня пульс в покое на ${rNow-base} выше обычного. Так бывает при недосыпе, стрессе или начале простуды: снизь нагрузку.`)}
+  if(!rNow)t.push('Пульса покоя нет: браслет передал пульс только за короткие отрезки (обычно это тренировки). Включи на браслете постоянный замер пульса и замер во сне, и чтобы его приложение передавало пульс в Health Connect.');
   const age=S.profile.age||35;const mx=220-age;t.push(`Твои зоны для велотренажёра: жиросжигание ${Math.round(mx*.6)}–${Math.round(mx*.7)}, кардио ${Math.round(mx*.7)}–${Math.round(mx*.8)} ударов в минуту.`);
   if(hL.max>mx*.95)t.push(`Максимум за день ${hL.max}: близко к пределу (${mx}). Если это не интенсивная тренировка, следи за самочувствием.`);
-  R.cards.push({k:'hr',ico:'❤️',n:'Пульс',v:(rNow||hL.avg)+'',sub:`${rNow?'в покое':'средний'} · ${hL.min&&hL.max?'за день '+hL.min+'–'+hL.max:'среднее '+hL.avg}`,col:!rNow||rNow<=75?'var(--ok)':rNow<=85?'var(--warn)':'var(--bad)',week:hr,tips:t})}
+  R.cards.push({k:'hr',ico:'❤️',n:'Пульс',v:(rNow||hL.avg)+'',sub:`${rNow?'в покое':'средний за замеры, покоя нет'} · ${hL.min&&hL.max?'за день '+hL.min+'–'+hL.max:'среднее '+hL.avg}`,col:!rNow||rNow<=75?'var(--ok)':rNow<=85?'var(--warn)':'var(--bad)',week:hr,tips:t})}
  /* расход калорий: свой расчёт (обмен + шаги + тренировки), данные браслета как справка */
  {const b=dayBurn(td);const kc=(h.kcal||[]).filter(x=>x.d>=dAgo(6));const wk=[];for(let i=6;i>=0;i--){const d=dAgo(i);const x=dayBurn(d);wk.push({d,v:x.total,b:x})}const t=[];
   t.push(`Сегодня: основной обмен ${b.bmr.toLocaleString('ru-RU')} + шаги ${b.steps} + тренировки ${b.wo} = ${b.total.toLocaleString('ru-RU')} ккал.`);
@@ -175,7 +181,7 @@ function renderHealth(){const box=$('healthBox');if(!box)return;const h=hcState(
  <div class="hgrid">`;
  let c;
  html+=(c=C('sleep'))?card('data-hc="sleep"','🛏','#8b7cf6','Сон',c.v,dshort(c.night.d)+' · '+scoreWord(c.score),`<div class="qbar"><i style="left:${Math.max(3,Math.min(97,c.score))}%"></i></div>`):none('sleep','🛏','#8b7cf6','Сон','надень браслет на ночь');
- html+=(c=C('hr'))?card('data-hc="hr"','❤','#f0564f','Пульс',c.v+' <small style="font-size:13px;font-weight:600">уд/мин</small>',c.sub,hlMini(c.week.map(x=>restHr(x)||x.avg||0),'#f0564f')):none('hr','❤','#f0564f','Пульс','носи браслет, чтобы получать данные');
+ html+=(c=C('hr'))?card('data-hc="hr"','❤','#f0564f','Пульс',c.v+' <small style="font-size:13px;font-weight:600">уд/мин</small>',c.sub,hlMini(c.week.map(x=>restHr(x)||0),'#f0564f')):none('hr','❤','#f0564f','Пульс','носи браслет, чтобы получать данные');
  html+=h.spo2?card('data-hn="spo2"','O₂','#ef6a5b','Кислород в крови',h.spo2+'%',h.spo2>=95?'норма':'ниже нормы'):none('spo2','O₂','#ef6a5b','Кислород в крови','измерь на браслете');
  {const ws=S.meas.filter(m=>m.weight).slice(-12);const w=ws.length?ws[ws.length-1]:null;const f=lastM('fat');const bc=w&&f!=null&&typeof bodyComp==='function'?bodyComp(w.weight,f,S.profile):null;
   html+=w?card('data-hc="body"','⚖','#35c26b','Вес',num(w.weight)+' кг',dshort(w.date)+(f!=null?' · жир '+Math.round(f)+'%':''),ws.length>1?hlMini(ws.map(x=>x.weight-Math.min(...ws.map(y=>y.weight))+1),'#35c26b'):''):card('data-hgo="body"','⚖','#35c26b','Вес','<span class="mut" style="font-size:15px;font-weight:600">нет данных</span>','запиши вес или встань на весы');
@@ -218,7 +224,7 @@ document.addEventListener('click',e=>{let b;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-hc]');if(!b)return;const c=healthReport().cards.find(x=>x.k===b.dataset.hc);if(!c)return;let ex='';
  if(c.k==='sleep'){const n=c.night;const tm=s=>new Date(s).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
   ex=`<div class="mut sm">${tm(n.start)} – ${tm(n.end)}</div>${n.staged?`<div class="slb"><i style="flex:${n.deep};background:#5b6cf0"></i><i style="flex:${n.light};background:#8fb4ff"></i><i style="flex:${n.rem};background:#c084fc"></i><i style="flex:${Math.max(1,n.awake)};background:#f59e0b"></i></div>
-  <div class="grid2 sm"><span>● Глубокий ${fmH(n.deep)}</span><span>● Лёгкий ${fmH(n.light)}</span><span>● Быстрый (REM) ${fmH(n.rem)}</span><span>● Не спал ${n.awake} мин</span></div>`:''}
+  <div class="grid2 sm"><span>● Глубокий ${fmH(n.deep)}</span><span>● Лёгкий ${fmH(n.light)}</span><span>● Быстрый (REM) ${n.rem>0?fmH(n.rem):'нет данных'}</span><span>● Не спал ${n.awake} мин</span></div>`:''}
   <h3 style="margin-top:14px">Неделя</h3>${bars(c.week,x=>x.min,420,x=>DAYN[dow(x.d)])}<div class="mut xs">Зелёные столбики: 7 часов и больше</div>`}
  if(c.k==='steps')ex=`${bars(c.week,x=>x.v,STEP_GOAL,x=>DAYN[dow(x.d)])}<div class="mut xs">Цель ${STEP_GOAL.toLocaleString('ru-RU')} шагов выполнена ${c.hit} из ${c.week.length} дн.</div>`;
  if(c.k==='kcal')ex=`${bars(c.week,x=>x.v,0,x=>DAYN[dow(x.d)])}<div class="list sm" style="margin-top:8px"><div class="row mut xs"><span class="sp">день</span><span style="width:54px;text-align:right">обмен</span><span style="width:48px;text-align:right">шаги</span><span style="width:64px;text-align:right">трениров.</span><b style="width:56px;text-align:right">всего</b></div>${c.week.slice().reverse().map(x=>`<div class="row kday"><span class="sp">${DAYN[dow(x.d)]}, ${dshort(x.d)}</span><span style="width:54px;text-align:right">${x.b.bmr}</span><span style="width:48px;text-align:right">${x.b.steps}</span><span style="width:64px;text-align:right">${x.b.wo}</span><b style="width:56px;text-align:right">${x.v}</b></div>`).join('')}</div>
@@ -228,7 +234,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-hc]');if(!
  if(c.k==='wo')ex=`<div class="list">${c.list.map(x=>`<div class="row"><span class="sp"><b>${WO_N[x.t]||x.t||'Тренировка'}</b><div class="mut xs">${new Date(x.s).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</div></span><span class="sm">${x.min} мин${x.km?' · '+num(x.km)+' км':''}${x.kcal?' · '+x.kcal+' ккал':''}</span></div>`).join('')}</div>`;
  if(c.k==='hr'&&c.week.length&&c.week[c.week.length-1].zones){const zz=c.week[c.week.length-1].zones;const zn=['Покой','Жиросжигание','Кардио','Высокая','Максимум'],zc=['#7cc4ff','#7ed957','#f5b82e','#fb923c','#ef5350'];
   ex=`<div class="slb">${zz.map((v,i)=>`<i style="flex:${Math.max(.5,v)};background:${zc[i]}"></i>`).join('')}</div><div class="grid2 sm">${zz.map((v,i)=>`<span><span style="color:${zc[i]}">●</span> ${zn[i]} ${v}%</span>`).join('')}</div><div class="mut xs">Доля замеров пульса по зонам за ${dshort(c.week[c.week.length-1].d)}</div><h3 style="margin-top:14px">Пульс в покое по дням</h3>`}
- if(c.k==='hr')ex+=`${bars(c.week,x=>restHr(x)||x.avg,0,x=>DAYN[dow(x.d)])}<div class="mut xs">${c.week.map(x=>restHr(x)||x.avg).join(', ')} · считается по самым спокойным замерам во сне${hcState().spo2?' · кислород '+hcState().spo2+'%':''}</div>`;
+ if(c.k==='hr')ex+=`${bars(c.week,x=>restHr(x)||0,0,x=>DAYN[dow(x.d)])}<div class="mut xs">Пульс покоя по дням: ${c.week.map(x=>restHr(x)||'нет').join(', ')} · считается по самым спокойным замерам во сне или за весь день, тренировки не в счёт${hcState().spo2?' · кислород '+hcState().spo2+'%':''}</div>`;
  sheet(`<div class="row"><div class="sp"><h2 style="margin:0">${c.ico} ${c.n}</h2><div style="font-size:30px;font-weight:800;color:${c.col}">${c.v}</div><div class="mut sm">${c.sub}</div></div></div>${ex}
  <h3 style="margin-top:14px">Что это значит и что делать</h3><ul style="margin:8px 0 0;padding-left:18px">${c.tips.map(t=>`<li style="margin:6px 0">${esc(t)}</li>`).join('')}</ul><button class="btn" data-close style="margin-top:14px">Понятно</button>`)});
 function hcDiagSheet(){const d=hcState().diag;if(!d){toast('Сначала нажми «Обновить»');return}const A=d.auth||{};

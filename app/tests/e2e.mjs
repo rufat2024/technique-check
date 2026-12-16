@@ -423,5 +423,18 @@ await test('Мои устройства и долгие достижения: б
  ok(r.n>=35,'мало достижений: '+r.n);for(const id of ['w250','hours200','months12','tenure365','streak26'])ok(r.got.includes(id),'не выдано '+id+' '+JSON.stringify([r.hours,r.months,r.tenure]));
  ok(!r.got.includes('streak52')&&!r.got.includes('w500'),'выдано лишнее')});
 
+await test('Данные: пульс покоя не берётся из тренировок, калории кардио по минутам и по браслету, старый сон чинится',async pg=>{
+ const r=await ev(pg,()=>{const day='2026-12-10';const mk=(h,m,v)=>({startDate:new Date(day+'T'+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':00').toISOString(),value:v});
+  const wo=[];for(let m=0;m<50;m++)wo.push(mk(18,m,102+m%40));const a=hcParseHr(wo,[],36,[])[0];
+  const full=[];for(let h=7;h<23;h++)for(let m=0;m<60;m+=10)full.push(mk(h,m,h===18?130:62+h%5));const t0=new Date(day+'T18:00:00').getTime();const b=hcParseHr(full,[],36,[[t0,t0+36e5]])[0];
+  S.health=S.health||{};S.health.wo=[];S.hist=[{date:day,title:'Вело',dur:600,ex:[{id:'bike',kind:'cardio',sets:[{reps:60,w:0}]}]}];const est=histKcal(S.hist[0]);
+  S.health.wo=[{t:'cycling',s:new Date(day+'T18:00:00').toISOString(),min:46,kcal:450}];const band=histKcal(S.hist[0]);kcalFix();const stored=S.hist[0].kcal;
+  S.hist[0].kcal=300;S.hist[0].kcalMan=1;const man=histKcal(S.hist[0]);
+  S.health.sleep=[{d:day,min:1068,deep:200,light:800,rem:68,awake:20,start:day+'T00:10:00.000Z',end:day+'T09:10:00.000Z',staged:true}];S.health.hr=[{d:day,avg:125,min:101,max:160,rest:102,calc:102}];sleepFix();
+  return{a:a.calc,b:b.calc,est,band,stored,man,sl:S.health.sleep[0].min,rest:S.health.hr[0].rest}});
+ ok(r.a===null,'пульс покоя взят из тренировки: '+r.a);ok(r.b>=60&&r.b<=70,'пульс покоя за полный день: '+r.b);
+ ok(r.est>=400,'кардио час занижен: '+r.est);ok(r.band===450&&r.stored===450,'нет калорий из браслета: '+r.band);ok(r.man===300,'ручные калории затёрты');
+ ok(r.sl<=540,'старый сон длиннее окна: '+r.sl);ok(r.rest===null,'старый пульс покоя остался')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

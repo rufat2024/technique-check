@@ -464,7 +464,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.4</div>`;
+ $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.4.1</div>`;
  if(g)window.scrollTo(0,0)}
 $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
 $('meBack').onclick=()=>meOpen('');
@@ -494,14 +494,22 @@ $('measBox').addEventListener('click',e=>{const t=e.target.closest('[data-mk],[d
  else if(d.fatinfo!=null)sheet(`<h2>Процент жира</h2><div class="mut">Если есть умные весы или калипер, впиши процент в замерах. Если нет, Подход посчитает примерно по формуле ВМС США: нужны рост, обхват талии на уровне пупка и шеи под кадыком${S.profile.sex==='f'?', а также обхват бёдер':''}. Точность около ±3%.</div><button class="btn" data-close style="margin-top:14px">Понятно</button>`)});
 $('achBox').addEventListener('click',e=>{const b=e.target.closest('[data-ach]');if(!b)return;const a=ACH.find(x=>x.id===b.dataset.ach);toast(a.ico+' '+a.n+(a.t>1?' ('+ACH_T[a.t][0]+')':'')+': '+a.d)});
 /* итоги тренировки: всё можно поправить руками, сразу после окончания и потом из истории */
-function kcalEst(h){const p=S.profile,w=curWeight()||80,age=p.age||35,min=(h.dur||0)/60;if(!(min>0))return 0;
+/* минуты кардио в записи: по виду упражнения, а не только по велотренажёру */
+function cardioMin(h){let m=0;(h.ex||[]).forEach(e=>{const X=EX(e.id)||{};if(e.kind==='cardio'||kindOf(X)==='cardio')m+=e.sets.reduce((a,s)=>a+(+s.reps||0),0);else if(X.t==='cardio'&&(e.kind==='time'||kindOf(X)==='time'))m+=e.sets.reduce((a,s)=>a+(+s.reps||0),0)/60});return m}
+/* тренировка, записанная браслетом в то же время: её калории точнее расчёта */
+function bandKcal(h){const wo=((S.health&&S.health.wo)||[]).filter(w=>w.kcal>0);if(!wo.length)return 0;const e=h.ts||0,s=e-(h.dur||0)*1000;let best=0,bo=0;
+ wo.forEach(w=>{const ws=Date.parse(w.s),we=ws+w.min*6e4;if(!ws)return;let o=0;if(e)o=Math.min(e,we)-Math.max(s,ws);else if(ds(new Date(ws))===h.date&&S.hist.filter(x=>x.date===h.date).length===1&&wo.filter(x=>ds(new Date(Date.parse(x.s)))===h.date).length===1)o=1;if(o>bo){bo=o;best=w.kcal}});
+ return bo>0&&(!e||bo>=Math.min((h.dur||0)*1000,6e5)*.5)?Math.round(best):0}
+/* пересчитать калории в истории (кроме вписанных вручную), чтобы и ИИ видел верные */
+function kcalFix(){(S.hist||[]).forEach(h=>{if(h.kcalMan)return;const b=bandKcal(h);const v=b||kcalEst(h)||undefined;h.kcal=v;h.kcalSrc=b?'band':undefined})}
+function kcalEst(h){const p=S.profile,w=curWeight()||80,age=p.age||35;const cmA=cardioMin(h),min=Math.max((h.dur||0)/60,cmA);if(!(min>0))return 0;
  /* есть пульс: формула Keytel (пульс, вес, возраст, пол) */
  if(h.hrAvg>=90){const perMin=p.sex==='f'?(-20.4022+.4472*h.hrAvg-.1263*w+.074*age)/4.184:(-55.0969+.6309*h.hrAvg+.1988*w+.2017*age)/4.184;return Math.max(0,Math.round(perMin*min))}
  /* нет пульса: MET упражнения × вес × время */
- let k=0,cm=0;(h.ex||[]).forEach(e=>{if(kindOf(EX(e.id))==='cardio'){const m=e.sets[0]?e.sets[0].reps:0;cm+=m;k+=m/60*7*w}});
+ let k=0,cm=cmA;k+=cm/60*7*w;
  const rs=(h.ex||[]).map(e=>e.rate).filter(Boolean);const ar=rs.length?rs.reduce((x,y)=>x+y,0)/rs.length:6;const met=ar>=8?6:ar>=5?4.5:3.5;
  k+=Math.max(0,min-cm)/60*met*w;return Math.round(k)}
-const histKcal=h=>h.kcal||kcalEst(h);
+const histKcal=h=>h.kcalMan?h.kcal:(bandKcal(h)||kcalEst(h)||h.kcal||0);
 /* расход за день: основной обмен + шаги + тренировки */
 function dayBurn(d){d=d||today();const p=S.profile,w=curWeight()||80;const f=lastM('fat');const c=f!=null&&typeof bodyComp==='function'?bodyComp(w,f,p):null;
  const bmr=c?c.bmr:Math.round(10*w+6.25*(p.height||175)-5*(p.age||35)+(p.sex==='f'?-161:5));const st=((S.health&&S.health.steps)||[]).find(x=>x.d===d);const hs=S.hist.filter(h=>h.date===d);
@@ -515,7 +523,7 @@ function loadWeek(){const days=[];for(let i=6;i>=0;i--){const d=ds(new Date(Date
 function editHist(idx,fresh){const h=S.hist[idx];if(!h)return;const d=clone(h);
  const inp=(id,v,ph,st)=>`<input id="${id}" type="number" inputmode="decimal" step="${st||1}" value="${v!=null&&v!==''?v:''}" placeholder="${ph||''}">`;
  sheet(`<h2>${fresh?'Итоги тренировки 💪':'Изменить тренировку'}</h2><div class="mut sm">${esc(d.title)} · ${dshort(d.date)}. Если что-то записалось не так, поправь.</div>
- <div class="grid2"><div><label class="f">Длительность, мин</label>${inp('heDur',Math.round((d.dur||0)/60))}</div><div><label class="f">Калории, ккал</label>${inp('heKc',d.kcal,'≈ '+kcalEst(d))}<div class="mut xs">${d.hrAvg>=90?'посчитано по пульсу':'оценка по типу нагрузки и весу'}</div></div>
+ <div class="grid2"><div><label class="f">Длительность, мин</label>${inp('heDur',Math.round((d.dur||0)/60))}</div><div><label class="f">Калории, ккал</label>${inp('heKc',histKcal(d)||'','≈ '+kcalEst(d))}<div class="mut xs">${d.kcalMan?'вписано вручную':bandKcal(d)?'из записи браслета':d.hrAvg>=90?'посчитано по пульсу':'оценка по типу нагрузки и весу'}</div></div>
  <div><label class="f">Пульс средний</label>${inp('heHa',d.hrAvg,'нет данных')}</div><div><label class="f">Пульс макс.</label>${inp('heHm',d.hrMax,'нет данных')}</div></div>
  ${d.ex.map((e,i)=>{const E=EX(e.id),k=kindOf(E);return`<div style="border-top:1px solid rgba(128,128,128,.18);margin-top:12px;padding-top:10px"><b>${esc(E.n)}</b>
   ${k==='cardio'?`<div class="grid2"><div><label class="f">Минут</label>${inp('heM'+i,e.sets[0]?e.sets[0].reps:0)}</div><div><label class="f">Дистанция, км</label>${inp('heK'+i,e.km,'',0.1)}</div></div>`
@@ -523,7 +531,8 @@ function editHist(idx,fresh){const h=S.hist[idx];if(!h)return;const d=clone(h);
   ${S.settings.rate&&k!=='cardio'?rateHtml('heR'+i,e.rate||0,'Тяжесть упражнения'):''}</div>`}).join('')}
  <button class="btn" id="heOk" style="margin-top:16px">${fresh?'Готово':'Сохранить'}</button><div class="grid2" style="margin-top:10px"><button class="btn sec" id="heDel">Удалить тренировку</button><button class="btn sec" data-close>${fresh?'Закрыть':'Отмена'}</button></div>`,el=>{
   const q=s=>el.querySelector(s);const nv=s=>{const x=parseFloat(String(q(s).value).replace(',','.'));return x>0?x:null};
-  const read=()=>{d.dur=(nv('#heDur')||0)*60;d.kcal=nv('#heKc')||undefined;d.hrAvg=nv('#heHa')||undefined;d.hrMax=nv('#heHm')||undefined;el.querySelectorAll('[data-hs]').forEach(i=>{const[a,b,c]=i.dataset.hs.split('.');const v=parseFloat(String(i.value).replace(',','.'));d.ex[+a].sets[+b][c]=v>=0?v:0})};
+  const heK0=histKcal(d)||undefined;
+  const read=()=>{d.dur=(nv('#heDur')||0)*60;{const kv=nv('#heKc')||undefined;if(kv!==heK0){d.kcal=kv;d.kcalMan=kv?1:undefined}}d.hrAvg=nv('#heHa')||undefined;d.hrMax=nv('#heHm')||undefined;el.querySelectorAll('[data-hs]').forEach(i=>{const[a,b,c]=i.dataset.hs.split('.');const v=parseFloat(String(i.value).replace(',','.'));d.ex[+a].sets[+b][c]=v>=0?v:0})};
   d.ex.forEach((e,i)=>rateBind(el,'heR'+i,v=>e.rate=v));
   el.addEventListener('click',ev=>{let b;if(b=ev.target.closest('[data-hx]')){read();const[a,j]=b.dataset.hx.split('.');if(d.ex[+a].sets.length>1){d.ex[+a].sets.splice(+j,1);S.hist[idx]=d;editHist(idx,fresh)}else toast('Последний подход: удали упражнение через «Удалить тренировку» или оставь')}
    else if(b=ev.target.closest('[data-ha]')){read();const e=d.ex[+b.dataset.ha];const l=e.sets[e.sets.length-1]||{reps:10,w:0};e.sets.push({reps:l.reps,w:l.w});S.hist[idx]=d;editHist(idx,fresh)}});
@@ -749,7 +758,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow"><div class="sp">❤ Пульсометр (Bluetooth)<div class="mut xs">${s.hrDevice?'добавлен: '+esc(s.hrName||'пульсометр'):'нагрудный датчик, браслет или часы с трансляцией пульса'}</div></div>${s.hrDevice?'<button class="btn s sec" data-dev="hrDel">Убрать</button>':'<button class="btn s" data-dev="hr">Добавить</button>'}</div>
   <div class="srow"><div class="sp">⚖ Умные весы (Bluetooth)<div class="mut xs">${s.scaleName?'последние: '+esc(s.scaleName):'весы, которые передают вес по открытому стандарту; пары не требуют'}</div></div><button class="btn s" data-dev="scale">Взвеситься</button></div>
   <div class="mut xs" style="margin-top:8px">Устройства любой марки. Если твоё напрямую не подключается, его данные придут через Health Connect, а вес можно вписать вручную.</div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.4</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0).</div></details></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.4.1</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0).</div></details></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;

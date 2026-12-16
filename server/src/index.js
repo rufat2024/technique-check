@@ -51,6 +51,16 @@ function recovery(s) {
   });
   const r = {}; for (const m in MUS) r[MUS[m].n] = Math.round(100 * (1 - Math.min(1, fat[m] || 0))); return r;
 }
+/* сон: не длиннее окна от засыпания до подъёма (старые версии приложения могли прислать задвоенные ночи); нет фаз = null, а не 0 */
+function sleepOut(n) {
+  const span = (Date.parse(n.end) - Date.parse(n.start)) / 6e4; let min = n.min, f = { deep: n.deep || 0, light: n.light || 0, rem: n.rem || 0, awake: n.awake || 0 };
+  const tot = f.deep + f.light + f.rem + f.awake;
+  if (span > 0 && Math.max(tot, min) > span * 1.02) { const k = span / Math.max(tot, min); for (const x in f) f[x] = Math.round(f[x] * k); min = Math.min(Math.round(span), tot > 0 ? f.deep + f.light + f.rem : Math.round(min * k)); }
+  const st = !!n.staged;
+  return { date: n.d, minutes: min, deep: st ? f.deep : null, light: st ? f.light : null, rem: st && f.rem > 0 ? f.rem : null, awake: f.awake, from: n.start, to: n.end, has_stages: st, note: st && !(f.rem > 0) ? 'браслет не передал фазу REM' : undefined };
+}
+/* пульс покоя: старые версии подставляли минимум по тренировке */
+function restOut(x) { const r = x.rest || null; if (!r) return null; if (x.cover == null && (r > 90 || r >= x.avg - 3)) return null; return r; }
 function histView(s, days) {
   const from = Date.now() - days * 864e5;
   return (s.hist || []).filter(h => new Date(h.date + 'T12:00').getTime() >= from).map(h => ({
@@ -137,9 +147,10 @@ async function callTool(env, name, a = {}) {
     case 'get_health': { const h = v.health; const s = v;
       if (!h.last && !(s.meas || []).length) return { hidden_by_user: hidden, note: 'Данных пока нет: в приложении нужно подключить Health Connect (Аккаунт → Здоровье) и нажать «Обновить».' };
       return { hidden_by_user: hidden, updated: h.last ? new Date(h.last).toISOString() : null, steps_by_day: (h.steps || []).map(x => ({ date: x.d, steps: x.v, km: x.km })),
-        heart_rate_by_day: (h.hr || []).map(x => ({ date: x.d, avg: x.avg, min: x.min, max: x.max, resting: x.rest || null, zone_minutes: x.zmin ? { rest: x.zmin[0], fat_burn: x.zmin[1], cardio: x.zmin[2], hard: x.zmin[3], max: x.zmin[4] } : undefined, zones_percent: x.zones ? { rest: x.zones[0], fat_burn: x.zones[1], cardio: x.zones[2], hard: x.zones[3], max: x.zones[4] } : undefined })),
+        heart_rate_note: 'resting = null значит, что браслет передал пульс только за короткие отрезки (обычно тренировки) и пульса покоя в данных нет; avg/min/max тогда относятся к этим отрезкам, а не ко всему дню.',
+        heart_rate_by_day: (h.hr || []).map(x => ({ date: x.d, avg: x.avg, min: x.min, max: x.max, resting: restOut(x), zone_minutes: x.zmin ? { rest: x.zmin[0], fat_burn: x.zmin[1], cardio: x.zmin[2], hard: x.zmin[3], max: x.zmin[4] } : undefined, zones_percent: x.zones ? { rest: x.zones[0], fat_burn: x.zones[1], cardio: x.zones[2], hard: x.zones[3], max: x.zones[4] } : undefined })),
         calories_by_day: (h.kcal || []).map(x => ({ date: x.d, active: x.act, total: x.total })), band_workouts: (h.wo || []).map(x => ({ type: x.t, start: x.s, minutes: x.min, kcal: x.kcal, km: x.km })),
-        sleep_by_night: (h.sleep || []).map(n => ({ date: n.d, minutes: n.min, deep: n.deep, light: n.light, rem: n.rem, awake: n.awake, from: n.start, to: n.end, has_stages: !!n.staged })),
+        sleep_by_night: (h.sleep || []).map(sleepOut),
         spo2: h.spo2 || null, weight_by_day: (s.meas || []).filter(m => m.weight || m.fat).slice(-60).map(m => ({ date: m.date, weight: m.weight, fat: m.fat })),
         workouts_heart_rate: (s.hist || []).filter(x => x.hrAvg).slice(-20).map(x => ({ date: x.date, title: x.title, avg: x.hrAvg, max: x.hrMax })) }; }
     case 'save_complex': {
