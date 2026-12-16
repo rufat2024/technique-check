@@ -395,5 +395,13 @@ await test('Питание: еда, вода, цели, частое, плитк
  const m=await ev(pg,()=>{const a={food:{days:{'2026-12-01':{items:[{id:'a',n:'A',kcal:100}],water:500}}}},b={food:{days:{'2026-12-01':{items:[{id:'a',n:'A',kcal:100},{id:'b',n:'B',kcal:200}],water:250}}}};const x=merge(a,b).food.days['2026-12-01'];return[x.items.length,x.water]});
  ok(m[0]===2&&m[1]===500,'слияние питания теряет записи: '+m)});
 
+await test('Сон: дубли из двух источников не складываются, сон не длиннее ночи',async pg=>{
+ const r=await ev(pg,()=>{const A={startDate:'2026-12-15T22:31:00',endDate:'2026-12-16T06:16:00',value:465,stages:[{stage:'deep',durationMinutes:107},{stage:'light',durationMinutes:335},{stage:'awake',durationMinutes:3}]};
+  const dup=hcParseSleep([A,JSON.parse(JSON.stringify(A)),{startDate:'2026-12-15T22:40:00',endDate:'2026-12-16T06:10:00',value:450}]);
+  const nap=hcParseSleep([A,{startDate:'2026-12-16T14:00:00',endDate:'2026-12-16T15:10:00',value:70}]);
+  const over=hcParseSleep([{startDate:'2026-12-15T23:00:00',endDate:'2026-12-16T06:00:00',value:420,stages:[{stage:'deep',durationMinutes:300},{stage:'light',durationMinutes:540}]}]);
+  return{dup:dup[0],n:dup.length,nap:nap[0].min,over:over[0].min}});
+ ok(r.n===1&&r.dup.min===442&&r.dup.deep===107&&r.dup.light===335,'дубли сложились: '+JSON.stringify(r.dup));ok(r.nap===442+70,'дневной сон потерялся: '+r.nap);ok(r.over<=420,'сон длиннее ночи: '+r.over)});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

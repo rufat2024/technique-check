@@ -18,11 +18,20 @@ async function hcConnect(){const H=HC();if(!H){toast('Это работает в
   if(!st.readAuthorized||!st.readAuthorized.length){toast('Доступ не выдан');return}
   h.on=true;save();await hcSync(true)}catch(e){toast('Health Connect: '+(e.message||'ошибка'))}}
 /* разбор сырых записей: вынесено отдельно, чтобы проверять автотестами */
-function hcParseSleep(samples){const by={};samples.forEach(s=>{const d=ds(new Date(s.endDate));const n=by[d]=by[d]||{d,min:0,deep:0,light:0,rem:0,awake:0,start:s.startDate,end:s.endDate};
-  if(s.startDate<n.start)n.start=s.startDate;if(s.endDate>n.end)n.end=s.endDate;
-  if(s.stages&&s.stages.length){s.stages.forEach(g=>{const m=g.durationMinutes||0;if(g.stage==='deep')n.deep+=m;else if(g.stage==='rem')n.rem+=m;else if(g.stage==='awake'||g.stage==='inBed')n.awake+=m;else n.light+=m});}
-  else if(s.sleepState==='awake'||s.sleepState==='inBed')n.awake+=s.value||0;else n.light+=s.value||0});
- return Object.values(by).map(n=>{n.staged=n.deep+n.rem>0;n.min=Math.round(n.deep+n.light+n.rem);['deep','light','rem','awake'].forEach(k=>n[k]=Math.round(n[k]));return n}).filter(n=>n.min>=60).sort((a,b)=>a.d<b.d?-1:1)}
+function hcParseSleep(samples){
+ /* 1) каждая запись -> отрезок сна с минутами по фазам */
+ const ss=samples.map(s=>{const o={s:new Date(s.startDate).getTime(),e:new Date(s.endDate).getTime(),sd:s.startDate,ed:s.endDate,deep:0,light:0,rem:0,awake:0};
+  if(s.stages&&s.stages.length)s.stages.forEach(g=>{const m=g.durationMinutes||0;if(g.stage==='deep')o.deep+=m;else if(g.stage==='rem')o.rem+=m;else if(g.stage==='awake'||g.stage==='inBed')o.awake+=m;else o.light+=m});
+  else if(s.sleepState==='awake'||s.sleepState==='inBed')o.awake+=s.value||0;else o.light+=s.value||0;
+  o.sum=o.deep+o.light+o.rem+o.awake;o.staged=o.deep+o.rem>0;return o}).filter(o=>o.e>o.s).sort((x,y)=>x.s-y.s);
+ /* 2) одну и ту же ночь могут записать два приложения (или запись продублирована): из пересекающихся по времени берём одну, самую подробную */
+ const keep=[];let cl=null;const best=c=>c.items.slice().sort((x,y)=>(y.staged-x.staged)||(y.sum-x.sum))[0];
+ ss.forEach(o=>{if(cl&&o.s<cl.e-6e4){cl.items.push(o);cl.e=Math.max(cl.e,o.e)}else{if(cl)keep.push(best(cl));cl={e:o.e,items:[o]}}});if(cl)keep.push(best(cl));
+ /* 3) по ночам; сон не может быть длиннее времени от засыпания до подъёма */
+ const by={};keep.forEach(o=>{const d=ds(new Date(o.e));const n=by[d]=by[d]||{d,min:0,deep:0,light:0,rem:0,awake:0,start:o.sd,end:o.ed,s:o.s,e:o.e};
+  if(o.s<n.s){n.s=o.s;n.start=o.sd}if(o.e>n.e){n.e=o.e;n.end=o.ed}['deep','light','rem','awake'].forEach(k=>n[k]+=o[k])});
+ return Object.values(by).map(n=>{const span=(n.e-n.s)/6e4,tot=n.deep+n.light+n.rem+n.awake;if(tot>span*1.02&&tot>0){const k=span/tot;['deep','light','rem','awake'].forEach(x=>n[x]*=k)}
+  n.staged=n.deep+n.rem>0;n.min=Math.round(n.deep+n.light+n.rem);['deep','light','rem','awake'].forEach(k=>n[k]=Math.round(n[k]));delete n.s;delete n.e;return n}).filter(n=>n.min>=60).sort((a,b)=>a.d<b.d?-1:1)}
 function hcParseHr(samples,nights,age){const by={};const mx=220-(age||35);samples.forEach(s=>{const v=s.value;if(!(v>25&&v<240))return;const d=ds(new Date(s.startDate));const n=by[d]=by[d]||{d,sum:0,n:0,min:999,max:0,last:0,lastT:'',all:[],sl:[],z:[0,0,0,0,0],zm:[0,0,0,0,0],pt:0};n.sum+=v;n.n++;n.all.push(v);const p=v/mx;const zi=p<.6?0:p<.7?1:p<.8?2:p<.9?3:4;n.z[zi]++;
   const tt=Date.parse(s.startDate);const gap=n.pt?Math.min(5,Math.max(0,(tt-n.pt)/6e4)):1;n.pt=tt;n.zm[zi]+=gap;
   const ng=(nights||[]).find(x=>x.d===d);if(ng&&s.startDate>=ng.start&&s.startDate<=ng.end)n.sl.push(v);n.min=Math.min(n.min,v);n.max=Math.max(n.max,v);if(s.startDate>=n.lastT){n.lastT=s.startDate;n.last=v}});
