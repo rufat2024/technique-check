@@ -326,7 +326,7 @@ await test('Быстрая отметка подхода: одно нажати�
  await ev(pg,()=>{S.settings.quickSet=true;startItems('Тест',[{ex:'curl',sets:3,reps:12,w:12,rest:60,step:1}],null)});await pg.waitForTimeout(200);
  await pg.click('#wo .set[data-i="0"][data-j="0"]');ok(await ev(pg,()=>S.active.ex[0].sets[0].done),'подход не отметился одним нажатием');ok(!(await pg.isVisible('#seOk')),'открылась шторка');
  ok(await pg.isVisible('#rest'),'отдых не пошёл');await pg.click('#rSkip');
- const b=await pg.locator('#wo .set[data-i="0"][data-j="1"]').boundingBox();await pg.mouse.move(b.x+10,b.y+10);await pg.mouse.down();await pg.waitForTimeout(650);await pg.mouse.up();
+ await ev(pg,()=>document.querySelector('#wo .set[data-i="0"][data-j="1"]').scrollIntoView({block:'center'}));await pg.waitForTimeout(150);const b=await pg.locator('#wo .set[data-i="0"][data-j="1"]').boundingBox();await pg.mouse.move(b.x+10,b.y+10);await pg.mouse.down();await pg.waitForTimeout(650);await pg.mouse.up();
  ok(await pg.isVisible('#seOk'),'долгое нажатие не открыло правку');ok(await ev(pg,()=>!S.active.ex[0].sets[1].done),'долгое нажатие отметило подход');
  await ev(pg,()=>{closeSheet();S.settings.quickSet=false;renderWo()});await pg.click('#wo .set[data-i="0"][data-j="1"]');ok(await pg.isVisible('#seOk'),'переключатель не вернул шторку')});
 
@@ -563,15 +563,19 @@ await test('Камера: меньше кнопок, помнит камеру, 
  const j=await ev(pg,()=>{const J=dbgJournal();return{n:J.cam.length,s:J.cam[0]&&J.cam[0].s.length,app:J.app,face:S.settings.camFace,hr:HR.log.length}});
  ok(j.n>=1&&j.s>5,'журнал камеры пуст: '+JSON.stringify(j));ok(j.hr>=1,'пульс из камеры не вернулся в приложение')});
 
-await test('Отдых: во весь экран со следующим упражнением, сворачивается в полоску',async pg=>{
- await ev(pg,()=>startItems('Тест',[{ex:'bench',sets:2,reps:12,w:17,rest:60,step:1},{ex:'triceps',sets:1,reps:10,w:12,rest:60,step:1}],null));await pg.waitForTimeout(200);await pg.click('#woDo');if(await pg.isVisible('#seOk'))await pg.click('#seOk');
- ok(await pg.isVisible('#rest'),'отдых не открылся');const t=await pg.innerText('#rNextBox');ok(/Жим/.test(t)&&/подход 2 из 2/.test(t)&&/12/.test(t)&&/17/.test(t),'нет карточки следующего подхода: '+t);
- ok(await pg.locator('#rNextBox img').count()>=1,'нет картинки следующего упражнения');ok(await pg.isVisible('#rest .hrp'),'нет пульса на отдыхе');
- const h=await ev(pg,()=>document.querySelector('#rest>div').getBoundingClientRect().height/innerHeight);ok(h>.95,'отдых не во весь экран: '+h);
- ok(await ev(pg,()=>{const b=document.getElementById('rSkip').getBoundingClientRect();return b.bottom<=innerHeight&&b.top>0}),'кнопка «Дальше» не видна');
- await pg.click('#rMin');ok(!(await pg.isVisible('#rest'))&&await pg.isVisible('#restMini'),'отдых не свернулся');ok(await pg.isVisible('#wo .wohero'),'за свёрнутым отдыхом не видно тренировку');ok(/\d:\d\d/.test(await pg.innerText('#rmLeft')),'в полоске нет времени');
- await pg.click('#rmOpen');ok(await pg.isVisible('#rest')&&!(await pg.isVisible('#restMini')),'отдых не развернулся');
- await pg.click('#rMin');await pg.click('#rmSkip');ok(!(await pg.isVisible('#restMini'))&&!(await pg.isVisible('#rest')),'«Дальше» в полоске не закрыла отдых')});
+await test('Экран-плеер: анимация, лента упражнений, таблица подходов, отдых поверх анимации',async pg=>{
+ await ev(pg,()=>{S.settings.rate=false;S.hist.push({date:today(),ts:Date.now()-864e5,title:'Было',dur:600,ex:[{id:'bench',kind:'reps',sets:[{reps:11,w:15}]}]});startItems('Тест',[{ex:'bench',sets:2,reps:12,w:17,rest:60,step:1},{ex:'triceps',sets:1,reps:10,w:12,rest:60,step:1}],null)});await pg.waitForTimeout(250);
+ ok(await pg.locator('#woStage .woan img').count()>=1,'нет анимации в верхней части');ok(await pg.locator('#woStage .wth[data-cur]').count()===2&&await pg.isVisible('#woAdd2'),'нет ленты упражнений');
+ ok((await pg.innerText('#woCue')).length>5,'нет подсказки поверх анимации');const c0=await pg.innerText('#woCue');await pg.click('#woTip');ok(await pg.innerText('#woCue')!==c0,'подсказка не листается');
+ const tb=await pg.innerText('#wo .wotb');ok(/РАНЕЕ|Ранее/.test(tb)&&/11×15/.test(tb)&&await pg.locator('#wo .wotb .wor:not(.head)').count()===2,'нет таблицы подходов с прошлым результатом: '+tb);
+ ok(/Время/.test(await pg.innerText('#wo .wotop'))&&await pg.isVisible('#woFinTop')&&await pg.isVisible('#woSnd'),'нет верхней строки с временем и «Готово»');
+ await pg.click('#woDo');if(await pg.isVisible('#seOk'))await pg.click('#seOk');
+ ok(await pg.isVisible('#rest')&&await ev(pg,()=>document.getElementById('rest').parentNode.id==='woStage'),'отдых не поверх анимации');const t=await pg.innerText('#rNextBox');ok(/Жим/.test(t)&&/подход 2 из 2/.test(t)&&/12/.test(t)&&/17/.test(t),'нет строки следующего подхода: '+t);
+ ok(await pg.isVisible('#rest .hrp')&&await pg.isVisible('#wo .wotb')&&await pg.isVisible('#woGo'),'на отдыхе не видно пульс, таблицу или кнопку');ok(await pg.locator('#wo .wotb .wor.done').count()===1,'сделанный подход не отмечен в таблице');
+ await pg.click('#rPlus');ok(await ev(pg,()=>rest.total===75),'+15 не работает');await pg.click('#rSkip');ok(!(await pg.isVisible('#rest')),'«Пропустить» не закрыл отдых');
+ await pg.click('#woStage .wth[data-cur="1"]');ok(/Трицепс/i.test(await pg.innerText('#wo .woinf h2'))&&await ev(pg,()=>S.active.cur===1),'лента не переключает упражнение');
+ await pg.click('#wo .wotb [data-go]');await pg.waitForTimeout(300);ok(await ev(pg,()=>SR&&SR.i===1),'▶ в таблице не начинает подход');await pg.click('#srCancel');
+ await pg.click('#woRestGo');ok(await pg.isVisible('#rest'),'кнопка таймера не запускает отдых');await pg.click('#rSkip')});
 
 await test('Подбадривание: фраза на отдыхе, рекорд веса, пульс в блоке «Сейчас»',async pg=>{
  await ev(pg,()=>{S.settings.rate=false;S.hist.push({date:today(),ts:Date.now()-864e5,title:'Было',dur:600,ex:[{id:'curl',kind:'reps',sets:[{reps:12,w:10}]}]});startItems('Тест',[{ex:'curl',sets:3,reps:12,w:12,rest:30,step:1}],null)});await pg.waitForTimeout(200);

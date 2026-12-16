@@ -5,7 +5,7 @@ const VC_CMDS=[['«Дальше», «Закончить отдых»','зака�
 const VC_NUM={один:1,одна:1,раз:1,два:2,две:2,три:3,четыре:4,пять:5,шесть:6,семь:7,восемь:8,девять:9,десять:10,одиннадцать:11,двенадцать:12,тринадцать:13,четырнадцать:14,пятнадцать:15,шестнадцать:16,восемнадцать:18,двадцать:20,тридцать:30};
 function vcNum(t){const m=t.match(/\d+/);if(m)return +m[0];for(const w of t.split(/\s+/))if(VC_NUM[w])return VC_NUM[w];return 0}
 function vcSay(t){const v=S.settings.voice;S.settings.voice=true;say(t);S.settings.voice=v}
-function vcNextText(){const nx=S.active&&nextSet();if(!nx)return'Все подходы сделаны';const e=S.active.ex[nx[0]],s=e.sets[nx[1]];return`${EX(e.id).n}, подход ${nx[1]+1} из ${e.sets.length}${e.kind==='cardio'?'':`, ${s.reps} ${e.kind==='time'?'секунд':'повторов'}${s.w?', '+num(s.w)+' килограмм':''}`}`}
+function vcNextText(){const nx=S.active&&curSet();if(!nx)return'Все подходы сделаны';const e=S.active.ex[nx[0]],s=e.sets[nx[1]];return`${EX(e.id).n}, подход ${nx[1]+1} из ${e.sets.length}${e.kind==='cardio'?'':`, ${s.reps} ${e.kind==='time'?'секунд':'повторов'}${s.w?', '+num(s.w)+' килограмм':''}`}`}
 /* разбор фразы; возвращает название выполненной команды или '' */
 function vcHandle(raw){const t=String(raw||'').toLowerCase().replace(/ё/g,'е').replace(/[.,!?]/g,' ').trim();if(!t||!S.active)return'';
  const resting=$('rest').classList.contains('on'),timed=resting&&!!rest.cb;let did='';
@@ -17,10 +17,10 @@ function vcHandle(raw){const t=String(raw||'').toLowerCase().replace(/ё/g,'е')
  else if(/минус|убав|меньше/.test(t)&&resting){did='−15 с';$('rMinus').click()}
  else if(/готов|сделал|сделан|законч\S* подход|записа|есть/.test(t)){
   if(timed){did='готово';$('rSkip').click()}
-  else{const nx=nextSet();if(nx&&S.active.ex[nx[0]].kind!=='cardio'){if(resting)stopRest();if($('sheet').classList.contains('on'))closeSheet();const s=S.active.ex[nx[0]].sets[nx[1]],n=vcNum(t);ed={i:nx[0],j:nx[1],reps:n>0&&n<200?n:s.reps,w:s.w,rpe:s.rpe||0};did='подход сделан'+(n?': '+n:'');doneSet()}}}
+  else{const nx=curSet();if(nx&&S.active.ex[nx[0]].kind!=='cardio'){if(resting)stopRest();if($('sheet').classList.contains('on'))closeSheet();const s=S.active.ex[nx[0]].sets[nx[1]],n=vcNum(t);ed={i:nx[0],j:nx[1],reps:n>0&&n<200?n:s.reps,w:s.w,rpe:s.rpe||0};did='подход сделан'+(n?': '+n:'');doneSet()}}}
  else if(/дальше|законч\S* отдых|хватит|продолж|нач\S* подход|начина|поехали|старт/.test(t)){
-  if(resting&&!timed){did='дальше';$('rSkip').click();if(/нач\S* подход|поехали|старт/.test(t)){const nx=nextSet();if(nx&&S.active.ex[nx[0]].kind!=='cardio')setRun(nx[0],nx[1])}else vcSay(vcNextText())}
-  else if(!resting){const nx=nextSet();if(nx&&S.active.ex[nx[0]].kind!=='cardio'){did='начать подход';setRun(nx[0],nx[1])}}}
+  if(resting&&!timed){did='дальше';$('rSkip').click();if(/нач\S* подход|поехали|старт/.test(t)){const nx=curSet();if(nx&&S.active.ex[nx[0]].kind!=='cardio')setRun(nx[0],nx[1])}else vcSay(vcNextText())}
+  else if(!resting){const nx=curSet();if(nx&&S.active.ex[nx[0]].kind!=='cardio'){did='начать подход';setRun(nx[0],nx[1])}}}
  if(did){VC.last=Date.now();VC.heard=did;toast('🎙 '+did);vcPaint()}return did}
 function vcWant(){return!!(S.settings.vc&&S.active&&$('wo').classList.contains('on')&&!document.hidden)}
 function vcPaint(){document.querySelectorAll('.vcp').forEach(b=>{b.classList.toggle('on',VC.on);b.title=VC.on?'слушаю':'голос выключен'})}
