@@ -23,8 +23,8 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  if(k==='med')h=`<h2>Есть травмы или болезни?</h2><div class="mut sm">Отметь, что нужно беречь. Опасные упражнения получат пометку ⚠ и не попадут в план.</div><div style="margin-top:12px">${chips('obMed',LIMITS,a=>d.limits.has(a))}</div>
   <div class="tip" style="margin-top:14px">Это не медицинская рекомендация. При травмах и хронических болезнях согласуй нагрузку с врачом. Эти данные хранятся у тебя и никуда не отправляются без твоей галочки.</div>`;
  if(k==='dev')h=`<h2>Браслет и весы</h2><div class="mut sm">Необязательно, но так данные будут приходить сами.</div>
-  <div class="card" style="margin-top:12px"><b>⌚ Браслет или часы</b><div class="mut sm">Сон, пульс, шаги и калории через Health Connect (Mi Fitness, Samsung Health, Google Fit и другие).</div><button class="btn out" id="obHc" style="margin-top:10px">${hcState().on?'✓ Подключено':'Подключить Health Connect'}</button></div>
-  <div class="card"><b>⚖ Умные весы Xiaomi</b><div class="mut sm">Вес и состав тела по Bluetooth. Нажми кнопку и встань на весы босиком.</div><button class="btn out" id="obScale" style="margin-top:10px">Взвеситься сейчас</button>${curWeight()?`<div class="mut xs" style="margin-top:6px">Последний вес: ${num(curWeight())} кг</div>`:''}</div>
+  <div class="card" style="margin-top:12px"><b>⌚ Браслет или часы</b><div class="mut sm">Сон, пульс, шаги и калории через Health Connect из приложения твоего устройства, любой марки.</div><button class="btn out" id="obHc" style="margin-top:10px">${hcState().on?'✓ Подключено':'Подключить Health Connect'}</button></div>
+  <div class="card"><b>⚖ Умные весы</b><div class="mut sm">Вес и состав тела по Bluetooth. Нажми кнопку и встань на весы босиком.</div><button class="btn out" id="obScale" style="margin-top:10px">Взвеситься сейчас</button>${curWeight()?`<div class="mut xs" style="margin-top:6px">Последний вес: ${num(curWeight())} кг</div>`:''}</div>
   <div class="mut xs">Живой пульс на тренировке подключается на экране тренировки, значок ❤.</div>`;
  if(k==='meas')h=`<h2>Первые замеры</h2><div class="mut sm">Точка отсчёта, с которой будем сравнивать прогресс. Талию меряй на уровне пупка.</div>
   <div class="grid2">${inp('weight','Вес, кг','кг')}${inp('waist','Талия, см','необязательно')}</div>${inp('goalW','Целевой вес, кг','необязательно')}
@@ -57,3 +57,5 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
 /* после «Изменить инвентарь» из мастера: подтянуть выбранное обратно */
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='ivOk'&&$('onb').classList.contains('on'))setTimeout(()=>{OB.d.equip=new Set(S.profile.equip);onbDraw()},50)});
 storeReady.then(()=>{if(!S.onb)onbStart()});
+
+render();

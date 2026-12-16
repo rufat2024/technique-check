@@ -177,13 +177,28 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 [data-skin^=lilac]{--nav:rgba(250,249,254,.95);--bg:#f5f3fb;--card:#fff;--card2:#ece8f7;--line:#e1dcf0;--tx:#1d1a2e;--mut:#726d88;--acc2:#3f7fd6;--onacc:#fff}
 [data-skin] .tile.accent{background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 18%,var(--card)),var(--card))}
 [data-skin=limeS]{--onacc:#141a08}[data-skin=oceanS]{--onacc:#0b1826}
+.hlr{display:flex;justify-content:center;margin:6px 0 2px}
+.hl3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.hl3 button{text-align:left;padding:8px 6px;border-radius:12px}.hl3 b{display:block;font-size:24px;font-weight:800;line-height:1.15}.hl3 .hk{font-size:13px;display:flex;align-items:center;gap:5px}.hl3 .hk i{width:10px;height:10px;border-radius:5px;display:inline-block}
+.hgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.hcd{background:var(--card);border:1px solid rgba(255,255,255,.035);border-radius:20px;padding:14px;text-align:left;display:flex;flex-direction:column;gap:3px;min-height:150px}
+.hci{width:34px;height:34px;border-radius:17px;display:grid;place-items:center;font-size:17px;margin-bottom:6px}
+.hcn{font-size:15px}.hcv{font-size:21px;font-weight:800;letter-spacing:-.01em}
+.mini{display:flex;gap:3px;align-items:flex-end;height:34px;margin-top:auto;padding-top:8px}.mini i{flex:1;border-radius:3px;background:var(--acc);min-height:3px;opacity:.85}
+.qbar{position:relative;height:8px;border-radius:4px;margin-top:auto;background:linear-gradient(90deg,#ef4444,#f59e0b,#22c55e)}.qbar i{position:absolute;top:-4px;width:4px;height:16px;border-radius:2px;background:var(--tx);margin-left:-2px}
+[data-theme=light] .hcd{border:0;box-shadow:0 1px 3px rgba(16,24,40,.07)}
 </style>
 </head>
 <body>
 
+<!-- ======== ЗДОРОВЬЕ ======== -->
+<section id="v-hl" class="wrap">
+ <div id="healthBox"></div>
+</section>
+
 <!-- ======== ТРЕНИРОВКА (главная) ======== -->
-<section id="v-home" class="wrap">
- <div class="row" style="margin-top:6px"><div class="sp"><div class="mut sm" id="hello"></div><h1 id="homeDate" style="font-size:23px">Сегодня</h1></div><button class="pill acc" id="streakPill"></button></div>
+<section id="v-home" class="wrap hidden">
+ <div class="row" style="margin-top:6px"><div class="sp"><div class="mut sm" id="hello"></div><h1>Тренировки</h1></div><button class="pill acc" id="streakPill"></button></div>
  <div id="sumBox"></div>
  <div class="days" id="days" style="margin-top:12px"></div>
  <div id="nextBox"></div>
@@ -237,7 +252,6 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
  <div class="card" id="achBox" data-grp="hist"></div>
  <div class="card" id="measBox" data-grp="body"></div>
  <div class="card" id="photoBox" data-grp="photo"></div>
- <div class="card" id="healthBox" data-grp="health"></div>
  <div class="card" id="doneBox" data-grp="hist"></div>
  <div class="card" id="cloudBox" data-grp="cloud"></div>
  <div class="card" data-grp="cloud"><h2>Данные</h2><div class="mut sm">Данные лежат на телефоне в надёжном хранилище, и каждый день приложение само делает авто-копию (хранит неделю). Файл-копия нужен для переноса на другой телефон или после переустановки.</div>
@@ -281,7 +295,8 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 <div class="toast" id="toast"></div>
 
 <nav>
- <button data-v="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>Главная</button>
+ <button data-v="hl" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Здоровье</button>
+ <button data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg>Тренировки</button>
  <button data-v="cx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Комплексы</button>
  <button data-v="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v6l-4 7M12 13l4 7M6 10h12"/></svg>Упражнения</button>
  <button data-v="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>Аккаунт</button>

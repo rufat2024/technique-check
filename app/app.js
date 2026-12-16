@@ -129,11 +129,11 @@ $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet();if
 function ask(text,yes,no='Отмена'){return new Promise(r=>{sheet(`<h2>${text}</h2><button class="btn" id="askY">${yes}</button><button class="btn sec" style="margin-top:10px" id="askN">${no}</button>`,el=>{el.querySelector('#askY').onclick=()=>{closeSheet();r(true)};el.querySelector('#askN').onclick=()=>{closeSheet();r(false)}})})}
 
 /* ---------- навигация ---------- */
-let view='home';
-function show(v){view=v;['home','cx','lib','rec','me'].forEach(x=>$('v-'+x).classList.toggle('hidden',x!==v));
+let view='hl';
+function show(v){view=v;['hl','home','cx','lib','rec','me'].forEach(x=>$('v-'+x).classList.toggle('hidden',x!==v));
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===(v==='rec'?'home':v)));window.scrollTo(0,0);render()}
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){if(b.dataset.v==='me')meGrp='';show(b.dataset.v)}});
-function render(){({home:renderHome,cx:renderCx,lib:renderLib,rec:renderRec,me:renderMe})[view]()}
+function render(){({hl:()=>{if(typeof renderHealth==='function')renderHealth()},home:renderHome,cx:renderCx,lib:renderLib,rec:renderRec,me:renderMe})[view]()}
 function openFull(id){$(id).classList.add('on');$(id).scrollTop=0}
 function closeFull(id){$(id).classList.remove('on');if(id==='exd')cancelAnimationFrame(animRaf);render()}
 
@@ -149,7 +149,11 @@ function streaks(){const byW={};S.hist.forEach(h=>{const w=weekStart(h.date);byW
 function totals(){let tons=0,bikeMin=0,km=0;S.hist.forEach(h=>(h.ex||[]).forEach(e=>{const k=kindOf(EX(e.id));e.sets.forEach(s=>{if(k==='reps')tons+=(s.w||0)*s.reps;if(e.id==='bike')bikeMin+=s.reps});if(e.km)km+=e.km}));
  const first={};let ups=0;S.hist.forEach(h=>(h.ex||[]).forEach(e=>{const m=Math.max(0,...e.sets.map(s=>s.w||0));if(!m)return;if(first[e.id]==null)first[e.id]=m;else if(m>first[e.id]){ups++;first[e.id]=m}}));
  const ws=S.meas.filter(m=>m.weight);const lost=ws.length>1?ws[0].weight-ws[ws.length-1].weight:0;
- return{tons:tons/1000,bikeMin,km,weightUps:ups,lost}}
+ /* для долгих достижений: часы, активные месяцы, стаж, дни дневника питания */
+ const hours=S.hist.reduce((a,h)=>a+(h.dur||0),0)/3600;const mon={};S.hist.forEach(h=>{const k=String(h.date).slice(0,7);mon[k]=(mon[k]||0)+1});const months=Object.values(mon).filter(n=>n>=8).length;
+ const firstD=S.hist.length?Date.parse(S.hist[0].date):0,lastD=S.hist.length?Date.parse(S.hist[S.hist.length-1].date):0;const tenure=firstD&&Date.now()-lastD<21*864e5?Math.floor((lastD-firstD)/864e5):0;
+ const foodDays=Object.values((S.food&&S.food.days)||{}).filter(d=>(d.items||[]).length).length;const gw=S.settings.goalWeight,cw=ws.length?ws[ws.length-1].weight:0;
+ return{tons:tons/1000,bikeMin,km,weightUps:ups,lost,hours,months,tenure,foodDays,goalHit:!!(gw&&cw&&ws.length>1&&ws[0].weight>gw&&cw<=gw)}}
 function curWeight(){const ws=S.meas.filter(m=>m.weight);return ws.length?ws[ws.length-1].weight:null}
 
 /* восстановление мышц: 0..100 */
@@ -207,17 +211,16 @@ function cxCard(c,opts={}){const ms=[...new Set(c.items.flatMap(i=>EX(i.ex).m))]
  <div class="thumbs">${c.items.map(i=>`<div class="th">${thumb(EX(i.ex))}</div>`).join('')}</div>`}
 function itemLine(i){const E=EX(i.ex);const k=kindOf(E);if(k==='cardio')return`${i.reps} мин`;if(k==='time')return`${i.sets}×${i.reps} с`;return`${i.sets}×${i.reps} · ${kg(i.w)}`}
 function homeSum(){let R=null;try{R=healthReport()}catch(e){}const b=dayBurn();const st=((S.health&&S.health.steps)||[]).find(x=>x.d===today());const w=curWeight();
- const it=[['health',R&&R.ready?R.ready.v:'—','готовность'],['health',b.total.toLocaleString('ru-RU'),'ккал за день'],['health',st?st.v.toLocaleString('ru-RU'):'—','шагов'],['body',w?num(w):'—','вес, кг']];
+ const itOld=[['health',R&&R.ready?R.ready.v:'—','готовность'],['health',b.total.toLocaleString('ru-RU'),'ккал за день'],['health',st?st.v.toLocaleString('ru-RU'):'—','шагов'],['body',w?num(w):'—','вес, кг']];
+ const sk=streaks(),rc=recovery(),LW=loadWeek();const it=[['hist',sk.thisWeek+' из '+(S.profile.freq||3),'трен. за неделю'],['hist',sk.cur,'серия, недель'],['hl',LW.total,'кардиобаллы'],['rec',Object.keys(MUS).filter(m=>rc[m]>=90).length,'мышц свежие']];
  return`<div class="sum">${it.map(([g,v,n])=>`<button data-hg="${g}"><b>${v}</b><span>${n}</span></button>`).join('')}</div>`}
 function homeTiles(){const rec=recovery();const all=Object.keys(MUS).length,fr=Object.keys(MUS).filter(m=>rec[m]>=90).length;const tired=Object.keys(MUS).filter(m=>rec[m]<50);
  const T=(g,ic,n,v,sub,cls)=>`<button class="tile ${cls||''}" data-hg="${g}"><span class="ti">${ic}</span><b>${n}</b>${v?`<span class="tv">${v}</span>`:''}<span class="mut xs">${esc(sub||'')}</span></button>`;
  return`<button class="tile wide accent" id="homeChk"><span style="font-size:34px">📷</span><span class="sp"><b style="font-size:17px">Проверить технику</b><div class="mut sm">Камера считает повторы и подсказывает ошибки</div></span><span class="mut">›</span></button>
  <button class="tile wide" data-hg="rec">${bodySvg(rec)}<span class="sp"><b>Восстановление</b><div class="tv">${fr} из ${all}</div><div class="mut xs">${tired.length?'устали: '+tired.slice(0,3).map(m=>MUS[m].n.toLowerCase()).join(', '):'мышц свежие'}</div></span><span class="mut">›</span></button>
- <button class="tile wide" id="homeFood"><span style="font-size:30px">🥗</span><span class="sp"><b>Питание</b><div class="mut xs">${typeof foodLine==='function'?esc(foodLine()):''}</div></span><span class="mut">›</span></button>
- ${T('health','❤️','Здоровье','',meSub('health'))}${T('body','⚖️','Вес и состав тела','',meSub('body'))}${T('hist','🏆','История','',meSub('hist'))}${T('photo','📸','Фото прогресса','',meSub('photo'))}${T('cx','📋','Комплексы и план','',S.cx.length?S.cx.length+' компл. · собрать план':'собрать план на неделю')}${T('cloud','✦','Свой ИИ','',syncOn()?'подключён':'подключить ИИ-тренера')}`}
+ ${T('hist','🏆','История','',meSub('hist'))}${T('hl','❤️','Здоровье','',meSub('health'))}${T('cx','📋','Комплексы и план','',S.cx.length?S.cx.length+' компл. · собрать план':'собрать план на неделю')}${T('cloud','✦','Свой ИИ','',syncOn()?'подключён':'подключить ИИ-тренера')}`}
 function renderHome(){
  const h=new Date().getHours();$('hello').textContent=(h<5?'Доброй ночи':h<12?'Доброе утро':h<18?'Добрый день':'Добрый вечер')+(S.profile.name?', '+S.profile.name:'');
- $('homeDate').textContent=new Date().toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase());
  const st=streaks();$('streakPill').textContent=`🔥 Серия: ${st.cur} нед.`;
  const wd=weekDates();
  $('days').innerHTML=wd.map((d,i)=>`<button data-i="${i}" class="${i===selDay?'on':''} ${doneOn(d).length?'done':''}">${DAYN[i]}<b>${+d.slice(8)}</b></button>`).join('');
@@ -238,7 +241,7 @@ function renderHome(){
  $('nextBox').innerHTML=html;if($('homePlan'))$('homePlan').onclick=()=>planWizard();
  const T=totals();const w=curWeight();
  $('stats').innerHTML=`<div class="stat"><b>${S.hist.length}</b><span class="mut xs">тренировок</span></div><div class="stat"><b>${num(T.tons.toFixed(1))}</b><span class="mut xs">тонн поднято</span></div><div class="stat"><b>${w?num(w):'—'}</b><span class="mut xs">${T.lost?(T.lost>0?'−':'+')+num(Math.abs(T.lost).toFixed(1))+' кг':'вес, кг'}</span></div>`}
-$('v-home').addEventListener('click',e=>{if(e.target.closest('#homeChk'))return chkPick();if(e.target.closest('#homeFood'))return openFood();const b=e.target.closest('[data-hg]');if(!b)return;const g=b.dataset.hg;if(g==='rec')show('rec');else if(g==='cx')show('cx');else{meGrp=g;show('me')}});
+$('v-home').addEventListener('click',e=>{if(e.target.closest('#homeChk'))return chkPick();const b=e.target.closest('[data-hg]');if(!b)return;const g=b.dataset.hg;if(g==='rec')show('rec');else if(g==='cx')show('cx');else if(g==='hl')show('hl');else{meGrp=g;show('me')}});
 $('recBack').onclick=()=>show('home');
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;selDay=+b.dataset.i;renderHome()});
 $('streakPill').onclick=()=>{meGrp='hist';show('me')};
@@ -436,7 +439,7 @@ function navyFat(){const p=S.profile,w=lastM('waist'),n=lastM('neck'),hp=lastM('
 function measHtml(){const mu=(MKEYS[mKey]||CK[mKey])[1];const G=S.settings.goalWeight;const w=curWeight();const b=bmi();const nf=navyFat();const lf=lastM('fat');
  const from=mPer?ds(new Date(Date.now()-mPer*864e5)):'0';const all=S.meas.filter(m=>mval(m,mKey)!=null);const ms=all.filter(m=>m.date>=from);
  let h=`<div class="row"><h2 class="sp" style="margin:0">Замеры</h2><button class="btn s" id="measAdd">+ Записать</button></div>
- <button class="btn out" data-scale style="margin-top:12px">⚖ Взвеситься на весах Xiaomi</button>
+ <button class="btn out" data-scale style="margin-top:12px">⚖ Взвеситься на умных весах</button>
  <div class="grid3" style="margin-top:12px;text-align:center"><div class="stat2"><b>${w?num(w):'—'}</b><span class="mut xs">вес, кг</span></div>
  <div class="stat2"><b>${b?num(b.toFixed(1)):'—'}</b><span class="mut xs">ИМТ${b?' · '+bmiCat(b):''}</span></div>
  <div class="stat2" data-fatinfo style="cursor:pointer"><b>${lf!=null?num(lf)+'%':nf?'≈'+Math.round(nf)+'%':'—'}</b><span class="mut xs">жир${lf==null?' ⓘ':''}</span></div></div>`;
@@ -452,7 +455,7 @@ function measHtml(){const mu=(MKEYS[mKey]||CK[mKey])[1];const G=S.settings.goalW
  return h}
 /* вкладка «Аккаунт» разбита на разделы: сверху сводка и плитки, раздел открывается отдельным экраном */
 let meGrp='';
-const ME_G={health:['❤️','Здоровье'],body:['⚖️','Замеры и состав тела'],photo:['📸','Фото прогресса'],hist:['🏆','История и достижения'],inv:['🏋️','Инвентарь и ограничения'],cloud:['☁️','Облако и ИИ']};
+const ME_G={body:['⚖️','Замеры и состав тела'],photo:['📸','Фото прогресса'],hist:['🏆','История и достижения'],inv:['🏋️','Инвентарь и ограничения'],cloud:['☁️','Облако и ИИ']};
 function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'готовность '+R.ready.v+' из 100':hcState().on?'сон, пульс, шаги, калории':'подключить браслет'}
  if(g==='body'){const w=curWeight(),f=lastM('fat');const c=w&&f!=null?bodyComp(w,f,S.profile):null;return w?num(w)+' кг'+(c?' · оценка тела '+c.score:''):'записать вес'}
  if(g==='photo')return typeof PH!=='undefined'&&PH.list.length?PH.list.length+' фото':'добавить первое фото';
@@ -461,7 +464,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.3.1</div>`;
+ $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.4</div>`;
  if(g)window.scrollTo(0,0)}
 $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
 $('meBack').onclick=()=>meOpen('');
@@ -477,7 +480,7 @@ function renderMe(){meOpen(meGrp);const p=S.profile;const w=curWeight();
  const T=totals();const x=Object.assign({bestStreak:st.best},T);const got=ACH.filter(a=>a.f(S,x));
  $('achBox').innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Достижения</h2><span class="mut sm">${got.length} из ${ACH.length}</span></div>
  <div class="grid3" style="margin:12px 0;text-align:center"><div class="stat" style="background:var(--card2)"><b>🔥 ${st.cur}</b><span class="mut xs">серия недель</span></div><div class="stat" style="background:var(--card2)"><b>${S.hist.length}</b><span class="mut xs">тренировок</span></div><div class="stat" style="background:var(--card2)"><b>${Math.round(T.bikeMin)}</b><span class="mut xs">мин на велике</span></div></div>
- <div class="ach">${ACH.map(a=>`<div class="${got.includes(a)?'':'no'}" data-ach="${a.id}"><b>${a.ico}</b>${esc(a.n)}</div>`).join('')}</div>`;
+ <div class="ach">${ACH.map(a=>`<div class="${got.includes(a)?'':'no'}" data-ach="${a.id}"><b>${a.ico}</b>${esc(a.n)}${a.t>1?`<span class="xs" style="display:block;color:${ACH_T[a.t][1]}">${ACH_T[a.t][0]}</span>`:''}</div>`).join('')}</div>`;
  /* замеры */
  $('measBox').innerHTML=measHtml();$('measAdd').onclick=()=>addMeas();
  if(typeof renderPhotos==='function')renderPhotos();
@@ -489,7 +492,7 @@ function renderMe(){meOpen(meGrp);const p=S.profile;const w=curWeight();
 $('measBox').addEventListener('click',e=>{const t=e.target.closest('[data-mk],[data-per],[data-medit],[data-goalw],[data-fatinfo]');if(!t)return;const d=t.dataset;
  if(d.mk){mKey=d.mk;renderMe()}else if(d.per!=null){mPer=+d.per;renderMe()}else if(d.medit)addMeas(d.medit);else if(d.goalw!=null)setGoalW();
  else if(d.fatinfo!=null)sheet(`<h2>Процент жира</h2><div class="mut">Если есть умные весы или калипер, впиши процент в замерах. Если нет, Подход посчитает примерно по формуле ВМС США: нужны рост, обхват талии на уровне пупка и шеи под кадыком${S.profile.sex==='f'?', а также обхват бёдер':''}. Точность около ±3%.</div><button class="btn" data-close style="margin-top:14px">Понятно</button>`)});
-$('achBox').addEventListener('click',e=>{const b=e.target.closest('[data-ach]');if(!b)return;const a=ACH.find(x=>x.id===b.dataset.ach);toast(a.ico+' '+a.n+': '+a.d)});
+$('achBox').addEventListener('click',e=>{const b=e.target.closest('[data-ach]');if(!b)return;const a=ACH.find(x=>x.id===b.dataset.ach);toast(a.ico+' '+a.n+(a.t>1?' ('+ACH_T[a.t][0]+')':'')+': '+a.d)});
 /* итоги тренировки: всё можно поправить руками, сразу после окончания и потом из истории */
 function kcalEst(h){const p=S.profile,w=curWeight()||80,age=p.age||35,min=(h.dur||0)/60;if(!(min>0))return 0;
  /* есть пульс: формула Keytel (пульс, вес, возраст, пол) */
@@ -741,7 +744,12 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow" data-go="onb" style="cursor:pointer"><div class="sp">Пройти настройку заново<div class="mut xs">мастер: профиль, инвентарь, замеры, план</div></div><span class="mut">›</span></div>
   <div class="srow" data-go="prof" style="cursor:pointer"><div class="sp">Имя, рост, пол, цель, оборудование</div><span class="mut">›</span></div>
   <div class="srow" data-go="goalw" style="cursor:pointer"><div class="sp">Целевой вес</div><b>${s.goalWeight?num(s.goalWeight)+' кг':'не задан'}</b><span class="mut">›</span></div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.3.1<br><br>Фото упражнений: free-exercise-db (общественное достояние, Unlicense).<br>Контуры мышц: react-body-highlighter, MIT License, © 2020 GV79.<br>Распознавание позы: MediaPipe, Apache License 2.0.</div></div></div>`;
+ <div class="card" id="devCard"><h3>Мои устройства</h3>
+  <div class="srow"><div class="sp">⌚ Браслет или часы<div class="mut xs">сон, пульс, шаги, калории через Health Connect: подходит любое устройство, чьё приложение туда пишет</div></div><button class="btn s ${typeof hcState==='function'&&hcState().on?'sec':''}" data-dev="hc">${typeof hcState==='function'&&hcState().on?'Подключено':'Подключить'}</button></div>
+  <div class="srow"><div class="sp">❤ Пульсометр (Bluetooth)<div class="mut xs">${s.hrDevice?'добавлен: '+esc(s.hrName||'пульсометр'):'нагрудный датчик, браслет или часы с трансляцией пульса'}</div></div>${s.hrDevice?'<button class="btn s sec" data-dev="hrDel">Убрать</button>':'<button class="btn s" data-dev="hr">Добавить</button>'}</div>
+  <div class="srow"><div class="sp">⚖ Умные весы (Bluetooth)<div class="mut xs">${s.scaleName?'последние: '+esc(s.scaleName):'весы, которые передают вес по открытому стандарту; пары не требуют'}</div></div><button class="btn s" data-dev="scale">Взвеситься</button></div>
+  <div class="mut xs" style="margin-top:8px">Устройства любой марки. Если твоё напрямую не подключается, его данные придут через Health Connect, а вес можно вписать вручную.</div></div>
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.4</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0).</div></details></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
@@ -752,6 +760,10 @@ $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.
  else if(d.skinK){setSkin(d.skinK);renderSet()}
  else if(d.th){s.theme=d.th;s.skin='';save();applyTheme();renderSet()}
  else if(d.acc){s.accent=d.acc;save();applyTheme();renderSet()}
+ else if(d.dev==='hc'){closeFull('stg');show('hl');if(typeof HC==='function'&&HC()&&!hcState().on)hcConnect()}
+ else if(d.dev==='hr'){if(typeof hrConnect==='function')Promise.resolve(hrConnect(true)).then(()=>{if($('stg').classList.contains('on'))renderSet()})}
+ else if(d.dev==='hrDel'){s.hrDevice='';s.hrName='';save();if(typeof hrDisconnect==='function')hrDisconnect();renderSet()}
+ else if(d.dev==='scale'){if(typeof scaleStart==='function')scaleStart()}
  else if(d.go==='prof')editProfile();
  else if(d.go==='onb'){closeFull('stg');onbStart()}
  else if(d.go==='goalw')setGoalW(renderSet)});
@@ -777,7 +789,7 @@ try{const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins
   if($('bk').classList.contains('on')){$('bk').classList.remove('on');renderWo();return}
   for(const id of ['pick','exd','cxe','stg','food','wo'])if($(id).classList.contains('on')){if(id==='wo')closeWorkout();else if(id==='cxe')$('cxeBack').click();else closeFull(id);return}
   if(view==='me'&&meGrp){meOpen('');return}
-  if(view!=='home'){show('home');return}
+  if(view!=='hl'){show(view==='rec'||view==='cx'?'home':'hl');return}
   A.minimizeApp?A.minimizeApp():A.exitApp()})}catch(e){}
 
 /* ================= ОБЛАКО: синхронизация и ИИ ================= */
@@ -852,8 +864,8 @@ function renderCloud(){const on=syncOn();const box=$('cloudBox');if(!box)return;
   <label class="f">Адрес сервера</label><input id="cUrl" placeholder="https://podhod.….workers.dev" value="${esc(S.sync.url)}" autocapitalize="off" autocorrect="off">
   <label class="f">Секретный токен</label><input id="cTok" type="password" value="${esc(S.sync.token)}" autocapitalize="off" autocorrect="off">
   <div class="grid2" style="margin-top:12px"><button class="btn sec" id="cSave">${on?'Сохранить':'Подключить'}</button><button class="btn sec" id="cNow" ${on?'':'disabled'}>Синхр. сейчас</button></div>${on?'<button class="btn out" id="gIn" style="margin-top:10px">Перейти на вход через Google</button>':''}</details>`}
- ${on?`<h3 style="margin-top:16px">Что видит ИИ</h3><div class="mut xs">Выключенное твой ИИ (Claude и другие) по MCP не получит. Резервная копия на твоём сервере остаётся полной.</div>${Object.entries(SHARE).map(([k,[n,d]])=>`<div class="srow"><div class="sp">${n}${d?`<div class="mut xs">${d}</div>`:''}</div><button class="tg ${S.share[k]?'on':''}" data-share="${k}" aria-label="${n}"></button></div>`).join('')}`:''}
- ${on?`<div class="tip" style="word-break:break-all">Адрес MCP для Claude (Настройки → Коннекторы → Добавить свой):<br><b>${esc(mcpUrl())}</b></div><button class="btn sec s" id="cCopy" style="margin-top:8px">Скопировать адрес MCP</button>${S.sync.google?`<div class="mut xs" style="margin-top:8px">Адрес MCP работает как пароль к твоим данным: не публикуй его. Если он куда-то утёк, смени.</div><div class="grid2" style="margin-top:8px"><button class="btn sec s" id="cRot">Сменить адрес MCP</button><button class="btn sec s" id="cDel" style="color:#ef5350">Удалить аккаунт</button></div>`:''}`:''}`;
+ ${on?`<h3 style="margin-top:16px">Что видит ИИ</h3><div class="mut xs">Выключенное твой ИИ по MCP не получит. Резервная копия на твоём сервере остаётся полной.</div>${Object.entries(SHARE).map(([k,[n,d]])=>`<div class="srow"><div class="sp">${n}${d?`<div class="mut xs">${d}</div>`:''}</div><button class="tg ${S.share[k]?'on':''}" data-share="${k}" aria-label="${n}"></button></div>`).join('')}`:''}
+ ${on?`<div class="tip" style="word-break:break-all">Адрес MCP для твоего ИИ-ассистента (в его настройках: добавить свой коннектор или MCP-сервер):<br><b>${esc(mcpUrl())}</b></div><button class="btn sec s" id="cCopy" style="margin-top:8px">Скопировать адрес MCP</button>${S.sync.google?`<div class="mut xs" style="margin-top:8px">Адрес MCP работает как пароль к твоим данным: не публикуй его. Если он куда-то утёк, смени.</div><div class="grid2" style="margin-top:8px"><button class="btn sec s" id="cRot">Сменить адрес MCP</button><button class="btn sec s" id="cDel" style="color:#ef5350">Удалить аккаунт</button></div>`:''}`:''}`;
  if($('gIn'))$('gIn').onclick=async()=>{if(await googleLogin())renderCloud()};
  if($('gOut'))$('gOut').onclick=async()=>{if(await ask('Выйти из аккаунта? Данные на телефоне останутся, синхронизация остановится.','Выйти'))googleLogout()};
  if($('cRot'))$('cRot').onclick=async()=>{if(!(await ask('Сменить адрес MCP? Старый перестанет работать, в настройках ИИ нужно будет вставить новый.','Сменить')))return;const r=await api('/api/mcp/rotate',{method:'POST'});if(r.status===200){S.sync.mcp=r.body.mcp;persist();renderCloud();toast('Адрес MCP сменён')}else toast('Не получилось, попробуй позже')};
