@@ -38,14 +38,15 @@ function hcParseHr(samples,nights,age,wos){const by={};const inWo=t=>(wos||[]).s
  /* пульс в покое считаем сами: среднее по самым спокойным 20% замеров во сне, а если сна нет, по 10% за день */
  const low=(a,f)=>{if(a.length<5)return null;const s=a.slice().sort((x,y)=>x-y);const k=Math.max(3,Math.round(s.length*f));return Math.round(s.slice(0,k).reduce((x,y)=>x+y,0)/k)};
  return Object.values(by).map(n=>({d:n.d,avg:Math.round(n.sum/n.n),min:Math.round(n.min),max:Math.round(n.max),last:Math.round(n.last),lastT:n.lastT,calc:low(n.sl,.2)||(Object.keys(n.hrs).length>=8&&n.all.length>=40?low(n.all,.1):null),cover:Object.keys(n.hrs).length,zones:n.z.map(x=>Math.round(x/n.n*100)),zmin:n.zm.map(x=>Math.round(x))})).sort((a,b)=>a.d<b.d?-1:1)}
+const hcTail=r=>r.slice(-3).map(x=>[String(x.endDate||x.startDate).slice(5,16),typeof x.value==='number'?Math.round(x.value*10)/10:x.value,x.sourceName||'']);
 async function hcSync(loud){const H=HC();const h=hcState();if(!H||!h.on||hcBusy)return;hcBusy=true;hcMsg='Обновляю…';renderHealth();
  const diag={at:Date.now(),types:{},auth:null};
  try{const end=new Date().toISOString();
   try{diag.auth=await H.checkAuthorization({read:HC_READ,write:[]})}catch(e){diag.authErr=String(e.message||e)}
-  const rd=async(t,start,limit)=>{try{const r=(await H.readSamples({dataType:t,startDate:start,endDate:end,limit:limit||1000,ascending:true})).samples||[];
-    diag.types[t]={n:r.length,last:r.length?r[r.length-1].endDate||r[r.length-1].startDate:null,src:[...new Set(r.map(x=>x.sourceName).filter(Boolean))].slice(0,3)};return r}
+  const rd=async(t,start,limit,end2)=>{try{const r=(await H.readSamples({dataType:t,startDate:start,endDate:end2||end,limit:limit||1000,ascending:true})).samples||[];
+    diag.types[t]={n:r.length,from:start,last:r.length?r[r.length-1].endDate||r[r.length-1].startDate:null,src:[...new Set(r.map(x=>x.sourceName).filter(Boolean))].slice(0,4),tail:hcTail(r)};return r}
    catch(e){diag.types[t]={n:0,err:String(e.message||e).slice(0,120)};return[]}};
-  const agg=async(t,start,a)=>{try{return(await H.queryAggregated({dataType:t,startDate:start,endDate:end,bucket:'day',aggregation:a})).samples||[]}catch(e){diag.types[t+'Agg']={n:0,err:String(e.message||e).slice(0,120)};return[]}};
+  const agg=async(t,start,a)=>{try{const r=(await H.queryAggregated({dataType:t,startDate:start,endDate:end,bucket:'day',aggregation:a})).samples||[];diag.agg=diag.agg||{};diag.agg[t]=r.slice(-3).map(x=>[String(x.startDate).slice(0,10),x.values?x.values:Math.round(x.value||0)]);return r}catch(e){diag.types[t+'Agg']={n:0,err:String(e.message||e).slice(0,120)};return[]}};
   /* вес и жир -> замеры (ручные записи не трогаем) */
   let added=0;const put=key=>s=>{const d=ds(new Date(s.startDate));let v=s.value;if(!(v>0))return;v=Math.round(v*10)/10;
    let r=S.meas.find(m=>m.date===d);if(!r){r={date:d};S.meas.push(r)}r.src=r.src||{};
@@ -59,7 +60,9 @@ async function hcSync(loud){const H=HC();const h=hcState();if(!H||!h.on||hcBusy)
   h.steps=st.map(x=>{const d=ds(new Date(x.startDate));return{d,v:Math.round(x.value||0),km:km[d]||0}});
   /* пульс: все замеры за 7 дней, по дням */
   h.sleep=hcParseSleep(await rd('sleep',isoDay(dAgo(14)),3000));
-  const hrRaw=await rd('heartRate',isoDay(dAgo(13)),20000);let hr=hcParseHr(hrRaw,h.sleep,S.profile.age,hrWoSpans());
+  /* пульс читаем по дням: одним запросом за 14 дней упирались в предел числа записей, и свежие замеры (сегодня) отрезались */
+  let hrRaw=[];{const src=new Set();let err='';for(let k=13;k>=0;k--){const a=isoDay(dAgo(k)),b=k?isoDay(dAgo(k-1)):end;const part=await rd('heartRate',a,10000,b);const x=diag.types.heartRate||{};if(x.err)err=x.err;(x.src||[]).forEach(q=>src.add(q));hrRaw=hrRaw.concat(part)}
+   const lastS=hrRaw.length?hrRaw[hrRaw.length-1]:null,dayAgo=Date.now()-864e5;diag.types.heartRate={n:hrRaw.length,last:lastS?lastS.endDate||lastS.startDate:null,src:[...src].slice(0,4),from:isoDay(dAgo(13)),tail:hcTail(hrRaw),day:hrRaw.filter(s=>Date.parse(s.startDate)>=dayAgo).length};if(err&&!hrRaw.length)diag.types.heartRate.err=err}let hr=hcParseHr(hrRaw,h.sleep,S.profile.age,hrWoSpans());
   try{let sb=[];try{sb=(await H.queryAggregated({dataType:'steps',startDate:isoDay(dAgo(13)),endDate:end,bucket:'hour',aggregation:'sum'})).samples||[]}catch(e){diag.types.stepsHour={n:0,err:String(e.message||e).slice(0,120)}}if(typeof hcHours==='function')hcHours(hrRaw,sb)}catch(e){}
   if(!hr.length){const a=await agg('heartRate',isoDay(dAgo(13)),['average','min','max']);
    hr=a.filter(x=>(x.values&&x.values.average)||x.value).map(x=>({d:ds(new Date(x.startDate)),avg:Math.round((x.values&&x.values.average)||x.value),min:Math.round((x.values&&x.values.min)||0),max:Math.round((x.values&&x.values.max)||0)}))}
@@ -73,7 +76,7 @@ async function hcSync(loud){const H=HC();const h=hcState();if(!H||!h.on||hcBusy)
    h.wo=w.map(x=>({t:x.workoutType,s:x.startDate,min:Math.round((x.duration||(Date.parse(x.endDate)-Date.parse(x.startDate))/1000)/60),kcal:x.totalEnergyBurned?Math.round(x.totalEnergyBurned):null,km:x.totalDistance?Math.round(x.totalDistance/100)/10:null,src:x.sourceName})).filter(x=>x.min>0)}
   catch(e){diag.types.workouts={n:0,err:String(e.message||e).slice(0,120)}}
   const ox=await rd('oxygenSaturation',isoDay(dAgo(13)),500);h.spo2=ox.length?Math.round(ox[ox.length-1].value):null;
-  if(typeof kcalFix==='function')kcalFix();try{hcArc()}catch(e){}h.last=Date.now();h.diag=diag;hcMsg='';save();
+  if(typeof kcalFix==='function')kcalFix();try{hcArc()}catch(e){}h.last=Date.now();diag.took=Date.now()-diag.at;diag.today={steps:(h.steps.find(x=>x.d===today())||{}).v,kcal:h.kcal.find(x=>x.d===today())||null,hr:h.hr.find(x=>x.d===today())||null};h.diag=diag;hcMsg='';save();
   if(loud)toast(added?`Из весов добавлено записей: ${added}`:'Данные обновлены');if(typeof render==='function')render()}
  catch(e){hcMsg='Не получилось прочитать данные: '+String(e.message||e).slice(0,80);h.diag=diag}finally{hcBusy=false;renderHealth()}}
 
@@ -267,5 +270,13 @@ function hcDiagSheet(){const d=hcState().diag;if(!d){toast('Сначала на�
  sheet(`<h2>Диагностика Health Connect</h2><div class="mut sm">Сколько записей Подход смог прочитать при последнем обновлении. «Нет доступа»: открой «Доступы» и включи этот пункт для Подхода. «Доступ есть, записей нет»: источник (приложение браслета) не записал эти данные за 14 дней, открой его и потяни экран вниз для синхронизации.</div><div class="list" style="margin-top:8px">${HC_READ.map(t=>`<div>${row(t)}</div>`).join('')}</div>
  ${d.authErr?`<div class="mut xs">${esc(d.authErr)}</div>`:''}<div class="grid2" style="margin-top:14px"><button class="btn sec" id="dgCopy">Скопировать</button><button class="btn" data-close>Закрыть</button></div>`,el=>{
   el.querySelector('#dgCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(d));toast('Скопировано')}catch(e){toast('Не получилось скопировать')}}})}
+/* понятный статус сторонних данных: что пришло, когда и от кого */
+function hcAgo(t){if(!t)return'';const m=Math.round((Date.now()-(typeof t==='number'?t:Date.parse(t)))/6e4);return m<1?'только что':m<60?m+' мин назад':m<1440?Math.round(m/60)+' ч назад':Math.round(m/1440)+' дн назад'}
+function hcStatus(){const h=hcState();if(!h.on)return'';const d=h.diag;if(!d)return`<div class="mut sm" style="margin-top:8px">Данные ещё не читались. Нажми «Обновить».</div><button class="btn s" data-dev="hcSync" style="margin-top:8px">Обновить</button>`;const A=d.auth||{};
+ const row=(t,name)=>{const x=d.types[t]||{n:0};const den=(A.readDenied||[]).includes(t);const st=den?'нет доступа':x.err?'ошибка чтения':x.n?(x.last?'последняя запись '+hcAgo(x.last):x.n+' дн. с данными'):'записей нет';const col=den||x.err?'var(--bad)':!x.n?'var(--warn)':x.last&&Date.now()-Date.parse(x.last)>6*36e5&&t==='heartRate'?'var(--warn)':'var(--ok)';
+  return`<div><div class="row"><span class="sp">${name}</span><b class="sm" style="color:${col}">${st}</b></div><div class="mut xs">${[x.day!=null?'за сутки записей: '+x.day:'',x.src&&x.src.length?'от: '+esc(x.src.join(', ')):''].filter(Boolean).join(' · ')}</div></div>`};
+ const hr=d.types.heartRate||{};const tip=(A.readDenied||[]).includes('heartRate')?'Пульсу не дан доступ. Нажми «Доступы» и включи пульс.':!hr.n?'Пульса в общем хранилище здоровья нет. Открой приложение браслета, включи в нём передачу данных (пульс) в Health Connect и синхронизируй браслет.':hr.last&&Date.now()-Date.parse(hr.last)>6*36e5?'Приложение браслета давно не передавало пульс. Открой его и потяни экран вниз, потом нажми «Обновить» здесь. Многие приложения передают данные с задержкой и только когда их открывают.':'';
+ return`<div class="mut xs" style="margin-top:10px">Обновлено ${hcAgo(h.last||d.at)}</div><div class="list" id="hcSt" style="margin-top:6px">${row('heartRate','Пульс')}${row('steps','Шаги')}${row('sleep','Сон')}${row('calories','Активные калории')}${row('weight','Вес')}</div>${tip?`<div class="tip" style="margin-top:8px">${tip}</div>`:''}
+ <div class="grid2" style="margin-top:10px"><button class="btn s" data-dev="hcSync">Обновить</button><button class="btn s sec" data-dev="hcDiag">Подробно</button></div>`}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&hcState().on&&Date.now()-(hcState().last||0)>15*6e4)hcSync()});
 if(hcState().on)setTimeout(()=>hcSync(),1500);

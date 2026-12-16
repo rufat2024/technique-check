@@ -633,6 +633,14 @@ await test('Отладка пишет события, плитки профил�
  const j=await ev(pg,()=>dbgJournal());ok(j.ev.some(x=>x[1]==='голос')&&j.ev.some(x=>x[1]==='экран'),'события не пишутся');ok(j.state&&j.state.sync&&j.state.voice,'нет состояния в журнале');
  await ev(pg,()=>{vcHeard('закончить отдых','')});ok(await pg.isVisible('#vcHd.on'),'не показано, что услышано');
 });
+await test('Устройства: найденные рядом в списке, статус сторонних данных', async()=>{
+ const pg=await fresh();await ev(pg,()=>{show('me');openSettings();devFind()});await pg.waitForTimeout(300);
+ await ev(pg,()=>{DV.on=true;dvOnResult({device:{deviceId:'AA',name:'Smart Band 9'},rssi:-55,uuids:['0000180d-0000-1000-8000-00805f9b34fb']});dvOnResult({device:{deviceId:'BB'},localName:'MIBFS',rssi:-70})});
+ ok(await pg.locator('#dvList [data-dvid]').count()===2,'найденные устройства не показаны');ok((await pg.textContent('#dvList')).includes('пульс')&&(await pg.textContent('#dvList')).includes('весы'),'вид устройства не определён');
+ await pg.click('#dvList [data-dvid=BB]');await pg.waitForTimeout(300);ok(await ev(pg,()=>devList().some(q=>q.type==='scale'&&q.bid==='BB')),'весы не сохранились');ok(await pg.isVisible('#dvW'),'нет проверки взвешиванием');
+ await ev(pg,()=>{closeSheet();const h=hcState();h.on=true;h.last=Date.now();h.diag={at:Date.now(),auth:{readDenied:[]},types:{heartRate:{n:0},steps:{n:5},sleep:{n:3,last:new Date().toISOString()}}};renderSet()});
+ const t=await pg.textContent('#hcSt');ok(t.includes('Пульс')&&t.includes('записей нет'),'нет статуса пульса');ok((await pg.textContent('#srcCard')).includes('передачу данных'),'нет подсказки, что делать с пульсом');
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
@@ -688,8 +696,8 @@ await test('Сводка: важное наверху, блоки страниц
 
 await test('Мои устройства и долгие достижения: без марок, редкость считается',async pg=>{
  await ev(pg,()=>{openSettings()});ok(await pg.isVisible('#devCard'),'нет карточки устройств');ok(await pg.isVisible('#srcCard [data-dev=hc]'),'нет сторонних данных');
- await pg.click('#devAdd');await pg.click('#sheetIn [data-dt=scale]');await pg.fill('#dvB','Марка');await pg.fill('#dvM','Модель 5');await pg.click('#dvOk');
- await pg.click('#devAdd');await pg.click('#sheetIn [data-dt=hr]');await pg.fill('#dvM','Датчик');await pg.click('#dvOk');
+ await pg.click('#devAdd');ok(await pg.isVisible('#dvScan'),'нет поиска устройств');await pg.click('#dvMan');await pg.click('#sheetIn [data-dt=scale]');await pg.fill('#dvB','Марка');await pg.fill('#dvM','Модель 5');await pg.click('#dvOk');
+ await pg.click('#devAdd');await pg.click('#dvMan');await pg.click('#sheetIn [data-dt=hr]');await pg.fill('#dvM','Датчик');await pg.click('#dvOk');
  let dv=await ev(pg,()=>S.devices.map(x=>x.type+':'+x.brand+':'+x.model).join('|'));ok(dv==='scale:Марка:Модель 5|hr::Датчик','устройства не сохранились: '+dv);
  ok((await pg.innerText('#devCard')).includes('Марка Модель 5')&&await pg.isVisible('#devCard [data-dev=scale]')&&await pg.isVisible('#devCard [data-dev=hr]'),'у устройств нет действий');
  await pg.click('#devCard [data-devdel]');await pg.click('#askY');ok((await ev(pg,()=>S.devices.length))===1,'устройство не убралось');
