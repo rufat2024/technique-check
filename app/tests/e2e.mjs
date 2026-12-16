@@ -141,7 +141,7 @@ await test('Живой пульс: пакеты браслета, зоны, за
  await ev(pg,()=>startCx('c2'));ok(await pg.isVisible('#wo [data-hr]'),'нет кнопки пульса в тренировке');
  await ev(pg,()=>{HR.id='x';for(const h of ['0064','0078','008c','0082','0078','0070'])hrOnValue(h)});ok((await pg.textContent('#wo .hrp'))?.includes('112'),'пульс не показан');
  await pg.click('#wo .set[data-i="0"][data-j="0"]');await pg.click('#seOk');await pg.click('#rSkip');await pg.click('#woFinish');await pg.waitForTimeout(300);if(await pg.isVisible('#askN'))await pg.click('#askN');
- const h=await ev(pg,()=>S.hist[0]);ok(h.hrAvg===120&&h.hrMax===140,'пульс не записан в тренировку '+JSON.stringify([h.hrAvg,h.hrMax]));
+ const h=await ev(pg,()=>S.hist[0]);ok(h.hrAvg===120&&h.hrMax===140,'пульс не записан в тренировку '+JSON.stringify([h.hrAvg,h.hrMax]));ok(h.hrMin===100&&h.hrZ&&h.hrZ.length===5&&h.hrS.length>=5,'нет мин. пульса, зон или графика');await pg.waitForTimeout(500);{const t=await pg.innerText('.wfin');ok(/средний/.test(t)&&/мин/.test(t)&&/макс/.test(t)&&await pg.locator('.wfin .hrblk svg').count()===1,'в итогах нет блока пульса: '+t)}
  await pg.waitForTimeout(600);await ev(pg,()=>{HR.id=null;closeSheet()});await pg.click('nav [data-v=home]');await ev(pg,()=>startCx('c1'));await pg.click('#wo [data-hr]');ok((await pg.textContent('#sheetIn')).includes('Трансляция пульса'),'нет инструкции')});
 
 await test('Камера, универсальный режим: сам находит сустав, считает повторы, ловит короткую амплитуду и спешку',async pg=>{
@@ -239,7 +239,7 @@ await test('Велотренажёр: этап можно пропустить, 
 await test('Итоги тренировки: открываются после окончания, правятся и из истории',async pg=>{
  await ev(pg,()=>{S.settings.rate=false;return startItems('Тест',[{ex:'curl',sets:2,reps:12,w:12,rest:0,step:1}],null)});await pg.waitForTimeout(200);
  await pg.click('#wo .set[data-i="0"][data-j="0"]');await pg.click('#seOk');await ev(pg,()=>finishWorkout());await pg.waitForTimeout(900);
- ok(await pg.isVisible('#heOk'),'нет экрана итогов');await pg.fill('#heDur','42');await pg.fill('#heKc','310');await pg.fill('#heHa','128');await pg.fill('[data-hs="0.0.reps"]','10');await pg.fill('[data-hs="0.0.w"]','14');await pg.click('[data-ha="0"]');await pg.click('#heOk');
+ ok(await pg.isVisible('.wfin')&&/подходов/.test(await pg.innerText('.wfin')),'нет праздничного экрана итогов');await pg.click('#wfEdit');await pg.waitForTimeout(400);ok(await pg.isVisible('#heOk'),'нет экрана итогов');await pg.fill('#heDur','42');await pg.fill('#heKc','310');await pg.fill('#heHa','128');await pg.fill('[data-hs="0.0.reps"]','10');await pg.fill('[data-hs="0.0.w"]','14');await pg.click('[data-ha="0"]');await pg.click('#heOk');
  const h=await ev(pg,()=>S.hist[S.hist.length-1]);ok(h.dur===2520&&h.kcal===310&&h.hrAvg===128&&h.ex[0].sets.length===2&&h.ex[0].sets[0].reps===10&&h.ex[0].sets[0].w===14,'правки не сохранились '+JSON.stringify(h));
  await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));await pg.click('#doneBox [data-hed]');await pg.fill('#heDur','45');await pg.click('#heOk');ok(await ev(pg,()=>S.hist[S.hist.length-1].dur===2700),'правка из истории не сохранилась')});
 
@@ -571,6 +571,30 @@ await test('Отдых: во весь экран со следующим упр�
  await pg.click('#rMin');ok(!(await pg.isVisible('#rest'))&&await pg.isVisible('#restMini'),'отдых не свернулся');ok(await pg.isVisible('#wo .wohero'),'за свёрнутым отдыхом не видно тренировку');ok(/\d:\d\d/.test(await pg.innerText('#rmLeft')),'в полоске нет времени');
  await pg.click('#rmOpen');ok(await pg.isVisible('#rest')&&!(await pg.isVisible('#restMini')),'отдых не развернулся');
  await pg.click('#rMin');await pg.click('#rmSkip');ok(!(await pg.isVisible('#restMini'))&&!(await pg.isVisible('#rest')),'«Дальше» в полоске не закрыла отдых')});
+
+await test('Подбадривание: фраза на отдыхе, рекорд веса, пульс в блоке «Сейчас»',async pg=>{
+ await ev(pg,()=>{S.settings.rate=false;S.hist.push({date:today(),ts:Date.now()-864e5,title:'Было',dur:600,ex:[{id:'curl',kind:'reps',sets:[{reps:12,w:10}]}]});startItems('Тест',[{ex:'curl',sets:3,reps:12,w:12,rest:30,step:1}],null)});await pg.waitForTimeout(200);
+ await ev(pg,()=>{HR.id='x';for(const h of ['0064','0078','008c','0082','0078','0070'])hrOnValue(h)});ok(/средний 120 · мин 100 · макс 140/.test(await pg.innerText('#woHrL')),'нет строки пульса в блоке «Сейчас»: '+await pg.innerText('#woHrL'));
+ await pg.click('#woDo');if(await pg.isVisible('#seOk'))await pg.click('#seOk');ok(/Рекорд веса: 12 кг/.test(await pg.innerText('#rCheer')),'нет рекорда на отдыхе: '+await pg.innerText('#rCheer'));await pg.click('#rSkip');
+ await pg.click('#woDo');if(await pg.isVisible('#seOk'))await pg.click('#seOk');ok((await pg.innerText('#rCheer')).length>5,'нет подбадривания');await pg.click('#rSkip');
+ await ev(pg,()=>finishWorkout());await pg.waitForTimeout(900);if(await pg.isVisible('#askN'))await pg.click('#askN');await pg.waitForTimeout(600);const t=await pg.innerText('.wfin');ok(/Рекорды/.test(t)&&/12 кг/.test(t)&&/поднято/.test(t),'в итогах нет рекорда и объёма: '+t);
+ ok(await ev(pg,()=>JSON.parse(localStorage.getItem('podhod-chk-hr')||'[]').length>0),'журнал пульса не сохраняется')});
+
+await test('Голосовое управление: команды отмечают подход, заканчивают отдых, понимают число',async pg=>{
+ await ev(pg,()=>{window.VC_TEST=true;openFull('stg');renderSet()});await pg.click('#vcCard [data-vc=tg]');await pg.waitForTimeout(200);ok(await ev(pg,()=>S.settings.vc===true),'голос не включился');ok(/Дальше/.test(await pg.innerText('#vcCard')),'нет списка команд');
+ await ev(pg,()=>{closeFull('stg');S.settings.rate=false;startItems('Тест',[{ex:'curl',sets:3,reps:12,w:12,rest:30,step:1}],null)});await pg.waitForTimeout(200);ok(await pg.isVisible('#wo .vcp'),'нет значка микрофона');
+ ok(await ev(pg,()=>vcHandle('Подход сделан'))&&await ev(pg,()=>S.active.ex[0].sets[0].done&&S.active.ex[0].sets[0].reps===12),'«подход сделан» не сработало');ok(await pg.isVisible('#rest'),'отдых не начался');
+ ok(await ev(pg,()=>vcHandle('плюс'))&&await ev(pg,()=>rest.total===45),'«плюс» не добавил отдых');
+ ok(await ev(pg,()=>vcHandle('закончить отдых'))&&!(await pg.isVisible('#rest')),'«закончить отдых» не сработало');
+ ok(await ev(pg,()=>vcHandle('готово десять повторов'))&&await ev(pg,()=>S.active.ex[0].sets[1].reps===10),'число повторов не понято');await ev(pg,()=>vcHandle('дальше'));
+ ok(await ev(pg,()=>vcHandle('какая сегодня погода'))==='','лишняя фраза принята за команду');
+ await ev(pg,()=>vcHandle('закончить тренировку'));await pg.waitForTimeout(900);if(await pg.isVisible('#askN'))await pg.click('#askN');ok(await ev(pg,()=>!S.active&&S.hist.length===1),'«закончить тренировку» не сохранило')});
+
+await test('Камера в стиле приложения, «назад» возвращает в тренировку',async pg=>{
+ await ev(pg,()=>{S.settings.mode='light';save();startItems('Тест',[{ex:'bench',sets:2,reps:12,w:17,rest:0,step:1}],null)});await pg.waitForTimeout(200);await ev(pg,()=>openCheck(EX('bench').chk,'Жим гантелей лёжа'));await pg.waitForURL(/\/index\.html$/);await pg.waitForTimeout(500);
+ const c=await ev(pg,()=>({bg:getComputedStyle(document.body).backgroundColor,cam:getComputedStyle(document.getElementById('bCam')).backgroundColor,chips:getComputedStyle(document.getElementById('chips')).display,n:document.getElementById('exName').textContent}));
+ ok(c.bg==='rgb(243, 244, 246)'&&c.cam==='rgb(91, 108, 240)','камера не в цветах приложения: '+JSON.stringify(c));ok(c.chips==='none'&&c.n==='Жим гантелей лёжа','название упражнения не из тренировки: '+JSON.stringify(c));
+ await pg.goBack();await pg.waitForTimeout(700);ok(await pg.isVisible('#wo .wohero'),'после камеры не открылась тренировка')});
 
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);

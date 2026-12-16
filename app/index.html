@@ -101,6 +101,12 @@ body::before,.full.on::before{content:'';position:fixed;top:0;left:0;right:0;hei
 #rNextBox .rnx{background:var(--card);border-radius:18px;padding:12px;text-align:left}
 #rNextBox .woan{max-height:24vh}#rNextBox .woan img{max-height:24vh;object-fit:contain}
 #rest.min{display:none}
+.vcp{opacity:.45}.vcp.on{opacity:1;color:#ef4444;animation:vcb 1.6s infinite}@keyframes vcb{50%{opacity:.55}}
+#rCheer{font-size:19px;font-weight:800;min-height:26px;margin:2px 0}#rCheer span{display:inline-block;animation:pop .5s}
+@keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.5)}100%{transform:scale(1)}}
+.wfin{text-align:center;position:relative}.wfc{position:absolute;inset:0;pointer-events:none;overflow:hidden}.wfc i{position:absolute;top:-30px;font-style:normal;font-size:24px;animation:fall 2.2s ease-in forwards}
+@keyframes fall{to{transform:translateY(520px) rotate(300deg);opacity:0}}
+.hrblk{margin-top:10px}.hrzl{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:12px;color:var(--mut)}.hrzl i{display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:4px}
 #restMini{position:fixed;left:10px;right:10px;bottom:calc(10px + var(--sab));z-index:29;display:none;gap:10px;align-items:center;background:var(--card);border-radius:18px;padding:8px 10px;box-shadow:0 6px 24px rgba(0,0,0,.28)}
 #restMini.on{display:flex}#rmOpen{flex:1;display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;text-align:left;font:inherit;min-width:0}
 #rmLeft{font-size:26px;font-variant-numeric:tabular-nums}#rmNext{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -365,6 +371,7 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 <div class="sheet" id="rest"><div style="text-align:center">
  <div class="row"><button class="pill" id="rMin" aria-label="свернуть">⌄ Свернуть</button><div class="mut sp" id="rTitle">Отдых</div><button class="pill hrp" data-hr>❤ <b>пульс</b></button></div>
  <div class="ring"><svg width="220" height="220" viewBox="0 0 220 220"><circle cx="110" cy="110" r="98" stroke="#22262d" stroke-width="14" fill="none"/><circle id="rArc" cx="110" cy="110" r="98" stroke="#c8f04a" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="615.8" stroke-dashoffset="0"/></svg><div class="t"><div><b id="rLeft">1:30</b></div></div></div>
+ <div id="rCheer"></div>
  <div id="rNextBox"></div>
  <div class="mut sm" id="rNext" style="min-height:20px;margin-bottom:10px"></div>
  <div class="grid2"><button class="btn sec" id="rMinus">−15 с</button><button class="btn sec" id="rPlus">+15 с</button></div>
@@ -406,6 +413,7 @@ satFix();[400,1500,4000].forEach(function(t){setTimeout(satFix,t)});addEventList
 <script src="life.js"></script>
 <script src="rem.js"></script>
 <script src="dbg.js"></script>
+<script src="voice.js"></script>
 <script src="fnut.js"></script>
 <script src="art.js"></script>
 <script src="m3d.js"></script>

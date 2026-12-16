@@ -14,7 +14,7 @@ for n in ['vision_bundle.js', 'pose_lite.task', 'pose_full.task']:
 shutil.copytree(root / 'wasm', chk / 'wasm', dirs_exist_ok=True)
 html = (root / 'index.html').read_text(encoding='utf-8')
 back = ('<header><a href="../index.html" aria-label="Назад" style="flex:none;display:grid;place-items:center;'
-        'width:40px;height:40px;border-radius:12px;background:#c8f04a;color:#111;font:700 22px system-ui;'
+        'width:40px;height:40px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--ink);font:700 22px system-ui;'
         'text-decoration:none">&larr;</a>')
 assert '<header>' in html
 html = html.replace('<header>', back, 1)

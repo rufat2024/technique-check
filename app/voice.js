@@ -1,0 +1,43 @@
+/* ===== Голосовое управление тренировкой: слушает только пока открыта тренировка и включено в настройках ===== */
+const VC={on:false,busy:false,last:0,mute:0,lis:[],heard:''};
+const vcPlug=()=>window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.SpeechRecognition;
+const VC_CMDS=[['«Дальше», «Закончить отдых», «Начать подход»','заканчивает отдых'],['«Готово», «Подход сделан», «Закончить подход»','отмечает текущий подход'],['«Сделал десять», «Готово, 8 повторов»','отмечает подход с этим числом повторов'],['«Плюс», «Ещё отдых»','добавляет 15 секунд отдыха'],['«Минус»','убирает 15 секунд'],['«Что дальше»','называет следующий подход'],['«Пульс»','называет пульс'],['«Закончить тренировку»','сохраняет тренировку']];
+const VC_NUM={один:1,одна:1,раз:1,два:2,две:2,три:3,четыре:4,пять:5,шесть:6,семь:7,восемь:8,девять:9,десять:10,одиннадцать:11,двенадцать:12,тринадцать:13,четырнадцать:14,пятнадцать:15,шестнадцать:16,восемнадцать:18,двадцать:20,тридцать:30};
+function vcNum(t){const m=t.match(/\d+/);if(m)return +m[0];for(const w of t.split(/\s+/))if(VC_NUM[w])return VC_NUM[w];return 0}
+function vcSay(t){const v=S.settings.voice;S.settings.voice=true;say(t);S.settings.voice=v}
+function vcNextText(){const nx=S.active&&nextSet();if(!nx)return'Все подходы сделаны';const e=S.active.ex[nx[0]],s=e.sets[nx[1]];return`${EX(e.id).n}, подход ${nx[1]+1} из ${e.sets.length}${e.kind==='cardio'?'':`, ${s.reps} ${e.kind==='time'?'секунд':'повторов'}${s.w?', '+num(s.w)+' килограмм':''}`}`}
+/* разбор фразы; возвращает название выполненной команды или '' */
+function vcHandle(raw){const t=String(raw||'').toLowerCase().replace(/ё/g,'е').replace(/[.,!?]/g,' ').trim();if(!t||!S.active)return'';
+ const resting=$('rest').classList.contains('on'),timed=resting&&!!rest.cb;let did='';
+ if(/(законч|заверш|сохрани)\S* трениров/.test(t)){did='закончить тренировку';if(resting&&!timed)stopRest();finishWorkout()}
+ else if(/что дальше|что следующ|сколько остал/.test(t)){did='что дальше';vcSay(vcNextText())}
+ else if(/пульс/.test(t)){did='пульс';const v=typeof hrLive==='function'?hrLive():0;vcSay(v?'Пульс '+v:'Пульс не подключён')}
+ else if(/плюс|добав|еще отдых|ещё отдых|подожди/.test(t)&&resting){did='+15 с';$('rPlus').click()}
+ else if(/минус|убав|меньше/.test(t)&&resting){did='−15 с';$('rMinus').click()}
+ else if(/готов|сделал|сделан|законч\S* подход|записа|есть/.test(t)){
+  if(timed){did='готово';$('rSkip').click()}
+  else{const nx=nextSet();if(nx&&S.active.ex[nx[0]].kind!=='cardio'){if(resting)stopRest();if($('sheet').classList.contains('on'))closeSheet();const s=S.active.ex[nx[0]].sets[nx[1]],n=vcNum(t);ed={i:nx[0],j:nx[1],reps:n>0&&n<200?n:s.reps,w:s.w,rpe:s.rpe||0};did='подход сделан'+(n?': '+n:'');doneSet()}}}
+ else if(/дальше|законч\S* отдых|хватит|продолж|нач\S* подход|начина|поехали|старт/.test(t)){
+  if(resting&&!timed){did='дальше';$('rSkip').click();vcSay(vcNextText())}
+  else if(!resting){const nx=nextSet();if(nx&&S.active.ex[nx[0]].kind==='time'){did='начать подход';openSet(nx[0],nx[1],true);setTimeout(()=>{const b=document.querySelector('#seTimer');if(b)b.click()},200)}else{did='начать подход';vcSay(vcNextText())}}}
+ if(did){VC.last=Date.now();VC.heard=did;toast('🎙 '+did);vcPaint()}return did}
+function vcWant(){return!!(S.settings.vc&&S.active&&$('wo').classList.contains('on')&&!document.hidden)}
+function vcPaint(){document.querySelectorAll('.vcp').forEach(b=>{b.classList.toggle('on',VC.on);b.title=VC.on?'слушаю':'голос выключен'})}
+async function vcListen(){const P=vcPlug();if(!P||VC.busy||!vcWant())return;VC.busy=true;
+ try{if(!VC.lis.length){VC.lis.push(await P.addListener('partialResults',d=>{if(Date.now()<VC.mute||Date.now()-VC.last<1800)return;for(const m of(d&&d.matches)||[]){if(vcHandle(m)){P.stop().catch(()=>{});break}}}));
+   VC.lis.push(await P.addListener('listeningState',d=>{if(d&&d.status==='stopped'){VC.on=false;vcPaint();setTimeout(vcListen,500)}}))}
+  await P.start({language:'ru-RU',maxResults:3,partialResults:true,popup:false});VC.on=true;VC.err=0}
+ catch(e){VC.on=false;VC.err=(VC.err||0)+1;if(typeof dbgErr==='function')dbgErr('voice: '+(e&&e.message||e));if(VC.err<40)setTimeout(vcListen,VC.err>5?5000:1200)}
+ finally{VC.busy=false;vcPaint()}}
+async function vcStop(){const P=vcPlug();VC.on=false;vcPaint();if(P){try{await P.stop()}catch(e){}}}
+async function vcEnable(){const P=vcPlug();if(!P){toast('Голосовое управление работает в приложении на телефоне');return false}
+ try{const a=await P.available();if(!a.available){toast('На телефоне нет распознавания речи');return false}let p=await P.checkPermissions();if(p.speechRecognition!=='granted')p=await P.requestPermissions();if(p.speechRecognition!=='granted'){toast('Нужен доступ к микрофону');return false}return true}catch(e){toast('Не удалось включить микрофон');return false}}
+function vcCard(){const on=!!S.settings.vc;return`<div class="card" id="vcCard"><h3>Голосовое управление</h3><div class="srow"><div class="sp">Команды голосом в тренировке<div class="mut xs">микрофон слушает только пока открыта тренировка. Запись никуда не сохраняется.</div></div><button class="tg ${on?'on':''}" data-vc="tg" aria-label="переключить"></button></div>
+ ${on?`<div class="list" style="margin-top:8px">${VC_CMDS.map(c=>`<div><b>${c[0]}</b><div class="mut xs">${c[1]}</div></div>`).join('')}</div>`:''}</div>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-vc]');if(!b)return;
+ if(S.settings.vc){S.settings.vc=false;save();vcStop();toast('Голос выключен')}else{if(!(await vcEnable())&&!window.VC_TEST)return;S.settings.vc=true;save();toast('Голос включён: скажи «Готово» или «Дальше»');vcListen()}
+ if($('stg').classList.contains('on'))renderSet();if($('wo').classList.contains('on'))renderWo()});
+/* не слушать собственный голос приложения */
+{const say0=say;say=function(t){if(t&&(S.settings.voice||say.force))VC.mute=Date.now()+1200+String(t).length*75;return say0(t)}}
+{const ow=openWorkout;openWorkout=function(){const r=ow.apply(this,arguments);setTimeout(vcListen,600);return r};const cw=closeWorkout;closeWorkout=function(){const r=cw.apply(this,arguments);vcStop();return r}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)vcStop();else setTimeout(vcListen,500)});
