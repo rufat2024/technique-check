@@ -75,6 +75,10 @@ details.fold>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list
 .sheet>div{background:var(--card);width:100%;max-width:640px;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
 .full{position:fixed;inset:0;background:var(--bg);z-index:15;overflow:auto;display:none;padding:env(safe-area-inset-top) 0 calc(20px + env(safe-area-inset-bottom))}
 .full.on{display:block}
+@keyframes pgIn{from{transform:translateX(28%);opacity:0}to{transform:none;opacity:1}}@keyframes vwIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.full.on{animation:pgIn .2s ease-out}section.wrap:not(.hidden){animation:vwIn .16s ease-out}
+.hcd,.tile,.trc,.qs,.sum button,.hl3 button,button.card,.mb{transition:transform .08s}.hcd:active,.tile:active,.trc:active,.qs:active,.sum button:active,.hl3 button:active,button.card:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){.full.on,section.wrap:not(.hidden){animation:none}}
 .topbar{display:flex;align-items:center;gap:8px;padding:10px 12px;position:sticky;top:0;background:var(--bg);z-index:2}
 .topbar h2{margin:0;font-size:19px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ib{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px}
