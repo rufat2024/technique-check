@@ -211,6 +211,9 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .snm{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.snm button{position:relative;text-align:left;border-radius:20px;padding:14px;background:linear-gradient(150deg,color-mix(in srgb,var(--c) 22%,var(--card)),color-mix(in srgb,var(--c) 6%,var(--card)));overflow:hidden}.snm i{font-style:normal;width:38px;height:38px;border-radius:19px;display:grid;place-items:center;font-size:18px;background:var(--c);color:#fff;margin-bottom:8px}.snm b{display:block;font-size:22px;font-weight:800}.snm span{font-size:12.5px;color:var(--mut)}
 .sth{display:flex;gap:8px;margin-top:12px}.sth .th{width:64px;height:64px;border-radius:14px;overflow:hidden;background:var(--card2);flex:none}.sth .th img,.sth .th svg{width:100%;height:100%;object-fit:cover}
 .tpi{width:30px;height:30px;border-radius:15px;display:grid;place-items:center;flex:none;font-size:15px}.attn .ai{width:40px;height:40px;border-radius:20px;font-size:18px}
+.tp{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.tp:first-child,.nh+.tp{border-top:0}.tp b{font-size:15px;line-height:1.25}.tp .tpi{width:40px;height:40px;border-radius:20px;font-size:18px;color:#fff;box-shadow:0 3px 8px rgba(0,0,0,.08)}.tpb{flex:none;font-size:13px;font-weight:700;padding:8px 12px;border-radius:14px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.mhero{border-radius:24px;padding:16px 14px 12px;margin-top:12px;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 20%,var(--card)),var(--card) 70%)}
+.msg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.msr{display:flex;gap:10px;align-items:center;border-radius:16px;padding:10px;background:color-mix(in srgb,var(--c) 10%,var(--card2))}.msr i{font-style:normal;width:36px;height:36px;border-radius:18px;display:grid;place-items:center;background:var(--c);color:#fff;font-size:16px;flex:none}.msr b{display:block;font-size:18px;line-height:1.15}.msr span{display:block}
 </style>
 </head>
 <body>
@@ -343,7 +346,7 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 
 <script>
 // Отступ под строку состояния: если система не сообщила высоту, берём запасную, чтобы содержимое не заезжало под часы
-function satFix(){try{var r=document.documentElement;r.style.removeProperty('--sat');var p=document.createElement('div');p.style.cssText='position:fixed;top:0;left:0;width:1px;height:var(--sat);visibility:hidden';document.body.appendChild(p);var h=p.offsetHeight;p.remove();var C=window.Capacitor;if(!h&&C&&C.getPlatform&&C.getPlatform()==='android')r.style.setProperty('--sat','38px');return h}catch(e){}}
+function satFix(){try{var r=document.documentElement;r.style.removeProperty('--sat');var p=document.createElement('div');p.style.cssText='position:fixed;top:0;left:0;width:1px;height:var(--sat);visibility:hidden';document.body.appendChild(p);var h=p.offsetHeight;p.remove();var C=window.Capacitor;var A=C&&C.getPlatform&&C.getPlatform()==='android';if(!h&&A)r.style.setProperty('--sat','38px');r.style.removeProperty('--sab');p=document.createElement('div');p.style.cssText='position:fixed;top:0;left:0;width:1px;height:var(--sab);visibility:hidden';document.body.appendChild(p);var hb=p.offsetHeight;p.remove();if(!hb&&A)r.style.setProperty('--sab','46px');return h}catch(e){}}
 satFix();[400,1500,4000].forEach(function(t){setTimeout(satFix,t)});addEventListener('resize',satFix);
 </script>
 <script src="store.js"></script>
