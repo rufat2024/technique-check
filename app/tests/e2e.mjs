@@ -68,8 +68,8 @@ await test('Замеры: запись, цель, правка, удаление
  await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));await pg.click('#measAdd');await pg.fill('#sheetIn [data-k=weight]','99');await pg.fill('#sheetIn [data-k=waist]','108');await pg.fill('#sheetIn [data-k=neck]','42');await pg.click('#mOk');
  ok(await ev(pg,()=>S.meas.length===1&&S.meas[0].weight===99),'замер не записан');ok((await pg.textContent('#measBox')).includes('ИМТ'),'нет ИМТ');
  await pg.click('#measBox [data-goalw]');await pg.fill('#gw','88');await pg.click('#gwOk');ok(await ev(pg,()=>S.settings.goalWeight===88),'цель не сохранилась');
- await pg.click(`#measBox [data-medit]`);await pg.fill('#sheetIn [data-k=weight]','98.5');await pg.click('#mOk');ok(await ev(pg,()=>S.meas[0].weight===98.5),'правка не сохранилась');
- await pg.click(`#measBox [data-medit]`);await pg.click('#mDel');ok(await ev(pg,()=>S.meas.length===0),'запись не удалилась')});
+ await pg.click('#measBox [data-bodyopen]');ok(await pg.isVisible('#met #bdSc'),'экран «Тело» не открылся');await pg.click('#bdEdit');await pg.fill('#sheetIn [data-k=weight]','98.5');await pg.click('#mOk');ok(await ev(pg,()=>S.meas[0].weight===98.5),'правка не сохранилась');ok((await pg.innerText('#bdBig')).includes('98,5'),'экран «Тело» не обновился');
+ await pg.click('#bdAll summary');await pg.click('#bdAll [data-bedit]');await pg.click('#mDel');ok(await ev(pg,()=>S.meas.length===0),'запись не удалилась')});
 
 await test('Настройки: переключатели и тема сохраняются после перезапуска',async pg=>{
  await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));await pg.click('#meSet');await pg.click('#stg [data-tg=voice]');await pg.click('#stg [data-th=light]');await pg.click('#stg [data-rest="120"]');
@@ -102,7 +102,7 @@ await test('Здоровье: пульс, сон и шаги разбирают�
  ok(r.hr.min===58&&r.hr.max===95&&r.hr.last===72,'пульс разобран неверно '+JSON.stringify(r.hr));
  ok(r.sl.min===420&&r.sl.deep===80&&r.sl.staged,'сон разобран неверно '+JSON.stringify(r.sl));
  ok(['sleep','steps','hr','kcal','body'].every(k=>r.keys.includes(k)),'нет карточек: '+r.keys);ok(r.score>=70&&r.score<=100,'оценка сна '+r.score);ok(r.ready&&r.ready.v>0,'нет готовности');ok(r.tips.every(n=>n>0),'нет советов');
- await pg.click('nav [data-v=hl]');for(const k of r.keys){await pg.click(`#healthBox [data-hc=${k}]`);const big=await pg.isVisible('#met.on');ok((await pg.textContent(big?'#met':'#sheetIn')).includes('Что это значит'),'не открылся разбор '+k);await pg.click(big?'#mtBack':'#sheetIn [data-close]')}
+ await pg.click('nav [data-v=hl]');for(const k of r.keys){await pg.click(`#healthBox [data-hc=${k}]`);const big=await pg.isVisible('#met.on');ok(k==='body'?await pg.isVisible('#bdBig'):(await pg.textContent(big?'#met':'#sheetIn')).includes('Что это значит'),'не открылся разбор '+k);await pg.click(big?'#mtBack':'#sheetIn [data-close]')}
  ok((await pg.textContent('#healthBox')).includes('58'),'пульс не показан в карточке');
  await ev(pg,()=>{S.health.diag={at:1,types:{heartRate:{n:3},weight:{n:0}},auth:{readDenied:['bodyFat']}};renderHealth()});ok(!(await pg.isVisible('#hcDiag')),'редкие кнопки не спрятаны');await pg.click('#healthBox details.fold summary');await pg.click('#hcDiag');
  const d=await pg.textContent('#sheetIn');ok(d.includes('3 зап.')&&d.includes('нет доступа')&&d.includes('пусто'),'диагностика неверна')});
@@ -224,7 +224,11 @@ await test('Состав тела: расчёт сходится с эталон
  ok(await pg.locator('#compBox details').count()===9,'показателей '+await pg.locator('#compBox details').count());
  await pg.click('#compBox [data-ck=fat] summary');ok(await pg.isVisible('#compBox [data-ck=fat] .zb .zm')&&(await pg.innerText('#compBox [data-ck=fat]')).includes('сбросить'),'шкала жира не раскрылась');
  const tx=await pg.innerText('#compBox');ok(tx.includes('С прошлого раза')&&tx.includes('За 60 дней')&&tx.includes('Плотное'),'нет сравнения: '+tx.slice(-300));
- await pg.click('[data-mk=muscle]');ok(await pg.locator('#measBox svg, #v-me .chart svg').count()>0,'нет графика мышц')});
+ await pg.click('#measBox [data-bodyopen]');await pg.click('#met [data-bk=muscle]');ok(await pg.locator('#bdSc .bdp').count()===3,'нет графика мышц');
+ const bx=await pg.locator('#bdSc').boundingBox();const big0=await pg.innerText('#bdBig');await pg.mouse.move(bx.x+bx.width*.9,bx.y+40);await pg.mouse.down();await pg.mouse.move(bx.x+bx.width*.5,bx.y+40,{steps:5});await pg.mouse.move(bx.x+8,bx.y+40,{steps:5});await pg.mouse.up();
+ ok(await ev(pg,()=>BD.sel===S.meas[0].date),'график не двигается пальцем');ok((await pg.innerText('#bdBig'))!==big0,'значение не пересчиталось');await pg.click('#met [data-bk=weight]');ok((await pg.innerText('#bdInfo')).includes('Ты легче, чем')&&(await pg.innerText('#bdInfo')).includes('Идеальный вес')&&(await pg.innerText('#bdInfo')).includes('Последние изменения'),'нет блоков веса');
+ ok(await pg.locator('#bdInfo #compBox details').count()===9,'нет состава тела на выбранную дату');await pg.click('#mtBack');
+ await pg.click('nav [data-v=hl]');await pg.click('#healthBox [data-body=score]');ok(await pg.isVisible('#met #bdSc')&&await pg.isVisible('#v-hl'),'«Оценка тела» увела со «Здоровья»');await pg.click('#mtBack');ok(await pg.isVisible('#v-hl'),'назад не вернул на «Здоровье»')});
 
 await test('Велотренажёр: этап можно пропустить, пропущенное время не засчитывается',async pg=>{
  await ev(pg,()=>startItems('Вело',[{ex:'bike',sets:1,reps:30,w:0,rest:0}],null));await pg.waitForTimeout(200);await ev(pg,()=>openBike(0));await pg.click('#bkGo');await pg.waitForTimeout(400);
@@ -413,7 +417,7 @@ await test('Вкладка «Здоровье»: кольца, цели, сво�
  for(const k of await pg.locator('#healthBox [data-hn]').evaluateAll(b=>b.map(x=>x.dataset.hn))){await pg.click(`#healthBox [data-hn=${k}]`);ok(await pg.isVisible('#sheet #hnGo'),'пустая карточка не объясняет: '+k);await ev(pg,()=>closeSheet())}
  await pg.click('#hlGoalsB');await pg.fill('#hgS','6000');await pg.click('#hgOk');ok((await pg.innerText('#healthBox .hl3')).replace(/\s/g,'').includes('/6000'),'цель шагов не применилась');
  await pg.click('#healthBox [data-hgo=rec]');ok(await pg.isVisible('#v-rec'),'мышцы не открылись');await pg.click('nav [data-v=hl]');
- await pg.click('#healthBox [data-hgo=body]');ok(await pg.isVisible('#measBox'),'вес не открыл замеры')});
+ await pg.click('#healthBox [data-body]');ok(await pg.isVisible('#met.on')&&(await pg.innerText('#met')).includes('Тело'),'вес не открыл экран «Тело»')});
 
 await test('Мои устройства и долгие достижения: без марок, редкость считается',async pg=>{
  await ev(pg,()=>{openSettings()});ok(await pg.isVisible('#devCard'),'нет карточки устройств');ok(await pg.locator('#devCard [data-dev]').count()===3,'не три устройства');
@@ -450,7 +454,7 @@ await test('Подробные экраны: день по часам, неде�
  await pg.click('#met [data-mm=m]');ok(await pg.locator('#met .mb').count()===30,'нет месяца');ok((await pg.innerText('#met')).includes('предыдущий такой же период'),'нет сравнения с прошлым периодом');
  await pg.click('#mtPrev');ok(await pg.locator('#met .mb').count()===30,'прошлый месяц не открылся');await pg.click('#mtBack');
  await ev(pg,()=>openMet('hr'));ok(await pg.locator('#met .mb i').count()===1,'нет почасового пульса');await pg.click('#met .mb[data-mb="7"]');ok((await pg.innerText('#mtSel')).includes('70–90'),'диапазон пульса за час не показан');await pg.click('#mtBack');
- for(const k of ['sleep','kcal','min','load','body']){await pg.evaluate(k=>openMet(k),k);ok(await pg.isVisible('#mtBig'),'не открылся экран '+k);await pg.click('#mtBack')}});
+ for(const k of ['sleep','kcal','min','load','body']){await pg.evaluate(k=>openMet(k),k);ok(await pg.isVisible(k==='body'?'#bdAdd':'#mtBig'),'не открылся экран '+k);await pg.click('#mtBack')}});
 
 await test('Сводка лентой, шкалы, «О показателе», быстрый старт и история',async pg=>{
  await ev(pg,()=>{S.health={on:true,last:Date.now(),hr:[],sleep:[],steps:[],arc:{st:{},sl:{}}};for(let i=0;i<14;i++){S.health.arc.st[dAgo(i)]=i<7?2400:5200;S.health.arc.sl[dAgo(i)]=i<7?460:400}
@@ -470,6 +474,14 @@ await test('Сон: график фаз по времени ночи и регу
  const n=await ev(pg,()=>S.health.sleep[S.health.sleep.length-1]);ok(n.tl&&n.tl.length===6&&n.tl[1][2]==='d'&&n.tl[1][0]===60&&n.tl[1][1]===90,'фазы не сохранены со временем: '+JSON.stringify(n.tl));
  await pg.click('#healthBox [data-hc=sleep]');ok(await pg.locator('#met .hypp i').count()===6,'нет графика фаз');ok((await pg.innerText('#met')).includes('Регулярность сна'),'нет регулярности сна');
  await pg.click('#mtPrev');ok(await pg.locator('#met .hypp i').count()===6,'нет графика фаз за вчера')});
+
+await test('Мастер настройки: можно закрыть без прохождения, данные целы; палец по столбикам',async pg=>{
+ await ev(pg,()=>{S.profile.name='Проверка';S.meas=[{date:today(),weight:90}];save();onbStart()});ok(await pg.isVisible('#onb.on #obClose'),'нет кнопки закрытия мастера');await pg.click('#obClose');
+ ok(!(await pg.isVisible('#onb.on')),'мастер не закрылся');ok(await ev(pg,()=>S.profile.name==='Проверка'&&S.meas.length===1&&S.onb===true),'данные пострадали');
+ await ev(pg,()=>{S.health={on:true,last:Date.now(),hr:[],sleep:[],steps:[],arc:{st:{}}};for(let i=0;i<7;i++)S.health.arc.st[dAgo(i)]=1000*(7-i);openMet('steps','w')});
+ const bx=await pg.locator('#met .mbs').boundingBox();await pg.mouse.move(bx.x+10,bx.y+50);await pg.mouse.down();await pg.mouse.move(bx.x+bx.width*.5,bx.y+50,{steps:6});await pg.mouse.move(bx.x+bx.width-6,bx.y+50,{steps:6});
+ ok((await pg.innerText('#mtSel')).replace(/\s/g,'').includes('7000'),'палец по столбикам не показывает значение: '+await pg.innerText('#mtSel'));await pg.mouse.up();
+ ok(await pg.locator('#met .mb').count()===7,'после ведения пальцем экран не должен переключаться на день')});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

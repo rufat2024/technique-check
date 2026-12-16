@@ -2,6 +2,8 @@
 const ONB_STEPS=['hi','prof','inv','med','dev','meas','plan','done'];
 let OB={i:0,d:null};
 function onbStart(){OB={i:0,d:{name:S.profile.name||'',sex:S.profile.sex||'m',age:S.profile.age||'',height:S.profile.height||'',weight:curWeight()||'',goal:S.profile.goal||'lose',equip:new Set(S.profile.equip&&S.profile.equip.length?S.profile.equip:['none']),limits:new Set(S.med.limits||[]),waist:'',goalW:S.settings.goalWeight||'',freq:3,dur:45}};$('onb').classList.add('on');onbDraw()}
+/* выход из мастера без прохождения: уже сохранённые данные не трогаются */
+async function onbClose(){if(!S.onb&&!(await ask('Выйти из настройки? Её можно пройти позже: Настройки, «Профиль и цели».','Выйти','Продолжить настройку')))return;S.onb=true;save();$('onb').classList.remove('on');render()}
 function onbEnd(){S.onb=true;save();$('onb').classList.remove('on');show('home');render()}
 function onbSave(){const d=OB.d,p=S.profile;const n=v=>{const x=parseFloat(String(v).replace(',','.'));return x>0?x:null};
  p.name=String(d.name).trim()||p.name||'';p.sex=d.sex;if(n(d.age))p.age=Math.round(n(d.age));if(n(d.height))p.height=Math.round(n(d.height));p.goal=d.goal;p.equip=[...d.equip];if(!p.equip.length)p.equip=['none'];S.med.limits=[...d.limits];
@@ -35,14 +37,15 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  if(k==='done'){skip=false;next='Поехали!';const days=Object.keys(S.week).filter(x=>S.week[x]).map(x=>DAYN[x]);h=`<div style="text-align:center;padding:30px 0 10px"><div style="font-size:64px">🎉</div><h1 style="margin:10px 0 6px">Всё готово${S.profile.name?', '+esc(S.profile.name):''}!</h1>
   <div class="mut">${days.length?'План на неделю собран: '+days.join(', ')+'.':'План можно собрать позже: Комплексы → «Собрать план на неделю».'}</div></div>
   <div class="card" style="margin-top:14px"><b>С чего начать</b><ul style="margin:8px 0 0;padding-left:18px"><li>Главная: кнопка «Начать тренировку» на сегодня.</li><li>В карточке упражнения есть анимация и проверка техники камерой.</li><li>Все настройки мастера лежат в «Аккаунте», их можно менять.</li></ul></div>`}
- $('onb').innerHTML=`<div class="wrap" style="padding-bottom:110px">${OB.i>0&&k!=='done'?`<div class="row" style="margin:6px 0 14px"><button class="ib" id="obBack" aria-label="Назад" style="background:var(--card)">←</button><div class="sp" style="display:flex;gap:4px">${ONB_STEPS.slice(1,-1).map((_,j)=>`<i style="flex:1;height:4px;border-radius:2px;background:${j<OB.i?'var(--acc)':'rgba(128,128,128,.3)'}"></i>`).join('')}</div><span class="mut xs">${OB.i} из ${N}</span></div>`:''}${h}</div>
- <div style="position:fixed;left:0;right:0;bottom:0;padding:12px 16px 18px;background:var(--bg,#0e1013)"><button class="btn" id="obNext">${next}</button>${skip?'<button class="btn sec" id="obSkip" style="margin-top:8px">Пропустить шаг</button>':''}</div>`;
+ $('onb').innerHTML=`<div class="wrap" style="padding-bottom:calc(130px + var(--sab))">${k!=='done'?`<div style="text-align:right"><button class="pill" id="obClose">✕ Закрыть</button></div>`:''}${OB.i>0&&k!=='done'?`<div class="row" style="margin:6px 0 14px"><button class="ib" id="obBack" aria-label="Назад" style="background:var(--card)">←</button><div class="sp" style="display:flex;gap:4px">${ONB_STEPS.slice(1,-1).map((_,j)=>`<i style="flex:1;height:4px;border-radius:2px;background:${j<OB.i?'var(--acc)':'rgba(128,128,128,.3)'}"></i>`).join('')}</div><span class="mut xs">${OB.i} из ${N}</span></div>`:''}${h}</div>
+ <div style="position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(18px + max(var(--sab),28px));background:var(--bg,#0e1013)"><button class="btn" id="obNext">${next}</button>${skip?'<button class="btn sec" id="obSkip" style="margin-top:8px">Пропустить шаг</button>':''}</div>`;
  const el=$('onb');el.scrollTop=0;const q=s=>el.querySelector(s);
  el.querySelectorAll('[data-ob]').forEach(i=>i.oninput=()=>{d[i.dataset.ob]=i.value});
  const one=(id,key,num)=>{const b=q('#'+id);if(b)b.onclick=e=>{const c=e.target.closest('[data-v]');if(!c)return;d[key]=num?+c.dataset.v:c.dataset.v;onbDraw()}};
  const many=(id,set)=>{const b=q('#'+id);if(b)b.onclick=e=>{const c=e.target.closest('[data-v]');if(!c)return;set.has(c.dataset.v)?set.delete(c.dataset.v):set.add(c.dataset.v);c.classList.toggle('on')}};
  one('obSex','sex');one('obGoal','goal');one('obFr','freq',1);one('obDu','dur',1);many('obEq',d.equip);many('obMed',d.limits);
  const go=n=>{OB.i=Math.max(0,Math.min(ONB_STEPS.length-1,OB.i+n));onbDraw()};
+ if(q('#obClose'))q('#obClose').onclick=onbClose;
  if(q('#obBack'))q('#obBack').onclick=()=>{onbSave();go(-1)};
  if(q('#obSkip'))q('#obSkip').onclick=()=>go(1);
  if(q('#obG'))q('#obG').onclick=async()=>{const had=localEmpty();if(!(await googleLogin()))return;if(had&&!localEmpty()){/* в аккаунте уже были данные: мастер не нужен */onbEnd();return}OB.d.name=OB.d.name||S.profile.name||'';onbDraw()};

@@ -493,11 +493,7 @@ function measHtml(){const mu=(MKEYS[mKey]||CK[mKey])[1];const G=S.settings.goalW
  if(G&&w){const ws=S.meas.filter(m=>m.weight);const st=ws[0].weight;const dn=st===G?1:Math.max(0,Math.min(1,(st-w)/(st-G)));
   h+=`<div class="row sm" style="margin-top:12px"><span class="sp mut" data-goalw style="cursor:pointer">🎯 Цель: ${num(G)} кг ✎</span><b>${Math.abs(w-G)<.05||(st>G?w<G:w>G)?'Цель достигнута! 🎉':'осталось '+num(Math.abs(w-G).toFixed(1))+' кг'}</b></div><div class="bar"><i style="width:${dn*100}%;background:var(--acc)"></i></div>`}
  else h+=`<button class="pill" style="margin-top:10px" data-goalw>🎯 Задать целевой вес</button>`;
- h+=`<div class="chips" style="margin:14px 0 8px">${Object.entries(MKEYS).slice(0,2).concat(Object.entries(CK),Object.entries(MKEYS).slice(2)).map(([k,v])=>`<button class="chip ${k===mKey?'on':''}" data-mk="${k}">${v[0]}</button>`).join('')}</div>
- <div class="seg">${[[30,'Месяц'],[90,'3 мес'],[365,'Год'],[0,'Всё']].map(([d,t])=>`<button class="${d===mPer?'on':''}" data-per="${d}">${t}</button>`).join('')}</div>`;
- h+=chart(ms.map(m=>({d:m.date,v:mval(m,mKey)})),'var(--acc)',mu,mKey==='weight'?G:null);
- if(ms.length>1){const ch=mval(ms[ms.length-1],mKey)-mval(ms[0],mKey);h+=`<div class="mut sm">За период: <b style="color:${ch<=0?'var(--ok)':'var(--warn)'}">${ch>0?'+':''}${num(ch.toFixed(1))} ${mu}</b></div>`}
- if(all.length)h+=`<h3 style="margin-top:14px">Записи</h3><div class="list">${all.slice().reverse().slice(0,8).map(m=>`<div class="row" data-medit="${m.date}" style="cursor:pointer"><span class="sp">${dshort(m.date)}.${m.date.slice(0,4)}</span><b>${num(mval(m,mKey))} ${mu}</b><span class="mut">✎</span></div>`).join('')}</div>`;
+ h+=`<button class="btn sec" data-bodyopen style="margin-top:14px">📈 График, история и все записи</button>`;
  return h}
 /* вкладка «Аккаунт» разбита на разделы: сверху сводка и плитки, раздел открывается отдельным экраном */
 let meGrp='';
@@ -510,7 +506,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.9</div>`;
+ $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.10</div>`;
  if(g)window.scrollTo(0,0)}
 $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
 $('meBack').onclick=()=>meOpen('');
@@ -535,7 +531,7 @@ function renderMe(){meOpen(meGrp);const p=S.profile;const w=curWeight();
  /* завершённые */
  const hs=S.hist.slice().reverse().slice(0,10);
  $('doneBox').innerHTML=`<h2>Завершённые тренировки</h2>${hs.length?'<div class="list">'+hs.map((h,k)=>`<div><div class="row"><div class="sp"><b>${esc(h.title)}</b><div class="mut xs">${DAYN[dow(h.date)]}, ${dshort(h.date)} · ${Math.round((h.dur||0)/60)} мин${h.hrAvg?' · ❤ '+h.hrAvg+' (макс. '+h.hrMax+')':''}${histKcal(h)?' · '+(h.kcal?'':'≈')+histKcal(h)+' ккал':''}</div></div><button class="ib" data-hed="${S.hist.length-1-k}" aria-label="Изменить">✎</button><button class="btn s out" data-rep="${S.hist.length-1-k}">↻ Повторить</button></div><div class="mut sm" style="margin-top:4px">${(h.ex||[]).map(e=>{const E=EX(e.id);const k2=kindOf(E);return esc(E.n)+': '+e.sets.map(s=>s.reps+(k2==='time'?' с':k2==='cardio'?' мин':'')+(s.w?'×'+num(s.w):'')).join(', ')+(exRate(e)?' '+rateDot(exRate(e)):'')}).join('<br>')}</div></div>`).join('')+'</div>':'<div class="mut">Здесь появятся твои тренировки.</div>'}`}
-$('measBox').addEventListener('click',e=>{const t=e.target.closest('[data-mk],[data-per],[data-medit],[data-goalw],[data-fatinfo]');if(!t)return;const d=t.dataset;
+$('measBox').addEventListener('click',e=>{const t=e.target.closest('[data-mk],[data-per],[data-medit],[data-goalw],[data-fatinfo],[data-bodyopen]');if(!t)return;const d=t.dataset;if(d.bodyopen!=null){openBody('weight');return}
  if(d.mk){mKey=d.mk;renderMe()}else if(d.per!=null){mPer=+d.per;renderMe()}else if(d.medit)addMeas(d.medit);else if(d.goalw!=null)setGoalW();
  else if(d.fatinfo!=null)sheet(`<h2>Процент жира</h2><div class="mut">Если есть умные весы или калипер, впиши процент в замерах. Если нет, Подход посчитает примерно по формуле ВМС США: нужны рост, обхват талии на уровне пупка и шеи под кадыком${S.profile.sex==='f'?', а также обхват бёдер':''}. Точность около ±3%.</div><button class="btn" data-close style="margin-top:14px">Понятно</button>`)});
 $('achBox').addEventListener('click',e=>{const b=e.target.closest('[data-ach]');if(!b)return;const a=ACH.find(x=>x.id===b.dataset.ach);toast(a.ico+' '+a.n+(a.t>1?' ('+ACH_T[a.t][0]+')':'')+': '+a.d)});
@@ -804,7 +800,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow"><div class="sp">❤ Пульсометр (Bluetooth)<div class="mut xs">${s.hrDevice?'добавлен: '+esc(s.hrName||'пульсометр'):'нагрудный датчик, браслет или часы с трансляцией пульса'}</div></div>${s.hrDevice?'<button class="btn s sec" data-dev="hrDel">Убрать</button>':'<button class="btn s" data-dev="hr">Добавить</button>'}</div>
   <div class="srow"><div class="sp">⚖ Умные весы (Bluetooth)<div class="mut xs">${s.scaleName?'последние: '+esc(s.scaleName):'весы, которые передают вес по открытому стандарту; пары не требуют'}</div></div><button class="btn s" data-dev="scale">Взвеситься</button></div>
   <div class="mut xs" style="margin-top:8px">Устройства любой марки. Если твоё напрямую не подключается, его данные придут через Health Connect, а вес можно вписать вручную.</div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.9</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0).</div></details></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.10</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0).</div></details></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
@@ -847,6 +843,7 @@ try{const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins
   if($('sheet').classList.contains('on')){closeSheet();return}
   if($('rest').classList.contains('on')){stopRest();return}
   if($('bk').classList.contains('on')){$('bk').classList.remove('on');renderWo();return}
+  if($('onb').classList.contains('on')){const bb=document.getElementById('obBack');if(bb)bb.click();else onbClose();return}
   for(const id of ['pick','exd','cxe','stg','food','met','wo'])if($(id).classList.contains('on')){if(id==='wo')closeWorkout();else if(id==='cxe')$('cxeBack').click();else closeFull(id);return}
   if(view==='me'&&meGrp){meOpen('');return}
   if(view!=='hl'){show(view==='rec'||view==='cx'?'home':'hl');return}
