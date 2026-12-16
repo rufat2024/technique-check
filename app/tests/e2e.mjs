@@ -11,7 +11,7 @@ const browser=await pw.chromium.launch();
 let fails=0,n=0;
 function ok(c,m){if(!c)throw new Error(m)}
 async function fresh(){const ctx=await browser.newContext({viewport:{width:390,height:844}});const pg=await ctx.newPage();pg.errs=[];
- pg.on('pageerror',e=>pg.errs.push(e.message));await pg.goto(BASE);await pg.waitForTimeout(400);await pg.evaluate(()=>{S.settings.quickSet=false;show('home')});return pg}
+ pg.on('pageerror',e=>pg.errs.push(e.message));await pg.goto(BASE);await pg.waitForTimeout(400);await pg.evaluate(()=>{window.STG_ALL=true;S.settings.quickSet=false;show('home')});return pg}
 async function test(name,fn){if(process.env.ONLY&&!name.includes(process.env.ONLY))return;n++;const pg=await fresh();try{await fn(pg);ok(!pg.errs.length,'ошибки JS: '+pg.errs.join(' | '));console.log('✓',name)}
  catch(e){fails++;console.log('✗',name,'\n   ',e.message.split('\n')[0]);try{fs.mkdirSync('test-shots',{recursive:true});await pg.screenshot({path:`test-shots/${n}.png`})}catch(x){}}
  await pg.context().close()}
@@ -104,7 +104,7 @@ await test('Здоровье: пульс, сон и шаги разбирают�
  ok(['sleep','steps','hr','kcal','body'].every(k=>r.keys.includes(k)),'нет карточек: '+r.keys);ok(r.score>=70&&r.score<=100,'оценка сна '+r.score);ok(r.ready&&r.ready.v>0,'нет готовности');ok(r.tips.every(n=>n>0),'нет советов');
  await pg.click('nav [data-v=hl]');for(const k of r.keys){await pg.click(`#healthBox [data-hc=${k}]`);ok((await pg.textContent('#sheetIn')).includes('Что это значит'),'не открылся разбор '+k);await pg.click('#sheetIn [data-close]')}
  ok((await pg.textContent('#healthBox')).includes('58'),'пульс не показан в карточке');
- await ev(pg,()=>{S.health.diag={at:1,types:{heartRate:{n:3},weight:{n:0}},auth:{readDenied:['bodyFat']}};renderHealth()});await pg.click('#hcDiag');
+ await ev(pg,()=>{S.health.diag={at:1,types:{heartRate:{n:3},weight:{n:0}},auth:{readDenied:['bodyFat']}};renderHealth()});ok(!(await pg.isVisible('#hcDiag')),'редкие кнопки не спрятаны');await pg.click('#healthBox details.fold summary');await pg.click('#hcDiag');
  const d=await pg.textContent('#sheetIn');ok(d.includes('3 зап.')&&d.includes('нет доступа')&&d.includes('пусто'),'диагностика неверна')});
 
 await test('Умные весы по Bluetooth: пакеты разбираются, вес и жир записываются',async pg=>{
@@ -308,11 +308,12 @@ await test('Вход через Google: первый вход переносит
  await pg.click('#obG');await pg.waitForTimeout(900);ok(await ev(pg,()=>S.onb&&S.meas.length===1&&S.cx.length===4&&!document.getElementById('onb').classList.contains('on')),'данные аккаунта не загрузились на новый телефон')});
 
 await test('Главная: сводка дня, плитки разделов, кнопка старта, пустой план у нового',async pg=>{
- ok(await pg.locator('#sumBox .sum button').count()===4,'нет сводки дня');ok(await pg.locator('#homeTiles .tile').count()>=5,'мало плиток');
+ ok(await pg.locator('#sumBox .sum button').count()===4,'нет сводки дня');ok(await pg.locator('#homeTiles .tile').count()>=2,'мало плиток');ok(await pg.isVisible('#v-home .now .nh'),'нет блока «Сейчас»');
  await ev(pg,()=>{S.week[dow()]='c1';selDay=dow();render()});ok(await pg.isVisible('#nextBox [data-act=start]'),'нет кнопки «Начать тренировку»');
  await pg.click('#homeChk');ok(await pg.locator('#sheet [data-act=check]').count()>=8,'плитка камеры не открыла выбор');await ev(pg,()=>closeSheet());
- await pg.click('#coachOpen');ok(await pg.isVisible('#sheet #coGo'),'советы тренера не открылись');await ev(pg,()=>closeSheet());
- await pg.click('#homeTiles [data-hg=hl]');ok(await pg.isVisible('#v-hl'),'плитка «Здоровье» не открыла вкладку');
+ await pg.click('#v-home .nowAll');ok(await pg.isVisible('#sheet #coGo'),'советы тренера не открылись');await ev(pg,()=>closeSheet());
+ await pg.click('#homeMore');ok(await pg.locator('#sheet [data-hm]').count()>=6,'меню «Ещё» пустое');await pg.click('#sheet [data-hm=hist]');ok(await pg.isVisible('#v-me'),'меню не открыло историю');await pg.click('nav [data-v=hl]');ok(await pg.isVisible('#v-hl .now .nh'),'нет блока «Сейчас» на «Здоровье»');
+ await ev(pg,()=>{window.STG_ALL=false;openSettings()});ok(await pg.locator('#stg details.fold').count()>=6&&await pg.locator('#stg details.fold[open]').count()===0,'настройки не свёрнуты');await pg.click('#stg details.fold >> nth=0');ok(await pg.locator('#stg details.fold[open]').count()===1,'раздел настроек не раскрылся');await ev(pg,()=>{window.STG_ALL=true;closeFull('stg')});
  ok(await pg.locator('#coachBox2').count()===0,'дубль ИИ-тренера в аккаунте');
  await ev(pg,()=>{[0,1,2,3,4,5,6].forEach(d=>S.week[d]=null);show('home')});ok(await pg.isVisible('#homePlan'),'нет предложения собрать план');});
 
