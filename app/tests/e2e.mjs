@@ -461,6 +461,18 @@ await test('Восстановление: фигура по телосложен
  await ev(pg,()=>{S.meas=[];renderRec()});ok(await ev(pg,()=>bdType().n)===5,'без данных средняя');
  ok(await ev(pg,async()=>{const r=await fetch('img/bd/fb9.webp');return r.ok}),'файл фигуры не найден');
  await pg.locator('#bodyMap [data-m=glutes]').first().click({force:true});ok((await pg.innerText('#sheet.on h2')).includes('Ягодиц'),'не открылась мышца');});
+await test('Питание: показатели нажимаются и открывают подробный экран',async pg=>{
+ await ev(pg,()=>{S.food={days:{},goals:{},fav:[]};FD=today();[['Плов',650,22,28,75,350],['Куриная грудка',200,38,4,0,170]].forEach(a=>foodAdd({n:a[0],kcal:a[1],p:a[2],f:a[3],c:a[4],g:a[5]}));foodDay(dAgo(1)).items.push({id:'z',t:'12:00',n:'Обед',kcal:9000,p:90,f:80,c:300});save();show('eat')});
+ ok(await pg.locator('#food [data-fnut]').count()===5,'строк показателей не 5');await pg.click('#food [data-fnut=kcal]');ok(await pg.isVisible('#fnut.on #fnBig'),'экран не открылся');
+ ok((await pg.innerText('#fnBig')).replace(/\s/g,'')==='850'&&(await pg.innerText('#fnSt'))==='недостаточно','калории: '+await pg.innerText('#fnBig')+' '+await pg.innerText('#fnSt'));
+ const t=await pg.innerText('#fnut');ok(t.includes('Что съедено')&&t.includes('Плов')&&t.includes('дневная норма')&&t.includes('расход за день')&&t.includes('Из чего калории')&&t.includes('Подсказки'),'нет разделов');
+ ok((await pg.innerText('#fnList [data-fni]:first-child')).includes('Плов'),'сортировка по вкладу');
+ await pg.click('#fnut [data-fnk=p]');ok((await pg.innerText('#fnBig'))==='60'&&(await pg.innerText('#fnut')).includes('Чем добрать белок')&&(await pg.innerText('#fnList [data-fni]:first-child')).includes('Куриная'),'белок');
+ await pg.click('#fnut [data-fnr="0"]');ok(await pg.isVisible('#sheet.on #feOk')&&(await pg.inputValue('#feN')).length>2,'продукт из подсказки не открыл добавление');await pg.click('#feOk');ok(await ev(pg,()=>foodDay(today()).items.length===3),'продукт не добавился');ok((await pg.innerText('#fnBig'))!=='60','экран не обновился');
+ await pg.click('#fnList [data-fni]');ok(await pg.isVisible('#sheet.on #feDel'),'запись не открылась');await pg.click('#sheetIn [data-close]');
+ await pg.click('#fnPrev');ok((await pg.innerText('#fnut')).includes('Обед'),'вчера');await pg.click('#fnut [data-fnk=kcal]');ok((await pg.innerText('#fnSt'))==='перебор','перебор не показан');await pg.click('#fnNext');
+ await pg.click('#fnut [data-fnk=water]');await pg.click('#fnut [data-fnw="500"]');ok((await pg.innerText('#fnBig'))==='500','вода');await pg.click('#fnGoal');ok(await pg.isVisible('#sheet.on'),'цели не открылись');await pg.click('#sheetIn [data-close]');
+ await pg.click('#fnBack');ok(!(await pg.isVisible('#fnut.on'))&&await pg.isVisible('#food'),'назад');});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);

@@ -228,6 +228,8 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .amd{width:58px;height:58px;display:block;margin:2px auto 4px}.ach>div.no .amd{filter:grayscale(1);opacity:.45}
 .bdf{position:relative;aspect-ratio:260/560;isolation:isolate;margin-bottom:4px}.bdf img{position:absolute;inset:0;width:100%;height:100%;display:block}.bdf svg{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:none!important;margin:0!important;mix-blend-mode:multiply;-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}.bdf ellipse{cursor:pointer;opacity:.95}
 [data-theme=dark] .bdf img{filter:brightness(.92)}
+.fnrow{position:relative;cursor:pointer;padding-right:16px;border-radius:12px;transition:transform .08s}.fnrow:active{transform:scale(.985)}.fnch{position:absolute;right:0;top:14px;color:var(--mut);font-size:18px}
+.fnw{position:relative;display:flex;gap:8px;align-items:flex-end;height:130px;margin:14px 0 4px}.fnw button{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;min-width:0}.fnw span{font-size:9.5px;color:var(--mut);white-space:nowrap}.fnw i{width:100%;border-radius:7px}.fnw b{font-size:11px;font-weight:500;color:var(--mut);height:14px}.fnw button.on b{color:var(--tx);font-weight:800}.fnw button.on i{box-shadow:0 0 0 2px var(--tx)}.fnw u{position:absolute;left:0;right:0;border-top:2px dashed var(--mut);opacity:.5;pointer-events:none}
 </style>
 </head>
 <body>
@@ -325,6 +327,7 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 <div class="full" id="stg"></div>
 <div class="full" id="met"></div>
 <div class="full" id="life"></div>
+<div class="full" id="fnut"></div>
 <div class="full" id="onb" style="z-index:60"></div>
 <div class="full" id="bk"><div class="wrap">
  <div class="row"><button class="ib" id="bkClose">✕</button><div class="sp"></div><span class="pill" id="bkTotal"></span></div>
@@ -381,6 +384,7 @@ satFix();[400,1500,4000].forEach(function(t){setTimeout(satFix,t)});addEventList
 <script src="met.js"></script>
 <script src="sum.js"></script>
 <script src="life.js"></script>
+<script src="fnut.js"></script>
 <script src="art.js"></script>
 <script src="onb.js"></script>
 
