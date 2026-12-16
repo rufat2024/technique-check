@@ -116,7 +116,8 @@ const TOOLS = [
   { name: 'add_measurement', description: 'Записать замер (дата по умолчанию сегодня).', inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD' }, weight: { type: 'number' }, fat: { type: 'number' }, chest: { type: 'number' }, waist: { type: 'number' }, hips: { type: 'number' }, arm: { type: 'number' } } } },
   { name: 'update_profile', description: 'Изменить профиль: цель (lose|muscle|keep|strength), тренировок в неделю, возраст, рост, оборудование.', inputSchema: { type: 'object', properties: { goal: { type: 'string', enum: ['lose', 'muscle', 'keep', 'strength'] }, freq: { type: 'integer', minimum: 1, maximum: 7 }, age: { type: 'integer' }, height: { type: 'integer' }, equip: { type: 'array', items: { type: 'string' } } } } },
   { name: 'get_nutrition', description: 'Дневник питания по дням за N дней: калории, белок (г), вода (мл), записи еды, а также цели на день. Пользователь ведёт его вручную.', inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 1, maximum: 90, default: 14 } } } },
-  { name: 'log_food', description: 'Записать еду или воду в дневник питания (дата по умолчанию сегодня). Для еды: name и kcal, по желанию protein_g. Для воды: water_ml.', inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD' }, name: { type: 'string' }, kcal: { type: 'number' }, protein_g: { type: 'number' }, water_ml: { type: 'number' } } } },
+  { name: 'get_food_photos', description: 'Фото еды, которые пользователь снял в приложении и просит посчитать. Возвращает снимки с id и датой. Оцени по каждому фото блюда, вес порций, калории и БЖУ и запиши результат через log_food с photo_id (по одной записи на блюдо). Если на фото не еда или ничего не разобрать, вызови log_food с photo_id и note без kcal.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'log_food', description: 'Записать еду или воду в дневник питания (дата по умолчанию сегодня). Для еды: name и kcal, по желанию protein_g, fat_g, carbs_g, grams. Для воды: water_ml. Для еды с фото из get_food_photos укажи photo_id: фото отметится как посчитанное, дата возьмётся из фото; note = короткий комментарий пользователю.', inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD' }, name: { type: 'string' }, kcal: { type: 'number' }, protein_g: { type: 'number' }, fat_g: { type: 'number' }, carbs_g: { type: 'number' }, grams: { type: 'number' }, water_ml: { type: 'number' }, photo_id: { type: 'string' }, note: { type: 'string' } } } },
   { name: 'set_coach_note', description: 'Оставить сообщение от тренера; оно появится в приложении в карточке «ИИ-тренер». Пустой текст убирает сообщение.', inputSchema: { type: 'object', required: ['text'], properties: { text: { type: 'string' } } } },
 ];
 async function callTool(env, name, a = {}) {
@@ -134,7 +135,7 @@ async function callTool(env, name, a = {}) {
   if (!sh.hr) v.hist = v.hist.map(h => ({ ...h, hrAvg: undefined, hrMax: undefined }));
   const hidden = Object.keys(sh).filter(k => !sh[k] && k !== 'edit' && k !== 'photos');
   const need = (k) => { if (!sh[k]) throw new Error(OFF); };
-  if (['save_complex', 'delete_complex', 'set_schedule', 'add_measurement', 'update_profile', 'log_food'].includes(name)) need('edit');
+  if (['save_complex', 'delete_complex', 'set_schedule', 'add_measurement', 'update_profile'].includes(name) || (name === 'log_food' && !a.photo_id)) need('edit');
   switch (name) {
     case 'get_overview': return { ...overview(v), inventory: v.inv ? { ...v.inv, note_units: 'кг; plates: w=вес блина, n=штук; dbHandle/bbBar=вес грифа' } : undefined, injuries_and_conditions: v.med, hidden_by_user: hidden };
     case 'get_history': need('hist'); return histView(v, a.days || 30);
@@ -177,11 +178,20 @@ async function callTool(env, name, a = {}) {
     }
     case 'get_nutrition': { need('food'); const f = s.food || {}; const from = new Date(Date.now() - (a.days || 14) * 864e5).toISOString().slice(0, 10);
       const days = Object.keys(f.days || {}).filter(d => d >= from).sort().map(d => { const x = f.days[d]; const it = x.items || [];
-        return { date: d, kcal: Math.round(it.reduce((q, i) => q + (+i.kcal || 0), 0)), protein_g: Math.round(it.reduce((q, i) => q + (+i.p || 0), 0)), water_ml: x.water || 0, items: it.map(i => ({ time: i.t, name: i.n, kcal: i.kcal, protein_g: i.p || 0 })) }; });
+        return { date: d, kcal: Math.round(it.reduce((q, i) => q + (+i.kcal || 0), 0)), protein_g: Math.round(it.reduce((q, i) => q + (+i.p || 0), 0)), water_ml: x.water || 0, items: it.map(i => ({ time: i.t, name: i.n, kcal: i.kcal, protein_g: i.p || 0, fat_g: i.f, carbs_g: i.c, grams: i.g })) }; });
       return { goals_per_day: f.goals && (f.goals.kcal || f.goals.p || f.goals.water) ? { kcal: f.goals.kcal || null, protein_g: f.goals.p || null, water_ml: f.goals.water || null, note: 'null = считает приложение из профиля' } : 'считает приложение из профиля', days, note: days.length ? undefined : 'Записей пока нет: дневник ведётся в приложении (Главная → Питание).' }; }
-    case 'log_food': { need('food'); const date = a.date || new Date().toISOString().slice(0, 10); const f = s.food = s.food || {}; f.days = f.days || {}; const x = f.days[date] = f.days[date] || { items: [], water: 0 };
+    case 'get_food_photos': { need('food'); const sn = ((s.food || {}).snaps || []).filter(x => x.st === 'wait' && x.data);
+      if (!sn.length) return { note: 'Фото на расчёт нет. Пользователь снимает еду в приложении: Питание → «По фото».' };
+      const content = [{ type: 'text', text: 'Фото еды на расчёт. По каждому: оцени блюда, вес порций, калории и БЖУ, затем вызови log_food с photo_id (одна запись на блюдо).' }];
+      sn.forEach(x => { const m = /^data:(image\/\w+);base64,(.+)$/.exec(x.data); if (!m) return; content.push({ type: 'text', text: `photo_id: ${x.id}, дата: ${x.d}` }); content.push({ type: 'image', data: m[2], mimeType: m[1] }); });
+      return { __content: content }; }
+    case 'log_food': { need('food'); const f = s.food = s.food || {}; f.days = f.days || {}; let snap = null;
+      if (a.photo_id) { snap = (f.snaps || []).find(q => q.id === a.photo_id); if (!snap || snap.st === 'del') throw new Error('Фото с таким photo_id нет: вызови get_food_photos.'); }
+      const date = (snap && snap.d) || a.date || new Date().toISOString().slice(0, 10); const x = f.days[date] = f.days[date] || { items: [], water: 0 };
+      if (snap) { snap.st = 'done'; delete snap.data; snap.done = Date.now(); snap.kcal = (snap.kcal || 0) + Math.max(0, Math.round(Number(a.kcal) || 0)); snap.n = (snap.n || 0) + (a.kcal != null || a.name ? 1 : 0); if (a.note) snap.note = String(a.note).slice(0, 300); }
       if (a.water_ml) x.water = Math.max(0, (x.water || 0) + Number(a.water_ml));
-      if (a.kcal != null || a.name) x.items.push({ id: 'ai' + Date.now().toString(36), t: '', n: String(a.name || 'Еда').slice(0, 60), kcal: Math.max(0, Math.round(Number(a.kcal) || 0)), p: Math.max(0, Math.round(Number(a.protein_g) || 0)) });
+      if (a.kcal != null || a.name) { const it = { id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: '', n: String(a.name || 'Еда').slice(0, 60), kcal: Math.max(0, Math.round(Number(a.kcal) || 0)), p: Math.max(0, Math.round(Number(a.protein_g) || 0)) };
+        if (a.fat_g != null) it.f = Math.max(0, Math.round(Number(a.fat_g) || 0)); if (a.carbs_g != null) it.c = Math.max(0, Math.round(Number(a.carbs_g) || 0)); if (a.grams) it.g = Math.max(0, Math.round(Number(a.grams) || 0)); if (snap) it.ph = snap.id; x.items.push(it); }
       await saveState(env, s); return { ok: true, date, kcal: Math.round(x.items.reduce((q, i) => q + (+i.kcal || 0), 0)), water_ml: x.water }; }
     case 'set_coach_note': {
       s.coachNote = a.text ? { text: String(a.text).slice(0, 2000), ts: Date.now() } : null; await saveState(env, s); return { ok: true };

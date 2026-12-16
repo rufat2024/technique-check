@@ -437,6 +437,17 @@ await test('Питание: поиск по названию, расчёт по 
  await pg.click('#fsEdit');await pg.click('#sheetIn [data-fsd]');await pg.click('#sheetIn [data-close]');ok((await ev(pg,()=>foodState().meals.length))===0,'приём не удалился');
  await pg.click('#food [data-fi="0"]');ok(await pg.isVisible('#feG'),'запись продукта не открылась с граммами');await pg.fill('#feG','100');await pg.click('#feOk');ok((await ev(pg,()=>foodDay(today()).items[0].kcal))===137,'правка граммов не пересчитала')});
 
+await test('Еда по фото: без своего ИИ подсказка, с ним фото ждёт расчёта, ответ ИИ попадает в дневник',async pg=>{
+ await ev(pg,()=>{S.food={};S.sync={};FD=today();show('eat')});await pg.click('#fdSnap');ok((await pg.innerText('#sheetIn')).includes('Подключить свой ИИ'),'нет подсказки про ИИ');await pg.click('#sheetIn [data-close]');
+ await ev(pg,()=>{S.sync={url:'https://x.invalid',token:'t'};window.schedulePush=()=>{}});
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGP8z8Dwn4GBgYGJAQoAHxcCAk+Uzr4AAAAASUVORK5CYII=','base64');
+ await pg.setInputFiles('#fdSnapFile',{name:'eda.png',mimeType:'image/png',buffer:png});await pg.waitForSelector('#fsCopy');ok((await pg.innerText('#sheetIn')).includes('Посчитай еду по фото'),'нет просьбы для ИИ');await pg.click('#sheetIn [data-close]');
+ let r=await ev(pg,()=>foodState().snaps.map(x=>x.st+':'+(x.data||'').slice(0,15)));ok(r.length===1&&r[0]==='wait:data:image/jpeg','фото не сохранилось: '+r);ok((await pg.innerText('#food [data-blk=snap]')).includes('Ждёт расчёта'),'нет карточки фото');
+ ok(!!(await ev(pg,()=>forServer().food.snaps[0].data)),'фото не уходит на сервер');
+ r=await ev(pg,()=>{const loc=forServer();const srv=JSON.parse(JSON.stringify(loc));const sn=srv.food.snaps[0];sn.st='done';delete sn.data;sn.kcal=520;sn.n=2;srv.food.days[sn.d]={items:[{id:'ai1',n:'Плов',kcal:400,p:15,ph:sn.id},{id:'ai2',n:'Салат',kcal:120,p:2,ph:sn.id}],water:0};loc.food.star=[{id:'s',t:'d',n:'Суп',kcal:1,p:0}];const m=merge(srv,loc);S.food=m.food;renderFood();return{st:m.food.snaps[0].st,k:foodSum().kcal,star:m.food.star.length}});
+ ok(r.st==='done'&&r.k===520&&r.star===1,'ответ ИИ не слился: '+JSON.stringify(r));ok((await pg.innerText('#food [data-blk=snap]')).includes('Посчитано: 520 ккал'),'карточка не показала итог');
+ await pg.click('#food [data-fsx]');ok(!(await pg.locator('#food [data-blk=snap]').count())&&(await ev(pg,()=>foodState().snaps[0].st))==='del','фото не убралось')});
+
 await test('Сводка: важное наверху, блоки страниц можно скрывать и переставлять',async pg=>{
  await pg.click('nav [data-v=sum]');ok((await pg.innerText('#sumPage .attn')).includes('ТРЕБУЕТ ВНИМАНИЯ')||(await pg.innerText('#sumPage .attn')).includes('ВСЁ В ПОРЯДКЕ'),'нет блока внимания');
  let ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(ids==='attn,day,tr,nums,food,tips,ai','блоки сводки: '+ids);
