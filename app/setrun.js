@@ -21,7 +21,7 @@ function srDraw(){const a=S.active,e=a.ex[SR.i],E=EX(e.id),s=e.sets[SR.j],isT=e.
  if($('srCamT'))$('srCamT').onclick=()=>{S.settings.camIn=!SR.cam;save();SR.cam=!SR.cam;SR.reps=0;if(!SR.cam)srGo();srDraw()};
  clearInterval(srDraw.t);srDraw.t=setInterval(srTick,250);srTick()}
 function srTick(){if(!SR||!S.active){clearInterval(srDraw.t);return}const e=S.active.ex[SR.i],s=e.sets[SR.j],el=SR.t0?(Date.now()-SR.t0)/1000:0,o=$('srT');
- if(o){if(e.kind==='time'){const left=s.reps-el;o.textContent=left>=0?fmt(Math.ceil(left)):'+'+fmt(Math.floor(-left));o.style.color=left<0?'#ef4444':'';if(left<=0&&SR.t0&&!SR.over){SR.over=true;beep(3,988);buzz([300,120,300]);say('Время вышло')}}else o.textContent=fmt(el)}
+ if(o){if(e.kind==='time'){const left=s.reps-el;{const c=Math.ceil(left);if(SR.t0&&left>0&&c<=5&&c!==SR.cnt){SR.cnt=c;beep(1,c===1?784:660,.1)}}o.textContent=left>=0?fmt(Math.ceil(left)):'+'+fmt(Math.floor(-left));o.style.color=left<0?'#ef4444':'';if(left<=0&&SR.t0&&!SR.over){SR.over=true;beep(3,988);buzz([300,120,300]);say('Время вышло')}}else o.textContent=fmt(el)}
  const r=$('srR');if(r)r.textContent=SR.reps+' из '+s.reps;if(SR.last&&$('srTip'))$('srTip').textContent=SR.last}
 window.addEventListener('message',ev=>{const d=ev.data;if(!d||d.src!=='podhod-chk'||!SR||!SR.cam)return;if(d.t==='start'||d.started)srGo();if(d.reps!==SR.reps&&d.reps>0&&d.reps===e2(SR))say('План выполнен');SR.reps=d.reps||0;SR.good=d.good||0;if(d.last)SR.last=d.last;srTick()});
 function e2(sr){try{return S.active.ex[sr.i].sets[sr.j].reps}catch(e){return-1}}

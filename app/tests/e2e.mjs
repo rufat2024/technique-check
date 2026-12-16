@@ -131,7 +131,7 @@ await test('Проверка техники: движение из демо сч
  const code=s.slice(a,b).replace(/const \$=.*\n/,'').replace(/\/\* landmarks \*\/[\s\S]*?(?=\/\* demo)/,'');const {EX,DEMO}=new Function(code+';return{EX,DEMO}')();
  ok(EX.length>=12,'упражнений в проверке '+EX.length);
  for(const ex of EX){if(ex.auto){ok(DEMO.auto,'нет демо auto');continue}const d=DEMO[ex.id];ok(d,'нет демо '+ex.id);const acc={},st={};
-  for(let i=0;i<=20;i++){const k=i/20,[A,B]=d.poses,P={};for(const j in A){const q=B[j]||A[j];P[j]={x:A[j][0]+(q[0]-A[j][0])*k,y:A[j][1]+(q[1]-A[j][1])*k}}P.nose=P.head;
+  for(let i0=0;i0<=60;i0++){const i=i0<=20?i0:i0<=40?40-i0:i0-40,k=i/20,[A,B]=d.poses,P={};for(const j in A){const q=B[j]||A[j];P[j]={x:A[j][0]+(q[0]-A[j][0])*k,y:A[j][1]+(q[1]-A[j][1])*k}}P.nose=P.head;
    const m=ex.metrics(P,st);for(const q in m){const x=acc[q]||(acc[q]={min:1e9,max:-1e9});x.min=Math.min(x.min,m[q]);x.max=Math.max(x.max,m[q])}}
   const r=acc[ex.rep.m];ok(r.max>ex.rep.hi&&r.min<ex.rep.lo,'не считается повтор: '+ex.id);
   const red=ex.judge(acc).filter(x=>x[0]==='r');ok(!red.length,ex.id+': '+red.map(x=>x[1]).join('; '))}});
@@ -552,10 +552,11 @@ await test('Камера: меньше кнопок, помнит камеру, 
  await pg.click('#bMore');ok(await pg.isVisible('#bRec')&&await pg.isVisible('#bReset'),'«Ещё» не раскрывает кнопки');
  await pg.click('#bFlip');ok(await ev(pg,()=>localStorage.getItem('podhod-chk-facing')==='environment'&&localStorage.getItem('podhod-chk-facing-ch')==='1'),'переключение камеры не запомнилось');
  /* жим лёжа: локоть сгибается 165° → 85°, часть точек тела не видна */
- const r=await ev(pg,async()=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));const fr=a=>{const L=[];for(let i=0;i<33;i++)L.push({x:.5,y:.6,z:0,visibility:.1});const t=a*Math.PI/180;
-   for(const[s,e,w,dx]of[[11,13,15,0],[12,14,16,.01]]){L[s]={x:.4+dx,y:.6,z:0,visibility:.6};L[e]={x:.4+dx,y:.45,z:0,visibility:.6};L[w]={x:.4+dx+.15*Math.sin(t),y:.45+.15*Math.cos(t)*1,z:0,visibility:.45}}
-   L[23]={x:.6,y:.6,z:0,visibility:.6};L[24]={x:.61,y:.6,z:0,visibility:.6};__chk.frame(L,null,1280,1280)};
-  for(let k=0;k<3;k++){for(let a=165;a>=85;a-=5){fr(a);await sl(40)}for(let a=85;a<=165;a+=5){fr(a);await sl(40)}}for(let i=0;i<6;i++){fr(165);await sl(40)}
+ const r=await ev(pg,async()=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));const fr=(a,gone)=>{const L=[];for(let i=0;i<33;i++)L.push({x:.5,y:.6,z:0,visibility:.1});const t=a*Math.PI/180,u=.12;
+   /* вид со стороны ног: плечи внизу кадра, кисти идут вверх; внизу повтора локти уходят за край кадра */
+   for(const[s,e,w,sg]of[[11,13,15,1],[12,14,16,-1]]){const reach=2*u*Math.sin(t/2),ex=.5+sg*(.18+u*Math.cos(t/2)*2.6);L[s]={x:.5+sg*.18,y:.7,z:0,visibility:gone?.05:.7};L[e]={x:ex,y:.7-reach/2,z:0,visibility:.6};L[w]={x:.5+sg*.18,y:.7-reach,z:0,visibility:gone?.05:.5}}
+   L[23]={x:.55,y:.9,z:0,visibility:.4};L[24]={x:.45,y:.9,z:0,visibility:.4};__chk.frame(L,null,720,1280)};
+  let out=0;for(let k=0;k<3;k++){for(let a=170;a>=80;a-=6){fr(a,k===1&&a>100&&a<125);await sl(40)}for(let a=80;a<=170;a+=6){fr(a);await sl(40)}}for(let i=0;i<6;i++){fr(170);await sl(40)}
   __hrx.fake();__hrx.val('0078');return{reps:__chk.state().reps,dbg:document.getElementById('dbgBox').textContent,hr:document.getElementById('hrBox').textContent,hrFs:parseFloat(getComputedStyle(document.querySelector('#hrBox b')).fontSize)}});
  ok(r.reps>=2,'жим лёжа: повторы не посчитаны: '+r.reps+' '+r.dbg);ok(/ОТЛАДКА/.test(r.dbg),'нет строки отладки');ok(/120/.test(r.hr)&&r.hrFs>=40,'нет крупного пульса: '+r.hr);
  await pg.goBack();await pg.waitForTimeout(700);

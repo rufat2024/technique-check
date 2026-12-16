@@ -164,9 +164,13 @@ const EX=[
   if(a.tor.max>45)o.push(['r','Корпус слишком высоко: наклонись почти параллельно полу']);else if(a.tor.max>30)o.push(['y','Наклонись чуть ниже']);
   if(a.tor.max-a.tor.min>15)o.push(['y','Корпус разворачивается: тяни рукой, а не поворотом']);return o},
  angleAt:'el'},
-{id:'incline',name:'Жим лёжа на наклонной',how:'Поставь телефон сбоку от скамьи. Оцениваются амплитуда и вертикальность предплечий.',need:['sh','el','wr'],noSide:true,
- rep:{m:'el',hi:145,lo:115},visMin:.3,
- metrics(p){return{el:ang(p.sh,p.el,p.wr),fa:fromUp(p.el,p.wr)}},
+{id:'incline',name:'Жим лёжа на наклонной',how:'Поставь телефон в 2–3 м: сбоку от скамьи или со стороны ног, чуть выше скамьи. В кадре должны быть плечи и обе руки целиком, даже когда локти разведены внизу и руки выпрямлены вверху.',need:['sh','wr'],noSide:true,use2d:true,both:true,
+ rep:{m:'el',hi:140,lo:120},visMin:.3,
+ /* счёт по вылету кисти от плеча: не нужен локоть, работает с любого ракурса. Максимум подстраивается под человека и кадр */
+ metrics(p,st){const one=(q,k)=>{const d=len(q.sh,q.wr);const h=st['h'+k]||(st['h'+k]=[]);h.push(d);if(h.length>5)h.shift();const dm=h.slice().sort((a,b)=>a-b)[h.length>>1];st['m'+k]=Math.max((st['m'+k]||0)*.9993,dm);return Math.min(1,dm/st['m'+k])};
+  /* обе руки: считаем по каждой видимой и берём среднее */
+  const rs=[one(p,'a')];const o=st.other;if(o&&o.sh.v>=.3&&o.wr.v>=.3&&o.wr.nx>.01&&o.wr.nx<.99&&o.wr.ny>.01&&o.wr.ny<.99)rs.push(one(o,'b'));const r=rs.reduce((a,b)=>a+b,0)/rs.length;
+  return{el:2*Math.asin(r)*180/Math.PI,fa:p.el&&p.el.v>=.3?fromUp(p.el,p.wr):0}},
  colors(m){return{fore:lv(m.fa,20,35),upper:m.el<=95?'g':'n',torso:'n'}},
  live(m){if(m.fa>35)return'Гантель над локтем';return''},
  judge(a){const o=[];o.push(a.el.min<=95?['g','Хорошая амплитуда']:a.el.min<=115?['y','Опускай ниже, до уровня груди']:['r','Слишком короткая амплитуда']);
@@ -483,8 +487,10 @@ function analyse(L,W,H,WL){
  const vis=(i)=>L[i].visibility??1;
  const score=s=>ex.need.reduce((a,k)=>a+vis(IDX[s][k]),0);
  const sl=score('L'),sr=score('R');if(side==='L'&&sr>sl+.6)side='R';else if(side==='R'&&sl>sr+.6)side='L';
+ if(ex.both){const okS=s=>ex.need.every(k=>{const q=L[IDX[s][k]];return vis(IDX[s][k])>=(ex.visMin||.5)&&q.x>.01&&q.x<.99&&q.y>.01&&q.y<.99});const o=side==='L'?'R':'L';if(!okS(side)&&okS(o)){side=o;const t=st.ha;st.ha=st.hb;st.hb=t;const m=st.ma;st.ma=st.mb;st.mb=m}}
  const I=IDX[side];const P={};for(const k in I){const q=L[I[k]];P[k]={x:q.x*W,y:q.y*H,v:vis(I[k]),nx:q.x,ny:q.y}}
  P.nose={x:L[0].x*W,y:L[0].y*H,nx:L[0].x,ny:L[0].y,v:vis(0)};
+ if(ex.both){const J=IDX[side==='L'?'R':'L'],O={};for(const k in J){const q=L[J[k]];O[k]={x:q.x*W,y:q.y*H,v:vis(J[k]),nx:q.x,ny:q.y}}st.other=O}else st.other=null;
 
  /* framing */
  const miss=[...new Set(ex.need.filter(k=>{const q=P[k];return q.v<(ex.visMin||.5)||q.nx<.01||q.nx>.99||q.ny<.01||q.ny>.99}).map(k=>PART[k]))];
@@ -500,15 +506,15 @@ function analyse(L,W,H,WL){
  showWarn(warn);
 
  drawSkeleton(L,W,H);
- if(miss.length){dbgS({v:null,ph:phase,vis:Math.min(...ex.need.map(k=>P[k].v)),w:'не видно: '+miss.join(', ')});phase=null;acc=null;return}
+ if(miss.length){dbgS({v:null,ph:phase,vis:Math.min(...ex.need.map(k=>P[k].v)),w:'не видно: '+miss.join(', ')});if(performance.now()-(st.goodT||0)>1500){phase=null;acc=null;st.hadOk=false}return}
  const P3={};if(WL){for(const k in I){const q=WL[I[k]];P3[k]={x:q.x,y:q.y,z:q.z}}const n=WL[0];P3.nose={x:n.x,y:n.y,z:n.z}}
  if(ex.pre)ex.pre(P,st);
- let m=ex.metrics(WL?P3:P,st);
+ let m=ex.metrics(WL&&!ex.use2d?P3:P,st);
  if(front){const mv=m[ex.rep.m];const bent=ex.auto?st.main==='knee':mv<150;const F=frontM(L,W,H,bent);if(ex.auto){if(st.main!=='knee')delete F.shift;Object.assign(m,F)}else m=Object.assign({[ex.rep.m]:mv},F);
   const q=i=>({x:L[i].x*W,y:L[i].y*H}),w=Math.max(8,W/90);const cl=lv(F.kl,.06,.1),cr=lv(F.kr,.06,.1);
   line(q(23),q(25),C[cl],w);line(q(25),q(27),C[cl],w);line(q(24),q(26),C[cr],w);line(q(26),q(28),C[cr],w);line(q(11),q(12),C[F.tilt>10?'y':'g'],w)}
  else{const col=ex.colors(m);
- for(const k in col){const [a,b]=SEG[k];line(P[a],P[b],C[col[k]],Math.max(8,W/90))}}
+ for(const k in col){const [a,b]=SEG[k];line(P[a],P[b],C[col[k]],Math.max(8,W/90));if(ex.both&&st.other&&k!=='torso'&&st.other[a]&&st.other[b]&&st.other[a].v>=.3&&st.other[b].v>=.3)line(st.other[a],st.other[b],C[col[k]],Math.max(8,W/90))}}
  for(const k of ex.need){dot(P[k],W)}
  /* angle label */
  const aj=ex.angleAt,ap=P[aj];const val=m.main!=null?(st.main?m.main:null):aj==='knee'?m.knee:aj==='hip'?m.hipA:m.el;
@@ -516,11 +522,11 @@ function analyse(L,W,H,WL){
 
  /* reps */
  const r=ex.rep;hist.push(m[r.m]);if(hist.length>5)hist.shift();const v=hist.slice().sort((a,b)=>a-b)[hist.length>>1];
- const t=performance.now(),ok=okStreak>=8;
+ const t=performance.now();if(okStreak>=8)st.hadOk=true;const ok=okStreak>=8||(st.hadOk&&okStreak>=2);st.goodT=t;
  if(!acc)acc={};
  for(const k in m){const a=acc[k]||(acc[k]={min:Infinity,max:-Infinity});a.min=Math.min(a.min,m[k]);a.max=Math.max(a.max,m[k])}
  const g=ex.gate?ex.gate(P,st):true;dbgS({v,ph:phase,vis:Math.min(...ex.need.map(k=>P[k].v)),w:warn});
- if(!ok){phase=null;loFrames=0}
+ if(!ok){if(!st.hadOk)phase=null;loFrames=0}
  else if(v>r.hi){
   if(phase==='lo'&&t-repStart>(ex.minRep||450)&&t-repStart<12000&&t-lastRep>500)finishRep();
   if(phase!=='hi'){acc=null}phase='hi';repStart=t;loFrames=0;TM.min=Infinity;TM.t=t}
