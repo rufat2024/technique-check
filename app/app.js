@@ -261,13 +261,13 @@ function itemLine(i){const E=EX(i.ex);const k=kindOf(E);if(k==='cardio')return`$
 function homeSum(){let R=null;try{R=healthReport()}catch(e){}const b=dayBurn();const st=((S.health&&S.health.steps)||[]).find(x=>x.d===today());const w=curWeight();
  const itOld=[['health',R&&R.ready?R.ready.v:'—','готовность'],['health',b.total.toLocaleString('ru-RU'),'ккал за день'],['health',st?st.v.toLocaleString('ru-RU'):'—','шагов'],['body',w?num(w):'—','вес, кг']];
  const sk=streaks(),rc=recovery(),LW=loadWeek();const it=[['hist',sk.thisWeek+' из '+(S.profile.freq||3),'трен. за неделю'],['hist',sk.cur,'серия, недель'],['hl',LW.total,'кардиобаллы'],['rec',Object.keys(MUS).filter(m=>rc[m]>=90).length,'мышц свежие']];
- return`<div class="sum">${it.map(([g,v,n])=>`<button data-hg="${g}"><b>${v}</b><span>${n}</span></button>`).join('')}</div>`}
+ const cs=['#5b6cf0','#f5683c','#8b6cf0','#19b5a5'];return`<div class="sum">${it.map(([g,v,n],i)=>`<button data-hg="${g}" class="smc" style="--c:${cs[i]}"><b>${v}</b><span>${n}</span></button>`).join('')}</div>`}
 
 /* быстрый старт, история и нагрузка на «Тренировках» */
 function homeQuick(){const q=(id,ic,n,col)=>`<button class="qs" id="${id}"><span style="background:${col}">${ic}</span><b>${n}</b></button>`;
  return`<div class="qsr">${q('freeBtn','🏋','Комплекс','#5b8def')}${q('genBtn','⚡','На свежие','#3bb273')}${q('qsBike','🚴','Кардио','#f5a623')}${q('qsChk','📷','Техника','#8b6cf0')}${q('qsPlan','🪄','План','#ef6b5e')}</div>`}
 function homeHist(){const L=S.hist.slice(-3).reverse();let ld='';try{const t=loadWeek().total;ld=`<button class="card" id="homeLoad" style="display:block;width:100%;text-align:left;margin-top:10px"><div class="row"><b class="sp">Нагрузка за 7 дней</b><b>${t}</b><span class="mut xs" style="margin-left:4px">кардиобаллов ›</span></div>${typeof metScale==='function'?metScale(t,[50,100,150],['Низкая','Средняя','Хорошая','Высокая'],['#7cc4ff','#8fd16a','#3bb273','#f5b82e']):''}</button>`}catch(e){}
- return`<div class="card" style="margin-top:10px"><div class="row"><h3 class="sp">История</h3><button class="lnk" id="homeHistAll">Все ›</button></div>${L.length?`<div class="list" style="margin-top:4px">${L.map(h=>`<div class="row"><span class="sp"><b>${esc(h.title||'Тренировка')}</b><div class="mut xs">${DAYN[dow(h.date)]}, ${dshort(h.date)} · ${Math.round((h.dur||0)/60)} мин${histKcal(h)?' · '+histKcal(h)+' ккал':''}</div></span>${h.hrAvg?`<span class="sm mut">❤ ${h.hrAvg}</span>`:''}</div>`).join('')}</div>`:'<div class="mut sm" style="margin-top:6px">Здесь появятся твои тренировки. Первая уже сегодня?</div>'}</div>${ld}`}
+ return`<div class="card" style="margin-top:10px"><div class="row"><h3 class="sp">История</h3><button class="lnk" id="homeHistAll">Все ›</button></div>${L.length?`<div class="list" style="margin-top:4px">${L.map(h=>`<div class="row"><span class="tpi" style="width:38px;height:38px;border-radius:19px;background:${h.ex&&h.ex.some(e=>kindOf(EX(e.id||e.ex))==='cardio')?'#f5a623':'#5b6cf0'};color:#fff">${h.ex&&h.ex.some(e=>kindOf(EX(e.id||e.ex))==='cardio')?'🚴':'🏋'}</span><span class="sp"><b>${esc(h.title||'Тренировка')}</b><div class="mut xs">${DAYN[dow(h.date)]}, ${dshort(h.date)} · ${Math.round((h.dur||0)/60)} мин${histKcal(h)?' · '+histKcal(h)+' ккал':''}</div></span>${h.hrAvg?`<span class="sm mut">❤ ${h.hrAvg}</span>`:''}</div>`).join('')}</div>`:'<div class="emp"><span>🏁</span><b>Первая тренировка уже сегодня?</b></div>'}</div>${ld}`}
 function homeTiles(){const rec=recovery();const all=Object.keys(MUS).length,fr=Object.keys(MUS).filter(m=>rec[m]>=90).length;const tired=Object.keys(MUS).filter(m=>rec[m]<50);
  const T=(g,ic,n,v,sub,cls)=>`<button class="tile ${cls||''}" data-hg="${g}"><span class="ti">${ic}</span><b>${n}</b>${v?`<span class="tv">${v}</span>`:''}<span class="mut xs">${esc(sub||'')}</span></button>`;
  return`<button class="tile wide accent" id="homeChk"><span style="font-size:34px">📷</span><span class="sp"><b style="font-size:17px">Проверить технику</b><div class="mut sm">Камера считает повторы и подсказывает ошибки</div></span><span class="mut">›</span></button>
@@ -513,14 +513,14 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- $('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile" data-meg="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile" data-meg="stg" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span style="font-size:26px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.12</div>`;
+ const MEC={body:'#35c26b',photo:'#ec6ead',hist:'#f5a623',inv:'#5b6cf0',cloud:'#3a9be8'};$('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${MEC[k]};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile sgc" data-meg="stg" style="--c:#8b93a1;display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">Подход 4.13</div>`;
  if(g)window.scrollTo(0,0)}
 $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
 $('meBack').onclick=()=>meOpen('');
 function renderMe(){meOpen(meGrp);const p=S.profile;const w=curWeight();
- $('profBox').innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Профиль</h2><button class="pill acc" id="profEdit">Изменить</button></div>
- <div class="row" style="margin-top:12px"><div style="width:52px;height:52px;border-radius:26px;background:var(--acc);color:#111;display:grid;place-items:center;font-size:22px;font-weight:800">${esc((p.name||'?')[0])}</div><div><h2 style="margin:0">${esc(p.name||'Без имени')}</h2><div class="mut sm">${p.age||'—'} лет · ${p.height||'—'} см${w&&p.height?' · ИМТ '+num((w/(p.height/100)**2).toFixed(1)):''}</div></div></div>
- <div class="grid3" style="margin-top:14px;text-align:center"><div><b>${GOALS[p.goal]}</b><div class="mut xs">цель</div></div><div><b>${w?num(w)+' кг':'—'}</b><div class="mut xs">вес</div></div><div><b>${p.freq}/нед</b><div class="mut xs">тренировок</div></div></div>`;
+ $('profBox').classList.remove('card');$('profBox').classList.add('sban');$('profBox').innerHTML=`<div class="row"><b class="sp" style="opacity:.85">Профиль</b><button class="pill" id="profEdit" style="background:rgba(255,255,255,.22);color:#fff">Изменить</button></div>
+ <div class="row" style="margin-top:10px;gap:12px"><div style="width:56px;height:56px;border-radius:28px;background:#fff;color:#5b6cf0;display:grid;place-items:center;font-size:24px;font-weight:800">${esc((p.name||'?')[0])}</div><div><h2 style="margin:0;color:#fff">${esc(p.name||'Без имени')}</h2><div class="sm" style="opacity:.85">${p.age||'—'} лет · ${p.height||'—'} см${w&&p.height?' · ИМТ '+num((w/(p.height/100)**2).toFixed(1)):''}</div></div></div>
+ <div class="grid3" style="margin-top:14px;text-align:center;gap:8px;position:relative">${[['🎯',GOALS[p.goal],'цель'],['⚖',w?num(w)+' кг':'—','вес'],['🏋',p.freq+'/нед','тренировок']].map(x=>`<div class="sbp" style="padding:8px 4px"><b style="display:block;font-size:14px">${x[0]} ${x[1]}</b><span style="font-weight:400;opacity:.85">${x[2]}</span></div>`).join('')}</div>`;
  $('profEdit').onclick=editProfile;renderInv();
  const st=streaks();const wd=weekDates();const td=today();
  $('calBox').innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Календарь</h2><span class="pill acc">🔥 Серия: ${st.cur} нед.</span></div>
@@ -765,10 +765,11 @@ $('bkClose').onclick=()=>{$('bk').classList.remove('on');renderWo()};
 
 
 /* ================= НАСТРОЙКИ ================= */
-const ACCENTS=['#c8f04a','#7cc4ff','#ff9f43','#ff6b9a','#a78bfa','#34d399'];
-const SKINS={air:['Светлая','light','#5b6cf0'],lime:['Графит и лайм','dark','#c8f04a'],limeS:['Лайм мягкий','dark','#a9bd72'],ocean:['Океан','dark','#5eb8ff'],oceanS:['Океан мягкий','dark','#7da3c4'],sand:['Песок','light','#d9623b'],sandS:['Песок мягкий','light','#bf8068'],lilac:['Сирень','light','#7458f5'],lilacS:['Сирень мягкая','light','#8c81c4']};
-function setSkin(k){const s=S.settings,K=SKINS[k];if(!K)return;s.skin=k;s.theme=K[1];s.accent=K[2];save();applyTheme()}
-function applyTheme(){const s=S.settings;const r=document.documentElement;r.dataset.theme=s.theme;r.style.setProperty('--acc',s.accent);if(s.skin&&s.skin!=='lime'&&SKINS[s.skin]&&SKINS[s.skin][1]===s.theme)r.dataset.skin=s.skin;else delete r.dataset.skin;
+/* одна тема в светлом и тёмном виде; режим: light, dark или auto (как в телефоне) */
+const THEME_ACC={light:'#5b6cf0',dark:'#7f8cff'};const sysDark=()=>{try{return matchMedia('(prefers-color-scheme: dark)').matches}catch(e){return false}};
+function themeNow(){const m=S.settings.mode||'auto';return m==='auto'?(sysDark()?'dark':'light'):m}
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if((S.settings.mode||'auto')==='auto'){applyTheme();try{render()}catch(e){}}})}catch(e){}
+function applyTheme(){const s=S.settings;const r=document.documentElement;const t=themeNow();s.theme=t;s.accent=THEME_ACC[t];s.skin=t==='light'?'air':'airD';r.dataset.theme=t;r.style.setProperty('--acc',s.accent);r.dataset.skin=s.skin;
  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(r).getPropertyValue('--bg').trim()||'#0e1013'}
 const tg=(k,on)=>`<button class="tg ${on?'on':''}" data-tg="${k}" aria-label="переключить"></button>`;
 /* время всегда в 24-часовом виде, независимо от языка телефона */
@@ -811,9 +812,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow"><div class="sp">Напоминать о тренировке<div class="mut xs">в дни из расписания недели</div></div>${tg('remind',r.on)}</div>
   <div class="srow ${r.on?'':'dim'}"><div class="sp">Время</div>${timeSel('stTime',r.time,'width:110px')}</div></div>
  <div class="card"><h3>Внешний вид</h3>
-  <div class="srow"><div class="sp">Оформление<div class="mut xs">готовые сочетания цветов</div></div></div><div class="row wrapf" style="gap:8px;padding-bottom:6px">${Object.entries(SKINS).map(([k,v])=>`<button class="chip ${s.skin===k||(!s.skin&&k==='lime'&&s.theme==='dark')?'on':''}" data-skin-k="${k}">${v[0]}</button>`).join('')}</div>
-  <div class="srow"><div class="sp">Тема</div></div><div class="seg">${[['dark','Тёмная'],['light','Светлая']].map(([k,t])=>`<button class="${s.theme===k?'on':''}" data-th="${k}">${t}</button>`).join('')}</div>
-  <div class="srow"><div class="sp">Цвет акцента</div></div><div class="row wrapf" style="gap:12px;padding-bottom:4px">${ACCENTS.map(c=>`<button class="dot ${s.accent===c?'on':''}" data-acc="${c}" style="background:${c}"></button>`).join('')}</div></div>
+  <div class="srow"><div class="sp">Оформление<div class="mut xs">«Как в телефоне» переключается вместе с системной тёмной темой</div></div></div><div class="seg">${[['light','☀ Светлая'],['dark','🌙 Тёмная'],['auto','📱 Как в телефоне']].map(([k,t])=>`<button class="${(s.mode||'auto')===k?'on':''}" data-th="${k}">${t}</button>`).join('')}</div></div>
  <div class="card"><h3>Профиль и цели</h3>
   <div class="srow" data-go="onb" style="cursor:pointer"><div class="sp">Пройти настройку заново<div class="mut xs">мастер: профиль, инвентарь, замеры, план</div></div><span class="mut">›</span></div>
   <div class="srow" data-go="prof" style="cursor:pointer"><div class="sp">Имя, рост, пол, цель, оборудование</div><span class="mut">›</span></div>
@@ -825,7 +824,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
  <div class="card" id="srcCard"><h3>Сторонние данные</h3>
   <div class="srow"><div class="sp">Health Connect<div class="mut xs">сон, пульс, шаги, калории и вес из других приложений здоровья на телефоне</div></div><button class="btn s ${typeof hcState==='function'&&hcState().on?'sec':''}" data-dev="hc">${typeof hcState==='function'&&hcState().on?'Подключено':'Подключить'}</button></div>
   <div class="mut xs" style="margin-top:8px">Подходит, если устройство напрямую не подключается: его приложение пишет данные в Health Connect, а мы их читаем. Только чтение.</div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.12</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0).</div></details></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">Подход 4.13</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0).</div></details></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
@@ -834,9 +833,7 @@ $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.
   else{s[d.tg]=!s[d.tg];save();if(d.tg==='voice'&&s.voice)say('Голосовые подсказки включены');if(d.tg==='sound'&&s.sound)beep(1,880);if(d.tg==='vibro'&&s.vibro)buzz(80)}
   renderSet();return}
  if(d.rest){s.rest=+d.rest;save();renderSet()}
- else if(d.skinK){setSkin(d.skinK);renderSet()}
- else if(d.th){s.theme=d.th;s.skin='';save();applyTheme();renderSet()}
- else if(d.acc){s.accent=d.acc;save();applyTheme();renderSet()}
+ else if(d.th){s.mode=d.th;save();applyTheme();renderSet()}
  else if(d.dev==='hc'){closeFull('stg');show('hl');if(typeof HC==='function'&&HC()&&!hcState().on)hcConnect()}
  else if(d.dev==='hr'){if(typeof hrConnect==='function')Promise.resolve(hrConnect(true)).then(()=>{if($('stg').classList.contains('on'))renderSet()})}
  else if(d.dev==='hrDel'){s.hrDevice='';s.hrName='';save();if(typeof hrDisconnect==='function')hrDisconnect();renderSet()}
@@ -979,7 +976,7 @@ async function aiRun(mode,q){if(S.dirty)await push();
    save();closeSheet();render();toast('План применён: смотри «Комплексы»')});return}
  sheet(`<h2>${mode==='ask'?'💬 Ответ тренера':'🤖 Анализ'}</h2><div style="white-space:pre-wrap;font-size:15px;line-height:1.5">${md(d.text)}</div><button class="btn" data-close style="margin-top:14px">Спасибо</button>`)}
 /* 4.1.1: оформление по умолчанию «Песок мягкий» (один раз, потом выбор пользователя не трогаем) */
-function skinOnce(){if(S.flags.skin48)return;S.flags.skin411=1;S.flags.skin48=1;const k=S.settings;k.skin='air';k.theme='light';k.accent=SKINS.air[2];persist()}
+function skinOnce(){const k=S.settings;if(k.mode)return;k.mode=S.flags.skin48||S.flags.skin411?(k.theme==='dark'&&S.flags.skin48?'dark':'light'):'auto';S.flags.skin411=1;S.flags.skin48=1;persist()}
 skinOnce();
 /* после старта сверяемся с IndexedDB: если там данные новее (или localStorage пуст/переполнен), берём их */
 const storeReady=DBS.ready.then(async ok=>{if(ok){let idb=null;try{idb=JSON.parse(await DBS.get('state'))}catch(e){}
