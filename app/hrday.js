@@ -20,7 +20,7 @@ async function hrSample(){const B=BLE(),id=S.settings.hrDevice;if(!B||!id||HR.id
   setTimeout(()=>{const keep=S.active||$('wo').classList.contains('on')||$('dvBpm');hrdLog('замер за день: '+(Date.now()-HR.at<30000?HR.bpm:'значение не пришло')+(keep?', связь оставлена':''));if(HRD.auto&&!keep)hrDisconnect();HRD.auto=false;hrOwnApply(true)},25000);return true}
  catch(e){HR.id=null;HRD.fail++;try{await B.disconnect({deviceId:id})}catch(x){}hrdLog('замер за день не вышел: '+String(e&&e.message||e).slice(0,100));return false}
  finally{HRD.busy=false;hrPaint()}}
-setInterval(()=>{try{if(!hrdOn()||document.hidden||!BLE())return;const gap=(HRD.fail>=3?30:5)*6e4;if(Date.now()-HRD.last>=gap)hrSample()}catch(e){}},30000);
+setInterval(()=>{try{if(!hrdOn()||document.hidden||!BLE())return;if(typeof hbgOn==='function'&&hbgOn()&&HBGS.st&&HBGS.st.connected)return;const gap=(HRD.fail>=3?30:5)*6e4;if(Date.now()-HRD.last>=gap)hrSample()}catch(e){}},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&hrdOn()&&BLE()&&Date.now()-HRD.last>=2*6e4)setTimeout(hrSample,2500)});
 setTimeout(()=>{if(hrdOn()&&BLE()&&!document.hidden)hrSample()},6000);
 
@@ -57,3 +57,22 @@ function hrdSheet(){sheet(`<h2>История пульса из архива</h2
   <button class="btn s sec" data-hd="imp" style="margin-top:8px">Загрузить историю пульса из архива</button>`;c.insertBefore(d,add);if(typeof artPass==='function')artPass()}catch(e){}}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-hd]');if(!b)return;if(b.dataset.hd==='imp'){hrdSheet();return}
  if(!S.settings.hrDevice){toast('Сначала подключи браслет: «Подключить устройство»');return}S.settings.hrDay=!hrdOn();save();renderSet();if(hrdOn()){toast('Пульс за день включён');HRD.fail=0;hrSample()}else toast('Пульс за день выключен')});
+
+/* ---------- пульс в фоне: служба на телефоне держит связь с браслетом и пишет пульс раз в минуту ---------- */
+const HBG=()=>window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.HrBg;
+const hbgOn=()=>!!S.settings.hrBg&&!!S.settings.hrDevice;
+const HBGS={st:null,last:0};
+async function hbgSync(){const P=HBG();if(!P)return 0;try{
+  if(hbgOn()){const st=await P.status();if(!st.running)await P.start({deviceId:S.settings.hrDevice})}else{const st=await P.status();if(st.running)await P.stop()}
+  const r=await P.take();const A=(r&&r.samples)||[];let n=0;if(A.length){const o=hrOwn();const have=new Set(o.map(x=>Math.floor(x[0]/60)));A.forEach(x=>{const s=+x[0],v=+x[1];if(!(s>0)||!(v>=25&&v<=240))return;const k=Math.floor(s/60);if(have.has(k))return;have.add(k);hrOwnAdd(s*1000,v);n++});
+   hcState().own=hrOwn().sort((a,b)=>a[0]-b[0]);save();hrdLog('фон: забрал замеров '+n+' из '+A.length);if(n)hrOwnApply(true)}
+  HBGS.st=await P.status();HBGS.last=Date.now();if(HBGS.st.err)hrdLog('фон: '+HBGS.st.err);return n}catch(e){hrdLog('фон не вышел: '+String(e&&e.message||e).slice(0,100));return 0}}
+function hbgText(){const s=HBGS.st;if(!HBG())return'работает в приложении на телефоне';if(!hbgOn())return'служба держит связь с браслетом и пишет пульс раз в минуту, даже когда приложение свёрнуто. В шторке будет постоянное уведомление.';
+ if(!s||!s.running)return'запускаю…';if(s.err)return'не получается: '+s.err;return s.connected?('на связи'+(s.bpm&&Date.now()-s.at<3*6e4?', сейчас '+s.bpm+' уд/мин':', жду значения: включи передачу пульса на браслете')):'жду браслет рядом'}
+{const rs=renderSet;renderSet=function(){rs();try{const row=$('hrdRow');if(!row||row.querySelector('#hbgRow'))return;const d=document.createElement('div');d.id='hbgRow';
+  d.innerHTML=`<div class="srow" style="margin-top:8px"><span class="sgi" style="width:32px;height:32px;border-radius:10px;font-size:16px;flex:none;margin-right:2px">🌙</span><div class="sp">Пульс в фоне<div class="mut xs" id="hbgTx">${hbgText()}</div></div><button class="tg ${hbgOn()?'on':''}" data-hbg="tg" aria-label="переключить"></button></div>`;row.insertBefore(d,row.querySelector('[data-hd=imp]'));if(typeof artPass==='function')artPass()}catch(e){}}}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-hbg]');if(!b)return;if(!S.settings.hrDevice){toast('Сначала подключи браслет: «Подключить устройство»');return}if(!HBG()){toast('Работает в приложении на телефоне');return}
+ S.settings.hrBg=!S.settings.hrBg;save();if(S.settings.hrBg){try{const L=Capacitor.Plugins.LocalNotifications;if(L)await L.requestPermissions()}catch(x){}}await hbgSync();renderSet();toast(hbgOn()?'Пульс в фоне включён':'Пульс в фоне выключен');if(hbgOn())setTimeout(async()=>{await hbgSync();const t=$('hbgTx');if(t)t.textContent=hbgText()},8000)});
+setInterval(()=>{if(HBG()&&!document.hidden&&(hbgOn()||(HBGS.st&&HBGS.st.running)))hbgSync().then(()=>{const t=$('hbgTx');if(t)t.textContent=hbgText()})},5*6e4);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&HBG()&&hbgOn())hbgSync()});
+setTimeout(()=>{if(HBG()&&(hbgOn()||S.settings.hrBg===false))hbgSync()},4000);

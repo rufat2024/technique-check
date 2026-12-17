@@ -723,6 +723,18 @@ await test('Тело: график за выбранный период, лис�
   });
   ok(r.m === 15 && r.w >= 3 && r.w <= 4, 'месяц/неделя: ' + r.m + ' ' + r.w); ok(r.off === 1 && r.w2 >= 3, 'листание ' + r.sel); ok(r.y > 150 && r.vis === 1, 'год: ' + r.y + ' ' + r.vis); ok(r.all === 200, 'всё ' + r.all);
 });
+await test('Пульс в фоне: служба запускается, замеры забираются без повторов', async pg => {
+  const r = await ev(pg, async () => {
+    const now = Math.floor(Date.now() / 1000); const st = { running: false, connected: false, bpm: 0, at: 0, err: '' }; let file = [[now - 600, 61], [now - 540, 63], [now - 540, 64], [now - 480, 300]];
+    window.Capacitor = window.Capacitor || {}; Capacitor.Plugins = Capacitor.Plugins || {};
+    Capacitor.Plugins.HrBg = { start: async o => { st.running = true; st.connected = true; st.mac = o.deviceId }, stop: async () => { st.running = false }, status: async () => st, take: async () => { const a = file; file = []; return { samples: a } } };
+    S.settings.hrDevice = 'AA:BB'; S.settings.hrBg = true; hcState().own = [];
+    const n1 = await hbgSync(); const n2 = await hbgSync(); const run1 = st.running, mac = st.mac;
+    S.settings.hrBg = false; await hbgSync(); show('me'); meOpen('all'); renderSet();
+    return { n1, n2, own: hrOwn().length, run1, mac, run2: st.running, row: !!document.getElementById('hbgRow') };
+  });
+  ok(r.n1 === 2 && r.n2 === 0 && r.own === 2, 'замеры: ' + JSON.stringify(r)); ok(r.run1 && r.mac === 'AA:BB' && !r.run2, 'служба: ' + JSON.stringify(r)); ok(r.row, 'нет строки в настройках');
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);

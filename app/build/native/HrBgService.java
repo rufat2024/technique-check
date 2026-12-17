@@ -1,0 +1,149 @@
+package com.rufat.podhod;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothGatt;
+import android.bluetooth.BluetoothGattCallback;
+import android.bluetooth.BluetoothGattCharacteristic;
+import android.bluetooth.BluetoothGattDescriptor;
+import android.bluetooth.BluetoothGattService;
+import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothProfile;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
+import android.os.IBinder;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.UUID;
+
+/** Держит связь с браслетом и раз в минуту записывает пульс в файл, пока приложение свёрнуто. Пишется только время и число ударов. */
+public class HrBgService extends Service {
+    static final String PREFS = "hrbg";
+    static final String FILE = "hrbg.csv";
+    static final String CH = "hrbg";
+    static final UUID HRS = UUID.fromString("0000180d-0000-1000-8000-00805f9b34fb");
+    static final UUID HRC = UUID.fromString("00002a37-0000-1000-8000-00805f9b34fb");
+    static final UUID CCC = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
+    static final Object LOCK = new Object();
+    static volatile boolean running = false;
+    static volatile boolean connected = false;
+    static volatile int lastBpm = 0;
+    static volatile long lastAt = 0;
+    static volatile String lastErr = "";
+    private BluetoothGatt gatt;
+    private long lastSaved = 0;
+
+    @Override
+    public IBinder onBind(Intent intent) { return null; }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        SharedPreferences sp = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String mac = intent != null ? intent.getStringExtra("mac") : null;
+        if (mac == null) mac = sp.getString("mac", null);
+        if (mac == null) { stopSelf(); return START_NOT_STICKY; }
+        sp.edit().putString("mac", mac).apply();
+        try {
+            Notification n = note("Пульс с браслета: подключаюсь");
+            if (Build.VERSION.SDK_INT >= 29) startForeground(7411, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+            else startForeground(7411, n);
+        } catch (Exception e) { lastErr = "служба: " + e.getMessage(); stopSelf(); return START_NOT_STICKY; }
+        running = true;
+        connect(mac);
+        return START_STICKY;
+    }
+
+    private Notification note(String text) {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26 && nm != null && nm.getNotificationChannel(CH) == null) {
+            NotificationChannel c = new NotificationChannel(CH, "Пульс в фоне", NotificationManager.IMPORTANCE_LOW);
+            c.setShowBadge(false);
+            nm.createNotificationChannel(c);
+        }
+        Intent open = new Intent(this, MainActivity.class);
+        PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this);
+        return b.setContentTitle("NookFit").setContentText(text).setSmallIcon(android.R.drawable.ic_menu_compass).setOngoing(true).setContentIntent(pi).build();
+    }
+
+    private void show(String text) {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify(7411, note(text));
+        } catch (Exception e) { /* уведомления запрещены: работаем без текста */ }
+    }
+
+    private void connect(String mac) {
+        try {
+            if (gatt != null) return;
+            BluetoothManager bm = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
+            BluetoothAdapter ad = bm != null ? bm.getAdapter() : null;
+            if (ad == null) { lastErr = "нет Bluetooth"; return; }
+            BluetoothDevice dev = ad.getRemoteDevice(mac);
+            gatt = dev.connectGatt(this, true, cb, BluetoothDevice.TRANSPORT_LE);
+            lastErr = "";
+        } catch (SecurityException e) { lastErr = "нет разрешения Bluetooth";
+        } catch (Exception e) { lastErr = String.valueOf(e.getMessage()); }
+    }
+
+    private final BluetoothGattCallback cb = new BluetoothGattCallback() {
+        @Override
+        public void onConnectionStateChange(BluetoothGatt g, int status, int state) {
+            try {
+                if (state == BluetoothProfile.STATE_CONNECTED) { connected = true; g.discoverServices(); show("Пульс с браслета: на связи"); }
+                else if (state == BluetoothProfile.STATE_DISCONNECTED) { connected = false; show("Пульс с браслета: жду браслет"); }
+            } catch (SecurityException e) { lastErr = "нет разрешения Bluetooth"; }
+        }
+
+        @Override
+        public void onServicesDiscovered(BluetoothGatt g, int status) {
+            try {
+                BluetoothGattService s = g.getService(HRS);
+                BluetoothGattCharacteristic c = s != null ? s.getCharacteristic(HRC) : null;
+                if (c == null) { lastErr = "браслет не передаёт пульс"; show("Пульс с браслета: включи передачу пульса на браслете"); return; }
+                g.setCharacteristicNotification(c, true);
+                BluetoothGattDescriptor d = c.getDescriptor(CCC);
+                if (d != null) { d.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE); g.writeDescriptor(d); }
+            } catch (SecurityException e) { lastErr = "нет разрешения Bluetooth"; }
+        }
+
+        @Override
+        public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c) {
+            byte[] v = c.getValue();
+            if (v == null || v.length < 2) return;
+            int bpm = (v[0] & 1) == 1 && v.length >= 3 ? ((v[1] & 0xff) | ((v[2] & 0xff) << 8)) : (v[1] & 0xff);
+            if (bpm < 25 || bpm > 240) return;
+            long now = System.currentTimeMillis();
+            lastBpm = bpm; lastAt = now;
+            if (now - lastSaved >= 60000) { lastSaved = now; append(now / 1000, bpm); show("Пульс с браслета: " + bpm + " уд/мин"); }
+        }
+    };
+
+    private void append(long sec, int bpm) {
+        synchronized (LOCK) {
+            try {
+                File f = new File(getFilesDir(), FILE);
+                if (f.length() > 400000) return; /* около 20 суток замеров: дальше ждём, пока приложение заберёт */
+                FileOutputStream o = new FileOutputStream(f, true);
+                o.write((sec + "," + bpm + "\n").getBytes());
+                o.close();
+            } catch (Exception e) { lastErr = "запись: " + e.getMessage(); }
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        running = false; connected = false;
+        try { if (gatt != null) { gatt.disconnect(); gatt.close(); } } catch (Exception e) { /* уже закрыто */ }
+        gatt = null;
+        super.onDestroy();
+    }
+}
