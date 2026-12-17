@@ -667,6 +667,15 @@ await test('Близость: записи от ИИ без деталей по�
  await ev(pg,()=>{S.settings.mods.intim=true;lifeState().intim.push({id:'ai1',d:today(),t:'',type:'sex',src:'ai'},{id:'ai2',d:dAgo(40),t:'',type:'solo',n:1,src:'ai'});save();openLife('intim')});await pg.waitForTimeout(300);
  ok(!errs.length,'ошибка на странице: '+errs[0]);ok(await ev(pg,()=>intimStat(30).n===1&&intimStat(90).n===2),'записи не посчитаны');
 });
+await test('Привычки: считаются по дневнику, ручные отметки, серии и достижения', async()=>{
+ const pg=await fresh();const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+ const r=await ev(pg,()=>{habState().since=dAgo(9);const x=foodDay(today());x.items.push({n:'Пиво светлое',g:500,kcal:210,t:'20:00'},{n:'Энергетик',g:250,kcal:110,t:'12:00'},{n:'Рис отварной',g:150,kcal:170,t:'13:00'});x.water=5000;save();const t=habDay(today());return{bad:t.bad.map(b=>b.k),good:t.good.map(g=>g.k),s:habStats()}});
+ ok(r.bad.includes('alc')&&r.bad.includes('energy'),'вредные не найдены: '+r.bad);ok(r.good.includes('water')&&r.good.includes('diary'),'полезные не найдены: '+r.good);ok(r.s.alc.cur===0&&r.s.alc.best===9,'серия без алкоголя: '+JSON.stringify(r.s.alc));
+ await ev(pg,()=>{show('hl')});await pg.waitForTimeout(300);await pg.click('#healthBox [data-hab]');ok(await pg.isVisible('#life .hbs'),'экран привычек не открылся');
+ await pg.click('#life [data-hbm=smoke]');ok(await ev(pg,()=>habDay(today()).bad.some(b=>b.k==='smoke')),'ручная отметка не сработала');
+ await pg.click('#hbAdd');await pg.fill('#hbN','Зарядка');await pg.click('#hbOk');ok(await ev(pg,()=>habState().custom.length===1),'своя привычка не добавилась');
+ ok(await ev(pg,()=>ACH.find(a=>a.id==='noalc7').f(S,{})===true&&ACH_FAM.some(f=>f.k==='clean')&&forServer().habSum.length===10),'достижения или сводка для ИИ');ok(!errs.length,'ошибка: '+errs[0]);
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
