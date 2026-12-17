@@ -7,7 +7,7 @@ function hrOwnAdd(ts,v){const o=hrOwn();o.push([Math.round(ts/1000),v]);const li
 const hrOwnSamples=()=>hrOwn().map(x=>({startDate:new Date(x[0]*1000).toISOString(),value:x[1],sourceName:'браслет напрямую'}));
 /* пересчёт дневного пульса: вместе со сторонними данными, а без них только по своим замерам */
 function hrOwnApply(force){const h=hcState();if(!force&&Date.now()-HRD.lastApply<10*6e4)return;HRD.lastApply=Date.now();
- if(typeof HC==='function'&&HC()&&h.on){hcSync().catch(()=>{});return}
+ if(typeof HC==='function'&&HC()&&h.on){HRD.lastApply=document.hidden?0:HRD.lastApply;hcSync().catch(()=>{});return}
  try{h.hr=hcParseHr(hrOwnSamples(),h.sleep||[],S.profile.age,hrWoSpans()).map(x=>Object.assign(x,{rest:x.calc||null}));hcArc();save();if(typeof render==='function')render()}catch(e){hrdLog('пересчёт: '+(e&&e.message||e))}}
 {const ov=hrOnValue;hrOnValue=function(hex){ov(hex);try{if(HR.bpm&&HR.at-HRD.lastOwn>=60000){HRD.lastOwn=HR.at;hrOwnAdd(HR.at,HR.bpm);hrOwnApply()}}catch(e){}}}
 /* короткое подключение: взять пульс и отключиться, чтобы не сажать браслет */

@@ -39,7 +39,10 @@ function hcParseHr(samples,nights,age,wos){const by={};const inWo=t=>(wos||[]).s
  const low=(a,f)=>{if(a.length<5)return null;const s=a.slice().sort((x,y)=>x-y);const k=Math.max(3,Math.round(s.length*f));return Math.round(s.slice(0,k).reduce((x,y)=>x+y,0)/k)};
  return Object.values(by).map(n=>({d:n.d,avg:Math.round(n.sum/n.n),min:Math.round(n.min),max:Math.round(n.max),last:Math.round(n.last),lastT:n.lastT,calc:low(n.sl,.2)||(Object.keys(n.hrs).length>=8&&n.all.length>=40?low(n.all,.1):null),cover:Object.keys(n.hrs).length,zones:n.z.map(x=>Math.round(x/n.n*100)),zmin:n.zm.map(x=>Math.round(x))})).sort((a,b)=>a.d<b.d?-1:1)}
 const hcTail=r=>r.slice(-3).map(x=>[String(x.endDate||x.startDate).slice(5,16),typeof x.value==='number'?Math.round(x.value*10)/10:x.value,x.sourceName||'']);
-async function hcSync(loud){const H=HC();const h=hcState();if(!H||!h.on||hcBusy)return;hcBusy=true;hcMsg='Обновляю…';renderHealth();
+let hcLastRun=0;
+async function hcSync(loud){const H=HC();const h=hcState();if(!H||!h.on||hcBusy)return;
+ /* в свёрнутом виде система не даёт читать данные здоровья: пустой ответ затирал бы сон и шаги; подряд без нужды тоже не читаем */
+ if(!loud&&(document.hidden||Date.now()-hcLastRun<15000))return;hcLastRun=Date.now();hcBusy=true;hcMsg='Обновляю…';renderHealth();
  const diag={at:Date.now(),types:{},auth:null};
  try{const end=new Date().toISOString();
   try{diag.auth=await H.checkAuthorization({read:HC_READ,write:[]})}catch(e){diag.authErr=String(e.message||e)}
@@ -82,7 +85,7 @@ async function hcSync(loud){const H=HC();const h=hcState();if(!H||!h.on||hcBusy)
   const ox=await rd('oxygenSaturation',isoDay(dAgo(13)),500);h.spo2=ox.length?Math.round(ox[ox.length-1].value):null;
   if(typeof kcalFix==='function')kcalFix();try{hcArc()}catch(e){}h.last=Date.now();diag.took=Date.now()-diag.at;diag.hrDays=h.hr.slice(-3).map(x=>({d:x.d,avg:x.avg,rest:x.rest,calc:x.calc,cover:x.cover,last:x.last,lastT:x.lastT}));diag.nights=h.sleep.slice(-2).map(n=>({d:n.d,start:n.start,end:n.end,min:n.min}));diag.today={steps:(h.steps.find(x=>x.d===today())||{}).v,kcal:h.kcal.find(x=>x.d===today())||null,hr:h.hr.find(x=>x.d===today())||null};h.diag=diag;hcMsg='';save();
   if(loud)toast(added?`Из весов добавлено записей: ${added}`:'Данные обновлены');if(typeof render==='function')render()}
- catch(e){hcMsg='Не получилось прочитать данные: '+String(e.message||e).slice(0,80);h.diag=diag}finally{hcBusy=false;renderHealth()}}
+ catch(e){hcMsg='Не получилось прочитать данные: '+String(e.message||e).slice(0,80);h.diag=diag}finally{hcBusy=false;hcLastRun=Date.now();renderHealth()}}
 
 /* ---------- анализ ---------- */
 const avgOf=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
