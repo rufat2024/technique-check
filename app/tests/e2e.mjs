@@ -10,7 +10,7 @@ await new Promise(r=>srv.listen(0,r));const BASE=`http://localhost:${srv.address
 const browser=await pw.chromium.launch();
 let fails=0,n=0;
 function ok(c,m){if(!c)throw new Error(m)}
-async function fresh(){const ctx=await browser.newContext({viewport:{width:390,height:844}});const pg=await ctx.newPage();pg.errs=[];
+async function fresh(){const ctx=await browser.newContext({viewport:{width:390,height:844}});const pg=await ctx.newPage();/* старые тесты проверяют блоки, а не вкладки: показываем все блоки сразу; тест вкладок выключает флаг */await pg.addInitScript(()=>{window.PT_ALL=true});pg.errs=[];
  pg.on('pageerror',e=>pg.errs.push(e.message));await pg.goto(BASE);await pg.waitForTimeout(400);await pg.evaluate(()=>{window.STG_ALL=true;S.settings.quickSet=false;show('home')});return pg}
 async function test(name,fn){if(process.env.ONLY&&!name.includes(process.env.ONLY))return;n++;const pg=await fresh();try{await fn(pg);ok(!pg.errs.length,'ошибки JS: '+pg.errs.join(' | '));console.log('✓',name)}
  catch(e){fails++;console.log('✗',name,'\n   ',e.message.split('\n')[0]);try{fs.mkdirSync('test-shots',{recursive:true});await pg.screenshot({path:`test-shots/${n}.png`})}catch(x){}}
@@ -857,9 +857,20 @@ await test('Питание: вкладки сверху, карточки при
  await pg.click('#food [data-fmrep=b]');ok(await ev(pg,()=>foodSum().kcal===1300&&foodDay(today()).items.filter(i=>i.n==='Каша').length===2),'повтор приёма не сработал');
  await pg.click('#ftTabs [data-ft=anal]');let t=await pg.innerText('#food');ok(t.includes('Калории по дням')&&t.includes('В среднем')&&t.includes('Больше всего калорий')&&t.includes('Плов'),'анализ: '+t.slice(0,150));ok(await pg.locator('#food .fabar [data-fday]').count()===7,'нет столбиков');
  await pg.click('#food [data-fap="30"]');ok(await pg.locator('#food .fabar [data-fday]').count()===30,'месяц не открылся');
- const y=await ev(pg,()=>ds(new Date(Date.now()-864e5)));await pg.click(`#food .fabar [data-fday="${y}"]`);ok(await ev(pg,y=>FD===y&&FT==='today',y)&&(await pg.innerText('#food')).includes('900'),'нажатие на день не открыло его');
- await pg.click('#ftTabs [data-ft=cal]');ok(await pg.locator('#food .fcd').count()>=28&&await pg.locator('#food .fcd[style*="--c"]').count()>=1,'нет календаря');await pg.click(`#food .fcd[data-fday="${await ev(pg,()=>today())}"]`);ok(await ev(pg,()=>FD===today()&&FT==='today'),'день из календаря не открылся');
- await pg.click('#fdRef');ok(await pg.isVisible('#fref.on'),'справочник не открылся');await ev(pg,()=>{closeFull('fref');S.food={};save()})});
+ const y=await ev(pg,()=>ds(new Date(Date.now()-864e5)));await pg.click(`#food .fabar [data-fday="${y}"]`);ok(await ev(pg,y=>FD===y&&FT==='anal',y)&&(await pg.innerText('#fdMini')).includes('900')&&(await pg.innerText('#ftTabs button >> nth=0'))!=='Сегодня','день не показался на месте');
+ await pg.click('#food .fat[data-fnut=kcal]');await pg.waitForTimeout(300);ok(await pg.isVisible('#fnut.on,#sheet.on'),'плитка анализа не нажимается');await ev(pg,()=>{try{closeFull('fnut')}catch(e){}closeSheet()});
+ await pg.click('#food [data-fash="-1"]');ok(await ev(pg,()=>FA.end<today()&&FD===FA.end),'период не сдвинулся');await pg.click('#food [data-fash="1"]');
+ await pg.click('#ftTabs [data-ft=cal]');ok(await pg.locator('#food .fcd').count()>=28&&await pg.locator('#food .fcd[style*="--c"]').count()>=1,'нет календаря');await pg.click(`#food .fcd[data-fday="${y}"]`);ok(await ev(pg,y=>FD===y&&FT==='cal',y)&&(await pg.innerText('#fdMini')).includes('900')&&await pg.locator('#food .fcd.sel').count()===1,'день в календаре не выбрался на месте');await pg.click('#fdMini button[data-ft=today]');ok(await ev(pg,y=>FD===y&&FT==='today',y),'день не открылся');
+ await pg.click('#fdRef');ok(await pg.isVisible('#fref.on')&&await ev(pg,()=>FT==='ref'&&$('food').contains($('fref'))&&!!document.querySelector('#ftTabs #fdRef.on')),'справочник не вкладкой');await pg.click('#ftTabs [data-ft=anal]');ok(await ev(pg,()=>!$('food').contains($('fref'))&&!$('fref').classList.contains('on')),'справочник не убрался');await pg.click('#fdRef');await ev(pg,()=>{closeFull('fref');S.food={};save()})});
+await test('Вкладки сверху в «Здоровье» и «Сводке»: блоки по вкладкам, неделя и достижения',async pg=>{
+ await ev(pg,()=>{window.PT_ALL=false;HLT='ov';SMT='day';show('hl')});ok(await pg.locator('#hlTabs button').count()===4,'нет вкладок здоровья');ok(await pg.isVisible('#healthBox [data-blk=rings]')&&!(await pg.isVisible('#healthBox .hcd[data-hc=sleep],#healthBox .hcd[data-hn=sleep]')),'обзор: не те блоки');
+ await pg.click('#hlTabs [data-hlt=met]');ok(await pg.isVisible('#healthBox .hcd[data-hc=sleep],#healthBox .hcd[data-hn=sleep]')&&!(await pg.isVisible('#healthBox [data-blk=rings]')),'показатели: не те блоки');
+ await pg.click('#hlTabs [data-hlt=body]');ok(await pg.isVisible('#hlBodyX')&&await pg.locator('#healthBox .hgrid>.hcd:not(.tabOff)').count()>=1,'тело: пусто');
+ await pg.click('#hlTabs [data-hlt=life]');ok(await pg.isVisible('#healthBox [data-hab]'),'привычки: нет карточки');await pg.click('#hlTabs [data-hlt=ov]');
+ await ev(pg,()=>show('sum'));ok(await pg.locator('#smTabs button').count()===3&&await pg.isVisible('#sumPage [data-blk=day]'),'нет вкладок сводки');
+ await pg.click('#smTabs [data-smt=week]');let t=await pg.innerText('#smExtra');ok(t.includes('Тренировки')&&t.includes('Шаги')&&t.includes('Сон')&&!(await pg.isVisible('#sumPage [data-blk=day]')),'неделя: '+t.slice(0,100));ok(await pg.locator('#smExtra .sws').count()===4,'нет полосок недели');
+ await pg.click('#smTabs [data-smt=ach]');ok(await pg.locator('#smExtra [data-fam]').count()>3,'нет достижений');await pg.click('#smExtra [data-fam] >> nth=0');await pg.waitForTimeout(300);ok(await pg.isVisible('#sheet.on'),'достижение не открылось');await ev(pg,()=>closeSheet());
+ await pg.click('#smTabs [data-smt=day]');ok(await pg.isVisible('#sumPage [data-blk=day]')&&!(await pg.locator('#smExtra').count()),'день не вернулся')});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
