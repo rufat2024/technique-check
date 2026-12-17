@@ -43,6 +43,8 @@ jobs:
           cp ../app/build/native/*.java android/app/src/main/java/com/rufat/podhod/
           sed -i 's#</application>#    <service android:name=".HrBgService" android:exported="false" android:foregroundServiceType="connectedDevice" />\n    </application>#' android/app/src/main/AndroidManifest.xml
           grep -n "HrBgService" android/app/src/main/AndroidManifest.xml
+          sed -i -E 's#(android:name="[^"]*MainActivity")#\1 android:supportsPictureInPicture="true"#' android/app/src/main/AndroidManifest.xml
+          grep -n "supportsPictureInPicture" android/app/src/main/AndroidManifest.xml
           npx cap sync android
           grep -n "CAMERA\|VIBRATE" android/app/src/main/AndroidManifest.xml
       - uses: gradle/actions/setup-gradle@v4

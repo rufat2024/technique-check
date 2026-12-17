@@ -842,6 +842,14 @@ await test('Справочник: «Часто ем» показывает по�
  ok(await pg.locator('#frList [data-rf]').count()===2&&await pg.locator('#frList [data-rff]').count()===0,'строки не из справочника');ok(await ev(pg,()=>{const r=refState().find(q=>q.n==='Суп бабушкин тест');return r&&r.k===100&&r.g===300}),'своё блюдо не попало в справочник на 100 г');
  await pg.click('#frList [data-rf="Огурцы свежие"]');await pg.waitForTimeout(300);ok(await pg.isVisible('#sheet #rcKind'),'нет выбора категории');await pg.click('#rcKind [data-rck=d]');await pg.waitForTimeout(300);
  ok(await ev(pg,()=>refGet('Огурцы свежие').kind==='d'),'категория не сменилась');ok(await pg.locator('#rcKind .on[data-rck=d]').count()===1,'карточка не обновилась');await ev(pg,()=>{closeSheet();closeFull('fref');S.food={};save()})});
+await test('Кольца дня идут на второй круг, мини-окно тренировки показывает таймер и пульс',async pg=>{
+ const r=await ev(pg,()=>{const d=document.createElement('div');d.innerHTML=hlRings({kcal:892,steps:3745,min:62},{kcal:500,steps:8000,min:30});return[...d.querySelectorAll('[data-ring]')].map(g=>g.dataset.ring+g.dataset.lap+':'+g.querySelectorAll('circle').length).join(' ')});
+ ok(r==='kcal1:4 steps0:2 min2:4','кольца: '+r);
+ await ev(pg,async()=>{S.active=null;await startItems('Вело',[{ex:'bike',sets:1,reps:30,w:0,rest:0}],null)});await pg.waitForTimeout(300);await pg.click('#bkGo');await ev(pg,()=>{HR.bpm=121;HR.at=Date.now();window.dispatchEvent(new CustomEvent('pipmode',{detail:{on:true}}))});await pg.waitForTimeout(600);
+ const t=await pg.innerText('#pipv');ok(await pg.isVisible('#pipv.on')&&t.includes('Разминка')&&t.includes('121')&&/\d:\d\d/.test(t),'мини-окно: '+t);
+ await ev(pg,()=>window.dispatchEvent(new CustomEvent('pipmode',{detail:{on:false}})));ok(!(await pg.isVisible('#pipv')),'мини-окно не закрылось');
+ await ev(pg,()=>{renderSet()});ok(await ev(pg,()=>!!document.getElementById('pipRow')||!document.getElementById('coRow')),'нет строки настроек');
+ await ev(pg,()=>{clearInterval(bike.t);bike.run=false;bike.paused=0;document.getElementById('bk').classList.remove('on');S.active=null;closeFull('wo');HR.bpm=0})});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
