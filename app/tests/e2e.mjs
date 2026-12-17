@@ -793,6 +793,14 @@ await test('Загруженная история (через ИИ): попад�
  ok(r.st===8123&&r.sl===431&&r.rh===61&&r.mn===32,'история не попала в архив: '+JSON.stringify(r));ok(r.keep===7777,'свежие данные затёрты');ok(r.mst===9000&&r.msl===431&&r.mwo===1,'объединение с сервером: '+JSON.stringify(r));ok(r.txt.includes('Бег')&&r.txt.includes('из загруженной истории'),'тренировка из истории не показана');
 });
 
+await test('Справочник: вкладки «Избранное» и «Часто ем» добавляют в дневник', async pg => {
+ await ev(pg,()=>{const f=foodState();f.star.unshift({id:'s1',t:'d',n:'Манты домашние',kcal:600,p:30,f:28,c:56,g:300});f.fav.unshift({n:'Кофе с молоком',kcal:60,p:3,f:3,cb:5,c:7});save();show('eat');openRef()});
+ await pg.click('#frTabs [data-frt=star]');ok((await pg.innerText('#frList')).includes('Манты домашние'),'избранного нет в справочнике');
+ await pg.click('#frTabs [data-frt=fav]');const t=await pg.innerText('#frList');ok(t.includes('Кофе с молоком')&&t.includes('записано 7 раз'),'«часто ем» нет: '+t.slice(0,80));
+ await pg.click('#frTabs [data-frt=star]');await pg.click('#frList [data-rfs=s1]');ok(await pg.isVisible('#sheet.on')&&!(await pg.isVisible('#fref.on')),'окно добавления не открылось');
+ ok(await ev(pg,()=>/Манты домашние/.test(document.getElementById('sheetIn').innerHTML)||[...document.querySelectorAll('#sheetIn input')].some(i=>/Манты домашние/.test(i.value))),'блюдо не подставилось');
+});
+
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
