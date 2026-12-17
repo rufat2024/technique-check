@@ -641,6 +641,14 @@ await test('Устройства: найденные рядом в списке,
  await ev(pg,()=>{closeSheet();const h=hcState();h.on=true;h.last=Date.now();h.diag={at:Date.now(),auth:{readDenied:[]},types:{heartRate:{n:0},steps:{n:5},sleep:{n:3,last:new Date().toISOString()}}};renderSet()});
  const t=await pg.textContent('#hcSt');ok(t.includes('Пульс')&&t.includes('записей нет'),'нет статуса пульса');ok((await pg.textContent('#srcCard')).includes('передачу данных'),'нет подсказки, что делать с пульсом');
 });
+await test('Взвешивание: результат ждёт «Сохранить», «Отмена» не записывает', async()=>{
+ const pg=await fresh();const n0=await ev(pg,()=>S.meas.length);
+ await ev(pg,()=>{SC.on=true;SC.best={kg:91.4,stable:true};return scaleFinish()});await pg.waitForTimeout(300);
+ ok(await pg.isVisible('#scOk')&&await pg.isVisible('#scNo'),'нет кнопок Отмена и Сохранить');ok(await ev(pg,()=>!S.meas.some(m=>m.weight===91.4)),'вес записался без подтверждения');
+ await pg.click('#scNo');ok(await ev(pg,()=>!S.meas.some(m=>m.weight===91.4)),'отмена записала вес');
+ await ev(pg,()=>{SC.on=true;SC.best={kg:91.4,stable:true};return scaleFinish()});await pg.waitForTimeout(300);await pg.click('#scOk');
+ ok(await ev(pg,()=>S.meas.some(m=>m.weight===91.4&&m.src.weight==='ble')),'сохранить не записало вес');
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
