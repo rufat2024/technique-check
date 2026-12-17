@@ -531,7 +531,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- const MEC={body:'#35c26b',photo:'#ec6ead',hist:'#f5a623',inv:'#5b6cf0',cloud:'#3a9be8'};$('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${MEC[k]};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile sgc" data-meg="stg" style="--c:#8b93a1;display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">NookFit 4.58</div>`;
+ const MEC={body:'#35c26b',photo:'#ec6ead',hist:'#f5a623',inv:'#5b6cf0',cloud:'#3a9be8'};$('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${MEC[k]};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile sgc" data-meg="stg" style="--c:#8b93a1;display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">NookFit 4.59</div>`;
  if(g)window.scrollTo(0,0)}
 $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
 $('meBack').onclick=()=>meOpen('');
@@ -593,7 +593,7 @@ function loadDay(d){const mx=220-(S.profile.age||35);const hd=((S.health&&S.heal
 function loadWeek(){const days=[];for(let i=6;i>=0;i--){const d=ds(new Date(Date.now()-i*864e5));days.push({d,v:loadDay(d)})}return{days,total:days.reduce((s,x)=>s+x.v,0)}}
 function editHist(idx,fresh){const h=S.hist[idx];if(!h)return;const d=clone(h);
  const inp=(id,v,ph,st)=>`<input id="${id}" type="number" inputmode="decimal" step="${st||1}" value="${v!=null&&v!==''?v:''}" placeholder="${ph||''}">`;
- sheet(`<h2>${fresh?'Итоги тренировки 💪':'Изменить тренировку'}</h2><div class="mut sm">${esc(d.title)} · ${dshort(d.date)}. Если что-то записалось не так, поправь.</div>
+ sheet(`<h2>${fresh?'Итоги тренировки 💪':'Изменить тренировку'}</h2><div class="mut sm">${esc(d.title)} · ${dshort(d.date)}. Если что-то записалось не так, поправь.</div>${!fresh&&d.hrZ&&typeof hrBlock==='function'?hrBlock(d):''}
  <div class="grid2"><div><label class="f">Длительность, мин</label>${inp('heDur',Math.round((d.dur||0)/60))}</div><div><label class="f">Калории, ккал</label>${inp('heKc',histKcal(d)||'','≈ '+kcalEst(d))}<div class="mut xs">${d.kcalMan?'вписано вручную':bandKcal(d)?'из записи браслета':d.hrAvg>=90?'посчитано по пульсу':'оценка по типу нагрузки и весу'}</div></div>
  <div><label class="f">Пульс средний</label>${inp('heHa',d.hrAvg,'нет данных')}</div><div><label class="f">Пульс макс.</label>${inp('heHm',d.hrMax,'нет данных')}</div></div>
  ${d.ex.map((e,i)=>{const E=EX(e.id),k=kindOf(E);return`<div style="border-top:1px solid rgba(128,128,128,.18);margin-top:12px;padding-top:10px"><b>${esc(E.n)}</b>
@@ -824,7 +824,8 @@ $('bkClose').onclick=()=>{$('bk').classList.remove('on');renderWo()};
 const THEME_ACC={light:'#5b6cf0',dark:'#7f8cff'};const sysDark=()=>{try{return matchMedia('(prefers-color-scheme: dark)').matches}catch(e){return false}};
 function themeNow(){const m=S.settings.mode||'auto';return m==='auto'?(sysDark()?'dark':'light'):m}
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if((S.settings.mode||'auto')==='auto'){applyTheme();try{render()}catch(e){}}})}catch(e){}
-function applyTheme(){const s=S.settings;const r=document.documentElement;const t=themeNow();s.theme=t;s.accent=THEME_ACC[t];s.skin=t==='light'?'air':'airD';r.dataset.theme=t;r.style.setProperty('--acc',s.accent);r.dataset.skin=s.skin;
+const FONTS=[['','Системный'],['Manrope','Manrope'],['Inter','Inter'],['Nunito','Nunito'],['Rubik','Rubik'],['Golos Text','Golos'],['Montserrat','Montserrat']];
+function applyTheme(){const s=S.settings;const r=document.documentElement;if(s.font&&FONTS.some(f=>f[0]===s.font))r.style.setProperty('--font',"'"+s.font+"'");else r.style.removeProperty('--font');const t=themeNow();s.theme=t;s.accent=THEME_ACC[t];s.skin=t==='light'?'air':'airD';r.dataset.theme=t;r.style.setProperty('--acc',s.accent);r.dataset.skin=s.skin;
  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(r).getPropertyValue('--bg').trim()||'#0e1013'}
 const tg=(k,on)=>`<button class="tg ${on?'on':''}" data-tg="${k}" aria-label="переключить"></button>`;
 /* время всегда в 24-часовом виде, независимо от языка телефона */
@@ -855,6 +856,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="seg">${[45,60,90,120,180].map(v=>`<button class="${s.rest===v?'on':''}" data-rest="${v}">${v<60?v+' с':v%60?fmt(v):v/60+' мин'}</button>`).join('')}</div>
   <div class="srow"><div class="sp">Звуковые сигналы<div class="mut xs">конец отдыха, интервалы велика</div></div>${tg('sound',s.sound)}</div>
   <div class="srow"><div class="sp">Голосовые подсказки<div class="mut xs">«Отдых 90 секунд», «Поехали», фазы велика</div></div>${tg('voice',s.voice)}</div>
+  <button class="srow" data-coach id="coRow" style="width:100%;text-align:left"><div class="sp">Подсказки по пульсу и времени<div class="mut xs">«сбавь темп», «ускорься», «прошло 50%»: что и как часто</div></div><span class="mut">›</span></button>
   <div class="srow"><div class="sp">Музыка во время сигнала<div class="mut xs">когда отдых закончился, звук других приложений</div></div><select id="stDuck" style="width:auto"><option value="duck" ${s.duck==='duck'?'selected':''}>приглушать</option><option value="pause" ${s.duck==='pause'?'selected':''}>ставить на паузу</option><option value="" ${!s.duck?'selected':''}>не трогать</option></select></div>
   <div class="srow"><div class="sp">Вибрация</div>${tg('vibro',s.vibro)}</div>
   <div class="srow"><div class="sp">Не гасить экран<div class="mut xs">во время тренировки</div></div>${tg('awake',s.awake)}</div>
@@ -869,7 +871,8 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow"><div class="sp">Напоминать о тренировке<div class="mut xs">в дни из расписания недели</div></div>${tg('remind',r.on)}</div>
   <div class="srow ${r.on?'':'dim'}"><div class="sp">Время</div>${timeSel('stTime',r.time,'width:110px')}</div>${typeof remCard==='function'?remCard():''}</div>
  <div class="card"><h3>Внешний вид</h3>
-  <div class="srow"><div class="sp">Оформление<div class="mut xs">«Как в телефоне» переключается вместе с системной тёмной темой</div></div></div><div class="seg">${[['light','☀ Светлая'],['dark','🌙 Тёмная'],['auto','📱 Как в телефоне']].map(([k,t])=>`<button class="${(s.mode||'auto')===k?'on':''}" data-th="${k}">${t}</button>`).join('')}</div></div>
+  <div class="srow"><div class="sp">Оформление<div class="mut xs">«Как в телефоне» переключается вместе с системной тёмной темой</div></div></div><div class="seg">${[['light','☀ Светлая'],['dark','🌙 Тёмная'],['auto','📱 Как в телефоне']].map(([k,t])=>`<button class="${(s.mode||'auto')===k?'on':''}" data-th="${k}">${t}</button>`).join('')}</div>
+  <div class="srow" style="margin-top:10px"><div class="sp">Шрифт<div class="mut xs">каждая кнопка написана своим шрифтом, нажми и сразу увидишь</div></div></div><div class="fntc" id="fntBox">${FONTS.map(([k,t])=>`<button class="${(s.font||'')===k?'on':''}" data-fnt="${k}" style="font-family:${k?`'${k}',`:''}system-ui,sans-serif">${t}<small>Пульс 128 · Aa</small></button>`).join('')}</div></div>
  <div class="card"><h3>Профиль и цели</h3>
   <div class="srow" data-go="onb" style="cursor:pointer"><div class="sp">Пройти настройку заново<div class="mut xs">мастер: профиль, инвентарь, замеры, план</div></div><span class="mut">›</span></div>
   <div class="srow" data-go="prof" style="cursor:pointer"><div class="sp">Имя, рост, пол, цель, оборудование</div><span class="mut">›</span></div>
@@ -885,7 +888,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow"><div class="sp">Health Connect<div class="mut xs">сон, пульс, шаги, калории и вес из других приложений здоровья на телефоне</div></div><button class="btn s ${typeof hcState==='function'&&hcState().on?'sec':''}" data-dev="hc">${typeof hcState==='function'&&hcState().on?'Открыть':'Подключить'}</button></div>
   ${typeof hcStatus==='function'?hcStatus():''}
   <div class="mut xs" style="margin-top:8px">Подходит, если устройство напрямую не подключается: его приложение пишет данные в Health Connect, а мы их читаем. Только чтение.</div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">NookFit 4.58</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0), three.js (MIT License, © 2010–2024 three.js authors). 3D-фигура построена на базовой модели MakeHuman (CC0).</div></details></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">NookFit 4.59</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0), three.js (MIT License, © 2010–2024 three.js authors). 3D-фигура построена на базовой модели MakeHuman (CC0).</div></details></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
@@ -895,6 +898,7 @@ $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.
   renderSet();return}
  if(d.rest){s.rest=+d.rest;save();renderSet()}
  else if(d.th){s.mode=d.th;save();applyTheme();renderSet()}
+ else if(d.fnt!=null){s.font=d.fnt;save();applyTheme();renderSet();toast(d.fnt?'Шрифт: '+d.fnt:'Шрифт: системный')}
  else if(d.dev==='hcSync'){if(typeof HC==='function'&&HC()){toast('Обновляю…');await hcSync(true);renderSet()}else toast('Работает в приложении на телефоне')}
  else if(d.dev==='hcDiag'){hcDiagSheet()}
  else if(d.dev==='hc'){closeFull('stg');show('hl');if(typeof HC==='function'&&HC()&&!hcState().on)hcConnect()}

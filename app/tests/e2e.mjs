@@ -758,6 +758,33 @@ await test('Справочник еды: карточка, правка пара
   await pg.click('#frTabs [data-frt=my]'); ok(await pg.locator('#frList [data-rf]').count() === 2, 'вкладка «Мои»');
   await pg.click('#frList [data-rf^="Манты"]'); await pg.click('#rcDel'); r = await ev(pg, () => ({ k: foodFind('манты')[0].k, n: refState().length })); ok(r.k !== 321 && r.n === 1, 'сброс к общей базе: ' + JSON.stringify(r));
 });
+await test('Пульс: вид «Час» по минутам, итог по зонам, подсказки в кардио и по времени', async pg => {
+ const r=await ev(pg,()=>{const h=hcState();const d0=Date.parse(today()+'T00:00')/1000;h.own=[];for(let m=8*60;m<8*60+40;m++)h.own.push([d0+m*60,70+m%20]);
+  openMet('hr','h');return{h:MT.h,n:document.querySelectorAll('#met .mb').length,dots:document.querySelectorAll('#met .hrd').length,tabs:document.querySelectorAll('#met [data-mm]').length,txt:document.getElementById('met').innerText}});
+ ok(r.h===8&&r.n===60&&r.dots===40&&r.tabs===4,'час не построен: '+JSON.stringify({h:r.h,n:r.n,d:r.dots,t:r.tabs}));ok(r.txt.includes('Сводка за час')&&r.txt.includes('40 мин из 60')&&r.txt.includes('08:00–09:00'),'нет сводки за час');
+ await pg.click('#met .mb[data-mb="5"]');ok(/08:05 · 75 уд\/мин/.test(await pg.innerText('#mtSel')),'минута не показана: '+await pg.innerText('#mtSel'));
+ await pg.click('#mtPrev');ok((await pg.innerText('#mtDate')).includes('07:00–08:00')&&(await pg.innerText('#met')).includes('нет замеров'),'стрелка часа не работает');
+ await pg.click('#met [data-mhh="8"]');ok((await pg.innerText('#mtDate')).includes('08:00–09:00'),'чип часа не открыл час');await pg.click('#mtBack');
+ const z=await ev(pg,()=>{const t=Date.now();HR.log=[];for(let i=0;i<300;i++)HR.log.push([t-300000+i*1000,i<100?100:i<200?135:160]);const s=hrSummary(t-300001);const html=hrBlock(s);
+  /* без живого пульса берём минутные замеры */HR.log=[];const o=hcState().own;const now=Math.floor(Date.now()/1000);for(let i=5;i>=0;i--)o.push([now-i*60,120]);const s2=hrSummary(Date.now()-6*60000);return{z:s.hrZ,html,avg2:s2.hrAvg}});
+ ok(z.z.filter(v=>v>0).length>=3&&z.html.includes('Время в зонах пульса')&&z.html.includes('Анаэробная')&&z.html.includes('Жиросжигание'),'нет зон в итоге: '+JSON.stringify(z.z));ok(z.avg2===120,'итог не взял минутные замеры: '+z.avg2);
+ const c=await ev(pg,()=>{S.settings.voice=false;S.settings.sound=false;COS.msgs.length=0;const mx=hrMax();bike.phases=bikePhases('even',30);bike.run=true;bike.idx=1;COS.idx=1;COS.at=Date.now()-60000;COS.last=0;bike.start=Date.now()-400000;
+  const put=v=>{HR.id='x';HR.bpm=v;HR.at=Date.now();HR.log=[[Date.now(),v]]};put(Math.round(mx*.9));coBikeTick();const hi=COS.msgs.slice(-1)[0];COS.last=0;put(Math.round(mx*.4));coBikeTick();const lo=COS.msgs.slice(-1)[0];
+  COS.last=0;coSet('hr',false);const n=COS.msgs.length;coBikeTick();const off=COS.msgs.length===n;coSet('hr',true);
+  const st={pk:0};COS.msgs.length=0;coPct(10,100,st);coPct(50,100,st);coPct(100,100,st);coPct(151,100,st);coPct(205,100,st);const pct=COS.msgs.slice();coSet('pct',false);coPct(260,100,st);const pOff=COS.msgs.length===pct.length;coSet('pct',true);bike.run=false;HR.id=null;return{hi,lo,off,pct,pOff}});
+ ok(/Сбавь темп/.test(c.hi)&&/Ускорься/.test(c.lo)&&c.off,'подсказки по пульсу: '+JSON.stringify(c));ok(c.pct.length===3&&/Половина/.test(c.pct[0])&&/150/.test(c.pct[1])&&/200/.test(c.pct[2])&&c.pOff,'отметки времени: '+JSON.stringify(c.pct));
+ await ev(pg,()=>coachSheet());await pg.click('.sheet [data-cok=zone][data-cov=own]');ok(await pg.isVisible('#coLo'),'свои границы не открылись');await pg.click('.sheet [data-cok=every][data-cov="120"]');
+ ok(await ev(pg,()=>CO().zone==='own'&&CO().every===120),'настройки подсказок не сохранились');
+});
+
+await test('Шрифт: выбор в настройках применяется и сохраняется', async pg => {
+ await ev(pg,()=>{show('me');meOpen('all');renderSet()});ok(await pg.locator('#fntBox [data-fnt]').count()===7,'нет выбора шрифтов');
+ await ev(pg,()=>document.querySelector('#fntBox [data-fnt="Manrope"]').click());
+ const r=await ev(pg,async()=>{await document.fonts.load("600 16px 'Manrope'",'Пульс');return{set:S.settings.font,v:getComputedStyle(document.documentElement).getPropertyValue('--font'),ff:getComputedStyle(document.body).fontFamily,ok:document.fonts.check("600 16px 'Manrope'",'Пульс'),on:document.querySelector('#fntBox [data-fnt="Manrope"]').classList.contains('on')}});
+ ok(r.set==='Manrope'&&/Manrope/.test(r.ff)&&r.ok&&r.on,'шрифт не применился: '+JSON.stringify(r));
+ await ev(pg,()=>document.querySelector('#fntBox [data-fnt=""]').click());ok(await ev(pg,()=>!S.settings.font&&!/Manrope/.test(getComputedStyle(document.body).fontFamily)),'системный шрифт не вернулся');
+});
+
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
@@ -850,7 +877,7 @@ await test('Подробные экраны: день по часам, неде�
  await pg.click('#mtNext');ok((await pg.innerText('#mtDate')).includes('Сегодня'),'стрелка даты не работает');
  await pg.click('#met [data-mm=m]');ok(await pg.locator('#met .mb').count()===30,'нет месяца');ok((await pg.innerText('#met')).includes('предыдущий такой же период'),'нет сравнения с прошлым периодом');
  await pg.click('#mtPrev');ok(await pg.locator('#met .mb').count()===30,'прошлый месяц не открылся');await pg.click('#mtBack');
- await ev(pg,()=>openMet('hr'));ok(await pg.locator('#met .mb i').count()===1,'нет почасового пульса');await pg.click('#met .mb[data-mb="7"]');ok((await pg.innerText('#mtSel')).includes('70–90'),'диапазон пульса за час не показан');await pg.click('#mtBack');
+ await ev(pg,()=>openMet('hr'));ok(await pg.locator('#met .mb i').count()===1,'нет почасового пульса');ok(await pg.locator('#met .hrch .hrlg').count()===1,'нет нового графика пульса');await pg.click('#met .mb[data-mb="7"]');ok(await pg.locator('#met .mb').count()===60&&(await pg.innerText('#mtDate')).includes('07:00–08:00'),'час по нажатию не открылся: '+await pg.innerText('#mtDate'));await pg.click('#mtBack');
  for(const k of ['sleep','kcal','min','load','body']){await pg.evaluate(k=>openMet(k),k);ok(await pg.isVisible(k==='body'?'#bdAdd':'#mtBig'),'не открылся экран '+k);await pg.click('#mtBack')}});
 
 await test('Сводка лентой, шкалы, «О показателе», быстрый старт и история',async pg=>{
