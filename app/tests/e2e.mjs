@@ -662,6 +662,11 @@ await test('Напитки из дневника прибавляют воду',
  const pg=await fresh();const r=await ev(pg,()=>{const x=foodDay(today());x.water=200;x.items.push({n:'Кофе чёрный',g:250,kcal:5},{n:'Сок апельсиновый',g:200,kcal:90},{n:'Пиво светлое',g:500,kcal:210},{n:'Рис отварной',g:150,kcal:170});return foodSum().water});
  ok(r===650,'вода с напитками: '+r);
 });
+await test('Близость: записи от ИИ без деталей показываются, галочка в облаке', async()=>{
+ const pg=await fresh();const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+ await ev(pg,()=>{S.settings.mods.intim=true;lifeState().intim.push({id:'ai1',d:today(),t:'',type:'sex',src:'ai'},{id:'ai2',d:dAgo(40),t:'',type:'solo',n:1,src:'ai'});save();openLife('intim')});await pg.waitForTimeout(300);
+ ok(!errs.length,'ошибка на странице: '+errs[0]);ok(await ev(pg,()=>intimStat(30).n===1&&intimStat(90).n===2),'записи не посчитаны');
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);

@@ -103,6 +103,12 @@ function dayIndex(d) {
 }
 
 /* ---------- MCP ---------- */
+/* личный раздел: инструменты видны и работают только при включённой пользователем галочке */
+const TOOL_INTIM_R = { name: 'get_intimacy', description: 'Записи личного раздела «Близость» за период (по умолчанию 90 дней): дата, время, тип, счёт, оценка, длительность, заметка. Используй только когда пользователь сам об этом просит.', inputSchema: { type: 'object', properties: { days: { type: 'number' } } } };
+const TOOL_INTIM = { name: 'log_intimacy', description: 'Добавить записи в личный раздел «Близость» по просьбе пользователя. Передай entries: массив записей. Поля записи: date (ГГГГ-ММ-ДД, обязательно), time (ЧЧ:ММ, если известно), type: "sex" (с партнёром) или "solo", my_count и partner_count (числа, если известны), feel (1–5, если известно), duration_min, note (короткая заметка). Не выдумывай значения: чего нет в словах пользователя, не передавай.', inputSchema: { type: 'object', properties: { entries: { type: 'array', items: { type: 'object', properties: { date: { type: 'string' }, time: { type: 'string' }, type: { type: 'string', enum: ['sex', 'solo'] }, my_count: { type: 'number' }, partner_count: { type: 'number' }, feel: { type: 'number' }, duration_min: { type: 'number' }, note: { type: 'string' } }, required: ['date'] } } }, required: ['entries'] } };
+const TOOL_MOOD_R = { name: 'get_mood', description: 'Записи раздела «Самочувствие» за период (по умолчанию 30 дней): дата, время, оценка 1–5, заметка.', inputSchema: { type: 'object', properties: { days: { type: 'number' } } } };
+const TOOL_MOOD_W = { name: 'log_mood', description: 'Добавить запись самочувствия по просьбе пользователя: mood 1–5 (1 плохо, 5 отлично), date (ГГГГ-ММ-ДД, по умолчанию сегодня), time (ЧЧ:ММ), note.', inputSchema: { type: 'object', properties: { mood: { type: 'number' }, date: { type: 'string' }, time: { type: 'string' }, note: { type: 'string' } }, required: ['mood'] } };
+const TOOL_CYCLE_R = { name: 'get_cycle', description: 'Раздел «Цикл»: периоды (начало и конец), отметки по дням (боль, выделения, симптомы), настройки длины. Прогноз приблизительный, это не медицинское заключение и не способ контрацепции.', inputSchema: { type: 'object', properties: {} } };
 const TOOLS = [
   { name: 'get_overview', description: 'Сводка: профиль, текущий вес, комплексы и расписание недели, восстановление мышц в %, тренировки за 14 дней, заметка тренера.', inputSchema: { type: 'object', properties: {} } },
   { name: 'get_history', description: 'История тренировок за N дней: упражнения, подходы, веса, минуты.', inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 1, maximum: 365, default: 30 } } } },
@@ -181,7 +187,7 @@ async function callTool(env, name, a = {}) {
       const days = Object.keys(f.days || {}).filter(d => d >= from).sort().map(d => { const x = f.days[d]; const it = x.items || [];
         return { date: d, kcal: Math.round(it.reduce((q, i) => q + (+i.kcal || 0), 0)), protein_g: Math.round(it.reduce((q, i) => q + (+i.p || 0), 0)), fat_g: Math.round(it.reduce((q, i) => q + (+i.f || 0), 0)), carbs_g: Math.round(it.reduce((q, i) => q + (+i.c || 0), 0)), water_ml: (x.water || 0) + Math.round(it.reduce((q, i) => q + (/^(чай|кофе|капучино|латте|эспрессо|американо|раф|какао|сок|компот|морс|кола|лимонад|квас|энергетик|смузи|молочный коктейль|кефир|молоко|айран|вода|изотоник|холодный чай)/i.test(String(i.n || '').trim()) ? (+i.g || 0) : 0), 0)), items: it.map(i => ({ time: i.t, name: i.n, kcal: i.kcal, protein_g: i.p || 0, fat_g: i.f, carbs_g: i.c, grams: i.g })) }; });
       return { goals_per_day: f.goals && (f.goals.kcal || f.goals.p || f.goals.water) ? { kcal: f.goals.kcal || null, protein_g: f.goals.p || null, fat_g: f.goals.f || null, carbs_g: f.goals.c || null, water_ml: f.goals.water || null, note: 'null = считает приложение из профиля' } : 'считает приложение из профиля', days, note: days.length ? undefined : 'Записей пока нет: дневник ведётся в приложении (Главная → Питание).' }; }
-    case 'get_debug_log': { if (!s.dbgLog) return { empty: true, hint: 'Журнала нет. В приложении: Аккаунт → Настройки → Отладка, включить режим, повторить проблему, нажать «Отправить в облако».' }; return { sent_utc: new Date(s.dbgLog.ts || 0).toISOString(), log: s.dbgLog.data }; }
+    case 'get_debug_log': { if (s.share && s.share.dbg === false) throw new Error(OFF); if (!s.dbgLog) return { empty: true, hint: 'Журнала нет. В приложении: Аккаунт → Настройки → Отладка, включить режим, повторить проблему, нажать «Отправить в облако».' }; return { sent_utc: new Date(s.dbgLog.ts || 0).toISOString(), log: s.dbgLog.data }; }
     case 'get_food_photos': { need('food'); const sn = ((s.food || {}).snaps || []).filter(x => x.st === 'wait' && x.data);
       if (!sn.length) { const all = (s.food || {}).snaps || []; const last = all.filter(x => x.st === 'done').sort((p, q) => (q.done || 0) - (p.done || 0))[0];
         return { note: 'Фото на расчёт нет. Пользователь снимает еду в приложении: Питание → «По фото».', app_last_sync_utc: s.updated ? new Date(s.updated).toISOString() : null, already_counted: all.filter(x => x.st === 'done').length, last_counted_utc: last && last.done ? new Date(last.done).toISOString() : null,
@@ -197,6 +203,27 @@ async function callTool(env, name, a = {}) {
       if (a.kcal != null || a.name) { const it = { id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: '', n: String(a.name || 'Еда').slice(0, 60), kcal: Math.max(0, Math.round(Number(a.kcal) || 0)), p: Math.max(0, Math.round(Number(a.protein_g) || 0)) };
         if (a.fat_g != null) it.f = Math.max(0, Math.round(Number(a.fat_g) || 0)); if (a.carbs_g != null) it.c = Math.max(0, Math.round(Number(a.carbs_g) || 0)); if (a.grams) it.g = Math.max(0, Math.round(Number(a.grams) || 0)); if (snap) it.ph = snap.id; x.items.push(it); }
       await saveState(env, s); return { ok: true, date, kcal: Math.round(x.items.reduce((q, i) => q + (+i.kcal || 0), 0)), water_ml: x.water }; }
+    case 'get_mood': { if (!(s.share && s.share.mood)) throw new Error('Неизвестный инструмент: ' + name);
+      const from = new Date(Date.now() - (a.days || 30) * 864e5).toISOString().slice(0, 10); const L = ((s.life || {}).mood || []).filter(x => x.d >= from);
+      return { count: L.length, entries: L.map(x => ({ date: x.d, time: x.t || undefined, mood: x.m, note: x.note || undefined })) }; }
+    case 'log_mood': { if (!(s.share && s.share.mood)) throw new Error('Неизвестный инструмент: ' + name); need('edit');
+      const m = Math.round(Number(a.mood)); if (!(m >= 1 && m <= 5)) throw new Error('mood должен быть от 1 до 5'); const d = /^\d{4}-\d{2}-\d{2}$/.test(String(a.date || '')) ? a.date : new Date().toISOString().slice(0, 10);
+      const L = s.life = s.life || {}; L.mood = L.mood || []; const t = /^\d{1,2}:\d{2}$/.test(String(a.time || '')) ? String(a.time).padStart(5, '0') : '';
+      L.mood.push({ id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), d, t, m, note: a.note ? String(a.note).slice(0, 200) : '', src: 'ai' }); await saveState(env, s); return { ok: true, date: d, mood: m }; }
+    case 'get_cycle': { if (!(s.share && s.share.cycle)) throw new Error('Неизвестный инструмент: ' + name);
+      const c = (s.life || {}).cycle || {}; return { periods: (c.periods || []).map(p => ({ start: p.s, end: p.e || null })), days: c.days || {}, cycle_length_days: c.len || null, period_length_days: c.dur || null, note: 'Прогноз приблизительный: не медицинское заключение и не способ контрацепции.' }; }
+    case 'get_intimacy': { if (!(s.share && s.share.intimW)) throw new Error('Неизвестный инструмент: ' + name);
+      const from = new Date(Date.now() - (a.days || 90) * 864e5).toISOString().slice(0, 10); const L = ((s.life || {}).intim || []).filter(x => x.d >= from);
+      return { count: L.length, entries: L.map(x => ({ date: x.d, time: x.t || undefined, type: x.type, my_count: x.n, partner_count: x.pn, feel: x.feel, duration_min: x.dur, note: x.note || undefined })) }; }
+    case 'log_intimacy': { if (!(s.share && s.share.intimW)) throw new Error('Неизвестный инструмент: ' + name);
+      const L = s.life = s.life || {}; L.intim = L.intim || []; const E = Array.isArray(a.entries) ? a.entries.slice(0, 500) : []; let added = 0, skipped = 0;
+      for (const e of E) { const d = String(e.date || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { skipped++; continue; } const t = /^\d{1,2}:\d{2}$/.test(String(e.time || '')) ? String(e.time).padStart(5, '0') : '';
+        const type = e.type === 'solo' ? 'solo' : 'sex'; const num = (x, hi) => x == null || x === '' || isNaN(+x) ? undefined : Math.max(0, Math.min(hi, Math.round(+x)));
+        const it = { id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d, t, type, src: 'ai' }; const n = num(e.my_count, 20), pn = num(e.partner_count, 20), feel = num(e.feel, 5), dur = num(e.duration_min, 600);
+        if (n != null) it.n = n; if (pn != null && type === 'sex') it.pn = pn; if (feel) it.feel = feel; if (dur) it.dur = dur; if (e.note) it.note = String(e.note).slice(0, 200);
+        if (L.intim.some(q => q.d === d && (q.t || '') === t && q.type === type && (q.n ?? null) === (it.n ?? null) && (q.pn ?? null) === (it.pn ?? null))) { skipped++; continue; }
+        L.intim.push(it); added++; }
+      L.intim.sort((x, y) => (x.d + (x.t || '')) < (y.d + (y.t || '')) ? -1 : 1); if (added) await saveState(env, s); return { ok: true, added, skipped, note: skipped ? 'Пропущены повторы и записи без даты ГГГГ-ММ-ДД.' : undefined }; }
     case 'set_coach_note': {
       s.coachNote = a.text ? { text: String(a.text).slice(0, 2000), ts: Date.now() } : null; await saveState(env, s); return { ok: true };
     }
@@ -218,7 +245,7 @@ async function mcp(req, env) {
           instructions: 'Данные тренировок пользователя из приложения NookFit. Начинай с get_overview, данные браслета и весов (шаги, сон, пульс, вес) в get_health. Меняй план через save_complex и set_schedule, используя id из list_exercises. Отвечай по-русски.',
         });
         case 'ping': return ok({});
-        case 'tools/list': return ok({ tools: TOOLS });
+        case 'tools/list': { let extra = []; try { const s0 = await needState(env); const q = s0.share || {}; if (q.intimW) extra.push(TOOL_INTIM_R, TOOL_INTIM); if (q.mood) extra.push(TOOL_MOOD_R, TOOL_MOOD_W); if (q.cycle) extra.push(TOOL_CYCLE_R); } catch (e) {} return ok({ tools: TOOLS.concat(extra) }); }
         case 'tools/call': {
           try { const r = await callTool(env, m.params.name, m.params.arguments || {}); return ok({ content: r && r.__content ? r.__content : [{ type: 'text', text: JSON.stringify(r, null, 1) }] }); }
           catch (e) { return ok({ content: [{ type: 'text', text: 'Ошибка: ' + e.message }], isError: true }); }
