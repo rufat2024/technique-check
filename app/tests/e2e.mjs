@@ -801,6 +801,16 @@ await test('Справочник: вкладки «Избранное» и «Ч�
  ok(await ev(pg,()=>/Манты домашние/.test(document.getElementById('sheetIn').innerHTML)||[...document.querySelectorAll('#sheetIn input')].some(i=>/Манты домашние/.test(i.value))),'блюдо не подставилось');
 });
 
+await test('Справочник: «Мои» пополняется из дневника, звёздочка в списке, избранное от ИИ', async pg => {
+ const r=await ev(pg,()=>{refLearn('Бабушкин пирог тест',320,8,{f:14,c:40},0,null);const P=refBase(FOOD_DB[0].n);refLearn(P.n,P.k*2,10,{f:5,c:5},100,P);refLearn(FOOD_DB[1].n,FOOD_DB[1].k,5,{f:1,c:1},100,FOOD_DB[1]);
+  const L=refState();const m=merge({food:{days:{},star:[{id:'ai1',ai:1,t:'p',n:'Лагман',k:120,p:6,f:4,c:14,g:350}]},hist:[],meas:[]},{food:S.food,hist:[],meas:[]});const m2=merge({food:{days:{},star:[{id:'ai1',ai:1,t:'p',n:'Лагман',k:120}]},hist:[],meas:[]},{food:Object.assign({},m.food,{star:[]}),hist:[],meas:[]});
+  return{n:L.length,own:L.some(q=>q.n==='Бабушкин пирог тест'),ed:(L.find(q=>q.n===P.n)||{}).k,k2:P.k*2,ai:m.food.star.some(q=>q.n==='Лагман'),once:!m2.food.star.some(q=>q.n==='Лагман')}});
+ ok(r.n===2&&r.own&&r.ed===r.k2,'«Мои» не пополнились: '+JSON.stringify(r));ok(r.ai&&r.once,'избранное от ИИ: '+JSON.stringify(r));
+ await ev(pg,()=>{show('eat');openRef()});await pg.click('#frTabs [data-frt=my]');ok(await pg.locator('#frList [data-rf]').count()===2,'вкладка «Мои» пустая');
+ await pg.click('#frList [data-rfst="Бабушкин пирог тест"]');ok(await ev(pg,()=>foodState().star.some(q=>q.n==='Бабушкин пирог тест')),'звёздочка не добавила в избранное');
+ await pg.click('#frTabs [data-frt=star]');ok((await pg.innerText('#frList')).includes('Бабушкин пирог тест'),'нет во вкладке избранного');
+});
+
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
