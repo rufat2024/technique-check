@@ -225,7 +225,7 @@ await test('Состав тела: расчёт сходится с эталон
  ok(await pg.locator('#compBox details').count()===9,'показателей '+await pg.locator('#compBox details').count());
  await pg.click('#compBox [data-ck=fat] summary');ok(await pg.isVisible('#compBox [data-ck=fat] .zb .zm')&&(await pg.innerText('#compBox [data-ck=fat]')).includes('сбросить'),'шкала жира не раскрылась');
  const tx=await pg.innerText('#compBox');ok(tx.includes('С прошлого раза')&&tx.includes('За 60 дней')&&tx.includes('Плотное'),'нет сравнения: '+tx.slice(-300));
- await pg.click('#measBox [data-bodyopen]');await pg.click('#met [data-bk=muscle]');ok(await pg.locator('#bdSc .bdp').count()===3,'нет графика мышц');
+ await pg.click('#measBox [data-bodyopen]');await pg.click('#met [data-bk=muscle]');await pg.click('#met [data-bper=all]');ok(await pg.locator('#bdSc .bdp').count()===3,'нет графика мышц');
  const bx=await pg.locator('#bdSc').boundingBox();const big0=await pg.innerText('#bdBig');await pg.mouse.move(bx.x+bx.width*.9,bx.y+40);await pg.mouse.down();await pg.mouse.move(bx.x+bx.width*.5,bx.y+40,{steps:5});await pg.mouse.move(bx.x+8,bx.y+40,{steps:5});await pg.mouse.up();
  ok(await ev(pg,()=>BD.sel===S.meas[0].date),'график не двигается пальцем');ok((await pg.innerText('#bdBig'))!==big0,'значение не пересчиталось');await pg.click('#met [data-bk=weight]');ok((await pg.innerText('#bdInfo')).includes('Ты легче, чем')&&(await pg.innerText('#bdInfo')).includes('Идеальный вес')&&(await pg.innerText('#bdInfo')).includes('Последние изменения'),'нет блоков веса');
  ok(await pg.locator('#bdInfo #compBox details').count()===9,'нет состава тела на выбранную дату');await pg.click('#mtBack');
@@ -708,6 +708,20 @@ await test('Близость: дни в календаре различаютс�
     return { a: c('01').getAttribute('style'), b: c('02').getAttribute('style'), c: c('03').getAttribute('style'), ea: c('01').querySelector('.lce').textContent, eb: c('02').querySelector('.lce').textContent, bc: c('03').querySelector('.lcb').textContent, ba: !!c('01').querySelector('.lcb') };
   });
   ok(r.a !== r.b && r.b !== r.c && r.a !== r.c, 'дни одинаковые'); ok(r.ea === '💞' && r.eb === '🫧', 'значки'); ok(r.bc === '×3' && !r.ba, 'число раз ' + r.bc); ok(r.c.includes('gradient'), 'оба вида');
+  await pg.click('#life [data-ins="sex"]'); await pg.waitForSelector('#sheetIn [data-inl]'); ok((await pg.locator('#sheetIn [data-inl]').count()) === 2, 'плитка не показала записи');
+  await pg.click('#sheetIn [data-close]'); await pg.click('#life [data-lday$="-03"]'); await pg.waitForSelector('#sheetIn [data-inl]'); ok((await pg.locator('#sheetIn [data-inl]').count()) === 2, 'день не показал записи');
+  await pg.click('#sheetIn [data-inl="c"]'); await pg.waitForSelector('#inOk');
+});
+await test('Тело: график за выбранный период, листание назад', async pg => {
+  const r = await ev(pg, () => {
+    S.meas = []; for (let i = 0; i < 400; i += 2) S.meas.push({ date: dAgo(i), weight: 95 + i / 100 }); S.meas.sort((a, b) => a.date < b.date ? -1 : 1);
+    openBody('weight'); const n = () => document.querySelectorAll('#bdSc .bdp').length; const o = { m: n() };
+    document.querySelector('[data-bper="w"]').click(); o.w = n();
+    document.querySelector('[data-boff="1"]').click(); o.w2 = n(); o.sel = BD.sel; o.off = BD.off;
+    document.querySelector('[data-bper="y"]').click(); o.y = n(); o.vis = [...document.querySelectorAll('#bdSc .bdp')].filter(e => e.style.display !== 'none').length;
+    document.querySelector('[data-bper="all"]').click(); o.all = n(); return o;
+  });
+  ok(r.m === 15 && r.w >= 3 && r.w <= 4, 'месяц/неделя: ' + r.m + ' ' + r.w); ok(r.off === 1 && r.w2 >= 3, 'листание ' + r.sel); ok(r.y > 150 && r.vis === 1, 'год: ' + r.y + ' ' + r.vis); ok(r.all === 200, 'всё ' + r.all);
 });
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
