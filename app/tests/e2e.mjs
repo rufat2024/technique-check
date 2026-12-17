@@ -705,9 +705,9 @@ await test('Близость: дни в календаре различаютс�
     S.settings.mods = Object.assign(S.settings.mods || {}, { intim: true }); const L = lifeState().intim; const m = today().slice(0, 8);
     L.push({ id: 'a', d: m + '01', t: '10:00', type: 'sex', feel: 5, n: 1 }, { id: 'b', d: m + '02', t: '10:00', type: 'solo', feel: 3, n: 1 }, { id: 'c', d: m + '03', t: '10:00', type: 'sex', feel: 4, n: 2 }, { id: 'd', d: m + '03', t: '22:00', type: 'solo', feel: 4, n: 1 });
     openLife('intim'); const c = d => document.querySelector('#life [data-lday="' + m + d + '"]');
-    return { a: c('01').getAttribute('style'), b: c('02').getAttribute('style'), c: c('03').getAttribute('style'), ea: c('01').querySelector('.lce').textContent, eb: c('02').querySelector('.lce').textContent, bc: c('03').querySelector('.lcb').textContent, ba: !!c('01').querySelector('.lcb') };
+    return { a: c('01').getAttribute('style'), b: c('02').getAttribute('style'), c: c('03').getAttribute('style'), ea: c('01').querySelector('.lce img').getAttribute('src'), eb: c('02').querySelector('.lce img').getAttribute('src'), n3: c('03').querySelectorAll('.lce img').length, bc: c('03').querySelector('.lcb').textContent, ba: !!c('01').querySelector('.lcb') };
   });
-  ok(r.a !== r.b && r.b !== r.c && r.a !== r.c, 'дни одинаковые'); ok(r.ea === '💞' && r.eb === '🫧', 'значки'); ok(r.bc === '×3' && !r.ba, 'число раз ' + r.bc); ok(r.c.includes('gradient'), 'оба вида');
+  ok(r.a !== r.b && r.b !== r.c && r.a !== r.c, 'дни одинаковые'); ok(r.ea.includes('p1') && r.eb.includes('s1') && r.n3 === 2, 'значки'); ok(r.bc === '×3' && !r.ba, 'число раз ' + r.bc); ok(r.c.includes('gradient'), 'оба вида');
   await pg.click('#life [data-ins="sex"]'); await pg.waitForSelector('#sheetIn [data-inl]'); ok((await pg.locator('#sheetIn [data-inl]').count()) === 2, 'плитка не показала записи');
   await pg.click('#sheetIn [data-close]'); await pg.click('#life [data-lday$="-03"]'); await pg.waitForSelector('#sheetIn [data-inl]'); ok((await pg.locator('#sheetIn [data-inl]').count()) === 2, 'день не показал записи');
   await pg.click('#sheetIn [data-inl="c"]'); await pg.waitForSelector('#inOk');
