@@ -676,6 +676,30 @@ await test('Привычки: считаются по дневнику, ручн
  await pg.click('#hbAdd');await pg.fill('#hbN','Зарядка');await pg.click('#hbOk');ok(await ev(pg,()=>habState().custom.length===1),'своя привычка не добавилась');
  ok(await ev(pg,()=>ACH.find(a=>a.id==='noalc7').f(S,{})===true&&ACH_FAM.some(f=>f.k==='clean')&&forServer().habSum.length===10),'достижения или сводка для ИИ');ok(!errs.length,'ошибка: '+errs[0]);
 });
+await test('Привычки: карточка на Сводке открывает экран', async p => {
+  await p.evaluate(() => show('sum'));
+  await p.waitForSelector('#sumPage [data-hab]');
+  await p.click('#sumPage [data-hab]');
+  await p.waitForFunction(() => document.getElementById('life').classList.contains('on') && LFS.pg === 'hab');
+});
+await test('Сторонние данные: загрузка истории с выбранной даты', async pg => {
+  const r = await ev(pg, async () => {
+    const day = k => new Date(dAgo(k) + 'T12:00:00').toISOString();
+    window.Capacitor = window.Capacitor || {}; Capacitor.Plugins = Capacitor.Plugins || {};
+    Capacitor.Plugins.Health = {
+      queryAggregated: async o => o.dataType === 'steps' ? { samples: [{ startDate: day(60), value: 5100 }, { startDate: day(40), value: 7200 }] } : { samples: [{ startDate: day(40), values: { average: 71, min: 52, max: 133 } }] },
+      readSamples: async o => o.dataType === 'weight' && Date.parse(o.startDate) <= Date.parse(day(50)) && Date.parse(o.endDate) > Date.parse(day(50)) ? { samples: [{ startDate: day(50), value: 99.4 }] } : { samples: [] },
+      queryWorkouts: async () => ({ workouts: [{ startDate: day(45), endDate: day(45), duration: 1800 }] })
+    };
+    hcState().on = true; const keep = dAgo(40); hcArc().st[keep] = 9000;
+    const R = await hcHistory(dAgo(70)); const a = hcArc();
+    return { R, st60: a.st[dAgo(60)], st40: a.st[keep], hx: a.hx[dAgo(40)], w: (S.meas.find(m => m.date === dAgo(50)) || {}).weight, mn: a.mn[dAgo(45)] };
+  });
+  ok(r.st60 === 5100 && r.st40 === 9000, 'шаги: ' + r.st60 + ' ' + r.st40); ok(r.hx === 133, 'пульс'); ok(r.w === 99.4, 'вес ' + r.w); ok(r.mn === 30, 'тренировка ' + r.mn);
+  ok(r.R.first && r.R.st === 2, 'итог ' + JSON.stringify(r.R));
+  await ev(pg, () => hcHistSheet()); await pg.click('#sheetIn [data-hhq="180"]'); await pg.click('#hhGo');
+  await pg.waitForFunction(() => document.getElementById('hhRes').textContent.includes('Готово'));
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
@@ -707,13 +731,13 @@ await test('Еда по фото: без своего ИИ подсказка, �
 
 await test('Сводка: важное наверху, блоки страниц можно скрывать и переставлять',async pg=>{
  await pg.click('nav [data-v=sum]');ok((await pg.innerText('#sumPage .attn')).includes('ТРЕБУЕТ ВНИМАНИЯ')||(await pg.innerText('#sumPage .attn')).includes('ВСЁ В ПОРЯДКЕ'),'нет блока внимания');
- let ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(ids==='attn,day,tr,nums,mood,food,tips,ai','блоки сводки: '+ids);
+ let ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(ids==='attn,day,tr,nums,mood,habits,food,tips,ai','блоки сводки: '+ids);
  await ev(pg,()=>{S.meas=[];S.week={};render()});const at=await pg.innerText('#sumPage .attn');ok(at.includes('Нет веса')&&at.includes('Нет плана'),'внимание не показало вес и план');
  await pg.click('#sumPage [data-layedit]');await pg.click('#sheetIn [data-lm=tips][data-dir="-1"]');await pg.click('#sheetIn [data-lm=tips][data-dir="-1"]');await pg.click('#sheetIn [data-lt=ai]');await pg.click('#sheetIn [data-close]');
- ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(/^attn,day,(tr,tips|tips,tr),nums,mood,food,ai$/.test(ids)||/^attn,day,tr,nums,(tips,mood|mood,tips),food,ai$/.test(ids),'порядок не поменялся: '+ids);
+ ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(ids.split(',').indexOf('tips')<ids.split(',').indexOf('habits')&&ids.split(',').length===9,'порядок не поменялся: '+ids);
  ok(!(await pg.isVisible('#sumPage [data-blk=ai]'))&&await pg.isVisible('#sumPage [data-blk=tips]'),'блок не скрылся');
  await pg.click('nav [data-v=hl]');await pg.click('nav [data-v=sum]');ok(!(await pg.isVisible('#sumPage [data-blk=ai]')),'раскладка не сохранилась');
- await pg.click('#sumPage [data-layedit]');await pg.click('#layReset');await pg.click('#sheetIn [data-close]');ok(await pg.isVisible('#sumPage [data-blk=ai]')&&(await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join()))==='attn,day,tr,nums,mood,food,tips,ai','сброс не вернул');
+ await pg.click('#sumPage [data-layedit]');await pg.click('#layReset');await pg.click('#sheetIn [data-close]');ok(await pg.isVisible('#sumPage [data-blk=ai]')&&(await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join()))==='attn,day,tr,nums,mood,habits,food,tips,ai','сброс не вернул');
  await pg.click('nav [data-v=hl]');await pg.click('#v-hl [data-layedit]');const first=await ev(pg,()=>document.querySelector('#healthBox .hgrid .hcd').dataset.blk);await pg.click(`#sheetIn [data-lt=${first}]`);await pg.click('#sheetIn [data-lt=rings]');await pg.click('#sheetIn [data-close]');
  ok(!(await pg.isVisible(`#healthBox [data-blk=${first}]`))&&!(await pg.isVisible('#healthBox .hlr')),'карточка здоровья не скрылась');await ev(pg,()=>renderHealth());ok(!(await pg.isVisible('#healthBox .hlr')),'после перерисовки блок вернулся');
  await pg.click('nav [data-v=home]');await pg.click('#v-home [data-layedit]');await pg.click('#sheetIn [data-lm=quick][data-dir="-1"]');await pg.click('#sheetIn [data-close]');

@@ -206,7 +206,7 @@ function renderHealth(){const box=$('healthBox');if(!box)return;const h=hcState(
   <button class="btn" id="hcOn" style="margin-top:12px">Подключить Health Connect</button><div class="mut xs" style="margin-top:8px">${nat?'Сначала включи передачу в Health Connect в приложении своего браслета или часов.':'Работает в приложении на телефоне.'}</div>`;
  else html+=`<div class="mut xs" style="margin-top:8px">${esc(hcMsg)||(h.last?'Обновлено '+new Date(h.last).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'')}</div>
   ${h.diag&&h.diag.auth&&(h.diag.auth.readDenied||[]).length?`<button class="btn out" id="hcMore" style="margin-top:10px">Выдать доступ: ${h.diag.auth.readDenied.map(t=>HC_NAMES[t]||t).join(', ').toLowerCase()}</button>`:''}
-  <details class="fold" style="margin-top:8px"><summary><span class="sp mut sm">Диагностика, доступы, отключение</span><span class="mut ch">›</span></summary><div class="grid3" style="margin-top:6px"><button class="btn sec s" id="hcDiag">Диагностика</button><button class="btn sec s" id="hcSet">Доступы</button><button class="btn sec s" id="hcOff">Отключить</button></div></details>`;
+  <details class="fold" style="margin-top:8px"><summary><span class="sp mut sm">Диагностика, доступы, отключение</span><span class="mut ch">›</span></summary><button class="btn sec s" id="hcHist" style="margin-top:6px;width:100%">📅 Загрузить за период</button><div class="grid3" style="margin-top:6px"><button class="btn sec s" id="hcDiag">Диагностика</button><button class="btn sec s" id="hcSet">Доступы</button><button class="btn sec s" id="hcOff">Отключить</button></div></details>`;
  html+=`<div class="grid2" style="margin-top:10px"><button class="btn sec s" id="hlScale" style="width:100%">⚖ Взвеситься</button><button class="btn sec s" id="hlMeas" style="width:100%">+ Замер</button></div></div><div class="mut xs" style="text-align:center;margin:8px 0 16px">Это не медицинское заключение.</div>`;
  box.innerHTML=html;box.querySelectorAll('.hgrid>.hcd').forEach(el=>{const d=el.dataset;el.dataset.blk='c_'+(d.x||d.hc||d.hn||d.body||d.hgo||el.id);el.dataset.bn=el.querySelector('.hcn').textContent});const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
  on('hcOn',hcConnect);on('hcMore',hcConnect);on('hcNow',()=>hcSync(true));on('hcDiag',hcDiagSheet);
@@ -284,3 +284,37 @@ function hcStatus(){const h=hcState();if(!h.on)return'';const d=h.diag;if(!d)ret
  <div class="grid2" style="margin-top:10px"><button class="btn s" data-dev="hcSync">Обновить</button><button class="btn s sec" data-dev="hcDiag">Подробно</button></div>`}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&hcState().on&&Date.now()-(hcState().last||0)>15*6e4)hcSync()});
 if(hcState().on)setTimeout(()=>hcSync(),1500);
+
+/* ---------- загрузка истории с выбранной даты ---------- */
+let hcHistBusy=false;
+async function hcHistory(from){const H=HC(),h=hcState();if(!H||!h.on)throw new Error('Сторонние данные не подключены');if(hcHistBusy)return null;hcHistBusy=true;
+ const R={from,st:0,sl:0,hr:0,rh:0,w:0,wo:0,first:null,err:[]};const a=hcArc();const end=new Date().toISOString();const start=isoDay(from);
+ const seen=d=>{if(!R.first||d<R.first)R.first=d};
+ try{
+  const ag=async(t,agr)=>{try{return(await H.queryAggregated({dataType:t,startDate:start,endDate:end,bucket:'day',aggregation:agr})).samples||[]}catch(e){R.err.push(t+': '+String(e.message||e).slice(0,80));return[]}};
+  (await ag('steps','sum')).forEach(x=>{const d=ds(new Date(x.startDate)),v=Math.round(x.value||0);if(v>0){if(!a.st[d]||a.st[d]<v){a.st[d]=v}R.st++;seen(d)}});
+  (await ag('heartRate',['average','min','max'])).forEach(x=>{const v=x.values||{};const d=ds(new Date(x.startDate));if(v.max>0&&!a.hx[d]){a.ha[d]=Math.round(v.average||0);a.hn[d]=Math.round(v.min||0);a.hx[d]=Math.round(v.max)}if(v.max>0){R.hr++;seen(d)}});
+  /* чтение записей кусками по 30 дней */
+  const chunks=[];for(let t=Date.parse(start);t<Date.now();t+=30*864e5)chunks.push([new Date(t).toISOString(),new Date(Math.min(t+30*864e5,Date.now())).toISOString()]);
+  const rd=async(t,lim)=>{let out=[];for(const c of chunks){try{out=out.concat((await H.readSamples({dataType:t,startDate:c[0],endDate:c[1],limit:lim,ascending:true})).samples||[])}catch(e){R.err.push(t+': '+String(e.message||e).slice(0,80));break}}return out};
+  hcParseSleep(await rd('sleep',5000)).forEach(n=>{if(n.min>0){if(!a.sl[n.d])a.sl[n.d]=n.min;R.sl++;seen(n.d)}});
+  (await rd('restingHeartRate',1000)).forEach(s=>{const d=ds(new Date(s.startDate)),v=Math.round(s.value);if(v>=30&&v<=110){if(!a.rh[d])a.rh[d]=v;R.rh++}});
+  const put=key=>s=>{const d=ds(new Date(s.startDate));let v=s.value;if(!(v>0))return;v=Math.round(v*10)/10;let r=S.meas.find(m=>m.date===d);if(!r){r={date:d};S.meas.push(r)}r.src=r.src||{};if(r[key]==null||r.src[key]==='hc'){if(r[key]!==v)R.w++;r[key]=v;r.src[key]='hc';seen(d)}};
+  (await rd('weight',1000)).forEach(put('weight'));(await rd('bodyFat',1000)).forEach(put('fat'));S.meas.sort((x,y)=>x.date<y.date?-1:1);
+  try{const w=(await H.queryWorkouts({startDate:start,endDate:end,limit:1000,ascending:true})).workouts||[];const by={};w.forEach(x=>{const d=ds(new Date(x.startDate)),m=Math.round((x.duration||(Date.parse(x.endDate)-Date.parse(x.startDate))/1000)/60);if(m>0){by[d]=(by[d]||0)+m;R.wo++;seen(d)}});Object.keys(by).forEach(d=>{if(!a.mn[d]||a.mn[d]<by[d])a.mn[d]=by[d]})}catch(e){R.err.push('workouts: '+String(e.message||e).slice(0,80))}
+  h.histFrom=from;h.histRes=R;save();if(typeof dbgLog==='function')dbgLog('health','история с '+from+': '+JSON.stringify(R).slice(0,300));return R}
+ finally{hcHistBusy=false}}
+function hcHistSheet(){const h=hcState();const def=h.histFrom||dAgo(90);const fd=d=>d.slice(8)+'.'+d.slice(5,7)+'.'+d.slice(0,4);
+ sheet(`<h2>📅 Загрузить за период</h2><div class="mut sm">Обычно читаются последние 14 дней. Здесь можно один раз подтянуть более старые данные: шаги, сон, пульс, вес, тренировки. Уже сохранённое не затирается.</div>
+ <label class="mut sm" style="display:block;margin-top:12px">С какой даты</label><input type="date" id="hhD" value="${def}" max="${today()}" style="width:100%;margin-top:4px">
+ <div class="chips" style="margin-top:10px">${[[30,'30 дней'],[90,'3 месяца'],[180,'Полгода'],[365,'Год']].map(x=>`<button class="chip" data-hhq="${x[0]}">${x[1]}</button>`).join('')}</div>
+ <div id="hhRes" class="mut sm" style="margin-top:10px"></div>
+ <div class="grid2" style="margin-top:14px"><button class="btn sec" data-close>Закрыть</button><button class="btn" id="hhGo">Загрузить</button></div>`,el=>{
+  el.querySelectorAll('[data-hhq]').forEach(b=>b.onclick=()=>{el.querySelector('#hhD').value=dAgo(+b.dataset.hhq)});
+  el.querySelector('#hhGo').onclick=async()=>{const d=el.querySelector('#hhD').value;const out=el.querySelector('#hhRes');if(!d||d>today()){toast('Выбери дату');return}if(d<dAgo(1100)){toast('Не дальше трёх лет');return}
+   if(!HC()){toast('Работает в приложении на телефоне');return}if(!h.on){toast('Сначала подключи сторонние данные');return}
+   out.textContent='Читаю данные…';try{const R=await hcHistory(d);if(!R)return;const tot=R.st+R.sl+R.hr+R.w+R.wo;
+    out.innerHTML=tot?`<b>Готово.</b> Дней с шагами: ${R.st}, ночей сна: ${R.sl}, дней с пульсом: ${R.hr}, записей веса: ${R.w}, тренировок: ${R.wo}.<br>Самая ранняя запись: ${R.first?fd(R.first):'нет'}.${R.first&&R.first>d?' Раньше этой даты в хранилище данных нет или система их не отдаёт.':''}`:'За этот период данных не нашлось. Система может не отдавать записи старше 30 дней до выдачи доступа.';
+    if(R.err.length)out.innerHTML+=`<br><span class="mut xs">Не прочиталось: ${R.err.slice(0,3).join('; ')}</span>`;if(typeof render==='function')render()}
+   catch(e){out.textContent='Не получилось: '+String(e.message||e).slice(0,100)}}})}
+document.addEventListener('click',e=>{if(e.target.closest('[data-dev=hcHist]')||e.target.closest('#hcHist'))hcHistSheet()});
