@@ -11,7 +11,7 @@ function hrOwnApply(force){const h=hcState();if(!force&&Date.now()-HRD.lastApply
  try{h.hr=hcParseHr(hrOwnSamples(),h.sleep||[],S.profile.age,hrWoSpans()).map(x=>Object.assign(x,{rest:x.calc||null}));hcArc();save();if(typeof render==='function')render()}catch(e){hrdLog('пересчёт: '+(e&&e.message||e))}}
 {const ov=hrOnValue;hrOnValue=function(hex){ov(hex);try{if(HR.bpm&&HR.at-HRD.lastOwn>=60000){HRD.lastOwn=HR.at;hrOwnAdd(HR.at,HR.bpm);hrOwnApply()}}catch(e){}}}
 /* короткое подключение: взять пульс и отключиться, чтобы не сажать браслет */
-async function hrSample(){const B=BLE(),id=S.settings.hrDevice;if(!B||!id||HR.id||HR.busy||HRD.busy)return false;HRD.busy=true;HRD.last=Date.now();
+async function hrSample(){const B=BLE(),id=S.settings.hrDevice;if(!B||!id||HR.id||HR.busy||HRD.busy)return false;/* при включённом фоне пульс снимает служба: второе подключение сбивало ей передачу */if(typeof hbgOn==='function'&&hbgOn()&&HBG())return false;HRD.busy=true;HRD.last=Date.now();
  try{await B.initialize({androidNeverForLocation:false});if(!(await B.isEnabled()).value)throw new Error('Bluetooth выключен');
   await B.connect({deviceId:id,timeout:8000});HR.id=id;
   HR.lis.push(await B.addListener(`notification|${id}|${HRS}|${HRC}`,ev=>hrOnValue(ev&&ev.value)));
@@ -20,7 +20,7 @@ async function hrSample(){const B=BLE(),id=S.settings.hrDevice;if(!B||!id||HR.id
   setTimeout(()=>{const keep=S.active||$('wo').classList.contains('on')||$('dvBpm');hrdLog('замер за день: '+(Date.now()-HR.at<30000?HR.bpm:'значение не пришло')+(keep?', связь оставлена':''));if(HRD.auto&&!keep)hrDisconnect();HRD.auto=false;hrOwnApply(true)},25000);return true}
  catch(e){HR.id=null;HRD.fail++;try{await B.disconnect({deviceId:id})}catch(x){}hrdLog('замер за день не вышел: '+String(e&&e.message||e).slice(0,100));return false}
  finally{HRD.busy=false;hrPaint()}}
-setInterval(()=>{try{if(!hrdOn()||document.hidden||!BLE())return;if(typeof hbgOn==='function'&&hbgOn()&&HBGS.st&&HBGS.st.connected)return;const gap=(HRD.fail>=3?30:5)*6e4;if(Date.now()-HRD.last>=gap)hrSample()}catch(e){}},30000);
+setInterval(()=>{try{if(!hrdOn()||document.hidden||!BLE())return;const gap=(HRD.fail>=3?30:5)*6e4;if(Date.now()-HRD.last>=gap)hrSample()}catch(e){}},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&hrdOn()&&BLE()&&Date.now()-HRD.last>=2*6e4)setTimeout(hrSample,2500)});
 setTimeout(()=>{if(hrdOn()&&BLE()&&!document.hidden)hrSample()},6000);
 
@@ -73,6 +73,6 @@ function hbgText(){const s=HBGS.st;if(!HBG())return'работает в прил
   d.innerHTML=`<div class="srow" style="margin-top:8px"><span class="sgi" style="width:32px;height:32px;border-radius:10px;font-size:16px;flex:none;margin-right:2px">🌙</span><div class="sp">Пульс в фоне<div class="mut xs" id="hbgTx">${hbgText()}</div></div><button class="tg ${hbgOn()?'on':''}" data-hbg="tg" aria-label="переключить"></button></div>`;row.insertBefore(d,row.querySelector('[data-hd=imp]'));if(typeof artPass==='function')artPass()}catch(e){}}}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-hbg]');if(!b)return;if(!S.settings.hrDevice){toast('Сначала подключи браслет: «Подключить устройство»');return}if(!HBG()){toast('Работает в приложении на телефоне');return}
  S.settings.hrBg=!S.settings.hrBg;save();if(S.settings.hrBg){try{const L=Capacitor.Plugins.LocalNotifications;if(L)await L.requestPermissions()}catch(x){}}await hbgSync();renderSet();toast(hbgOn()?'Пульс в фоне включён':'Пульс в фоне выключен');if(hbgOn())setTimeout(async()=>{await hbgSync();const t=$('hbgTx');if(t)t.textContent=hbgText()},8000)});
-setInterval(()=>{if(HBG()&&!document.hidden&&(hbgOn()||(HBGS.st&&HBGS.st.running)))hbgSync().then(()=>{const t=$('hbgTx');if(t)t.textContent=hbgText()})},5*6e4);
+setInterval(()=>{if(HBG()&&!document.hidden&&(hbgOn()||(HBGS.st&&HBGS.st.running)))hbgSync().then(()=>{const t=$('hbgTx');if(t)t.textContent=hbgText()})},2*6e4);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(HBG()&&hbgOn())hbgSync().then(n=>{if(!n&&HRD.pend)hrOwnApply(true)});else if(HRD.pend)hrOwnApply(true)});
 setTimeout(()=>{if(HBG()&&(hbgOn()||S.settings.hrBg===false))hbgSync()},4000);

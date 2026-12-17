@@ -42,6 +42,7 @@ public class HrBgPlugin extends Plugin {
         r.put("bpm", HrBgService.lastBpm);
         r.put("at", HrBgService.lastAt);
         r.put("err", HrBgService.lastErr);
+        r.put("rearm", HrBgService.rearm);
         call.resolve(r);
     }
 

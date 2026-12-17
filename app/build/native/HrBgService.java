@@ -19,7 +19,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.UUID;
@@ -40,6 +42,32 @@ public class HrBgService extends Service {
     static volatile String lastErr = "";
     private BluetoothGatt gatt;
     private long lastSaved = 0;
+    static volatile int rearm = 0;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    /** Сторож: если связь есть, а значений нет полторы минуты (другая часть приложения или браслет выключили передачу), включаем уведомления заново. */
+    private final Runnable watchdog = new Runnable() {
+        @Override
+        public void run() {
+            try {
+                if (gatt != null && connected && System.currentTimeMillis() - lastAt > 90000) {
+                    rearm++;
+                    if (!enable(gatt)) gatt.discoverServices();
+                }
+            } catch (SecurityException e) { lastErr = "нет разрешения Bluetooth";
+            } catch (Exception e) { lastErr = String.valueOf(e.getMessage()); }
+            handler.postDelayed(this, 60000);
+        }
+    };
+
+    private boolean enable(BluetoothGatt g) {
+        BluetoothGattService s = g.getService(HRS);
+        BluetoothGattCharacteristic c = s != null ? s.getCharacteristic(HRC) : null;
+        if (c == null) return false;
+        g.setCharacteristicNotification(c, true);
+        BluetoothGattDescriptor d = c.getDescriptor(CCC);
+        if (d != null) { d.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE); g.writeDescriptor(d); }
+        return true;
+    }
 
     @Override
     public IBinder onBind(Intent intent) { return null; }
@@ -58,6 +86,8 @@ public class HrBgService extends Service {
         } catch (Exception e) { lastErr = "служба: " + e.getMessage(); stopSelf(); return START_NOT_STICKY; }
         running = true;
         connect(mac);
+        handler.removeCallbacks(watchdog);
+        handler.postDelayed(watchdog, 60000);
         return START_STICKY;
     }
 
@@ -106,12 +136,8 @@ public class HrBgService extends Service {
         @Override
         public void onServicesDiscovered(BluetoothGatt g, int status) {
             try {
-                BluetoothGattService s = g.getService(HRS);
-                BluetoothGattCharacteristic c = s != null ? s.getCharacteristic(HRC) : null;
-                if (c == null) { lastErr = "браслет не передаёт пульс"; show("Пульс с браслета: включи передачу пульса на браслете"); return; }
-                g.setCharacteristicNotification(c, true);
-                BluetoothGattDescriptor d = c.getDescriptor(CCC);
-                if (d != null) { d.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE); g.writeDescriptor(d); }
+                if (!enable(g)) { lastErr = "браслет не передаёт пульс"; show("Пульс с браслета: включи передачу пульса на браслете"); return; }
+                lastErr = "";
             } catch (SecurityException e) { lastErr = "нет разрешения Bluetooth"; }
         }
 
@@ -142,6 +168,7 @@ public class HrBgService extends Service {
     @Override
     public void onDestroy() {
         running = false; connected = false;
+        handler.removeCallbacks(watchdog);
         try { if (gatt != null) { gatt.disconnect(); gatt.close(); } } catch (Exception e) { /* уже закрыто */ }
         gatt = null;
         super.onDestroy();
