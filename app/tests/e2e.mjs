@@ -795,6 +795,8 @@ await test('Загруженная история (через ИИ): попад�
 
 await test('Справочник: вкладки «Избранное» и «Часто ем» добавляют в дневник', async pg => {
  await ev(pg,()=>{const f=foodState();f.star.unshift({id:'s1',t:'d',n:'Манты домашние',kcal:600,p:30,f:28,c:56,g:300});f.fav.unshift({n:'Кофе с молоком',kcal:60,p:3,f:3,cb:5,c:7});save();show('eat');openRef()});
+ ok(await pg.locator('#frList .frg').count()===3&&(await pg.innerText('#frList .frg >> nth=0')).includes('Блюда'),'нет групп в справочнике');await pg.click('#frList [data-frk=n]');ok(await ev(pg,()=>FR.kind==='n'&&FR.tab==='all'&&document.querySelector('#frKinds .on').dataset.frk==='n'&&!document.querySelector('#frList .frg')),'переход ко всей группе не сработал');
+ await pg.click('#frTabs [data-frt=star]');ok(!(await pg.innerText('#frList')).includes('Манты домашние'),'избранное не делится по видам');await pg.click('#frKinds [data-frk=d]');ok((await pg.innerText('#frList')).includes('Манты домашние'),'блюда нет в избранном блюд');await pg.click('#frKinds [data-frk=""]');ok(await pg.locator('#frList .frg').count()>=1,'нет групп в избранном');
  await pg.click('#frTabs [data-frt=star]');ok((await pg.innerText('#frList')).includes('Манты домашние'),'избранного нет в справочнике');
  await pg.click('#frTabs [data-frt=fav]');const t=await pg.innerText('#frList');ok(t.includes('Кофе с молоком')&&t.includes('записано 7 раз'),'«часто ем» нет: '+t.slice(0,80));
  await pg.click('#frTabs [data-frt=star]');await pg.click('#frList [data-rfs=s1]');ok(await pg.isVisible('#sheet.on')&&!(await pg.isVisible('#fref.on')),'окно добавления не открылось');
