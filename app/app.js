@@ -468,7 +468,7 @@ function newExercise(){const sel={m:[],eq:['db'],t:'strength',lv:1,p:'squat'};
 function renderRec(){const rec=recovery();
  $('bodyMap').innerHTML=bodySvg(rec);
  const ms=Object.keys(MUS).sort((a,b)=>rec[a]-rec[b]);
- $('recList').innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Мышцы</h2><span class="mut sm">Восстановление</span></div>`+ms.map(m=>`<div class="mrow" data-mu="${m}" style="cursor:pointer"><div class="sp"><div class="row"><span class="sp">${MUS[m].n}</span><b style="color:${recColor(rec[m])}">${rec[m]}%</b><span class="mut">›</span></div><div class="bar"><i style="width:${rec[m]}%;background:${recColor(rec[m])}"></i></div></div></div>`).join('')}
+ $('recList').innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Мышцы</h2><span class="mut sm">Восстановление</span></div>`+`<div class="mtl">${ms.map(m=>`<button class="mtc" data-mu="${m}" style="--c:${recColor(rec[m])}"><div class="row"><span class="sp nm">${MUS[m].n}</span><span class="mut">›</span></div><b>${rec[m]}<small>%</small></b><div class="bar"><i style="width:${rec[m]}%;background:${recColor(rec[m])}"></i></div><em>${rec[m]>=90?'свежая, можно нагружать':rec[m]>=55?'восстанавливается':'уставшая, дай отдых'}</em></button>`).join('')}</div>`}
 $('bodyMap').addEventListener('click',e=>{const t=e.target.closest('[data-m]');if(t)muscleSheet(t.dataset.m)});
 $('recList').addEventListener('click',e=>{const t=e.target.closest('[data-mu]');if(t)muscleSheet(t.dataset.mu)});
 $('recGen').onclick=()=>genFresh();
