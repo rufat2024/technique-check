@@ -29,7 +29,7 @@ window.addEventListener('load',()=>{try{
 }catch(e){}});
 function dbgCam(){try{return JSON.parse(localStorage.getItem('podhod-dbg')||'[]')}catch(e){return[]}}
 function dbgJournal(){const s=S.settings;let errs=[];try{errs=JSON.parse(localStorage.getItem('podhod-errs')||'[]')}catch(e){}
- return{app:(document.body.innerHTML.match(/Подход (\d[\d.]*)/)||[])[1]||'',made:new Date().toISOString(),ua:navigator.userAgent,screen:innerWidth+'x'+innerHeight+'@'+devicePixelRatio,
+ return{app:(document.body.innerHTML.match(/NookFit (\d[\d.]*)/)||[])[1]||'',made:new Date().toISOString(),ua:navigator.userAgent,screen:innerWidth+'x'+innerHeight+'@'+devicePixelRatio,
   settings:{camSet:s.camSet,camDelay:s.camDelay,camFace:s.camFace,quickSet:s.quickSet,mode:s.mode,hr:!!s.hrDevice},
   state:dbgState(),ev:dbgEvs(),note:'ev: [время, раздел, событие]; cam[].s: [сек, угол, фаза, okStreak, видимость %, повторы, предупреждение, вид, сторона]',errs,cam:dbgCam()}}
 const dbgText=()=>JSON.stringify(dbgJournal());
@@ -41,8 +41,8 @@ function dbgCard(){const on=!!S.settings.debug,C=dbgCam(),n=C.reduce((a,x)=>a+(x
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-dbg]');if(!b)return;const k=b.dataset.dbg;
  if(k==='tg'){S.settings.debug=!S.settings.debug;save();dbgSync();renderSet();if(S.settings.debug)toast('Отладка включена: повтори проблему и пришли журнал')}
  else if(k==='copy'){try{await navigator.clipboard.writeText(dbgText());toast('Журнал скопирован, вставь его в чат')}catch(x){sheet(`<h2>Журнал</h2><textarea style="width:100%;height:220px" readonly>${esc(dbgText())}</textarea><button class="btn sec" data-close style="margin-top:10px">Закрыть</button>`)}}
- else if(k==='share'){const t=dbgText();try{const f=new File([t],'podhod-log.json',{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Журнал Подхода'});return}}catch(x){if(x&&x.name==='AbortError')return}
-  try{await navigator.share({text:t,title:'Журнал Подхода'})}catch(x){try{await navigator.clipboard.writeText(t);toast('Поделиться не вышло, журнал скопирован')}catch(y){toast('Не получилось, нажми «Скопировать журнал»')}}}
+ else if(k==='share'){const t=dbgText();try{const f=new File([t],'podhod-log.json',{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Журнал NookFit'});return}}catch(x){if(x&&x.name==='AbortError')return}
+  try{await navigator.share({text:t,title:'Журнал NookFit'})}catch(x){try{await navigator.clipboard.writeText(t);toast('Поделиться не вышло, журнал скопирован')}catch(y){toast('Не получилось, нажми «Скопировать журнал»')}}}
  else if(k==='cloud'){S.dbgLog={ts:Date.now(),data:dbgJournal()};save();try{S.dirty=true;await push();toast(S.dirty?'Не отправилось, попробуй ещё раз':'Журнал в облаке: твой ИИ прочитает его командой get_debug_log')}catch(x){toast('Не отправилось')}}
  else if(k==='clear'){try{localStorage.removeItem('podhod-dbg');localStorage.removeItem('podhod-errs');localStorage.removeItem('podhod-evs')}catch(x){}delete S.dbgLog;save();renderSet();toast('Журнал очищен')}});
 dbgSync();

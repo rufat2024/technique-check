@@ -35,7 +35,7 @@ jobs:
           npm init -y >/dev/null
           npm i @capacitor/core@9.2.0 @capacitor/cli@9.2.0 @capacitor/android@9.2.0 @capacitor/app@9 @capacitor/local-notifications@9 @capacitor-community/text-to-speech@9 @capgo/capacitor-health@9 @capacitor-community/bluetooth-le@8 @capgo/capacitor-social-login@9 @capacitor-community/speech-recognition@9
           cat > capacitor.config.json <<'JSON'
-          {"appId":"com.rufat.podhod","appName":"Подход","webDir":"www","backgroundColor":"#0e1013","android":{"allowMixedContent":false}}
+          {"appId":"com.rufat.podhod","appName":"NookFit","webDir":"www","backgroundColor":"#0e1013","android":{"allowMixedContent":false}}
           JSON
           npx cap add android
           sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application#' android/app/src/main/AndroidManifest.xml
@@ -56,6 +56,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: podhod-${{ github.run_number }}
-          name: Подход APK ${{ github.run_number }}
+          name: NookFit APK ${{ github.run_number }}
           make_latest: false
           files: podhod.apk

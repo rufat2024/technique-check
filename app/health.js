@@ -144,7 +144,7 @@ function healthReport(){const h=hcState();const td=today();const R={cards:[],tip
  /* тренировки, записанные браслетом */
  const wo=(h.wo||[]).filter(x=>x.s.slice(0,10)>=dAgo(29));if(wo.length){const w7=wo.filter(x=>ds(new Date(x.s))>=dAgo(6));const mins=w7.reduce((a,x)=>a+x.min,0);const t=[];
   t.push(mins>=150?`За неделю ${mins} минут активности на браслете: норма ВОЗ (150 минут) выполнена.`:`За неделю ${mins} минут активности на браслете. Ориентир ВОЗ: 150 минут в неделю.`);
-  t.push('Здесь то, что ты запускал на самом браслете. Тренировки из Подхода в этот список не входят, они в «Завершённых тренировках».');
+  t.push('Здесь то, что ты запускал на самом браслете. Тренировки из NookFit в этот список не входят, они в «Завершённых тренировках».');
   R.cards.push({k:'wo',ico:'⌚',n:'С браслета',v:String(w7.length),sub:`тренировок за неделю · ${mins} мин`,col:'var(--acc)',list:wo.slice().reverse().slice(0,12),tips:t})}
  /* состав тела (работает и по ручным замерам) */
  const w=curWeight();if(w){const b=bmi();const f=lastM('fat')!=null?lastM('fat'):navyFat();const t=[];const G=S.settings.goalWeight;const p=S.profile;
@@ -271,7 +271,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-hc]');if(!
  <h3 style="margin-top:14px">Что это значит и что делать</h3><ul style="margin:8px 0 0;padding-left:18px">${c.tips.map(t=>`<li style="margin:6px 0">${esc(t)}</li>`).join('')}</ul><button class="btn" data-close style="margin-top:14px">Понятно</button>`)});
 function hcDiagSheet(){const d=hcState().diag;if(!d){toast('Сначала нажми «Обновить»');return}const A=d.auth||{};
  const row=t=>{const x=d.types[t]||{n:0};const den=(A.readDenied||[]).includes(t);return`<div class="row"><span class="sp">${HC_NAMES[t]}</span><b style="color:${den||x.err?'var(--bad)':x.n?'var(--ok)':'var(--warn)'}">${den?'нет доступа':x.err?'ошибка':x.n?x.n+' зап.':(A.readAuthorized||[]).includes(t)?'доступ есть, записей нет':'пусто'}</b></div>${x.err?`<div class="mut xs">${esc(x.err)}</div>`:''}${d.types[t+'Agg']&&d.types[t+'Agg'].err?`<div class="mut xs">сводка: ${esc(d.types[t+'Agg'].err)}</div>`:''}${x.src&&x.src.length?`<div class="mut xs">источник: ${esc(x.src.join(', '))}</div>`:''}`};
- sheet(`<h2>Диагностика Health Connect</h2><div class="mut sm">Сколько записей Подход смог прочитать при последнем обновлении. «Нет доступа»: открой «Доступы» и включи этот пункт для Подхода. «Доступ есть, записей нет»: источник (приложение браслета) не записал эти данные за 14 дней, открой его и потяни экран вниз для синхронизации.</div><div class="list" style="margin-top:8px">${HC_READ.map(t=>`<div>${row(t)}</div>`).join('')}</div>
+ sheet(`<h2>Диагностика Health Connect</h2><div class="mut sm">Сколько записей NookFit смог прочитать при последнем обновлении. «Нет доступа»: открой «Доступы» и включи этот пункт для NookFit. «Доступ есть, записей нет»: источник (приложение браслета) не записал эти данные за 14 дней, открой его и потяни экран вниз для синхронизации.</div><div class="list" style="margin-top:8px">${HC_READ.map(t=>`<div>${row(t)}</div>`).join('')}</div>
  ${d.authErr?`<div class="mut xs">${esc(d.authErr)}</div>`:''}<div class="grid2" style="margin-top:14px"><button class="btn sec" id="dgCopy">Скопировать</button><button class="btn" data-close>Закрыть</button></div>`,el=>{
   el.querySelector('#dgCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(d));toast('Скопировано')}catch(e){toast('Не получилось скопировать')}}})}
 /* понятный статус сторонних данных: что пришло, когда и от кого */

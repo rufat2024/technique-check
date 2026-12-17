@@ -33,7 +33,7 @@ async function saveState(env, state) {
 }
 async function needState(env) {
   const { state } = await loadState(env);
-  if (!state) throw new Error('В базе пока нет данных. Открой приложение «Подход» и включи синхронизацию в разделе «Аккаунт».');
+  if (!state) throw new Error('В базе пока нет данных. Открой приложение NookFit и включи синхронизацию в разделе «Аккаунт».');
   return state;
 }
 
@@ -214,8 +214,8 @@ async function mcp(req, env) {
       switch (m.method) {
         case 'initialize': return ok({
           protocolVersion: (m.params && m.params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: 'podhod', title: 'Подход: тренировки', version: '1.0.0' },
-          instructions: 'Данные тренировок пользователя из приложения «Подход». Начинай с get_overview, данные браслета и весов (шаги, сон, пульс, вес) в get_health. Меняй план через save_complex и set_schedule, используя id из list_exercises. Отвечай по-русски.',
+          serverInfo: { name: 'podhod', title: 'NookFit: тренировки', version: '1.0.0' },
+          instructions: 'Данные тренировок пользователя из приложения NookFit. Начинай с get_overview, данные браслета и весов (шаги, сон, пульс, вес) в get_health. Меняй план через save_complex и set_schedule, используя id из list_exercises. Отвечай по-русски.',
         });
         case 'ping': return ok({});
         case 'tools/list': return ok({ tools: TOOLS });
@@ -247,7 +247,7 @@ async function ai(req, env) {
   const body = await req.json().catch(() => ({})); const mode = ['analyze', 'plan', 'ask'].includes(body.mode) ? body.mode : 'analyze';
   const s = await needState(env);
   const lib = LIB.map(e => `${e.id}: ${e.n} [${e.eq.join(',')}] ${e.k === 'time' ? '(reps = секунды)' : e.k === 'cardio' ? '(reps = минуты, sets = 1)' : ''}`).join('\n');
-  const system = `Ты персональный тренер в приложении «Подход». Пиши по-русски, коротко и конкретно, на «ты». Учитывай цель, вес, оборудование и восстановление мышц. Не давай медицинских диагнозов; при боли советуй врача.
+  const system = `Ты персональный тренер в приложении NookFit. Пиши по-русски, коротко и конкретно, на «ты». Учитывай цель, вес, оборудование и восстановление мышц. Не давай медицинских диагнозов; при боли советуй врача.
 Упражнения, доступные в приложении (id: название [оборудование]):
 ${lib}`;
   const data = 'Данные пользователя (JSON):\n' + JSON.stringify(snapshotForAI(s));
@@ -325,7 +325,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-    if (url.pathname === '/' ) return new Response('Подход: сервер работает', { headers: { 'Content-Type': 'text/plain; charset=utf-8', ...CORS } });
+    if (url.pathname === '/' ) return new Response('NookFit: сервер работает', { headers: { 'Content-Type': 'text/plain; charset=utf-8', ...CORS } });
     const m = url.pathname.match(/^\/mcp\/([^/]+)\/?$/);
     try {
       if (m) { const w = await whoByMcp(env, m[1]); if (!w) return json({ error: 'unauthorized' }, 401); return mcp(req, withUser(env, w.sid)); }
