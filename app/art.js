@@ -10,11 +10,12 @@ function artBanner(){const hr=new Date().getHours();let done=false,plan=false,an
 {let q=0;const run=()=>{q=0;try{artPass()}catch(e){}};new MutationObserver(()=>{if(!q)q=requestAnimationFrame(run)}).observe(document.body,{childList:true,subtree:true});run()}
 
 /* ===== Жест «потянуть вниз»: обновить данные устройств, сторонние данные и облако ===== */
-async function refreshAll(){const p=$('ptr');p.classList.add('spin');p.style.transition='transform .2s';p.style.transform='translateY(8px)';let did=[];
- try{if(typeof hcSync==='function'&&hcState().on){await hcSync();did.push('данные здоровья')}}catch(e){}
- try{if(typeof pull==='function'&&syncOn()){await pull();did.push('облако')}}catch(e){}
- try{render()}catch(e){}p.classList.remove('spin');p.style.transform='translateY(-80px)';toast(did.length?'Обновлено: '+did.join(', '):'Обновлено');return did}
+async function refreshAll(){const p=$('ptr');p.classList.add('spin');p.style.transition='transform .2s';p.style.transform='translateY(8px)';let did=[];const lim=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(()=>r('timeout'),ms))]);const hide=()=>{p.classList.remove('spin');p.style.transition='transform .2s';p.style.transform='translateY(-80px)'};const guard=setTimeout(hide,20000);
+ try{if(typeof hcSync==='function'&&hcState().on){if(await lim(hcSync(),12000)!=='timeout')did.push('данные здоровья')}}catch(e){}
+ try{if(typeof pull==='function'&&syncOn()){if(await lim(pull(),8000)!=='timeout')did.push('облако')}}catch(e){}
+ clearTimeout(guard);hide();try{render()}catch(e){if(typeof dbgErr==='function')dbgErr('refresh render: '+(e&&e.message||e))}hide();toast(did.length?'Обновлено: '+did.join(', '):'Обновлено');return did}
 {let y0=null,dy=0,busy=false;const free=()=>!busy&&(document.scrollingElement||document.documentElement).scrollTop<=0&&!document.querySelector('.full.on,#sheet.on,#rest.on');const p=$('ptr');
  document.addEventListener('touchstart',e=>{y0=free()&&e.touches.length===1?e.touches[0].clientY:null;dy=0},{passive:true});
  document.addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy>8&&free()){p.style.transition='none';p.style.transform=`translateY(${Math.min(70,dy*.5)-60}px) rotate(${dy*2}deg)`}else if(dy<0)y0=null},{passive:true});
+ document.addEventListener('touchcancel',()=>{y0=null;if(!busy){p.style.transition='transform .2s';p.style.transform='translateY(-80px)'}},{passive:true});
  document.addEventListener('touchend',async()=>{if(y0==null)return;const go=dy>110;y0=null;if(!go){p.style.transition='transform .2s';p.style.transform='translateY(-80px)';return}busy=true;try{await refreshAll()}finally{busy=false}},{passive:true})}

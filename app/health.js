@@ -61,7 +61,10 @@ async function hcSync(loud){const H=HC();const h=hcState();if(!H||!h.on||hcBusy)
   /* пульс: все замеры за 7 дней, по дням */
   h.sleep=hcParseSleep(await rd('sleep',isoDay(dAgo(14)),3000));
   /* пульс читаем по дням: одним запросом за 14 дней упирались в предел числа записей, и свежие замеры (сегодня) отрезались */
-  let hrRaw=[];{const src=new Set();let err='';for(let k=13;k>=0;k--){const a=isoDay(dAgo(k)),b=k?isoDay(dAgo(k-1)):end;const part=await rd('heartRate',a,10000,b);const x=diag.types.heartRate||{};if(x.err)err=x.err;(x.src||[]).forEach(q=>src.add(q));hrRaw=hrRaw.concat(part)}
+  let hrRaw=[];{const src=new Set();let err='';for(let k=13;k>=0;k--){const a=isoDay(dAgo(k)),b=k?isoDay(dAgo(k-1)):end;let from=a,part=[],guard=0,pages=[];
+     /* хранилище отдаёт записи порциями: читаем дальше с последней записи, пока порция не станет неполной (тренировка пишет пульс каждую секунду, и день не помещался в одну порцию) */
+     do{part=await rd('heartRate',from,10000,b);const x=diag.types.heartRate||{};if(x.err)err=x.err;(x.src||[]).forEach(q=>src.add(q));pages.push(part.length);if(!part.length)break;hrRaw=hrRaw.concat(part);const lt=Date.parse(part[part.length-1].startDate);if(!(lt>=Date.parse(from)))break;from=new Date(lt+1).toISOString()}while(part.length>=500&&++guard<40);
+     if(pages.length>1){diag.hrPages=diag.hrPages||{};diag.hrPages[a.slice(0,10)]=pages}}
    const lastS=hrRaw.length?hrRaw[hrRaw.length-1]:null,dayAgo=Date.now()-864e5;diag.types.heartRate={n:hrRaw.length,last:lastS?lastS.endDate||lastS.startDate:null,src:[...src].slice(0,4),from:isoDay(dAgo(13)),tail:hcTail(hrRaw),day:hrRaw.filter(s=>Date.parse(s.startDate)>=dayAgo).length};if(err&&!hrRaw.length)diag.types.heartRate.err=err}let hr=hcParseHr(hrRaw,h.sleep,S.profile.age,hrWoSpans());
   try{let sb=[];try{sb=(await H.queryAggregated({dataType:'steps',startDate:isoDay(dAgo(13)),endDate:end,bucket:'hour',aggregation:'sum'})).samples||[]}catch(e){diag.types.stepsHour={n:0,err:String(e.message||e).slice(0,120)}}if(typeof hcHours==='function')hcHours(hrRaw,sb)}catch(e){}
   if(!hr.length){const a=await agg('heartRate',isoDay(dAgo(13)),['average','min','max']);
@@ -76,7 +79,7 @@ async function hcSync(loud){const H=HC();const h=hcState();if(!H||!h.on||hcBusy)
    h.wo=w.map(x=>({t:x.workoutType,s:x.startDate,min:Math.round((x.duration||(Date.parse(x.endDate)-Date.parse(x.startDate))/1000)/60),kcal:x.totalEnergyBurned?Math.round(x.totalEnergyBurned):null,km:x.totalDistance?Math.round(x.totalDistance/100)/10:null,src:x.sourceName})).filter(x=>x.min>0)}
   catch(e){diag.types.workouts={n:0,err:String(e.message||e).slice(0,120)}}
   const ox=await rd('oxygenSaturation',isoDay(dAgo(13)),500);h.spo2=ox.length?Math.round(ox[ox.length-1].value):null;
-  if(typeof kcalFix==='function')kcalFix();try{hcArc()}catch(e){}h.last=Date.now();diag.took=Date.now()-diag.at;diag.today={steps:(h.steps.find(x=>x.d===today())||{}).v,kcal:h.kcal.find(x=>x.d===today())||null,hr:h.hr.find(x=>x.d===today())||null};h.diag=diag;hcMsg='';save();
+  if(typeof kcalFix==='function')kcalFix();try{hcArc()}catch(e){}h.last=Date.now();diag.took=Date.now()-diag.at;diag.hrDays=h.hr.slice(-3).map(x=>({d:x.d,avg:x.avg,rest:x.rest,calc:x.calc,cover:x.cover,last:x.last,lastT:x.lastT}));diag.nights=h.sleep.slice(-2).map(n=>({d:n.d,start:n.start,end:n.end,min:n.min}));diag.today={steps:(h.steps.find(x=>x.d===today())||{}).v,kcal:h.kcal.find(x=>x.d===today())||null,hr:h.hr.find(x=>x.d===today())||null};h.diag=diag;hcMsg='';save();
   if(loud)toast(added?`Из весов добавлено записей: ${added}`:'Данные обновлены');if(typeof render==='function')render()}
  catch(e){hcMsg='Не получилось прочитать данные: '+String(e.message||e).slice(0,80);h.diag=diag}finally{hcBusy=false;renderHealth()}}
 

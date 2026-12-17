@@ -10,13 +10,13 @@ function dbgState(){const o={};try{o.hr={device:!!S.settings.hrDevice,connected:
  try{o.sync={on:syncOn(),msg:typeof syncMsg==='string'?syncMsg:'',dirty:!!S.dirty,google:!!S.sync.google}}catch(e){}
  try{o.voice={set:!!S.settings.vc,plugin:!!vcPlug(),on:VC.on,err:VC.err||0,heard:VC.txt||''}}catch(e){}
  try{o.plugins=Object.keys(Capacitor.Plugins||{})}catch(e){}
- try{o.devices=(S.settings.devices||[]).map(d=>({type:d.type||d.k,name:d.name||d.n}))}catch(e){}
+ try{o.devices=(S.devices||[]).map(d=>({type:d.type,name:[d.brand,d.model].filter(Boolean).join(' '),bid:!!d.bid,seen:d.seen||null,bat:d.bat}));o.scale={name:S.settings.scaleName||'',lastBle:(S.meas.filter(m=>m.src&&m.src.weight==='ble').slice(-1)[0]||{}).date||null}}catch(e){}
  try{o.workout=S.active?{title:S.active.title,min:Math.round((Date.now()-S.active.start)/60000),rest:$('rest').classList.contains('on'),set:typeof SR==='object'&&!!SR}:null}catch(e){}return o}
 function dbgWrap(name,cat,fmt){try{const f=window[name];if(typeof f!=='function'||f.__dbg)return;const w=function(){let r;try{r=f.apply(this,arguments)}catch(e){dbgLog(cat,name+' ошибка: '+(e&&e.message||e));throw e}
    const done=x=>{try{dbgLog(cat,name+(fmt?' '+fmt([].slice.call(arguments),x):''))}catch(e){}};if(r&&typeof r.then==='function')r.then(done,e=>dbgLog(cat,name+' ошибка: '+(e&&e.message||e)));else done(r);return r};w.__dbg=1;window[name]=w}catch(e){}}
 window.addEventListener('load',()=>{try{
  dbgWrap('hrConnect','пульс',()=>HR.id?'подключён':'не подключён');dbgWrap('hrDisconnect','пульс');
- dbgWrap('scaleStart','весы');dbgWrap('scaleStop','весы');dbgWrap('scaleSave','весы',a=>JSON.stringify(a[0]||{}).slice(0,160));dbgWrap('scaleOnResult','весы',a=>{const r=a[0]||{};return(r.localName||(r.device&&r.device.name)||'?')+' rssi '+(r.rssi||'')});
+ dbgWrap('scaleStart','весы');dbgWrap('scaleStop','весы');dbgWrap('scaleSave','весы',a=>JSON.stringify(a[0]||{}).slice(0,160));dbgWrap('scaleFinish','весы',()=>'итог '+JSON.stringify(SC.best||{}));
  dbgWrap('hcConnect','данные',()=>typeof hcMsg==='string'?hcMsg:'');dbgWrap('hcSync','данные',()=>{const d=hcState().diag||{};return(typeof hcMsg==='string'?hcMsg:'')+' '+JSON.stringify({auth:d.auth,authErr:d.authErr,types:d.types,err:d.err}).slice(0,260)});
  try{const hs=window.hcSync;window.hcSync=async function(){const r=await hs.apply(this,arguments);try{if(S.settings.debug&&typeof syncOn==='function'&&syncOn()&&!dbgWrap.busy){dbgWrap.busy=1;S.dbgLog={ts:Date.now(),data:dbgJournal()};S.dirty=true;save();await push();dbgLog('сервер','журнал отправлен в облако после обновления данных')}}catch(e){}finally{dbgWrap.busy=0}return r};window.hcSync.__dbg=1}catch(e){}
  dbgWrap('push','сервер',()=>typeof syncMsg==='string'?syncMsg:'');dbgWrap('pull','сервер',()=>typeof syncMsg==='string'?syncMsg:'');
