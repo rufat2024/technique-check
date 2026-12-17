@@ -14,7 +14,7 @@ function fnRich(k){if(typeof FOOD_DB==='undefined'||k==='water'||k==='kcal')retu
 function openFnut(k){FNK=k;openFull('fnut');renderFnut()}
 function renderFnut(){if(!$('fnut').classList.contains('on'))return;if(!FD)FD=today();const k=FNK,M=FN[k],g=foodGoals(),s=foodSum(FD),v=s[k],G=g[k],x=foodDay(FD),isT=FD===today();const st=fnStat(k,v,G);const fm=n=>Math.round(n).toLocaleString('ru-RU');
  const wk=[];for(let i=6;i>=0;i--){const d=ds(new Date(new Date(FD+'T12:00').getTime()-i*864e5));wk.push({d,v:foodSum(d)[k]})}const mx=Math.max(G,...wk.map(q=>q.v))*1.08||1;const have=wk.filter(q=>q.v>0);const avg=have.length?have.reduce((a,q)=>a+q.v,0)/have.length:0;const okD=have.filter(q=>M[4]?q.v<=G*1.08&&q.v>=G*.85:q.v>=G*.95).length;
- const key=k==='kcal'?'kcal':k;const its=k==='water'?[]:x.items.map((i,ix)=>({i,ix,v:+i[key]||0})).filter(q=>q.v>0).sort((a,b)=>b.v-a.v);
+ const key=k==='kcal'?'kcal':k;const its=k==='water'?x.items.map((i,ix)=>({i,ix,v:foodDrinkMl({items:[i]})})).filter(q=>q.v>0):x.items.map((i,ix)=>({i,ix,v:+i[key]||0})).filter(q=>q.v>0).sort((a,b)=>b.v-a.v);
  const burn=k==='kcal'?dayBurn(FD):null;const mk=s.p*4+s.f*9+s.c*4;const rich=fnRich(k);const auto=!foodState().goals[k];
  $('fnut').innerHTML=`<div class="topbar"><button class="ib" id="fnBack">←</button><div class="sp" style="text-align:center"><h2 style="margin:0">${M[0]} ${M[1]}</h2></div><span style="width:40px"></span></div><div class="wrap" style="padding-top:0">
  <div class="seg" style="margin-bottom:10px">${Object.entries(FN).map(([q,m])=>`<button data-fnk="${q}" class="${q===k?'on':''}">${m[0]}</button>`).join('')}</div>

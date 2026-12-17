@@ -658,6 +658,10 @@ await test('Пульс за день: свои замеры и загрузка 
  ok(await ev(pg,()=>window.__n===1),'живой замер не попал в дневной пульс');ok(await pg.locator('#devCard #hrdRow [data-hd=tg].on').count()===1,'нет переключателя пульса за день');
  await pg.evaluate(()=>{document.getElementById('devCard').open=true});await pg.click('#devCard [data-hd=imp]');ok(await pg.isVisible('#hrdPick'),'нет окна загрузки архива');
 });
+await test('Напитки из дневника прибавляют воду', async()=>{
+ const pg=await fresh();const r=await ev(pg,()=>{const x=foodDay(today());x.water=200;x.items.push({n:'Кофе чёрный',g:250,kcal:5},{n:'Сок апельсиновый',g:200,kcal:90},{n:'Пиво светлое',g:500,kcal:210},{n:'Рис отварной',g:150,kcal:170});return foodSum().water});
+ ok(r===650,'вода с напитками: '+r);
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);

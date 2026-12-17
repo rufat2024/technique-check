@@ -2,7 +2,9 @@
 function foodStarFix(f){if(f._sf2)return;f._sf2=1;(f.star||[]).forEach(x=>{if(x.t==='p'&&foodIsDish(x.n)){const g=x.g||100;Object.assign(x,{t:'d',kcal:Math.round(x.k*g/100),p:Math.round((x.p||0)*g/100),f:Math.round((x.f||0)*g/100),c:Math.round((x.c||0)*g/100),g,k100:x.k,p100:x.p||0,f100:x.f||0,c100:x.c||0})}})}
 function foodState(){const f=S.food=S.food||{};f.days=f.days||{};f.goals=f.goals||{};f.fav=f.fav||[];f.star=f.star||[];f.meals=f.meals||[];foodStarFix(f);return f}
 function foodDay(d){const f=foodState();d=d||today();return f.days[d]||(f.days[d]={items:[],water:0})}
-function foodSum(d){const f=foodState();const x=f.days[d||today()];if(!x)return{kcal:0,p:0,f:0,c:0,water:0,n:0};return{kcal:Math.round(x.items.reduce((s,i)=>s+(+i.kcal||0),0)),p:Math.round(x.items.reduce((s,i)=>s+(+i.p||0),0)),f:Math.round(x.items.reduce((s,i)=>s+(+i.f||0),0)),c:Math.round(x.items.reduce((s,i)=>s+(+i.c||0),0)),water:x.water||0,n:x.items.length}}
+function foodSum(d){const f=foodState();const x=f.days[d||today()];if(!x)return{kcal:0,p:0,f:0,c:0,water:0,n:0};return{kcal:Math.round(x.items.reduce((s,i)=>s+(+i.kcal||0),0)),p:Math.round(x.items.reduce((s,i)=>s+(+i.p||0),0)),f:Math.round(x.items.reduce((s,i)=>s+(+i.f||0),0)),c:Math.round(x.items.reduce((s,i)=>s+(+i.c||0),0)),water:(x.water||0)+foodDrinkMl(x),n:x.items.length}}
+/* напитки из дневника тоже считаются жидкостью за день (кроме алкоголя) */
+function foodDrinkMl(x){return Math.round(((x&&x.items)||[]).reduce((s,i)=>s+(typeof foodIsDrink==='function'&&foodIsDrink(i.n)&&!/^(пиво|вино|водка)/i.test(String(i.n||'').trim())?(+i.g||0):0),0))}
 /* цели по умолчанию считаются из профиля; свои значения задаются в «Целях» */
 function foodAuto(){const p=S.profile,w=curWeight()||80;const f=lastM('fat');const c=f!=null&&typeof bodyComp==='function'?bodyComp(w,f,p):null;
  const bmr=c?c.bmr:Math.round(10*w+6.25*(p.height||175)-5*(p.age||35)+(p.sex==='f'?-161:5));const base=bmr*1.4;
