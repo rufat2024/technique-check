@@ -700,6 +700,15 @@ await test('Сторонние данные: загрузка истории с 
   await ev(pg, () => hcHistSheet()); await pg.click('#sheetIn [data-hhq="180"]'); await pg.click('#hhGo');
   await pg.waitForFunction(() => document.getElementById('hhRes').textContent.includes('Готово'));
 });
+await test('Близость: дни в календаре различаются по виду и числу раз', async pg => {
+  const r = await ev(pg, () => {
+    S.settings.mods = Object.assign(S.settings.mods || {}, { intim: true }); const L = lifeState().intim; const m = today().slice(0, 8);
+    L.push({ id: 'a', d: m + '01', t: '10:00', type: 'sex', feel: 5, n: 1 }, { id: 'b', d: m + '02', t: '10:00', type: 'solo', feel: 3, n: 1 }, { id: 'c', d: m + '03', t: '10:00', type: 'sex', feel: 4, n: 2 }, { id: 'd', d: m + '03', t: '22:00', type: 'solo', feel: 4, n: 1 });
+    openLife('intim'); const c = d => document.querySelector('#life [data-lday="' + m + d + '"]');
+    return { a: c('01').getAttribute('style'), b: c('02').getAttribute('style'), c: c('03').getAttribute('style'), ea: c('01').querySelector('.lce').textContent, eb: c('02').querySelector('.lce').textContent, bc: c('03').querySelector('.lcb').textContent, ba: !!c('01').querySelector('.lcb') };
+  });
+  ok(r.a !== r.b && r.b !== r.c && r.a !== r.c, 'дни одинаковые'); ok(r.ea === '💞' && r.eb === '🫧', 'значки'); ok(r.bc === '×3' && !r.ba, 'число раз ' + r.bc); ok(r.c.includes('gradient'), 'оба вида');
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
