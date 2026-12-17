@@ -735,6 +735,16 @@ await test('Пульс в фоне: служба запускается, зам�
   });
   ok(r.n1 === 2 && r.n2 === 0 && r.own === 2, 'замеры: ' + JSON.stringify(r)); ok(r.run1 && r.mac === 'AA:BB' && !r.run2, 'служба: ' + JSON.stringify(r)); ok(r.row, 'нет строки в настройках');
 });
+await test('Подсказки «Сейчас» на Тренировках реагируют на нажатие', async pg => {
+  await ev(pg, () => { S.hist = []; show('home') });
+  const n = await pg.locator('#v-home .now [data-tip]').count(); ok(n >= 1, 'нет строк подсказок');
+  for (let i = 0; i < n; i++) {
+    await ev(pg, () => { closeSheet(); document.querySelectorAll('.full.on').forEach(e => e.classList.remove('on')); show('home'); window.__fl = 0; if (!window.__tf) { window.__tf = tipFlash; tipFlash = function (e) { window.__fl++; return window.__tf(e) } } });
+    const tx = await pg.locator('#v-home .now [data-tip]').nth(i).innerText(); await pg.locator('#v-home .now [data-tip]').nth(i).click(); await pg.waitForTimeout(250);
+    const r = await ev(pg, () => ({ v: view, full: document.querySelectorAll('.full.on').length, fl: window.__fl }));
+    ok(r.v !== 'home' || r.full > 0 || r.fl > 0, 'строка не реагирует: ' + tx.slice(0, 40));
+  }
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);

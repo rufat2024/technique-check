@@ -37,7 +37,7 @@ function hcParseHr(samples,nights,age,wos){const by={};const inWo=t=>(wos||[]).s
   const ng=(nights||[]).find(x=>x.d===d);if(ng&&s.startDate>=ng.start&&s.startDate<=ng.end)n.sl.push(v);n.min=Math.min(n.min,v);n.max=Math.max(n.max,v);if(s.startDate>=n.lastT){n.lastT=s.startDate;n.last=v}});
  /* пульс в покое считаем сами: среднее по самым спокойным 20% замеров во сне, а если сна нет, по 10% за день */
  const low=(a,f)=>{if(a.length<5)return null;const s=a.slice().sort((x,y)=>x-y);const k=Math.max(3,Math.round(s.length*f));return Math.round(s.slice(0,k).reduce((x,y)=>x+y,0)/k)};
- return Object.values(by).map(n=>({d:n.d,avg:Math.round(n.sum/n.n),min:Math.round(n.min),max:Math.round(n.max),last:Math.round(n.last),lastT:n.lastT,calc:low(n.sl,.2)||(Object.keys(n.hrs).length>=8&&n.all.length>=40?low(n.all,.1):null),cover:Object.keys(n.hrs).length,zones:n.z.map(x=>Math.round(x/n.n*100)),zmin:n.zm.map(x=>Math.round(x))})).sort((a,b)=>a.d<b.d?-1:1)}
+ return Object.values(by).map(n=>({d:n.d,avg:Math.round(n.sum/n.n),min:Math.round(n.min),max:Math.round(n.max),last:Math.round(n.last),lastT:n.lastT,calc:low(n.sl,.2)||((Object.keys(n.hrs).length>=8&&n.all.length>=40)||(Object.keys(n.hrs).length>=2&&n.all.length>=30)?low(n.all,.1):null),cover:Object.keys(n.hrs).length,zones:n.z.map(x=>Math.round(x/n.n*100)),zmin:n.zm.map(x=>Math.round(x))})).sort((a,b)=>a.d<b.d?-1:1)}
 const hcTail=r=>r.slice(-3).map(x=>[String(x.endDate||x.startDate).slice(5,16),typeof x.value==='number'?Math.round(x.value*10)/10:x.value,x.sourceName||'']);
 let hcLastRun=0;
 async function hcSync(loud){const H=HC();const h=hcState();if(!H||!h.on||hcBusy)return;
@@ -128,7 +128,7 @@ function healthReport(){const h=hcState();const td=today();const R={cards:[],tip
  if(hL){const rs=hr.map(restHr).filter(Boolean);const rNow=restHr(hL);const base=rs.length>=3?Math.round(avgOf(rs.slice(0,-1))):null;const t=[];
   if(rNow){if(rNow<60)t.push(`Пульс в покое ${rNow}: как у тренированного человека.`);else if(rNow<=75)t.push(`Пульс в покое ${rNow}: норма. По мере тренировок он будет снижаться, это признак роста выносливости.`);else t.push(`Пульс в покое ${rNow}: выше желаемого (до 75). Регулярный велотренажёр 3 раза в неделю обычно снижает его на 5–10 ударов за 2–3 месяца.`);
    if(base&&rNow-base>=7)t.push(`Сегодня пульс в покое на ${rNow-base} выше обычного. Так бывает при недосыпе, стрессе или начале простуды: снизь нагрузку.`)}
-  if(!rNow)t.push('Пульса покоя нет: браслет передал пульс только за короткие отрезки (обычно это тренировки). Включи на браслете постоянный замер пульса и замер во сне, и чтобы его приложение передавало пульс в Health Connect.');
+  if(!rNow)t.push('Пульса покоя нет: браслет передал пульс только за короткие отрезки (обычно это тренировки). Включи «Пульс в фоне» в «Аккаунт» → «Мои устройства»: после получаса замеров появится оценка, а после ночи точное значение.');
   const age=S.profile.age||35;const mx=220-age;t.push(`Твои зоны для велотренажёра: жиросжигание ${Math.round(mx*.6)}–${Math.round(mx*.7)}, кардио ${Math.round(mx*.7)}–${Math.round(mx*.8)} ударов в минуту.`);
   if(hL.max>mx*.95)t.push(`Максимум за день ${hL.max}: близко к пределу (${mx}). Если это не интенсивная тренировка, следи за самочувствием.`);
   R.cards.push({k:'hr',ico:'❤️',n:'Пульс',v:(rNow||hL.avg)+'',sub:`${rNow?'в покое':'средний за замеры, покоя нет'} · ${hL.min&&hL.max?'за день '+hL.min+'–'+hL.max:'среднее '+hL.avg}`,col:!rNow||rNow<=75?'var(--ok)':rNow<=85?'var(--warn)':'var(--bad)',week:hr,tips:t})}
