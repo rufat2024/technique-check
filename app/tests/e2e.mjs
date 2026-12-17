@@ -395,7 +395,9 @@ await test('Питание: еда, вода, цели, частое, плитк
  await pg.click('#fdAdd');await pg.fill('#feN','Гречка с курицей');await pg.fill('#feK','450');await pg.fill('#feP','35');await pg.click('#feOk');
  await pg.click('#fdW');await pg.click('#food [data-fw="500"]');
  let r=await ev(pg,()=>foodSum());ok(r.kcal===450&&r.p===35&&r.water===750,'сумма дня неверная: '+JSON.stringify(r));
- await pg.click('#food [data-ffav="0"]');r=await ev(pg,()=>foodSum());ok(r.kcal===900&&r.n===2,'«часто ем» не добавило');
+ ok(!(await pg.locator('#food [data-ffav]').count()),'«часто ем» осталось на экране');await pg.click('#fdAdd');await pg.click('#sheetIn [data-ffav="0"]');r=await ev(pg,()=>foodSum());ok(r.kcal===900&&r.n===2,'«часто ем» не добавило');
+ await pg.click('#fdAdd');await pg.fill('#feN','Плов');await pg.fill('#feK','100');const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGP8z8DAwMDAxAADgxMAACQBAQ8U3ZkYAAAAAElFTkSuQmCC','base64');await pg.setInputFiles('#fePhF2',{name:'a.png',mimeType:'image/png',buffer:png});await pg.waitForSelector('#fePh img');await pg.click('#feOk');
+ await pg.waitForSelector('#food .fiph');r=await ev(pg,()=>{const x=foodDay(FD).items.find(i=>i.n==='Плов');const o={ph:String(x.ph||''),th:snapTh(x.ph).slice(0,10),srv:JSON.stringify(forServer()).includes('data:image')};x.kcal=0;foodDay(FD).items=foodDay(FD).items.filter(i=>i!==x);save();renderFood();return o});ok(r.ph.startsWith('m')&&r.th.startsWith('data:image')&&!r.srv,'фото блюда: '+JSON.stringify(r));
  await pg.click('#food [data-fi="1"]');await pg.click('#feDel');ok((await ev(pg,()=>foodSum())).kcal===450,'удаление не сработало');
  const g=await ev(pg,()=>foodGoals());ok(g.kcal>=1200&&g.kcal<=4000&&g.p>=60&&g.water>=1500,'цели по умолчанию странные: '+JSON.stringify(g));
  await pg.click('#fdGoals');await pg.fill('#fgK','2000');await pg.click('#fgOk');ok((await ev(pg,()=>foodGoals())).kcal===2000,'своя цель не сохранилась');
