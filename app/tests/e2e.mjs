@@ -850,6 +850,16 @@ await test('Кольца дня идут на второй круг, мини-о
  await ev(pg,()=>window.dispatchEvent(new CustomEvent('pipmode',{detail:{on:false}})));ok(!(await pg.isVisible('#pipv')),'мини-окно не закрылось');
  await ev(pg,()=>{renderSet()});ok(await ev(pg,()=>!!document.getElementById('pipRow')||!document.getElementById('coRow')),'нет строки настроек');
  await ev(pg,()=>{clearInterval(bike.t);bike.run=false;bike.paused=0;document.getElementById('bk').classList.remove('on');S.active=null;closeFull('wo');HR.bpm=0})});
+await test('Питание: вкладки сверху, карточки приёмов, анализ с нажатием на день, календарь',async pg=>{
+ await ev(pg,()=>{S.food={days:{}};const f=foodState(),y=ds(new Date(Date.now()-864e5));f.days[today()]={items:[{id:'a',n:'Каша',kcal:300,p:10,f:5,c:50,t:'08:00'},{id:'b',n:'Плов',kcal:700,p:25,f:30,c:80,t:'13:00'}],water:0};f.days[y]={items:[{id:'c',n:'Плов',kcal:900,p:30,f:40,c:90,t:'13:00'}],water:0};FD=today();FT='today';show('eat')});
+ ok(await pg.locator('#ftTabs button').count()===4,'нет вкладок');ok(await pg.locator('#food .fmc').count()===2&&(await pg.innerText('#food .fmc >> nth=0')).includes('Завтрак'),'нет карточек приёмов');
+ await pg.click('#food [data-fmadd=d]');await pg.waitForTimeout(200);ok(await pg.locator('#feMl [data-ml=d].on').count()===1,'приём не подставился');await ev(pg,()=>closeSheet());
+ await pg.click('#food [data-fmrep=b]');ok(await ev(pg,()=>foodSum().kcal===1300&&foodDay(today()).items.filter(i=>i.n==='Каша').length===2),'повтор приёма не сработал');
+ await pg.click('#ftTabs [data-ft=anal]');let t=await pg.innerText('#food');ok(t.includes('Калории по дням')&&t.includes('В среднем')&&t.includes('Больше всего калорий')&&t.includes('Плов'),'анализ: '+t.slice(0,150));ok(await pg.locator('#food .fabar [data-fday]').count()===7,'нет столбиков');
+ await pg.click('#food [data-fap="30"]');ok(await pg.locator('#food .fabar [data-fday]').count()===30,'месяц не открылся');
+ const y=await ev(pg,()=>ds(new Date(Date.now()-864e5)));await pg.click(`#food .fabar [data-fday="${y}"]`);ok(await ev(pg,y=>FD===y&&FT==='today',y)&&(await pg.innerText('#food')).includes('900'),'нажатие на день не открыло его');
+ await pg.click('#ftTabs [data-ft=cal]');ok(await pg.locator('#food .fcd').count()>=28&&await pg.locator('#food .fcd[style*="--c"]').count()>=1,'нет календаря');await pg.click(`#food .fcd[data-fday="${await ev(pg,()=>today())}"]`);ok(await ev(pg,()=>FD===today()&&FT==='today'),'день из календаря не открылся');
+ await pg.click('#fdRef');ok(await pg.isVisible('#fref.on'),'справочник не открылся');await ev(pg,()=>{closeFull('fref');S.food={};save()})});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
