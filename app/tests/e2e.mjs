@@ -813,6 +813,13 @@ await test('Справочник: «Мои» пополняется из дне�
  await pg.click('#frTabs [data-frt=star]');ok((await pg.innerText('#frList')).includes('Бабушкин пирог тест'),'нет во вкладке избранного');
 });
 
+await test('Велотренажёр: старт дня с кардио открывает таймер, подписи двух времён, разминку можно убрать',async pg=>{
+ await ev(pg,()=>{S.active=null;S.settings.bikeWarm=true;return startItems('Вело',[{ex:'bike',sets:1,reps:30,w:0,rest:0}],null)});await pg.waitForTimeout(300);
+ ok(await pg.isVisible('#bk.on'),'экран таймера не открылся сам');ok(await ev(pg,()=>!bike.run),'таймер пошёл без кнопки');
+ ok(await pg.locator('#bkPlan .bkst3 > div').count()===3&&(await pg.innerText('#bkPlan')).includes('Разминка'),'нет этапов');
+ await pg.click('#bkPlan [data-bkw]');ok(await ev(pg,()=>!bike.phases.some(x=>x.n==='Разминка')&&bike.phases.reduce((a,x)=>a+x.s,0)===1800),'разминка не убралась');ok(!(await pg.innerText('#bkPlan .bkst3')).includes('Разминка'),'разминка осталась в плане');
+ await pg.click('#bkPlan [data-bkw]');await pg.click('#bkGo');await pg.waitForTimeout(500);ok((await pg.innerText('#bkLbl')).includes('до конца этапа'),'нет подписи этапа');ok((await pg.innerText('#bkTotal')).includes('Этап 1 из '),'нет общего остатка: '+await pg.innerText('#bkTotal'));
+ await ev(pg,()=>{finishBike();document.getElementById('bk').classList.remove('on');S.active=null;closeFull('wo')})});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
