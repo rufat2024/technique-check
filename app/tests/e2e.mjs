@@ -501,7 +501,7 @@ await test('Напитки, время приёма, блюда в избран�
  await ev(pg,()=>{S.food={days:{},goals:{},fav:[],star:[{id:'x',t:'p',n:'Манты',k:225,p:10,f:9,c:25,g:250}]};FD=today();save();show('eat')});
  ok(await ev(pg,()=>{const q=foodState().star[0];return q.t==='d'&&q.kcal===563}),'манты не стали блюдом');
  ok(await ev(pg,()=>foodFind('редбулл').some(x=>x.n==='Энергетик')&&foodFind('red bull').length>0&&foodFind('американо').length>0),'поиск напитков');
- ok(await pg.locator('#food [data-fdr]').count()===6,'нет быстрых напитков');await pg.click('#food [data-fdr="0"]');
+ ok(await pg.locator('#food [data-fdr]').count()===0,'ряд быстрых напитков остался');await pg.click('#food [data-fdn]');ok(await ev(pg,()=>$('fref').classList.contains('on')&&FR.kind==='n'&&!!document.querySelector('#frKinds .on[data-frk=n]')),'напитки справочника не открылись');await ev(pg,()=>{closeFull('fref');foodDrink(0)});
  ok(await pg.isVisible('#sheet.on #feT')&&(await pg.innerText('#fePor')).includes('мл'),'напиток: нет времени или мл');
  await pg.fill('#feT','07:15');await pg.click('#feOk');ok(await ev(pg,()=>{const i=foodDay(today()).items;return i.length===1&&i[0].t==='07:15'&&/Кофе/.test(i[0].n)}),'время не сохранилось');
  await ev(pg,()=>foodEdit(-1,null));await pg.fill('#feN','Манты');await pg.dispatchEvent('#feN','input');await pg.click('#feRes [data-fr]');await pg.check('#feStar');await pg.fill('#feT','13:40');await pg.click('#feOk');
@@ -827,6 +827,21 @@ await test('Итог кардио: время по таймеру, пульс с
   await finishWorkout();const x=S.hist[S.hist.length-1];return{dur:x.dur,z:(x.hrZ||[]).reduce((a,b)=>a+b,0),min:x.hrMin}});
  ok(r.dur===1800,'время не по таймеру: '+r.dur);ok(r.z>1500&&r.z<2000,'зоны не покрывают тренировку: '+r.z);ok(r.min>=120,'в пульс попало время до старта: '+r.min);
  await pg.waitForTimeout(600);const t=await pg.innerText('#sheet');ok(t.includes('30 мин')&&!t.includes('подходов'),'итог: '+t.slice(0,120));await ev(pg,()=>{closeSheet();S.hist.pop();HR.log=[];hcState().own=[];save()})});
+await test('Фото еды: ИИ ставит фото блюду, миниатюры уходят на сервер и возвращаются на другом телефоне',async pg=>{
+ const r=await ev(pg,async()=>{const c=document.createElement('canvas');c.width=c.height=300;const g=c.getContext('2d');g.fillStyle='#e33';g.fillRect(0,0,300,300);const img=c.toDataURL('image/png');
+  S.food={days:{[today()]:{items:[{id:'i1',n:'Манты',kcal:400,p:20}],water:0}},aiph:[{id:'p1',n:'манты',st:'wait',ts:Date.now(),data:img}]};foodState();localStorage.removeItem('podhod-snapth');localStorage.removeItem('podhod-thq');localStorage.setItem('podhod-thmig','1');
+  const n=await aiPhApply();const ref=refState().find(q=>fnorm(q.n)==='манты'),it=S.food.days[today()].items[0];
+  const srv={};const sy=S.sync,ap=api;S.sync={url:'https://x.invalid',token:'t'};api=async(path,opt)=>{if(opt&&opt.method==='PUT'){Object.assign(srv,JSON.parse(opt.body).set);return{status:200,body:{ok:true}}}const ks=decodeURIComponent(path.split('keys=')[1]||'').split(',');const th={};ks.forEach(k=>{if(srv[k])th[k]=srv[k]});return{status:200,body:{th}}};
+  await thSync();const up=Object.keys(srv);localStorage.removeItem('podhod-snapth');const gone=!foodPh(it);await thSync();const back=foodPh(it);S.sync=sy;api=ap;
+  return{n,ref:!!(ref&&ref.ph),itph:it.ph,st:S.food.aiph[0].st,data:!!S.food.aiph[0].data,up,gone,back:String(back).slice(0,22),small:String(back).length<40000}});
+ ok(r.n===1&&r.ref&&r.itph==='ap1','фото не встало: '+JSON.stringify(r));ok(r.st==='done'&&!r.data,'большая картинка не убрана');ok(r.up.includes('ap1'),'миниатюра не ушла на сервер');ok(r.gone&&r.back.startsWith('data:image/jpeg')&&r.small,'миниатюра не вернулась с сервера: '+r.back);
+ await ev(pg,()=>{S.food={};localStorage.removeItem('podhod-snapth');save()})});
+await test('Справочник: «Часто ем» показывает позиции справочника, категорию можно сменить в карточке',async pg=>{
+ await ev(pg,()=>{S.food={days:{}};const f=foodState();for(let i=0;i<3;i++){const d=new Date(Date.now()-i*864e5).toISOString().slice(0,10);f.days[d]={items:[{id:'a'+i,n:'Огурцы свежие',kcal:15,p:1,g:100},{id:'b'+i,n:'Суп бабушкин тест',kcal:300,p:10,f:8,c:30,g:300}],water:0}}f.days[today()]=f.days[today()]||{items:[],water:0};show('eat');openRef()});
+ await pg.click('#frTabs [data-frt=fav]');const t=await pg.innerText('#frList');ok(t.includes('Огурцы свежие')&&t.includes('записано 3 раз')&&t.includes('Суп бабушкин тест'),'нет позиций: '+t.slice(0,120));
+ ok(await pg.locator('#frList [data-rf]').count()===2&&await pg.locator('#frList [data-rff]').count()===0,'строки не из справочника');ok(await ev(pg,()=>{const r=refState().find(q=>q.n==='Суп бабушкин тест');return r&&r.k===100&&r.g===300}),'своё блюдо не попало в справочник на 100 г');
+ await pg.click('#frList [data-rf="Огурцы свежие"]');await pg.waitForTimeout(300);ok(await pg.isVisible('#sheet #rcKind'),'нет выбора категории');await pg.click('#rcKind [data-rck=d]');await pg.waitForTimeout(300);
+ ok(await ev(pg,()=>refGet('Огурцы свежие').kind==='d'),'категория не сменилась');ok(await pg.locator('#rcKind .on[data-rck=d]').count()===1,'карточка не обновилась');await ev(pg,()=>{closeSheet();closeFull('fref');S.food={};save()})});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);

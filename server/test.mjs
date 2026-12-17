@@ -56,6 +56,15 @@ await t('питание: запись и чтение по MCP, галочка �
  const n=JSON.parse((await mcp(A.mcp,'get_nutrition',{days:3650})).body.result.content[0].text);const d=n.days.find(x=>x.date==='2026-12-15');assert.equal(d.protein_g,30);assert.equal(d.items[0].name,'Творог');
  const st2=(await call('/api/state',{token:A.token})).body.state;st2.share={food:false};await call('/api/state',{method:'PUT',token:A.token,body:{state:st2,force:true}});
  const h=await mcp(A.mcp,'get_nutrition');assert.ok(h.body.result.isError&&/отключил/.test(h.body.result.content[0].text))});
+await t('фото блюда через ИИ и миниатюры на сервере',async()=>{const s=st('Аня',{share:{edit:true}});s.food={days:{}};await call('/api/state',{method:'PUT',token:A.token,body:{state:s,force:true}});
+ const e1=await mcp(A.mcp,'set_food_photo',{name:'Манты'});assert.ok(e1.body.result.isError);const e2=await mcp(A.mcp,'set_food_photo',{name:'Манты',image_url:'http://x/y.jpg'});assert.ok(e2.body.result.isError);
+ const e3=await mcp(A.mcp,'set_food_photo',{name:'Манты',image_base64:'aGVsbG8gd29ybGQ='});assert.ok(e3.body.result.isError);
+ const ok=JSON.parse((await mcp(A.mcp,'set_food_photo',{name:'Манты',image_base64:'data:image/jpeg;base64,/9j/4AAQSkZJRg==',date:'2026-12-17'})).body.result.content[0].text);assert.ok(ok.ok);
+ const g=(await call('/api/state',{token:A.token})).body.state;assert.equal(g.food.aiph.length,1);assert.equal(g.food.aiph[0].st,'wait');assert.ok(g.food.aiph[0].data.startsWith('data:image/jpeg;base64,/9j/'));assert.equal(g.food.aiph[0].d,'2026-12-17');
+ const p=await call('/api/thumbs',{method:'PUT',token:A.token,body:{set:{m1:'data:image/jpeg;base64,AAAA',bad:'javascript:1','x y':'data:image/jpeg;base64,AA'}}});assert.equal(p.body.saved,1);
+ const r=await call('/api/thumbs?keys=m1,zz',{token:A.token});assert.deepEqual(r.body.th,{m1:'data:image/jpeg;base64,AAAA'});
+ const o=await call('/api/thumbs?keys=m1',{token:B.token});assert.deepEqual(o.body.th,{});
+ const g2=(await call('/api/state',{token:A.token})).body.state;assert.ok(!JSON.stringify(g2).includes('AAAA'))});
 await t('еда по фото: ИИ получает снимок и записывает блюда по photo_id',async()=>{const s=st('Аня',{share:{edit:false}});s.food={days:{},snaps:[{id:'ph1',ts:1,d:'2026-12-16',st:'wait',data:'data:image/jpeg;base64,/9j/4AAQ'}]};await call('/api/state',{method:'PUT',token:A.token,body:{state:s,force:true}});
  const g=(await mcp(A.mcp,'get_food_photos')).body.result.content;assert.ok(g.some(c=>c.type==='image'&&c.mimeType==='image/jpeg')&&g.some(c=>/ph1/.test(c.text||'')));
  await mcp(A.mcp,'log_food',{photo_id:'ph1',name:'Плов',kcal:400,protein_g:15,fat_g:14,carbs_g:50,grams:250});await mcp(A.mcp,'log_food',{photo_id:'ph1',name:'Салат',kcal:120,note:'Оценка примерная'});
