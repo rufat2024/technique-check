@@ -747,6 +747,17 @@ await test('Подсказки «Сейчас» на Тренировках ре
     ok(r.v !== 'home' || r.full > 0 || r.fl > 0, 'строка не реагирует: ' + tx.slice(0, 40));
   }
 });
+await test('Справочник еды: карточка, правка параметров, своя позиция, поиск берёт новые значения', async pg => {
+  await ev(pg, () => show('eat')); await pg.click('#fdRef'); await pg.waitForSelector('#fref.on #frList [data-rf]');
+  await pg.fill('#frQ', 'манты'); await pg.click('#frList [data-rf^="Манты"]'); await pg.waitForSelector('#rcEdit');
+  const k0 = await pg.innerText('#rcK'); await pg.click('#rcEdit'); await pg.fill('#reK', '321'); await pg.fill('#reP', '14'); await pg.click('#reOk'); await pg.waitForSelector('#rcDel');
+  let r = await ev(pg, () => { const x = foodFind('манты')[0]; return { k: x.k, my: x.my, n: refState().length, srv: (forServer().food.ref || []).length } });
+  ok(r.k === 321 && r.my === 1 && r.n === 1 && r.srv === 1 && k0 !== '321', 'правка: ' + JSON.stringify(r) + ' было ' + k0);
+  await pg.click('#rcAdd'); await pg.waitForSelector('#feG'); ok((await pg.innerText('#fePor')).includes('321'), 'в дневник пошли старые значения'); await pg.click('#sheetIn [data-close]');
+  await ev(pg, () => openRef()); await pg.click('#frAdd'); await pg.fill('#reN', 'Самса бабушкина'); await pg.fill('#reK', '280'); await pg.click('#reOk'); await pg.waitForSelector('#rcDel'); await pg.click('#sheetIn [data-close]');
+  await pg.click('#frTabs [data-frt=my]'); ok(await pg.locator('#frList [data-rf]').count() === 2, 'вкладка «Мои»');
+  await pg.click('#frList [data-rf^="Манты"]'); await pg.click('#rcDel'); r = await ev(pg, () => ({ k: foodFind('манты')[0].k, n: refState().length })); ok(r.k !== 321 && r.n === 1, 'сброс к общей базе: ' + JSON.stringify(r));
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
