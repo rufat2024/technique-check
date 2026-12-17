@@ -237,7 +237,10 @@ document.addEventListener('click',e=>{let b;
 /* ---------- длинная история: сводка по дням хранится дольше, чем 14 дней из Health Connect ---------- */
 function hcArc(){const h=hcState();const a=h.arc=h.arc||{};['st','sl','rh','kc','hn','hx','ha','mn','ld'].forEach(k=>a[k]=a[k]||{});(h.steps||[]).forEach(x=>{if(x.v>0)a.st[x.d]=x.v});(h.sleep||[]).forEach(n=>{if(n.min>0)a.sl[n.d]=n.min});
  (h.hr||[]).forEach(x=>{const r=restHr(x);if(r)a.rh[x.d]=r;else delete a.rh[x.d];if(x.max){a.hn[x.d]=x.min;a.hx[x.d]=x.max;a.ha[x.d]=x.avg}});for(let i=0;i<14;i++){const d=dAgo(i);try{const b=dayBurn(d);if(a.st[d]||b.wo)a.kc[d]=b.total;const ap=S.hist.filter(x=>x.date===d).reduce((s,x)=>s+(x.dur||0)/60,0),bd=(h.wo||[]).filter(x=>ds(new Date(x.s))===d).reduce((s,x)=>s+(x.min||0),0);const mn=Math.round(Math.max(ap,bd));if(mn)a.mn[d]=mn;const ld=loadDay(d);if(ld)a.ld[d]=ld}catch(e){}}
- const lim=dAgo(400);for(const k in a)for(const d in a[k])if(d<lim)delete a[k][d];return a}
+ /* история, загруженная через ИИ (S.himp): заполняет только пустые дни, свежие данные с устройства не трогает */
+ try{const I=(S.himp||{}).days||{};const KS=['st','sl','rh','kc','hn','hx','ha','mn'];for(const d in I){const x=I[d];KS.forEach(k=>{if(x[k]!=null&&x[k]>0&&a[k][d]==null)a[k][d]=x[k]})}
+  const W={};((S.himp||{}).wo||[]).forEach(w=>{W[w.d]=(W[w.d]||0)+(w.min||0)});for(const d in W)if(W[d]&&a.mn[d]==null)a.mn[d]=Math.round(W[d])}catch(e){}
+ const lim=dAgo(1100);for(const k in a)for(const d in a[k])if(d<lim)delete a[k][d];return a}
 const HP={sleep:{n:'Сон',arc:'sl',goal:()=>420,fmt:v=>fmH(v),unit:'',good:1},steps:{n:'Шаги',arc:'st',goal:()=>hlGoals().steps,fmt:v=>Math.round(v).toLocaleString('ru-RU'),unit:'',good:1},
  hr:{n:'Пульс покоя',arc:'rh',goal:()=>0,fmt:v=>Math.round(v)+'',unit:' уд/мин',good:-1},kcal:{n:'Расход',arc:'kc',goal:()=>0,fmt:v=>Math.round(v).toLocaleString('ru-RU'),unit:' ккал',good:1},
  body:{n:'Вес',arc:null,goal:()=>0,fmt:v=>num((+v).toFixed(1)),unit:' кг',good:0}};

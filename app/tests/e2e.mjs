@@ -785,6 +785,14 @@ await test('Шрифт: выбор в настройках применяетс�
  await ev(pg,()=>document.querySelector('#fntBox [data-fnt=""]').click());ok(await ev(pg,()=>!S.settings.font&&!/Manrope/.test(getComputedStyle(document.body).fontFamily)),'системный шрифт не вернулся');
 });
 
+await test('Загруженная история (через ИИ): попадает в архив, графики и не затирает свежее', async pg => {
+ const r=await ev(pg,()=>{const d1=dAgo(200),d2=dAgo(3);const h=hcState();h.arc=h.arc||{};h.arc.st=h.arc.st||{};h.arc.st[d2]=7777;
+  S.himp={ts:5,days:{[d1]:{st:8123,sl:431,rh:61,hn:50,hx:140},[d2]:{st:1}},wo:[{d:d1,t:'бег',min:32,kcal:310,km:5.1}]};const a=hcArc();
+  const m=merge({himp:{ts:9,days:{[d1]:{st:9000}},wo:[]},hist:[],meas:[]},{himp:S.himp,hist:[],meas:[]});openMet('min','d',d1);
+  return{st:a.st[d1],sl:a.sl[d1],rh:a.rh[d1],keep:a.st[d2],mn:a.mn[d1],mst:m.himp.days[d1].st,msl:m.himp.days[d1].sl,mwo:m.himp.wo.length,txt:document.getElementById('met').innerText}});
+ ok(r.st===8123&&r.sl===431&&r.rh===61&&r.mn===32,'история не попала в архив: '+JSON.stringify(r));ok(r.keep===7777,'свежие данные затёрты');ok(r.mst===9000&&r.msl===431&&r.mwo===1,'объединение с сервером: '+JSON.stringify(r));ok(r.txt.includes('Бег')&&r.txt.includes('из загруженной истории'),'тренировка из истории не показана');
+});
+
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
