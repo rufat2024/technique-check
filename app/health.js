@@ -40,9 +40,9 @@ function hcParseHr(samples,nights,age,wos){const by={};const inWo=t=>(wos||[]).s
  return Object.values(by).map(n=>({d:n.d,avg:Math.round(n.sum/n.n),min:Math.round(n.min),max:Math.round(n.max),last:Math.round(n.last),lastT:n.lastT,calc:low(n.sl,.2)||((Object.keys(n.hrs).length>=8&&n.all.length>=40)||(Object.keys(n.hrs).length>=2&&n.all.length>=30)?low(n.all,.1):null),cover:Object.keys(n.hrs).length,zones:n.z.map(x=>Math.round(x/n.n*100)),zmin:n.zm.map(x=>Math.round(x))})).sort((a,b)=>a.d<b.d?-1:1)}
 const hcTail=r=>r.slice(-3).map(x=>[String(x.endDate||x.startDate).slice(5,16),typeof x.value==='number'?Math.round(x.value*10)/10:x.value,x.sourceName||'']);
 let hcLastRun=0;
-async function hcSync(loud){const H=HC();const h=hcState();if(!H||!h.on||hcBusy)return;
+async function hcSync(loud,force){const H=HC();const h=hcState();if(!H||!h.on||hcBusy)return;
  /* в свёрнутом виде система не даёт читать данные здоровья: пустой ответ затирал бы сон и шаги; подряд без нужды тоже не читаем */
- if(!loud&&(document.hidden||Date.now()-hcLastRun<15000))return;hcLastRun=Date.now();hcBusy=true;hcMsg='Обновляю…';renderHealth();
+ if(!loud&&(document.hidden||(!force&&Date.now()-hcLastRun<15000)))return;hcLastRun=Date.now();hcBusy=true;hcMsg='Обновляю…';renderHealth();
  const diag={at:Date.now(),types:{},auth:null};
  try{const end=new Date().toISOString();
   try{diag.auth=await H.checkAuthorization({read:HC_READ,write:[]})}catch(e){diag.authErr=String(e.message||e)}

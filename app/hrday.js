@@ -7,7 +7,7 @@ function hrOwnAdd(ts,v){const o=hrOwn();o.push([Math.round(ts/1000),v]);const li
 const hrOwnSamples=()=>hrOwn().map(x=>({startDate:new Date(x[0]*1000).toISOString(),value:x[1],sourceName:'браслет напрямую'}));
 /* пересчёт дневного пульса: вместе со сторонними данными, а без них только по своим замерам */
 function hrOwnApply(force){const h=hcState();if(!force&&Date.now()-HRD.lastApply<10*6e4)return;HRD.lastApply=Date.now();
- if(typeof HC==='function'&&HC()&&h.on){HRD.lastApply=document.hidden?0:HRD.lastApply;hcSync().catch(()=>{});return}
+ if(typeof HC==='function'&&HC()&&h.on){if(document.hidden){HRD.lastApply=0;HRD.pend=true;return}if(typeof hcBusy!=='undefined'&&hcBusy){HRD.lastApply=0;setTimeout(()=>hrOwnApply(true),3000);return}HRD.pend=false;hcSync(false,!!force).catch(()=>{});return}
  try{h.hr=hcParseHr(hrOwnSamples(),h.sleep||[],S.profile.age,hrWoSpans()).map(x=>Object.assign(x,{rest:x.calc||null}));hcArc();save();if(typeof render==='function')render()}catch(e){hrdLog('пересчёт: '+(e&&e.message||e))}}
 {const ov=hrOnValue;hrOnValue=function(hex){ov(hex);try{if(HR.bpm&&HR.at-HRD.lastOwn>=60000){HRD.lastOwn=HR.at;hrOwnAdd(HR.at,HR.bpm);hrOwnApply()}}catch(e){}}}
 /* короткое подключение: взять пульс и отключиться, чтобы не сажать браслет */
@@ -74,5 +74,5 @@ function hbgText(){const s=HBGS.st;if(!HBG())return'работает в прил
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-hbg]');if(!b)return;if(!S.settings.hrDevice){toast('Сначала подключи браслет: «Подключить устройство»');return}if(!HBG()){toast('Работает в приложении на телефоне');return}
  S.settings.hrBg=!S.settings.hrBg;save();if(S.settings.hrBg){try{const L=Capacitor.Plugins.LocalNotifications;if(L)await L.requestPermissions()}catch(x){}}await hbgSync();renderSet();toast(hbgOn()?'Пульс в фоне включён':'Пульс в фоне выключен');if(hbgOn())setTimeout(async()=>{await hbgSync();const t=$('hbgTx');if(t)t.textContent=hbgText()},8000)});
 setInterval(()=>{if(HBG()&&!document.hidden&&(hbgOn()||(HBGS.st&&HBGS.st.running)))hbgSync().then(()=>{const t=$('hbgTx');if(t)t.textContent=hbgText()})},5*6e4);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&HBG()&&hbgOn())hbgSync()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(HBG()&&hbgOn())hbgSync().then(n=>{if(!n&&HRD.pend)hrOwnApply(true)});else if(HRD.pend)hrOwnApply(true)});
 setTimeout(()=>{if(HBG()&&(hbgOn()||S.settings.hrBg===false))hbgSync()},4000);
