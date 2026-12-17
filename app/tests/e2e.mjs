@@ -649,6 +649,15 @@ await test('Взвешивание: результат ждёт «Сохрани
  await ev(pg,()=>{SC.on=true;SC.best={kg:91.4,stable:true};return scaleFinish()});await pg.waitForTimeout(300);await pg.click('#scOk');
  ok(await ev(pg,()=>S.meas.some(m=>m.weight===91.4&&m.src.weight==='ble')),'сохранить не записало вес');
 });
+await test('Пульс за день: свои замеры и загрузка архива', async()=>{
+ const pg=await fresh();
+ const r=await ev(pg,()=>{const now=Date.now();let csv='Uid,Sid,Key,Time,Value,UpdateTime\n';for(let i=0;i<600;i++){const t=Math.round((now-i*600e3)/1000);csv+=`1,x,heart_rate,${t},"{""time"":${t},""bpm"":${60+i%30}}",${t}\n`}csv+='1,x,steps,1,"{""steps"":5}",1\n';
+  const p=hrdParse(csv);const g=hrdParse('time;bpm\n'+new Date(now-3600e3).toISOString()+';71\n');const res=hrdImport(p.samples);return{n:p.samples.length,g:g.samples.length,res,own:hrOwn().length,hr:hcState().hr.length,last:(hcState().hr.slice(-1)[0]||{}).last}});
+ ok(r.n===600&&r.g===1,'архив не разобран: '+JSON.stringify(r));ok(r.res.days>=4&&r.own>100,'замеры не загружены');ok(r.hr>=4&&r.last>0,'дневной пульс не пересчитан');
+ await ev(pg,()=>{S.settings.hrDevice='AA';HR.bpm=77;HR.at=Date.now();const n=hrOwn().length;hrOnValue('004d');window.__n=hrOwn().length-n;show('me');openSettings()});
+ ok(await ev(pg,()=>window.__n===1),'живой замер не попал в дневной пульс');ok(await pg.locator('#devCard #hrdRow [data-hd=tg].on').count()===1,'нет переключателя пульса за день');
+ await pg.evaluate(()=>{document.getElementById('devCard').open=true});await pg.click('#devCard [data-hd=imp]');ok(await pg.isVisible('#hrdPick'),'нет окна загрузки архива');
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
