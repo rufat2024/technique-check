@@ -25,3 +25,6 @@ function srFinish(direct,nSay){if(!SR)return;const{i,j}=SR,reps=SR.cam?SR.reps:0
  const fw=finishWorkout;finishWorkout=function(){if(SR)srStop();return fw.apply(this,arguments)};
  camSetStart=function(i,j){setRun(i,j)}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const[i,j]=b.dataset.go.split(',').map(Number);setRun(i,j)});
+
+/* пока идёт отдых, нижние кнопки «Начать подход» и «Уже сделан» спрятаны: на экране отдыха есть свой «Пропустить» */
+new MutationObserver(()=>{$('wo').classList.toggle('resting',$('rest').classList.contains('on'))}).observe($('rest'),{attributes:true,attributeFilter:['class']});
