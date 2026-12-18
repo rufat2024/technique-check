@@ -198,7 +198,7 @@ const EX=[
   if(a.dist.max>.45)o.push(['r','Штанга уходит от ног: веди её вдоль голени и бедра']);else if(a.dist.max>.25)o.push(['y','Держи штангу чуть ближе к ногам']);
   if(a.back.max>20)o.push(['r','Наверху отклоняешься назад: просто выпрямись']);else if(a.back.max>12)o.push(['y','Немного отклоняешься назад наверху']);return o},
  angleAt:'hip'},
-{id:'curl',name:'Бицепс попеременно',ecc:'up',how:'Встань боком к камере. Считаются повторы ближней к камере руки. Оцениваются неподвижность локтя, раскачка корпуса и амплитуда.',need:['sh','el','wr','hip'],
+{id:'curl',name:'Бицепс попеременно',ecc:'up',alt:true,how:'Встань боком или вполоборота к камере. Считаются обе руки по отдельности: слева и справа. В подход идёт число на одну руку. Оцениваются неподвижность локтя, раскачка корпуса и амплитуда.',need:['sh','el','wr','hip'],
  rep:{m:'el',hi:145,lo:80},
  metrics(p,s){const dir=Math.sign(p.nose.x-p.sh.x)||1;const lean=(p.sh.x-p.hip.x)*dir/len(p.sh,p.hip)*57;const el=ang(p.sh,p.el,p.wr);
   if(el>145)s.lean0=s.lean0==null?lean:s.lean0*.9+lean*.1;return{el,ua:fromDown(p.sh,p.el),sw:Math.abs(lean-(s.lean0??lean))}},
@@ -284,7 +284,7 @@ function renderChips(){$('chips').innerHTML=EX.map(e=>`<button data-id="${e.id}"
 $('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ex=EX.find(x=>x.id===b.dataset.id);autoName='';try{localStorage.setItem('fitai-ex',ex.id)}catch(e){}renderChips();resetReps();maybeDemo()});
 renderChips();
 
-function resetReps(){VW.sp=null;reps=0;acc=null;phase=null;st={};hist=[];okStreak=0;logItems=[];$('reps').textContent='0';renderLog()}
+function resetReps(){VW.sp=null;reps=0;acc=null;phase=null;st={};hist=[];okStreak=0;logItems=[];$('reps').textContent='0';{const e=$('repsAlt');if(e)e.remove()}renderLog()}
 $('bReset').onclick=resetReps;
 
 function renderLog(){
@@ -494,7 +494,7 @@ function analyse(L,W,H,WL){
  if(ex.both){const okS=s=>ex.need.every(k=>{const q=L[IDX[s][k]];return vis(IDX[s][k])>=(ex.visMin||.5)&&q.x>.01&&q.x<.99&&q.y>.01&&q.y<.99});const o=side==='L'?'R':'L';if(!okS(side)&&okS(o)){side=o;const t=st.ha;st.ha=st.hb;st.hb=t;const m=st.ma;st.ma=st.mb;st.mb=m}}
  const I=IDX[side];const P={};for(const k in I){const q=L[I[k]];P[k]={x:q.x*W,y:q.y*H,v:vis(I[k]),nx:q.x,ny:q.y}}
  P.nose={x:L[0].x*W,y:L[0].y*H,nx:L[0].x,ny:L[0].y,v:vis(0)};
- if(ex.both){const J=IDX[side==='L'?'R':'L'],O={};for(const k in J){const q=L[J[k]];O[k]={x:q.x*W,y:q.y*H,v:vis(J[k]),nx:q.x,ny:q.y}}st.other=O}else st.other=null;
+ if(ex.both||ex.alt){const J=IDX[side==='L'?'R':'L'],O={};for(const k in J){const q=L[J[k]];O[k]={x:q.x*W,y:q.y*H,v:vis(J[k]),nx:q.x,ny:q.y}}st.other=O}else st.other=null;
 
  /* framing */
  const miss=[...new Set(ex.need.filter(k=>{const q=P[k];return q.v<(ex.visMin||.5)||q.nx<.01||q.nx>.99||q.ny<.01||q.ny>.99}).map(k=>PART[k]))];
@@ -518,7 +518,7 @@ function analyse(L,W,H,WL){
   const q=i=>({x:L[i].x*W,y:L[i].y*H}),w=Math.max(8,W/90);const cl=lv(F.kl,.06,.1),cr=lv(F.kr,.06,.1);
   line(q(23),q(25),C[cl],w);line(q(25),q(27),C[cl],w);line(q(24),q(26),C[cr],w);line(q(26),q(28),C[cr],w);line(q(11),q(12),C[F.tilt>10?'y':'g'],w)}
  else{const col=ex.colors(m);
- for(const k in col){const [a,b]=SEG[k];line(P[a],P[b],C[col[k]],Math.max(8,W/90));if(ex.both&&st.other&&k!=='torso'&&st.other[a]&&st.other[b]&&st.other[a].v>=.3&&st.other[b].v>=.3)line(st.other[a],st.other[b],C[col[k]],Math.max(8,W/90))}}
+ for(const k in col){const [a,b]=SEG[k];line(P[a],P[b],C[col[k]],Math.max(8,W/90));if((ex.both||ex.alt)&&st.other&&k!=='torso'&&st.other[a]&&st.other[b]&&st.other[a].v>=.3&&st.other[b].v>=.3)line(st.other[a],st.other[b],C[col[k]],Math.max(8,W/90))}}
  for(const k of ex.need){dot(P[k],W)}
  /* angle label */
  const aj=ex.angleAt,ap=P[aj];const val=m.main!=null?(st.main?m.main:null):aj==='knee'?m.knee:aj==='hip'?m.hipA:m.el;
@@ -537,13 +537,19 @@ function analyse(L,W,H,WL){
  else if(v<TM.min&&ok){TM.min=v;TM.t=t}
  if(ok&&v<=r.hi&&v<r.lo&&phase==='hi'){
   loFrames=g?loFrames+1:0;if(loFrames>=3)phase='lo'}
+ if(ex.alt&&st.other){const O=st.other;if(O.sh&&O.el&&O.wr&&Math.min(O.sh.v,O.el.v,O.wr.v)>=.45){const a=ang(O.sh,O.el,O.wr);const H=st.oh||(st.oh=[]);H.push(a);if(H.length>5)H.shift();const ov=H.slice().sort((x,y)=>x-y)[H.length>>1];
+   if(ov>r.hi){if(st.oph==='lo'&&t-(st.ot||0)>450&&t-(st.ot||0)<12000)altRep(side==='L'?'R':'L');st.oph='hi';st.ot=t;st.olo=0}else if(ov<r.lo&&st.oph==='hi'){st.olo=(st.olo||0)+1;if(st.olo>=3)st.oph='lo'}}}
  /* live tip */
  const tip=front?(m.valg>.1?'Колени в стороны, не своди внутрь':m.tilt>12?'Плечи ровно':''):ex.live(m);const now=performance.now();
  if(tip){$('tip').textContent=tip;$('tip').style.display='block';tipT=now;if(tip!==lastTip&&now-lastSpoken>2500&&src==='cam'){say(tip);lastSpoken=now}lastTip=tip}
  else if(now-tipT>1500){$('tip').style.display='none';lastTip=''}
 }
 
+function altShow(){let e=$('repsAlt');if(!e){e=document.createElement('span');e.id='repsAlt';e.style.cssText='display:block;font-size:13px;opacity:.85';$('count').appendChild(e)}const c=st.cnt||{L:0,R:0};e.textContent='лев. '+c.L+' · прав. '+c.R}
+/* попеременное упражнение: повтор второй руки; в подход идёт число на одну руку */
+function altRep(sd){const c=st.cnt||(st.cnt={L:0,R:0});c[sd]++;const n=Math.max(c.L,c.R);dbgEv('rep '+sd+' L'+c.L+' R'+c.R);altShow();if(n>reps){reps=n;$('reps').textContent=reps;say(String(reps));lastSpoken=performance.now()}}
 function finishRep(){
+ if(ex.alt){const c=st.cnt||(st.cnt={L:0,R:0});c[side]++;altShow();const n=Math.max(c.L,c.R);dbgEv('rep '+side+' L'+c.L+' R'+c.R);if(n<=reps){acc=null;lastRep=performance.now();return}reps=n-1}
  reps++;$('reps').textContent=reps;dbgEv('rep '+reps);
  const k=src==='file'?(vid.playbackRate||1):1,tn=performance.now();
  const o=(VW.v==='front'&&ex.front?frontJudge(acc):ex.judge(acc)).concat(tempoJudge((TM.t-repStart)/1000*k,(tn-TM.t)/1000*k));const lvl=worst(...o.map(x=>x[0]));
