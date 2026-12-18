@@ -921,6 +921,7 @@ await test('«Часто ем» в настройках, оценка тела �
 await test('Окно подхода: − и + меняют повторы ровно на 1, сколько бы окон ни открывали',async pg=>{
  await ev(pg,async()=>{S.settings.camSet=false;await startItems('Тест',[{ex:'curl',sets:4,reps:10,w:10,rest:60}],null)});await pg.waitForTimeout(300);
  for(let j=0;j<4;j++){await ev(pg,j=>{closeSheet();openSet(0,j,true)},j);const a=+(await pg.innerText('#seReps'));await pg.click('#sheetIn [data-k=reps][data-d="1"]');const b=+(await pg.innerText('#seReps'));await pg.click('#sheetIn [data-k=reps][data-d="-1"]');await pg.click('#sheetIn [data-k=reps][data-d="-1"]');const c=+(await pg.innerText('#seReps'));ok(b===a+1&&c===a-1,'окно '+(j+1)+': шаг не 1 ('+a+' '+b+' '+c+')')}
+ ok(await pg.locator('#sheetIn .stw [data-k=w]').count()===4,'у веса не четыре кнопки');const w0=await ev(pg,()=>ed.w);await pg.click('#sheetIn [data-k=w][data-d="0.5"]');await pg.click('#sheetIn [data-k=w][data-d="1"]');ok(await ev(pg,()=>ed.w)===w0+1.5,'шаги +0,5 и +1 не сработали');await pg.click('#sheetIn [data-k=w][data-d="-1"]');await pg.click('#sheetIn [data-k=w][data-d="-0.5"]');ok(await ev(pg,()=>ed.w)===w0,'шаги −1 и −0,5 не сработали');
  await ev(pg,()=>{closeSheet();S.active=null;closeFull('wo')})});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
