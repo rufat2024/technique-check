@@ -882,6 +882,18 @@ await test('Свайпы: листают верхние вкладки, пото
  await ev(pg,async()=>{await startItems('Тест',[{ex:'curl',sets:1,reps:10,w:10,rest:60}],null)});await pg.waitForTimeout(300);ok(await ev(pg,()=>swipe(1))===false&&await pg.isVisible('#wo.on'),'свайп закрыл тренировку');
  /* настоящий жест пальцем */
  await ev(pg,()=>{S.active=null;closeFull('wo');SMT='day';show('sum');const fire=(t,x)=>{const o=new Touch({identifier:1,target:document.body,clientX:x,clientY:300});document.body.dispatchEvent(new TouchEvent(t,{touches:t==='touchend'?[]:[o],changedTouches:[o],bubbles:true}))};fire('touchstart',300);fire('touchend',120)});ok(await st()==='sum:week','жест пальцем не сработал')});
+await test('Настройки окном и оборудование: один браслет одной карточкой, группы, кнопки',async pg=>{
+ await ev(pg,()=>{window.STG_ALL=false;S.settings.hrDevice='AA';S.settings.hrName='Smart Band 10 1212';S.devices=[{id:'a',type:'hr',brand:'',model:'Smart Band 10 1212',bid:'AA'},{id:'b',type:'band',brand:'',model:'Smart Band 10 1212'},{id:'c',type:'scale',brand:'',model:'Smart Band 10 1212'},{id:'d',type:'bike',brand:'',model:'Велик'}];openSettings()});
+ ok(await pg.locator('#stg .wrap.one').count()===0,'раздел открыт сразу');await pg.click('#stg details.fold#devCard>summary');await pg.waitForTimeout(150);
+ ok(await pg.locator('#stg .wrap.one').count()===1&&await pg.locator('#stg .wrap>details.fold:visible').count()===1,'раздел не открылся окном');ok((await pg.innerText('#stg .topbar h2'))==='Мои устройства','заголовок окна: '+await pg.innerText('#stg .topbar h2'));
+ const dv=await ev(pg,()=>S.devices.map(x=>x.type+':'+x.model).join('|'));ok(dv==='band:Smart Band 10 1212|scale:|bike:Велик','дубли не склеились: '+dv);
+ ok(await pg.locator('#devCard .dvc').count()===3&&await pg.locator('#devCard .dvg').count()===3,'нет карточек или групп');
+ const c=pg.locator('#devCard .dvc >> nth=0');ok(await c.locator('[data-dvtest]').count()===1&&await c.locator('[data-dev=hrDel]').count()===1&&await c.locator('[data-devdel]').count()===1,'нет кнопок проверить, отключить, удалить');
+ ok((await c.innerText()).includes('Синхронизация')&&(await c.innerText()).includes('Состояние'),'нет строк синхронизации и состояния');ok(await ev(pg,()=>{const n=document.querySelector('#devCard .dvn');return n.scrollHeight<30}),'название не в одну строку');
+ await c.locator('[data-dev=hrDel]').click();ok(await pg.locator('#stg .wrap.one').count()===1&&await pg.locator('#devCard .dvc >> nth=0').locator('.dvbt.go[data-dvtest]').count()===1,'после отключения окно закрылось или нет кнопки подключить');
+ await pg.click('#stBack');ok(await pg.isVisible('#stg.on')&&await pg.locator('#stg .wrap.one').count()===0&&await pg.locator('#stg details.fold[open]').count()===0,'назад не вернул к плиткам');
+ await pg.click('#stBack');ok(!(await pg.isVisible('#stg.on')),'настройки не закрылись');
+ await ev(pg,()=>{window.PT_ALL=false;show('hl')});ok((await pg.innerText('#hlTabs')).includes('Личное'),'вкладка не переименована');await ev(pg,()=>{window.STG_ALL=true})});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);

@@ -52,15 +52,36 @@ async function dvHr(x){const B=BLE();const type=/band|watch|часы|брасл�
    else s.textContent='Связь есть, жду пульс…'},700);dvHr.ok=0;dvHr.no=0;
   try{const r=await B.read({deviceId:x.id,service:DV_BAT_S,characteristic:DV_BAT_C});const b=hexBytes(r.value)[0];if(b>=0&&b<=100){d.bat=b;save();const e=$('dvBat');if(e)e.textContent='Заряд '+b+'%';dvLog('заряд '+b+'%')}}catch(e){dvLog('заряд не читается: '+String(e&&e.message||e).slice(0,80))}}
  catch(e){const s=$('dvHs');if(s)s.textContent='Ошибка: '+String(e&&e.message||e).slice(0,80);dvLog('ошибка подключения: '+(e&&e.message||e))}}
-/* строка статуса в списке устройств */
-function dvStatus(x){const s=S.settings;const ago=typeof hcAgo==='function'?hcAgo:()=>'';
- if(x.type==='hr'||x.type==='band'){const mine=s.hrDevice&&(!x.bid||x.bid===s.hrDevice);const live=mine&&HR.id&&hrLive();let t=live?`<b style="color:var(--ok)">подключено · пульс ${live}</b>`:mine&&HR.id?'связь есть, пульса нет':mine?'не на связи'+(x.seen?' · была '+ago(x.seen):''):'пульс вживую не подключён';
-  if(x.bat!=null)t+=' · заряд '+x.bat+'%';
-  if(x.type==='band'){try{const h=hcState();t+=h.on?' · общие данные: обновлены '+ago(h.last):' · общие данные не подключены'}catch(e){}}return t}
- if(x.type==='scale'){const m=[...S.meas].reverse().find(q=>q.weight&&q.src&&q.src.weight==='ble');const any=[...S.meas].reverse().find(q=>q.weight);return m?'последнее взвешивание '+m.date.slice(8)+'.'+m.date.slice(5,7):any?'с весов ещё не взвешивались':'взвесься для проверки'}
- return''}
-{const dr0=devRow;devRow=function(x){let h=dr0(x);const st=dvStatus(x);if(st)h=h.replace('</div></button>',`</div><div class="xs dvst" style="margin-top:2px">${st}</div></button>`);
-  if((x.type==='hr'||x.type==='band')&&S.settings.hrDevice)h=h.replace('<button class="ib" data-devdel',`<button class="btn s sec" data-dvtest="${x.id}">Проверить</button><button class="ib" data-devdel`);return h}}
+/* одно устройство = одна карточка: дубли (тот же браслет как датчик пульса и как браслет) склеиваются */
+const DV_BAND=/band|watch|часы|браслет|amazfit/i;
+function devTidy(){const L=devList();let ch=false;const nm=x=>(x.model||'').trim().toLowerCase();
+ for(let i=0;i<L.length;i++){const a=L[i];if(a.type!=='hr'&&a.type!=='band')continue;
+  for(let j=L.length-1;j>i;j--){const b=L[j];if(b.type!=='hr'&&b.type!=='band')continue;const same=(a.bid&&b.bid&&a.bid===b.bid)||(nm(a)&&nm(a)===nm(b))||(!nm(a)||!nm(b))&&!(a.bid&&b.bid)&&DV_BAND.test((a.model||'')+(b.model||''));if(!same)continue;
+   if(b.type==='band'||DV_BAND.test(b.model||''))a.type='band';a.bid=a.bid||b.bid;a.model=a.model||b.model;a.brand=a.brand||b.brand;a.seen=Math.max(a.seen||0,b.seen||0)||undefined;if(a.bat==null)a.bat=b.bat;L.splice(j,1);ch=true}
+  if(a.type==='hr'&&DV_BAND.test(a.model||'')){a.type='band';ch=true}}
+ /* весы, записанные под именем браслета: имя ошибочное, убираем его */
+ L.forEach(x=>{if(x.type==='scale'&&x.model&&DV_BAND.test(x.model)&&L.some(q=>(q.type==='band'||q.type==='hr')&&nm(q)===nm(x))){x.model='';x.brand='';delete x.bid;ch=true;if(DV_BAND.test(S.settings.scaleName||''))S.settings.scaleName=''}});
+ if(ch)save();return L}
+const DV_GRP=[['band','Браслеты и часы','#35c26b'],['hr','Датчики пульса','#ef5d7a'],['scale','Весы','#5b6cf0'],['bike','Тренажёры','#f5a623'],['other','Другое','#8b93a1']];
+function dvMine(x){const s=S.settings;return !!(s.hrDevice&&(!x.bid||x.bid===s.hrDevice))}
+/* три строки карточки: синхронизация, состояние (текст и цвет точки) */
+function dvInfo(x){const ago=typeof hcAgo==='function'?hcAgo:()=>'';let sync='ещё не было',st='',dot='off';
+ if(x.type==='hr'||x.type==='band'){const mine=dvMine(x);const live=mine&&HR.id&&hrLive();let t=live?Date.now():(x.seen||0);if(x.type==='band'){try{const h=hcState();if(h.on&&h.last>t)t=h.last}catch(e){}}
+  if(t)sync=live?'только что':ago(t);
+  if(live){st='На связи · пульс '+live;dot='ok'}else if(mine&&HR.id){st='Связь есть, пульса нет';dot='warn'}else if(mine){st='Не на связи';dot='warn'}else st='Не подключён';
+  if(x.bat!=null)st+=' · заряд '+x.bat+'%'}
+ else if(x.type==='scale'){const m=[...S.meas].reverse().find(q=>q.weight&&q.src&&q.src.weight==='ble');if(m){sync=m.date.slice(8)+'.'+m.date.slice(5,7);st='Готовы';dot='ok'}else st='Ещё не взвешивались'}
+ else{sync='не нужна';st=x.type==='bike'?'В инвентаре':'В списке';dot='ok'}
+ return{sync,st,dot}}
+function dvStatus(x){return dvInfo(x).st}
+devRow=function(x){const T=DEV_T[x.type]||DEV_T.other,I=dvInfo(x),c=(DV_GRP.find(g=>g[0]===x.type)||DV_GRP[4])[2];let b='';
+ if(x.type==='scale')b='<button class="dvbt go" data-dev="scale">⚖ Взвеситься</button>';
+ else if(x.type==='hr'||x.type==='band'){if(dvMine(x))b=`<button class="dvbt" data-dvtest="${x.id}">✓ Проверить</button><button class="dvbt" data-dev="hrDel">⏻ Отключить</button>`;else b=x.bid?`<button class="dvbt go" data-dvtest="${x.id}">⚡ Подключить</button>`:'<button class="dvbt go" data-dev="hr">⚡ Подключить</button>'}
+ else b=`<button class="dvbt" data-devedit="${x.id}">✎ Изменить</button>`;
+ return`<div class="dvc" data-dvc="${x.id}" style="--c:${c}"><button class="dvh" data-devedit="${x.id}"><span class="sgi">${T[0]}</span><b class="dvn">${esc(devName(x))}</b><span class="dvdot ${I.dot}"></span></button>
+ <div class="dvl"><span>Синхронизация</span><b class="dvsy">${I.sync}</b></div><div class="dvl"><span>Состояние</span><b class="dvst">${I.st}</b></div>
+ <div class="dvb">${b}<button class="dvbt del" data-devdel="${x.id}">✕ Удалить</button></div></div>`};
+devRows=function(){const L=devTidy();return DV_GRP.map(g=>{const A=L.filter(x=>(DEV_T[x.type]?x.type:'other')===g[0]);return A.length?`<div class="dvg">${g[1]}</div>`+A.map(devRow).join(''):''}).join('')};
 const devManual=devEdit;devEdit=function(id){if(id)return devManual(id);devFind()};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-dvtest]');if(!b)return;e.stopPropagation();const x=devList().find(q=>q.id===b.dataset.dvtest);if(x)dvHr({id:x.bid||S.settings.hrDevice,name:devName(x)||S.settings.hrName||'устройство'})},true);
-setInterval(()=>{if($('stg').classList.contains('on')&&$('devCard')&&$('devCard').open&&!document.querySelector('#stg input:focus'))document.querySelectorAll('#devCard .dvst').forEach((e,i)=>{const x=devList()[i];if(x)e.innerHTML=dvStatus(x)})},3000);
+setInterval(()=>{if(!$('stg').classList.contains('on')||!$('devCard')||!$('devCard').open||document.querySelector('#stg input:focus'))return;document.querySelectorAll('#devCard .dvc').forEach(e=>{const x=devList().find(q=>q.id===e.dataset.dvc);if(!x)return;const I=dvInfo(x);e.querySelector('.dvsy').textContent=I.sync;e.querySelector('.dvst').textContent=I.st;e.querySelector('.dvdot').className='dvdot '+I.dot})},3000);

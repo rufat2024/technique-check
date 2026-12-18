@@ -1,6 +1,6 @@
 /* Вкладки сверху в «Здоровье» и «Сводке»: те же блоки, разложенные по смыслу, плюс «Неделя» и «Достижения». */
 let HLT='ov',SMT='day';
-const HL_TABS=[['ov','Обзор'],['met','Показатели'],['body','Тело'],['life','Привычки']],SM_TABS=[['day','День'],['week','Неделя'],['ach','Достижения']];
+const HL_TABS=[['ov','Обзор'],['met','Показатели'],['body','Тело'],['life','Личное']],SM_TABS=[['day','День'],['week','Неделя'],['ach','Достижения']];
 function ptBar(id,L,cur,attr){return`<div class="seg ftabs" id="${id}">${L.map(t=>`<button ${attr}="${t[0]}" class="${cur===t[0]?'on':''}">${t[1]}</button>`).join('')}</div>`}
 /* куда относится блок страницы «Здоровье» */
 function hlTabOf(el){if(el.matches('[data-hab],[data-life],[data-blk=mood],[data-blk=cyask]'))return'life';if(el.matches('[data-hc=body],[data-body],[data-hgo=photo]'))return'body';if(el.classList.contains('hcd'))return'met';return'ov'}
@@ -35,3 +35,11 @@ document.addEventListener('click',e=>{let b;
  else if(e.target.closest('#hlMoodX')){if(typeof moodSheet==='function')moodSheet();else if(typeof openMood==='function')openMood()}
  else if((b=e.target.closest('#smExtra [data-fam]')))achSheet(b.dataset.fam);
  else if((b=e.target.closest('#smExtra [data-ach]'))){const a=ACH.find(x=>x.id===b.dataset.ach);if(a)toast(a.ico+' '+a.n+': '+a.d)}});
+
+/* раздел настроек открывается отдельным окном: остальные плитки прячутся, «назад» возвращает к плиткам */
+function stgWinApply(){const w=document.querySelector('#stg .wrap');if(!w||window.STG_ALL)return;const k=Object.keys(STG_OPEN).filter(q=>STG_OPEN[q]).pop();let cur=null;w.querySelectorAll(':scope>details.fold').forEach(d=>{const b=d.querySelector('summary b');const is=!!k&&b&&b.textContent===k&&!cur;d.classList.toggle('cur',is);if(is){cur=d;if(!d.open)d.open=true}else if(d.open)d.open=false});
+ w.classList.toggle('one',!!cur);const h=document.querySelector('#stg .topbar h2');if(h)h.textContent=cur?k:'Настройки'}
+function stgWinClose(){const was=Object.keys(STG_OPEN).some(k=>STG_OPEN[k]);Object.keys(STG_OPEN).forEach(k=>delete STG_OPEN[k]);return was}
+{const rs=renderSet;renderSet=function(){rs();stgWinApply()}}
+document.addEventListener('toggle',e=>{const d=e.target;if(window.STG_ALL||!d.matches||!d.matches('#stg .wrap>details.fold'))return;const b=d.querySelector('summary b');if(!b)return;const k=b.textContent;if(d.open&&!d.classList.contains('cur')){stgWinClose();STG_OPEN[k]=true;stgWinApply();$('stg').scrollTop=0;const w=document.querySelector('#stg .wrap');if(w)w.scrollTop=0}},true);
+document.addEventListener('click',e=>{if(!e.target.closest||!e.target.closest('#stBack'))return;const w=document.querySelector('#stg .wrap');if(w&&w.classList.contains('one')&&!window.STG_ALL){e.stopPropagation();e.preventDefault();stgWinClose();renderSet();$('stg').scrollTop=0}else stgWinClose()},true);
