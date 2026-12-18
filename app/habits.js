@@ -5,8 +5,8 @@ const HB_GOOD={wo:['🏋','Тренировка'],steps:['👟','Шаги по �
 const HB_MAN=['alc','energy','smoke','sweet','fast'];
 function habState(){const h=S.habits=S.habits||{};h.custom=h.custom||[];h.days=h.days||{};if(!h.since)h.since=today();return h}
 function habDay(d){const h=habState(),good=[],bad=[],m=h.days[d]||{};const fx=(S.food&&S.food.days&&S.food.days[d])||{items:[]};const its=fx.items||[];
- for(const k of['alc','energy','soda','fast']){const B=HB_BAD[k];const hit=its.filter(i=>B[2].test(String(i.n||''))&&!(k==='soda'&&/без сахара|zero|зеро|лайт/i.test(i.n)));if(hit.length||m[k])bad.push({k,why:hit.length?hit.map(i=>i.n).slice(0,2).join(', '):'отмечено вручную'})}
- for(const k of['smoke','sweet'])if(m[k])bad.push({k,why:'отмечено вручную'});
+ for(const k of['alc','energy','soda','fast','sweet']){const B=HB_BAD[k];const hit=its.filter(i=>typeof hbOf==='function'?hbOf(i).includes(k):B[2]&&B[2].test(String(i.n||''))&&!(k==='soda'&&/без сахара|zero|зеро|лайт/i.test(i.n)));if(hit.length||m[k])bad.push({k,why:hit.length?hit.map(i=>i.n).slice(0,2).join(', '):'отмечено вручную'})}
+ if(m.smoke)bad.push({k:'smoke',why:'отмечено вручную'});
  if(its.some(i=>i.t&&(i.t>='23:30'||i.t<'04:00')&&(+i.kcal||0)>=100))bad.push({k:'late',why:'после 23:30'});
  try{if(its.length){const s=foodSum(d),g=foodGoals();if(s.kcal>g.kcal*1.15)bad.push({k:'over',why:s.kcal+' из '+g.kcal+' ккал'});if(its.length>=2)good.push({k:'diary',why:its.length+' записей'});if(s.p>=g.p*.9)good.push({k:'prot',why:s.p+' г'});}
   const s=foodSum(d),g=foodGoals();if(s.water>=g.water)good.push({k:'water',why:(s.water/1000).toFixed(1).replace('.',',')+' л'})}catch(e){}
