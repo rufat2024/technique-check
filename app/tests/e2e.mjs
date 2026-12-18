@@ -871,6 +871,17 @@ await test('Вкладки сверху в «Здоровье» и «Сводк�
  await pg.click('#smTabs [data-smt=week]');let t=await pg.innerText('#smExtra');ok(t.includes('Тренировки')&&t.includes('Шаги')&&t.includes('Сон')&&!(await pg.isVisible('#sumPage [data-blk=day]')),'неделя: '+t.slice(0,100));ok(await pg.locator('#smExtra .sws').count()===4,'нет полосок недели');
  await pg.click('#smTabs [data-smt=ach]');ok(await pg.locator('#smExtra [data-fam]').count()>3,'нет достижений');await pg.click('#smExtra [data-fam] >> nth=0');await pg.waitForTimeout(300);ok(await pg.isVisible('#sheet.on'),'достижение не открылось');await ev(pg,()=>closeSheet());
  await pg.click('#smTabs [data-smt=day]');ok(await pg.isVisible('#sumPage [data-blk=day]')&&!(await pg.locator('#smExtra').count()),'день не вернулся')});
+await test('Свайпы: листают верхние вкладки, потом нижние, не по кругу, закрывают дополнительное окно',async pg=>{
+ const st=()=>ev(pg,()=>view+':'+(view==='sum'?SMT:view==='hl'?HLT:view==='eat'?FT:''));
+ await ev(pg,()=>{window.PT_ALL=false;SMT='day';HLT='ov';FT='today';show('sum')});ok(await ev(pg,()=>swipe(-1))===false&&await st()==='sum:day','в начале свайп назад что-то сделал');
+ const seq=[];for(let i=0;i<14;i++){await ev(pg,()=>swipe(1));seq.push(await st())}
+ ok(seq.join(' ')==='sum:week sum:ach hl:ov hl:met hl:body hl:life home: cx: lib: eat:today eat:cal eat:anal eat:ref me:','порядок: '+seq.join(' '));
+ ok(await ev(pg,()=>swipe(1))===false&&await st()==='me:','в конце свайп вперёд зациклился');await ev(pg,()=>swipe(-1));ok(await st()==='eat:ref'&&await pg.isVisible('#fref.on'),'назад с аккаунта не в справочник');
+ await ev(pg,()=>{swipe(-1);openFnut('kcal')});ok(await pg.isVisible('#fnut.on'),'окно не открылось');await ev(pg,()=>swipe(1));ok(!(await pg.isVisible('#fnut.on'))&&await st()==='eat:anal','свайп не закрыл окно или перелистнул вкладку');
+ await ev(pg,()=>foodGoalsSheet());await pg.waitForTimeout(200);await ev(pg,()=>swipe(-1));ok(!(await pg.isVisible('#sheet.on'))&&await st()==='eat:anal','свайп не закрыл шторку');
+ await ev(pg,async()=>{await startItems('Тест',[{ex:'curl',sets:1,reps:10,w:10,rest:60}],null)});await pg.waitForTimeout(300);ok(await ev(pg,()=>swipe(1))===false&&await pg.isVisible('#wo.on'),'свайп закрыл тренировку');
+ /* настоящий жест пальцем */
+ await ev(pg,()=>{S.active=null;closeFull('wo');SMT='day';show('sum');const fire=(t,x)=>{const o=new Touch({identifier:1,target:document.body,clientX:x,clientY:300});document.body.dispatchEvent(new TouchEvent(t,{touches:t==='touchend'?[]:[o],changedTouches:[o],bubbles:true}))};fire('touchstart',300);fire('touchend',120)});ok(await st()==='sum:week','жест пальцем не сработал')});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
