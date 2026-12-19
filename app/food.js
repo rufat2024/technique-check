@@ -9,7 +9,7 @@ function foodDrinkMl(x){return Math.round(((x&&x.items)||[]).reduce((s,i)=>s+(ty
 function foodAuto(){const p=S.profile,w=curWeight()||80;const f=lastM('fat');const c=f!=null&&typeof bodyComp==='function'?bodyComp(w,f,p):null;
  const bmr=c?c.bmr:Math.round(10*w+6.25*(p.height||175)-5*(p.age||35)+(p.sex==='f'?-161:5));const base=bmr*1.4;
  const kcal=p.goal==='lose'?Math.max(bmr,base-450):p.goal==='muscle'?base+250:base;const tw=S.settings.goalWeight&&p.goal==='lose'?Math.max(S.settings.goalWeight,w*.85):w;
- const K=Math.round(kcal/50)*50,P=Math.round(tw*(p.goal==='keep'?1.2:1.6)/5)*5,F=Math.round(K*.3/9/5)*5;return{kcal:K,p:P,f:F,c:Math.max(50,Math.round((K-P*4-F*9)/4/5)*5),water:Math.round(w*30/100)*100}}
+ let K=Math.round(kcal/50)*50;if(p.goal==='lose'&&K<bmr)K+=50;const P=Math.round(tw*(p.goal==='keep'?1.2:1.6)/5)*5,F=Math.round(K*.3/9/5)*5;return{kcal:K,p:P,f:F,c:Math.max(50,Math.round((K-P*4-F*9)/4/5)*5),water:Math.round(w*30/100)*100}}
 function foodGoals(){const a=foodAuto(),g=foodState().goals;return{kcal:g.kcal||a.kcal,p:g.p||a.p,f:g.f||a.f,c:g.c||a.c,water:g.water||a.water,auto:a}}
 let FD=null;
 function openFood(d){FD=d||today();show('eat')}

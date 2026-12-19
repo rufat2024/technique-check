@@ -154,7 +154,7 @@ body::before,.full.on::before{content:'';position:fixed;top:0;left:0;right:0;hei
 .hidden{display:none!important}
 .phase{font-size:26px;font-weight:800;text-align:center;margin-top:6px}
 .toast{position:fixed;left:50%;top:calc(14px + var(--sat));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:60;opacity:0;transition:.25s;pointer-events:none;max-width:90vw;text-align:center}
-.toast.on{opacity:1}body:has(#wo.on) .toast{top:calc(66px + var(--sat))}#srTip:empty{display:none}
+.toast.on{opacity:1}body:has(#wo.on) .toast{top:calc(66px + var(--sat))}#srTip:empty{display:none}body:has(#onb.on) .sheet{z-index:70}body:has(#onb.on) .toast{z-index:80}
 label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .hrch .mpl{height:210px;border-bottom:0}.hrzt{margin-top:8px}.hrzr{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13.5px}.hrzr.off{opacity:.4}.hrzr i{width:10px;height:10px;border-radius:5px;flex:none}.hrzr em{font-style:normal;color:var(--mut);font-size:11.5px;margin-left:6px}.hrzr b{font-weight:700}.hrzr u{text-decoration:none;color:var(--mut);font-size:12px;width:36px;text-align:right}
 .ftl{display:block;width:100%;text-align:left;border-radius:18px;padding:12px;background:color-mix(in srgb,var(--c) 12%,var(--card));color:var(--tx)}.ftl .nm{font-weight:600;font-size:14px;margin-left:8px}.ftl .vl{margin-top:8px;font-size:12.5px}.ftl .vl b{font-size:22px;font-weight:800}.ftl.big .vl b{font-size:32px}.ftl .bar{height:8px;border-radius:4px;margin-top:8px;background:color-mix(in srgb,var(--c) 18%,var(--card2))}.ftl.big{grid-column:1/3}.ftl.big .bar{height:12px;border-radius:6px}.ftg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -516,7 +516,8 @@ satFix();[400,1500,4000].forEach(function(t){setTimeout(satFix,t)});addEventList
 <script src="fnut.js"></script><script src="foodref.js"></script><script src="thsync.js"></script><script src="foodtabs.js"></script><script src="foodplus.js"></script>
 <script src="art.js"></script>
 <script src="m3d.js"></script>
-<script src="pagetabs.js"></script><script src="swipe.js"></script><script src="onb.js"></script>
+<script src="pagetabs.js"></script><script src="swipe.js"></script><script src="guard.js"></script>
+<script src="onb.js"></script>
 
 </body>
 </html>

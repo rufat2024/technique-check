@@ -14,6 +14,8 @@ function invOptions(E){const eq=S.profile.equip,I=S.inv;if(!E||!E.eq)return null
 const BIG_M=['quads','hams','glutes','lats','chest','lowback'];
 function invStart(E,lv){const o=(invOptions(E)||[]).filter(v=>v>0);if(!o.length)return 0;const f=BIG_M.includes(E.m[0])?.15+.1*((lv||1)-1):.05+.07*((lv||1)-1);return o[Math.min(o.length-1,Math.round((o.length-1)*f))]}
 function invNext(E,w,dir){const o=invOptions(E);if(!o||o.length<2)return null;if(dir>0){const n=o.find(v=>v>w+.01);return n==null?{max:true,v:o[o.length-1]}:{v:n}}const r=o.filter(v=>v<w-.01);return{v:r.length?r[r.length-1]:0}}
+/* вес из готовой программы подгоняем под то, что реально собрать из инвентаря (ближайший не тяжелее) */
+function invSnap(E,w){if(!(w>0))return w;const o=(invOptions(E)||[]).filter(v=>v>0);if(o.length<2)return w;const lo=o.filter(v=>v<=w+.01);return lo.length?lo[lo.length-1]:o[0]}
 function invMissing(items){const eq=S.profile.equip;const miss=new Set();items.forEach(i=>EX(i.ex).eq.forEach(x=>{if(!eq.includes(x))miss.add(EQUIP[x])}));return[...miss]}
 function invLimit(E){return(S.med.limits||[]).filter(k=>LIMITS[k]&&LIMITS[k][1].test(E.n)).map(k=>LIMITS[k][0])}
 function invLine(E){const o=invOptions(E);if(!o||o.length<2)return'';return`Из твоего инвентаря собираются: ${o.slice(0,14).map(num).join(', ')}${o.length>14?' … до '+num(o[o.length-1]):''} кг`}

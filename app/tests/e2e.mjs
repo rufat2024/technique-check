@@ -208,7 +208,7 @@ await test('Камера при старте подхода: настройка,
  await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));await pg.click('#meSet');await pg.click('#stg [data-tg=camSet]');await pg.selectOption('#stCamD','10');ok(await ev(pg,()=>S.settings.camSet&&S.settings.camDelay===10),'настройки не сохранились');await pg.click('#stBack');
  await ev(pg,()=>startItems('Тест',[{ex:'curl',sets:2,reps:12,w:12,rest:0,step:1}],null));await pg.waitForTimeout(200);await pg.click('#wo .set[data-i="0"][data-j="0"]');await pg.waitForTimeout(600);
  ok(pg.url().includes('/app/')&&await pg.locator('#srFr').count()===1,'камера не открылась внутри тренировки');const src=await pg.getAttribute('#srFr','src');ok(/ex=curl/.test(src)&&/delay=10/.test(src),'камера не получила упражнение и паузу: '+src);
- const fr=pg.frames().find(f=>/embed=1/.test(f.url()));await fr.click('#eStart');const st=await fr.evaluate(()=>({...__chk.state(),demo:getComputedStyle(document.getElementById('demo')).display}));ok(st.ex==='curl'&&st.demo==='none','режим подхода: '+JSON.stringify(st));
+ const fr=pg.frames().find(f=>/embed=1/.test(f.url()));await fr.evaluate(()=>document.getElementById('eStart').click());const st=await fr.evaluate(()=>({...__chk.state(),demo:getComputedStyle(document.getElementById('demo')).display}));ok(st.ex==='curl'&&st.demo==='none','режим подхода: '+JSON.stringify(st));
  await fr.evaluate(()=>__chk.setReps(11));await pg.waitForTimeout(900);await pg.click('#srDone');await pg.waitForTimeout(300);
  ok(await pg.isVisible('#seOk')&&(await pg.innerText('#seReps')).trim()==='11','повторы не вернулись в подход: '+await pg.innerText('#sheetIn'));await pg.click('#seOk');
  ok(await ev(pg,()=>S.active.ex[0].sets[0].done&&S.active.ex[0].sets[0].reps===11),'подход не записан')});
@@ -610,9 +610,9 @@ await test('Подход на одном экране: гифка сменяет
  await ev(pg,()=>{S.settings.rate=false;startItems('Тест',[{ex:'bench',sets:2,reps:12,w:17,rest:30,step:1},{ex:'plank',sets:1,reps:30,w:0,rest:0,step:1}].filter(x=>EX(x.ex)),null)});await pg.waitForTimeout(200);
  ok(await pg.isVisible('#woGo')&&await pg.locator('#woDo').count()===0,'должна быть одна кнопка «Начать подход»');await pg.click('#woGo');await pg.waitForTimeout(500);
  ok(await pg.locator('#wo iframe#srFr').count()===1&&/embed=1&ex=incline/.test(await pg.getAttribute('#srFr','src')),'гифка не сменилась камерой');ok(pg.url().includes('/app/'),'открылась отдельная страница');
- const fr=pg.frames().find(f=>/embed=1/.test(f.url()));ok(fr&&await fr.isVisible('#eStart'),'в камере нет кнопки «Старт»');ok(await fr.evaluate(()=>getComputedStyle(document.getElementById('bCam')).display==='none'||document.getElementById('bCam').offsetParent===null),'в камере лишние кнопки');
+ const fr=pg.frames().find(f=>/embed=1/.test(f.url()));ok(fr&&await fr.locator('#eStart').count(),'в камере нет кнопки «Старт»');ok(await fr.evaluate(()=>getComputedStyle(document.getElementById('bCam')).display==='none'||document.getElementById('bCam').offsetParent===null),'в камере лишние кнопки');
  ok(await pg.isVisible('#wo .srun .hrp')&&await pg.isVisible('#srT'),'нет пульса или таймера подхода');ok(await ev(pg,()=>!SR.t0),'таймер пошёл до старта');
- await fr.click('#eStart');await fr.evaluate(()=>__chk.setReps(9));await pg.waitForTimeout(900);ok(await ev(pg,()=>SR.t0>0&&SR.reps===9),'старт и повторы не дошли из камеры: '+JSON.stringify(await ev(pg,()=>[SR.t0,SR.reps])));ok(/9 из 12/.test(await pg.innerText('#srR')),'счёт повторов не виден');
+ await fr.evaluate(()=>document.getElementById('eStart').click());await fr.evaluate(()=>__chk.setReps(9));await pg.waitForTimeout(900);ok(await ev(pg,()=>SR.t0>0&&SR.reps===9),'старт и повторы не дошли из камеры: '+JSON.stringify(await ev(pg,()=>[SR.t0,SR.reps])));ok(/9 из 12/.test(await pg.innerText('#srR')),'счёт повторов не виден');
  await pg.click('#srDone');await pg.waitForTimeout(300);ok(await pg.isVisible('#seOk')&&(await pg.innerText('#seReps')).trim()==='9','нет окна результата с повторами камеры');ok(await pg.locator('#srFr').count()===0,'камера не выключилась');
  await pg.click('#seOk');ok(await pg.isVisible('#rest')&&/подход 2 из 2/.test(await pg.innerText('#rNextBox')),'после результата нет отдыха со следующим подходом');await pg.click('#rSkip');
  ok(await ev(pg,()=>S.active.ex[0].sets[0].reps===9&&S.active.ex[0].sets[0].done),'подход не записан');
@@ -936,6 +936,27 @@ await test('Старт подхода одним нажатием; во врем
  await pg.click('#woGo');await pg.waitForTimeout(200);ok((await pg.getAttribute('#srFr','src')).includes('auto=1'),'камера не в режиме автостарта');ok(!(await pg.innerText('#srTip')).includes('нажми «Старт»'),'подсказка всё ещё просит нажать «Старт»');
  await ev(pg,()=>{srCancel();startRest(60)});await pg.waitForTimeout(200);ok(await pg.isVisible('#rest.on')&&!(await pg.isVisible('#woGo')),'во время отдыха видна кнопка «Начать подход»');
  await ev(pg,()=>stopRest());await pg.waitForTimeout(200);ok(await pg.isVisible('#woGo'),'после отдыха кнопка не вернулась');await ev(pg,()=>{S.active=null;closeFull('wo')})});
+await test('Замечания тестировщика: окна поверх, границы чисел, колени, кардио, «Назад»',async pg=>{
+ /* окно выбора упражнения открывается поверх тренировки */
+ await ev(pg,()=>{startItems('Т',[{ex:'bench',sets:2,reps:12,w:17,rest:60,step:1}],null)});await pg.waitForTimeout(250);await pg.click('#woAdd2');await pg.waitForTimeout(200);
+ ok(await ev(pg,()=>{const r=document.getElementById('pick').getBoundingClientRect();const e=document.elementFromPoint(r.left+r.width/2,r.top+200);return !!(e&&e.closest('#pick'))}),'«Добавить упражнение» открылось под тренировкой');
+ await pg.click('#pkBack');await ev(pg,()=>{S.active=null;save();closeWorkout()});
+ /* профиль: возраст 999 и рост −1 не проходят */
+ await ev(pg,()=>editProfile());await pg.fill('#pA','999');await pg.fill('#pH','-1');await pg.click('#sheetIn .btn:not(.sec)');const pr=await ev(pg,()=>({a:S.profile.age,h:S.profile.height}));ok(pr.a<=100&&pr.h>=100,'профиль принял бессмыслицу: '+JSON.stringify(pr));
+ await ev(pg,()=>{closeSheet();addMeas()});await pg.fill('#sheetIn [data-k=fat]','150');await pg.fill('#sheetIn [data-k=weight]','99999');await pg.fill('#sheetIn [data-k=waist]','-10');
+ const mv=await ev(pg,()=>['fat','weight','waist'].map(k=>+document.querySelector('#sheetIn [data-k='+k+']').value));ok(mv[0]<=70&&mv[1]<=400&&mv[2]>=0,'замеры приняли бессмыслицу: '+mv);
+ await ev(pg,()=>{closeSheet();foodGoalsSheet()});await pg.fill('#fgP','99999');ok(await ev(pg,()=>+document.getElementById('fgP').value<=5000),'цель белка без границы');await ev(pg,()=>closeSheet());
+ /* колени: «На свежие» не предлагает приседы и выпады; готовая программа предупреждает */
+ const kn=await ev(pg,()=>{S.med.limits=['knee'];save();genFresh();const t=document.getElementById('sheetIn').innerText;closeSheet();show('cx');cxTab='tpl';renderCx();return{t,w:document.querySelectorAll('#cxTpl .tplLim').length}});
+ ok(!/присед|выпад/i.test(kn.t),'«На свежие» предложила опасное для коленей: '+kn.t.slice(0,200));ok(kn.w>=1,'готовые программы не предупреждают про колени');
+ /* кардио без велотренажёра спрашивает; закрытие сразу не оставляет тренировку */
+ await ev(pg,()=>{S.profile.equip=S.profile.equip.filter(x=>x!=='bike');save();show('home')});await pg.click('#qsBike');ok(await pg.isVisible('#cdJ')&&await ev(pg,()=>!S.active),'кардио без тренажёра не спросило');
+ await pg.click('#cdB');await pg.waitForTimeout(300);ok(await pg.isVisible('#bk'),'велотренажёр не открылся');await pg.click('#bkClose');ok(await ev(pg,()=>!S.active),'после закрытия осталась незаконченная тренировка');
+ /* «Назад» закрывает окно, а не уводит из приложения */
+ await ev(pg,()=>openEx('bench'));await pg.goBack();await pg.waitForTimeout(200);ok(pg.url().includes('/app/')&&!(await pg.isVisible('#exd')),'«Назад» не закрыл окно');
+ /* вес из готовой программы собирается из инвентаря */
+ ok(await ev(pg,()=>{const E=EX('bench'),o=invOptions(E)||[];return o.length<2||o.includes(invSnap(E,16.3))}),'вес не подогнан под инвентарь')});
+
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);

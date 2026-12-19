@@ -135,7 +135,8 @@ function healthReport(){const h=hcState();const td=today();const R={cards:[],tip
  /* расход калорий: свой расчёт (обмен + шаги + тренировки), данные браслета как справка */
  {const b=dayBurn(td);const kc=(h.kcal||[]).filter(x=>x.d>=dAgo(6));const wk=[];for(let i=6;i>=0;i--){const d=dAgo(i);const x=dayBurn(d);wk.push({d,v:x.total,b:x})}const t=[];
   t.push(`Сегодня: основной обмен ${b.bmr.toLocaleString('ru-RU')} + шаги ${b.steps} + тренировки ${b.wo} = ${b.total.toLocaleString('ru-RU')} ккал.`);
-  t.push(`Чтобы худеть на 0,5 кг в неделю, ешь примерно ${(Math.round((b.bmr*1.2+b.wo*.5-500)/50)*50).toLocaleString('ru-RU')} ккал в день. Ниже основного обмена (${b.bmr.toLocaleString('ru-RU')}) не опускайся.`);
+  {const fg=typeof foodGoals==='function'?foodGoals().kcal:0,nf=x=>x.toLocaleString('ru-RU');/* совет и цель в «Питании» — одно и то же число */
+   if(fg)t.push(S.profile.goal==='lose'?`Чтобы худеть, держись цели из «Питания»: ${nf(fg)} ккал в день.${fg<b.bmr?' Это ниже основного обмена ('+nf(b.bmr)+'): так долго есть не стоит, подними цель.':' Ниже основного обмена ('+nf(b.bmr)+') не опускайся.'}`:`Цель из «Питания»: ${nf(fg)} ккал в день.`)}
   const bk=kc.find(x=>x.d===td);if(bk&&(bk.total||bk.act))t.push(`Браслет за сегодня насчитал: ${bk.total?bk.total.toLocaleString('ru-RU')+' ккал всего':''}${bk.total&&bk.act?', ':''}${bk.act?bk.act+' активных':''}.`);
   t.push('Калории за тренировку считаются по пульсу, весу, возрасту и полу, а без пульса по типу нагрузки. Это оценка с точностью 10–20%.');
   R.cards.push({k:'kcal',ico:'🔥',n:'Расход за день',v:b.total.toLocaleString('ru-RU'),sub:`ккал · тренировки ${b.wo} · шаги ${b.steps}`,col:'var(--acc)',week:wk,tips:t})}

@@ -67,7 +67,8 @@ input[type=file]{display:none}
 </style>
 </head>
 <body>
-<header><h1>Проверка <b>техники</b></h1></header>
+<header style="display:flex;align-items:center;gap:10px"><button id="bkApp" aria-label="назад" style="display:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;width:42px;height:42px;font-size:20px">←</button><h1>Проверка <b>техники</b></h1></header>
+<script>try{if(localStorage.getItem('podhod-chk-facing')&&history.length>1){const b=document.getElementById('bkApp');b.style.display='block';b.onclick=()=>history.back()}}catch(e){}</script>
 <main>
 <div class="chips" id="chips" role="group" aria-label="Упражнение"></div>
 <div id="stage">
@@ -423,7 +424,7 @@ const vid=document.createElement('video');vid.playsInline=true;vid.muted=true;
 async function startCam(){
  stop();
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}},audio:false})}
- catch(e){$('status').textContent='Нет доступа к камере: разреши доступ в настройках сайта (значок замка в адресной строке) и нажми «Камера» снова.';return}
+ catch(e){dbgEv('камера не запустилась: '+(e&&e.name||e));$('status').textContent='Нет доступа к камере. Разреши приложению камеру в настройках телефона и нажми «Камера» снова.';if(EMBED){$('empty').innerHTML='<div>Камера недоступна.<br>Делай подход без неё: сам посчитай повторы и нажми «Записать подход».</div>';const b=$('eStart');if(b)b.style.display='none';try{parent.postMessage({podhod:'nocam'},'*')}catch(x){}}return}
  vid.srcObject=stream;vid.loop=false;await vid.play();src='cam';try{const tr=stream.getVideoTracks()[0].getSettings();dbgEv('cam '+facing+' '+tr.width+'x'+tr.height+' model '+(modelFull?'full':'lite'))}catch(e){}if(cdSec>0&&!EMBED){cdEnd=performance.now()+cdSec*1000;say('Приготовься')}go();
 }
 function startFile(f){
