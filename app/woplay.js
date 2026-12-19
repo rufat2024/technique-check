@@ -11,7 +11,7 @@ function woHero(a,nx){const sr=typeof SR==='object'&&SR?SR:null;const di=sr?sr.i
  const isT=e.kind==='time',isC=e.kind==='cardio';
  const rows=e.sets.map((s,j)=>{const cur=j===cj;return`<div class="wor ${s.done?'done':''} ${cur?'cur':''}"><span class="won">${s.done?'✓':j+1}</span><span class="wop0">${woPrev(e.id,j)}</span>
   <button class="wov" data-wed="${di},${j}"><b>${s.reps}</b></button>${isC?`<button class="wov" data-wed="${di},${j}"><b>${e.km?num(e.km):'—'}</b></button>`:isT?'':`<button class="wov" data-wed="${di},${j}"><b>${s.w?num(s.w):'—'}</b></button>`}
-  <span class="wogo">${s.done?(s.rpe?rateDot(s.rpe):''):isC?`<button class="ib" data-bike="${di}" aria-label="запустить">▶</button>`:`<button class="ib" data-go="${di},${j}" aria-label="начать подход">▶</button>`}</span></div>`}).join('');
+  <span class="wogo">${s.done?(s.rpe?rateDot(s.rpe):''):isC?`<button class="ib" data-bike="${di}" aria-label="запустить">▶</button>`:''}</span></div>`}).join('');
  const allDone=!nx;
  return`<div class="wohero wop ${sr?'srun':''}">
  <div class="wostage ${sr&&sr.cam?'cam':''}" id="woStage"><div class="woan srv ${sr&&sr.cam?'cam':''}" ${sr?'':`data-ex="${E.id}"`}>${stage}</div>
@@ -31,7 +31,7 @@ function woHero(a,nx){const sr=typeof SR==='object'&&SR?SR:null;const di=sr?sr.i
   :allDone?`<button class="btn" id="woFin2">🏁 Все подходы сделаны · Закончить</button>`
   :cj<0?`<button class="btn" data-cur="">▶ К следующему: ${esc(EX(a.ex[nx[0]].id).n)}</button>`
   :isC?`<button class="btn" data-bike="${di}">▶ Запустить таймер</button>`
-  :`<button class="btn sec" id="woDo" data-i="${di}" data-j="${cj}" style="flex:none;width:auto;padding:0 16px">✓ Уже сделан</button><button class="btn" id="woGo" data-go="${di},${cj}">▶ Начать подход</button>`}</div></div>`}
+  :`<button class="btn" id="woGo" data-go="${di},${cj}">▶ Начать подход</button>`}</div></div>`}
 function woAfter(){const st=$('woStage');if(!st)return;const r=$('rest');if(r&&r.parentNode!==st)st.appendChild(r);
  const b=id=>$(id);if(b('woTip'))b('woTip').onclick=()=>{WOP.cue++;woCueTick(true)};
  if(b('woRestGo'))b('woRestGo').onclick=()=>{const nx=curSet();const e=nx?S.active.ex[nx[0]]:null;startRest(e&&e.rest||60,nx?`Дальше: ${EX(e.id).n}, подход ${nx[1]+1}`:'')};
