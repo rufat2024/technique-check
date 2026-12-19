@@ -194,7 +194,7 @@ await test('Мастер «План на неделю»: вопросы, сбо�
  await pg.click('#ppAgain');await pg.click('#ppSave');await pg.click('#sheetIn .btn');await pg.waitForTimeout(300);
  const sv=await ev(pg,()=>({w:Object.values(S.week).filter(Boolean).length,g:S.cx.filter(c=>c.gen).length,goal:S.profile.goal,old:S.cx.some(c=>c.id==='c1')}));
  ok(sv.w>=5&&sv.g>=4&&sv.goal==='muscle'&&sv.old,'план не сохранён: '+JSON.stringify(sv));
- await ev(pg,()=>editCx(S.cx.find(c=>c.gen).id));const b2=await ev(pg,()=>cxEdit.items[0].ex);await pg.click('#cxe [data-sw="0"]');ok(await ev(pg,b=>cxEdit.items[0].ex!==b,b2),'⇄ в редакторе не работает')});
+ await ev(pg,()=>editCx(S.cx.find(c=>c.gen).id));const b2=await ev(pg,()=>cxEdit.items[0].ex);await pg.click('#cxe [data-sw="0"]');await pg.click('#pick .libl [data-pk]');await pg.click('#pkOk');ok(await ev(pg,b=>cxEdit.items[0].ex!==b,b2),'⇄ в редакторе не работает')});
 
 await test('Оценка 1–10: ползунок подхода и упражнения, история, подсказка по весу',async pg=>{
  await ev(pg,()=>startItems('Тест',[{ex:'curl',sets:1,reps:12,w:12,rest:0,step:1}],null));await pg.waitForTimeout(200);await pg.click('#wo .set[data-i="0"]');
@@ -988,6 +988,12 @@ await test('Питание: у записи без граммов есть ко�
  await pg.fill('#feG0','400');await pg.dispatchEvent('#feG0','change');ok(await pg.isVisible('#feG')&&await pg.isVisible('#sheetIn [data-fgp="1"]')&&await pg.isVisible('#sheetIn [data-fg]'),'после веса нет граммов и порций');
  await pg.fill('#feG','200');await pg.dispatchEvent('#feG','input');ok(await ev(pg,()=>document.getElementById('feK').value==='415'),'пересчёт по граммам: '+await ev(pg,()=>document.getElementById('feK').value));
  await pg.click('#feOk');await ev(pg,()=>foodEdit(0));ok(await pg.isVisible('#feG')&&await ev(pg,()=>document.getElementById('feG').value==='200'),'при повторном открытии нет граммов')});
+await test('Круг 3: цель набора не «достигнута», планка пишет прошедшее время, две гантели в объёме, вес из инвентаря',async pg=>{
+ const g=await ev(pg,()=>{S.profile.goal='muscle';S.meas=[{date:dAgo(3),weight:62},{date:today(),weight:62.8}];S.settings.goalWeight=72;save();const a=goalReached(62.8);S.meas.push({date:today(),weight:72.5});const b=goalReached(72.5);S.meas.pop();return{a,b,hit:totals().goalHit}});ok(!g.a&&g.b&&!g.hit,'цель набора: '+JSON.stringify(g));
+ const v=await ev(pg,()=>{const db=allEx().find(e=>e.eq.includes('db')&&!e.one&&kindOf(e)==='reps'),bw=allEx().find(e=>e.eq.includes('bb')&&kindOf(e)==='reps');return{d:recVol({ex:[{id:db.id,kind:'reps',sets:[{reps:10,w:5,done:true}]}]}).v,b:recVol({ex:[{id:bw.id,kind:'reps',sets:[{reps:10,w:20,done:true}]}]}).v}});ok(v.d===100&&v.b===200,'объём: '+JSON.stringify(v));
+ await ev(pg,async()=>{S.active=null;await startItems('Т',[{ex:'plank',sets:1,reps:40,w:0,rest:0}],null)});await pg.waitForTimeout(300);await ev(pg,()=>{openSet(0,0);document.querySelector('#seTimer').click()});await pg.waitForTimeout(1200);
+ await ev(pg,()=>{document.getElementById('rMinus').click();document.getElementById('rMinus').click();document.getElementById('rSkip').click()});const r=await ev(pg,()=>S.active.ex[0].sets[0]);ok(r.done&&r.reps>=1&&r.reps<=4,'планка записала: '+JSON.stringify(r));
+ const q=await ev(pg,()=>libFilter(allEx(),{q:'жим сидя',fav:false,t:[],eq:[],m:[]}).map(e=>e.n));ok(q.some(n=>/Жим гантелей сидя/i.test(n)),'поиск по словам: '+q.slice(0,3))});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);

@@ -158,14 +158,14 @@ function streaks(){const byW={};S.hist.forEach(h=>{const w=weekStart(h.date);byW
  let best=0,run=0;let w=keys[0];const end=new Date(cur+'T12:00');
  for(let d=new Date(w+'T12:00');d<=end;d.setDate(d.getDate()+7)){const k=ds(d);const ok=byW[k]&&byW[k].size>=goal;if(ok){run++;best=Math.max(best,run)}else if(k!==cur)run=0}
  return{cur:run,best,thisWeek:byW[cur]?byW[cur].size:0}}
-function totals(){let tons=0,bikeMin=0,km=0;S.hist.forEach(h=>(h.ex||[]).forEach(e=>{const k=kindOf(EX(e.id));e.sets.forEach(s=>{if(k==='reps')tons+=(s.w||0)*s.reps;if(k==='cardio')bikeMin+=s.reps});if(e.km)km+=e.km}));
+function totals(){let tons=0,bikeMin=0,km=0;S.hist.forEach(h=>(h.ex||[]).forEach(e=>{const k=kindOf(EX(e.id));e.sets.forEach(s=>{if(k==='reps')tons+=(s.w||0)*s.reps*wMul(e.id);if(k==='cardio')bikeMin+=s.reps});if(e.km)km+=e.km}));
  const first={};let ups=0;S.hist.forEach(h=>(h.ex||[]).forEach(e=>{const m=Math.max(0,...e.sets.map(s=>s.w||0));if(!m)return;if(first[e.id]==null)first[e.id]=m;else if(m>first[e.id]){ups++;first[e.id]=m}}));
  const ws=S.meas.filter(m=>m.weight);const lost=ws.length>1?ws[0].weight-ws[ws.length-1].weight:0;
  /* для долгих достижений: часы, активные месяцы, стаж, дни дневника питания */
  const hours=S.hist.reduce((a,h)=>a+(h.dur||0),0)/3600;const mon={};S.hist.forEach(h=>{const k=String(h.date).slice(0,7);mon[k]=(mon[k]||0)+1});const months=Object.values(mon).filter(n=>n>=8).length;
  const firstD=S.hist.length?Date.parse(S.hist[0].date):0,lastD=S.hist.length?Date.parse(S.hist[S.hist.length-1].date):0;const tenure=firstD&&Date.now()-lastD<21*864e5?Math.floor((lastD-firstD)/864e5):0;
  const foodDays=Object.values((S.food&&S.food.days)||{}).filter(d=>(d.items||[]).length).length;const gw=S.settings.goalWeight,cw=ws.length?ws[ws.length-1].weight:0;
- return{tons:tons/1000,bikeMin,km,weightUps:ups,lost,hours,months,tenure,foodDays,goalHit:!!(gw&&cw&&ws.length>1&&ws[0].weight>gw&&cw<=gw)}}
+ return{tons:tons/1000,bikeMin,km,weightUps:ups,lost,hours,months,tenure,foodDays,goalHit:!!(gw&&cw&&ws.length>1&&(ws[0].weight>gw?cw<=gw:ws[0].weight<gw&&cw>=gw))}}
 function curWeight(){const ws=S.meas.filter(m=>m.weight);return ws.length?ws[ws.length-1].weight:null}
 
 /* восстановление мышц: 0..100 */
@@ -182,6 +182,11 @@ function recovery(){const now=Date.now();const fat={};
 const recColor=p=>p<50?'#ef4444':p<90?'#f59e0b':'#4cc35b';
 
 /* прогрессия веса */
+/* целевой вес: при наборе цель взята, когда вес дошёл вверх, при похудении вниз */
+function goalUp(){const G=S.settings.goalWeight,ws=S.meas.filter(m=>m.weight);return S.profile.goal==='muscle'||(S.profile.goal!=='lose'&&ws.length&&ws[0].weight<G)}
+function goalReached(w){const G=S.settings.goalWeight;if(!G||!w)return false;return Math.abs(w-G)<.05||(goalUp()?w>=G:w<=G)}
+/* две гантели в упражнении: поднятый вес считается за обе */
+function wMul(id){const X=EX(id);return X&&X.eq&&X.eq.includes('db')&&!X.one?2:1}
 function lastFor(id){for(let i=S.hist.length-1;i>=0;i--){const e=(S.hist[i].ex||[]).find(x=>x.id===id);if(e)return e}return null}
 function suggestion(item){const E=EX(item.ex);if(kindOf(E)!=='reps')return null;const e=lastFor(item.ex);if(!e||!e.full)return null;
  const used=Math.max(0,...e.sets.map(s=>s.w||0));const rt=exRate(e);
@@ -368,7 +373,7 @@ function renderCxe(){const c=cxEdit;
  $('cxeAdd').onclick=()=>openPicker(ids=>{ids.forEach(id=>c.items.push(newItem(id)));save();renderCxe()});
  $('cxeStart').onclick=()=>{c.name=$('cxeName').value.trim()||c.name;save();closeFull('cxe');startCx(c.id)};
  $('cxe').querySelector('.card').addEventListener('click',e=>{const t=e.target.closest('button,[data-it]');if(!t)return;
-  if(t.dataset.sw!=null){const k=+t.dataset.sw;const n=planSwap(c.items,k);if(n){save();renderCxe();toast('Заменено: '+EX(n).n)}else toast('Аналогов под твой инвентарь нет')}
+  if(t.dataset.sw!=null){const k=+t.dataset.sw,old=c.items[k],OE=EX(old.ex);openPicker(ids=>{const id=ids[0],it=newItem(id);if(kindOf(EX(id))==='reps'&&kindOf(OE)==='reps'){it.sets=old.sets;it.reps=old.reps;it.rest=old.rest}c.items[k]=it;save();renderCxe();toast('Заменено: '+EX(id).n)},{one:1,title:'Заменить: '+OE.n,ok:'Заменить',skip:c.items.map(i=>i.ex),near:OE.m[0]})}
   else if(t.dataset.rm!=null){c.items.splice(+t.dataset.rm,1);save();renderCxe()}
   else if(t.dataset.up!=null){const k=+t.dataset.up;if(k>0){[c.items[k-1],c.items[k]]=[c.items[k],c.items[k-1]];save();renderCxe()}}
   else if(t.dataset.dn!=null){const k=+t.dataset.dn;if(k<c.items.length-1){[c.items[k+1],c.items[k]]=[c.items[k],c.items[k+1]];save();renderCxe()}}
@@ -390,7 +395,7 @@ function editItem(i,done){const E=EX(i.ex);const k=kindOf(E);
 
 /* ================= УПРАЖНЕНИЯ ================= */
 const LF={q:'',fav:false,t:[],eq:[],m:[]};
-function libFilter(list,f){const q=f.q.trim().toLowerCase();return list.filter(e=>(!q||(e.n+' '+(e.aka||'')+' '+e.m.map(m=>MUS[m].n).join(' ')).toLowerCase().includes(q))&&(!f.fav||S.fav.includes(e.id))&&(!f.mine||e.eq.every(x=>S.profile.equip.includes(x)))&&(!f.t.length||f.t.includes(e.t))&&(!f.eq.length||e.eq.some(x=>f.eq.includes(x)))&&(!f.m.length||e.m.concat(e.m2||[]).some(x=>f.m.includes(x))))}
+function libFilter(list,f){const q=f.q.trim().toLowerCase();const qt=q.split(/\s+/).filter(Boolean);return list.filter(e=>{const hay=(e.n+' '+(e.aka||'')+' '+e.m.map(m=>MUS[m].n).join(' ')).toLowerCase();return qt.every(t=>hay.includes(t))}).filter(e=>(!f.fav||S.fav.includes(e.id))&&(!f.mine||e.eq.every(x=>S.profile.equip.includes(x)))&&(!f.t.length||f.t.includes(e.t))&&(!f.eq.length||e.eq.some(x=>f.eq.includes(x)))&&(!f.m.length||e.m.concat(e.m2||[]).some(x=>f.m.includes(x))))}
 function libRow(e,pickSel){return`<div class="exr" data-ex="${e.id}" ${pickSel?'data-pk="'+e.id+'"':''} style="cursor:pointer"><div class="th">${thumb(e)}</div><div class="sp"><h3>${esc(e.n)}</h3><div class="mut sm">${esc(mnames(e))}</div><div style="margin-top:3px">${lvl(e.lv)} <span class="mut xs">${e.eq.map(x=>EQUIP[x]).join(', ')}</span>${invLimit(e).length?' <span class="xs" style="color:#f5a623">⚠ '+invLimit(e).join(', ').toLowerCase()+'</span>':''}</div></div>${pickSel?`<span class="chk ${pickSel.has(e.id)?'on':''}">${pickSel.has(e.id)?'✓':''}</span>`:''}<button class="star ${S.fav.includes(e.id)?'on':''}" data-fav="${e.id}">★</button></div>`}
 function libControls(f){const cnt=k=>f[k].length?` (${f[k].length})`:'';
  return`<div class="row" style="margin:10px 0"><input class="lq" placeholder="Найти упражнение" value="${esc(f.q)}"><button class="star ${f.fav?'on':''}" data-ff>★</button></div>
@@ -421,7 +426,7 @@ function renderLib(listOnly){const box=$('libBox');
 const PF={q:'',fav:false,mine:true,t:[],eq:[],m:[]};let pickSel=new Set(),pickCb=null,pickOpt={};
 /* opt.one: выбрать одно (замена упражнения), opt.title/opt.ok: подписи, opt.skip: id, которые не показывать */
 function openPicker(cb,opt){pickCb=cb;pickOpt=opt||{};pickSel=new Set();Object.assign(PF,{q:'',fav:false,t:[],m:[]});openFull('pick');renderPick()}
-function renderPick(listOnly){const p=$('pick');const sk=pickOpt.skip||[];let list=libFilter(allEx(),PF).filter(e=>!sk.includes(e.id));/* при замене сначала то, что подходит под ограничения и инвентарь */if(pickOpt.one){const bad=e=>(invLimit(e).length?2:0)+(e.eq.every(x=>x==='none'||S.profile.equip.includes(x))?0:1);list=list.map((e,i)=>[e,i]).sort((x,y)=>bad(x[0])-bad(y[0])||x[1]-y[1]).map(x=>x[0])}const okT=()=>pickOpt.one?(pickOpt.ok||'Выбрать'):`Добавить (${pickSel.size})`;
+function renderPick(listOnly){const p=$('pick');const sk=pickOpt.skip||[];let list=libFilter(allEx(),PF).filter(e=>!sk.includes(e.id));/* при замене сначала то, что подходит под ограничения и инвентарь */if(pickOpt.one){const bad=e=>(invLimit(e).length?4:0)+(e.eq.every(x=>x==='none'||S.profile.equip.includes(x))?0:2)+(pickOpt.near&&e.m[0]!==pickOpt.near?1:0);list=list.map((e,i)=>[e,i]).sort((x,y)=>bad(x[0])-bad(y[0])||x[1]-y[1]).map(x=>x[0])}const okT=()=>pickOpt.one?(pickOpt.ok||'Выбрать'):`Добавить (${pickSel.size})`;
  const lh=list.map(e=>libRow(e,pickSel)).join('')||'<div class="mut">Ничего не нашлось</div>';
  if(listOnly&&p.querySelector('.libl')){p.querySelector('.libl').innerHTML=lh;p.querySelector('#pkOk').textContent=okT();return}
  p.innerHTML=`<div class="topbar"><button class="ib" id="pkBack">←</button><h2>${esc(pickOpt.title||'Добавить упражнение')}</h2></div><div class="wrap" style="padding-top:0;padding-bottom:90px">${libControls(PF)}<div class="card libl">${lh}</div></div><button class="btn fab" id="pkOk">${okT()}</button>`;
@@ -530,7 +535,7 @@ function measHtml(){const mu=(MKEYS[mKey]||CK[mKey])[1];const G=S.settings.goalW
  <div class="stat2" data-fatinfo style="cursor:pointer"><b>${lf!=null?num(lf)+'%':nf?'≈'+Math.round(nf)+'%':'—'}</b><span class="mut xs">жир${lf==null?' ⓘ':''}</span></div></div>`;
  h+=compHtml();
  if(G&&w){const ws=S.meas.filter(m=>m.weight);const st=ws[0].weight;const dn=st===G?1:Math.max(0,Math.min(1,(st-w)/(st-G)));
-  h+=`<div class="row sm" style="margin-top:12px"><span class="sp mut" data-goalw style="cursor:pointer">🎯 Цель: ${num(G)} кг ✎</span><b>${Math.abs(w-G)<.05||(st>G?w<G:w>G)?'Цель достигнута! 🎉':'осталось '+num(Math.abs(w-G).toFixed(1))+' кг'}</b></div><div class="bar"><i style="width:${dn*100}%;background:var(--acc)"></i></div>`}
+  h+=`<div class="row sm" style="margin-top:12px"><span class="sp mut" data-goalw style="cursor:pointer">🎯 Цель: ${num(G)} кг ✎</span><b>${goalReached(w)?'Цель достигнута! 🎉':'осталось '+num(Math.abs(w-G).toFixed(1))+' кг'}</b></div><div class="bar"><i style="width:${dn*100}%;background:var(--acc)"></i></div>`}
  else h+=`<button class="pill" style="margin-top:10px" data-goalw>🎯 Задать целевой вес</button>`;
  h+=`<button class="btn sec" data-bodyopen style="margin-top:14px">📈 График, история и все записи</button>`;
  return h}
@@ -545,7 +550,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- const MEC={body:'#35c26b',photo:'#ec6ead',hist:'#f5a623',inv:'#5b6cf0',cloud:'#3a9be8'};$('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${MEC[k]};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile sgc" data-meg="stg" style="--c:#8b93a1;display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">NookFit 4.89</div>`;
+ const MEC={body:'#35c26b',photo:'#ec6ead',hist:'#f5a623',inv:'#5b6cf0',cloud:'#3a9be8'};$('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${MEC[k]};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile sgc" data-meg="stg" style="--c:#8b93a1;display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">NookFit 4.90</div>`;
  if(g)window.scrollTo(0,0)}
 $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
 $('meBack').onclick=()=>{/* раздел открыли с другой вкладки: стрелка возвращает туда же */const f=window.ME_FROM;window.ME_FROM='';if(f&&f!=='me'){meGrp='';show(f)}else meOpen('')};
@@ -648,7 +653,7 @@ function addMeas(date){const ed=date?S.meas.find(m=>m.date===date):null;const la
   if(!Object.keys(vals).length){toast('Введи хотя бы одно значение');return}
   const hadFat=lastM('fat')!=null;
   if(ed)S.meas=S.meas.filter(m=>m!==ed);let rec=S.meas.find(m=>m.date===d);if(!rec){rec={date:d};S.meas.push(rec)}Object.assign(rec,vals);
-  S.meas.sort((a,b)=>a.date<b.date?-1:1);save();closeSheet();renderMe();{const k1=typeof foodGoals==='function'?foodGoals().kcal:0;if(k0&&k1&&k1!==k0){toast(`Записано. Цель калорий изменилась: ${k0} → ${k1} ккал, потому что с процентом жира обмен считается по составу тела`);return}}toast(vals.fat!=null&&!hadFat?'Записано. Основной обмен и цель калорий теперь считаются по составу тела':'Записано: '+Object.keys(vals).map(k=>MKEYS[k][0].toLowerCase()).join(', '))};
+  S.meas.sort((a,b)=>a.date<b.date?-1:1);save();closeSheet();renderMe();{const k1=typeof foodGoals==='function'?foodGoals().kcal:0;if(k0&&k1&&k1!==k0){toast(`Записано. Цель калорий изменилась: ${k0} → ${k1} ккал: ${vals.fat!=null?'с процентом жира обмен считается по составу тела':'она считается от веса'}`);return}}toast(vals.fat!=null&&!hadFat?'Записано. Основной обмен и цель калорий теперь считаются по составу тела':'Записано: '+Object.keys(vals).map(k=>MKEYS[k][0].toLowerCase()).join(', '))};
  const del=el.querySelector('#mDel');if(del)del.onclick=async()=>{if(!(await ask('Удалить запись за '+dshort(ed.date)+'?','Удалить')))return;S.meas=S.meas.filter(m=>m!==ed);save();closeSheet();renderMe();toast('Запись удалена')}})}
 function setGoalW(cb){const g=S.settings.goalWeight;sheet(`<h2>Целевой вес</h2><div class="mut sm">Безопасный темп похудения: 0,5–1 кг в неделю.</div><input id="gw" aria-label="Целевой вес" type="number" inputmode="decimal" step="0.5" value="${g||''}" placeholder="например, 85" style="margin-top:12px"><button class="btn" id="gwOk" style="margin-top:14px">Сохранить</button>${g?'<button class="btn sec" id="gwDel" style="margin-top:10px">Убрать цель</button>':''}`,el=>{
  const done=()=>{save();closeSheet();(cb||render)()};
@@ -742,6 +747,7 @@ function openSet(i,j,noCam){const E=S.active.ex[i],s=E.sets[j];const X=EX(E.id);
  sheet(`<h2>${esc(X.n)} · подход ${j+1}</h2>${exAlt(X)&&!isT?`<div class="tip" id="seAlt" style="margin-top:8px">Попеременно: ${s.reps} левой и ${s.reps} правой. Записывай число на одну сторону.</div>`:''}
  <div class="row" style="justify-content:space-between;margin:14px 0"><span class="mut">${isT?'Секунды':exAlt(X)?'Повторы на каждую':'Повторы'}</span><div class="step"><button data-d="-1" data-k="reps">−</button><output id="seReps">${ed.reps}</output><button data-d="1" data-k="reps">+</button></div></div>
  ${E.kind==='reps'?`<div class="row" style="justify-content:space-between;margin:14px 0"><span class="mut">${X.eq&&X.eq.includes('db')&&!X.one?'Вес гантели, кг':'Вес, кг'}</span><div class="step stw"><button data-d="-1" data-k="w">−1</button><button data-d="-0.5" data-k="w">−0,5</button><output id="seW">${num(ed.w)}</output><button data-d="0.5" data-k="w">+0,5</button><button data-d="1" data-k="w">+1</button></div></div>`:''}
+<div id="seInv"></div>
  ${S.settings.rate?rateHtml('seRate',ed.rpe,'Насколько тяжело'):''}
  ${E.kind==='reps'&&!s.done?'<button class="btn out" id="seCam">📷 Сделать подход с камерой</button>':''}
  ${isT?'<button class="btn out" id="seTimer">▶ Запустить таймер</button>':''}
@@ -749,11 +755,16 @@ function openSet(i,j,noCam){const E=S.active.ex[i],s=E.sets[j];const X=EX(E.id);
  <div class="grid2" style="margin-top:10px">${s.done?'<button class="btn sec" id="seUndo">Не сделан</button>':'<button class="btn sec" id="seDel">Удалить подход</button>'}<button class="btn sec" data-close>Отмена</button></div>`,el=>{
  el.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const d=+b.dataset.d;
   if(b.dataset.k==='reps'){ed.reps=Math.min(isT?3600:200,Math.max(0,ed.reps+d*(isT?5:1)));el.querySelector('#seReps').textContent=ed.reps}
-  else{ed.w=Math.min(500,Math.max(0,+(ed.w+d).toFixed(2)));el.querySelector('#seW').textContent=num(ed.w)}});
+  else{ed.w=Math.min(500,Math.max(0,+(ed.w+d).toFixed(2)));el.querySelector('#seW').textContent=num(ed.w);seInvHint(X)}});seInvHint(X);
  el.querySelector('#seOk').onclick=()=>doneSet(false);rateBind(el,'seRate',v=>ed.rpe=v);if(el.querySelector('#seCam'))el.querySelector('#seCam').onclick=()=>{closeSheet();camSetStart(i,j)};
  if(el.querySelector('#seTimer'))el.querySelector('#seTimer').onclick=()=>{closeSheet();runTimer(ed.reps,X.n,()=>doneSet(false))};
  if(el.querySelector('#seUndo'))el.querySelector('#seUndo').onclick=()=>{s.done=false;save();closeSheet();renderWo()};
  if(el.querySelector('#seDel'))el.querySelector('#seDel').onclick=async()=>{if(E.sets.length>1)E.sets.splice(j,1);else if(S.active.ex.length>1){if(!(await ask('Это последний подход. Убрать упражнение «'+esc(EX(E.id).n)+'» из тренировки?','Убрать упражнение')))return;S.active.ex.splice(i,1);S.active.cur=null}else{toast('В тренировке должно остаться хотя бы одно упражнение');return}save();closeSheet();renderWo()}})}
+/* вес, который не собрать из инвентаря: подсказка с ближайшими весами (нажатием подставляются) */
+function seInvHint(X){const b=document.querySelector('#sheetIn #seInv');if(!b||!ed)return;const o=typeof invOptions==='function'?(invOptions(X)||[]).filter(v=>v>0):[];if(!o.length||!ed.w||o.some(v=>Math.abs(v-ed.w)<.01)){b.innerHTML='';return}const lo=o.filter(v=>v<ed.w).pop(),hi=o.find(v=>v>ed.w);
+ b.innerHTML=`<div class="tip" style="margin:0 0 10px">${num(ed.w)} кг из твоего инвентаря не собрать. Ближайшие: ${[lo,hi].filter(v=>v!=null).map(v=>`<button class="chip" data-sew="${v}" style="margin-left:6px">${num(v)} кг</button>`).join('')}</div>`;b.querySelectorAll('[data-sew]').forEach(c=>c.onclick=ev=>{ev.stopPropagation();ed.w=+c.dataset.sew;document.querySelector('#sheetIn #seW').textContent=num(ed.w);seInvHint(X)})}
+document.addEventListener('click',e=>{const o=e.target.closest('#seW');if(!o||o.querySelector('input')||typeof ed==='undefined'||!ed)return;o.innerHTML=`<input id="seWIn" inputmode="decimal" data-ng-off value="${num(ed.w)}" style="width:74px;text-align:center;font:inherit;padding:4px;margin:0">`;const i=o.firstChild;i.focus();i.select();
+ i.onblur=()=>{const v=parseFloat(String(i.value).replace(',','.'));if(i.value!==''&&v>=0&&v<=500)ed.w=Math.round(v*100)/100;else if(i.value!=='')toast('Вес: от 0 до 500 кг');o.textContent=num(ed.w);try{seInvHint(EX(S.active.ex[ed.i].id))}catch(x){}};i.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();i.blur()}}});
 function doneSet(){if(!(ed.reps>0)){toast('Поставь число больше нуля: подход с нулём не засчитывается');return}const E=S.active.ex[ed.i];const s=E.sets[ed.j];const was=s.done;s.reps=ed.reps;s.w=ed.w;if(ed.rpe)s.rpe=ed.rpe;s.done=true;
  E.sets.forEach((x,k)=>{if(k>ed.j&&!x.done)x.w=ed.w});save();closeSheet();renderWo();
  const exDone=!was&&S.settings.rate&&E.sets.every(x=>x.done);
@@ -783,14 +794,14 @@ function cheerFor(i,j){const a=S.active,e=a.ex[i],s=e.sets[j],P=exPrev(e.id);con
 document.addEventListener('click',e=>{const o=e.target.closest('#seReps');if(!o||o.querySelector('input')||typeof ed==='undefined'||!ed)return;const isT=/Секунды/.test(o.closest('.row').textContent),mx=isT?3600:200;
  o.innerHTML=`<input id="seRepsIn" type="number" inputmode="numeric" data-ng-off value="${ed.reps}" style="width:74px;text-align:center;font:inherit;padding:4px;margin:0">`;const i=o.firstChild;i.focus();i.select();
  const done=()=>{const v=Math.round(+i.value);if(i.value!==''&&v>=0)ed.reps=Math.min(mx,v);else if(i.value!=='')toast('Повторы: от 0 до '+mx);o.textContent=ed.reps};i.onblur=done;i.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();i.blur()}}});
-function recVol(h){let v=0,n=0,r=0;h.ex.forEach(e=>e.sets.forEach(s=>{n++;r+=e.kind==='time'||e.kind==='cardio'?0:(s.reps||0);v+=(s.w||0)*(s.reps||0)}));return{v:Math.round(v),n,r}}
+function recVol(h){let v=0,n=0,r=0;h.ex.forEach(e=>e.sets.forEach(s=>{n++;r+=e.kind==='time'||e.kind==='cardio'?0:(s.reps||0);v+=(s.w||0)*(s.reps||0)*wMul(e.id)}));return{v:Math.round(v),n,r}}
 /* просмотр пройденной тренировки: те же итоги без поздравлений + что сделано по упражнениям */
 function histView(idx){const h=S.hist[idx];if(h)woFinal(h,[],true)}
 function histSets(rec){return`<div class="card" style="text-align:left" id="hvEx"><h3>Что сделано</h3>${rec.ex.map(e=>{const E=EX(e.id),dn=e.sets.filter(s=>s.done!==false);return`<div class="row" style="margin-top:8px;align-items:flex-start"><span class="sp">${esc(E.n)}</span><b style="text-align:right;max-width:55%">${e.kind==='cardio'?(e.sets[0].reps||0)+' мин'+(e.km?' · '+num(e.km)+' км':''):dn.length?dn.map(s=>(s.reps||0)+(e.kind==='time'?' с':'')+(s.w?'×'+num(s.w):'')).join(', '):'—'}</b></div>`}).join('')}</div>`}
 /* дни недели и пустые дни: плашка «сделано» открывает итоги */
 function ddTip(dd,t){const i=S.hist.indexOf(dd[dd.length-1]);return`<button class="tip up" data-hv="${i}" style="display:flex;width:100%;border:0;text-align:left;font:inherit;cursor:pointer"><span class="sp">${t}</span><b>Итоги ›</b></button>`}
 /* план несделанной тренировки */
-function cxView(id){const c=S.cx.find(x=>x.id===id);if(!c)return;sheet(`<h2>${esc(c.name)}</h2><div class="mut sm">План: ${c.items.length} упр.</div><div id="cvList">${c.items.map(i=>{const E=EX(i.ex);return`<div class="exr" data-ex="${E.id}"><div class="th">${thumb(E)}</div><div class="sp"><h3>${esc(E.n)}</h3><div class="mut sm">${itemLine(i)}${kindOf(E)==='cardio'?'':' · отдых '+i.rest+' с'}</div></div><span class="mut">›</span></div>`}).join('')||'<div class="mut">В комплексе пока нет упражнений.</div>'}</div><div class="grid2" style="margin-top:14px"><button class="btn sec" id="cvEdit">Изменить</button>${S.active?'<button class="btn" data-close>Закрыть</button>':'<button class="btn" id="cvGo">▶ Начать</button>'}</div>`,el=>{el.querySelector('#cvEdit').onclick=()=>{closeSheet();setTimeout(()=>editCx(c.id),150)};el.querySelectorAll('[data-ex]').forEach(r=>r.addEventListener('click',()=>closeSheet()));const g=el.querySelector('#cvGo');if(g)g.onclick=()=>{closeSheet();const b=document.querySelector('#nextBox [data-act=start]');if(b)b.click()}})}
+function cxView(id){const c=S.cx.find(x=>x.id===id);if(!c)return;sheet(`<h2>${esc(c.name)}</h2><div class="mut sm">План: ${c.items.length} упр.</div><div id="cvList">${c.items.map(i=>{const E=EX(i.ex);return`<div class="exr" data-ex="${E.id}"><div class="th">${thumb(E)}</div><div class="sp"><h3>${esc(E.n)}</h3><div class="mut sm">${itemLine(i)}${kindOf(E)==='cardio'?'':' · отдых '+i.rest+' с'}</div></div><span class="mut">›</span></div>`}).join('')||'<div class="mut">В комплексе пока нет упражнений.</div>'}</div><div class="grid2" style="margin-top:14px"><button class="btn sec" id="cvEdit">Изменить</button>${S.active?'<button class="btn" data-close>Закрыть</button>':'<button class="btn" id="cvGo">▶ Начать</button>'}</div>`,el=>{el.querySelector('#cvEdit').onclick=()=>{closeSheet();setTimeout(()=>editCx(c.id),150)};el.querySelectorAll('[data-ex]').forEach(r=>r.addEventListener('click',()=>{closeSheet();window.CV_RET=c.id}));const g=el.querySelector('#cvGo');if(g)g.onclick=()=>{closeSheet();const b=document.querySelector('#nextBox [data-act=start]');if(b)b.click()}})}
 document.addEventListener('click',e=>{const v=e.target.closest('[data-hv]');if(v){histView(+v.dataset.hv);return}const c=e.target.closest('[data-cv]');if(c&&!e.target.closest('button,[data-ex]'))cxView(c.dataset.cv)});
 function woFinal(rec,prs,view){const V=recVol(rec),min=Math.max(1,Math.round(rec.dur/60));const prev=S.hist.filter(h=>h!==rec&&h.cx&&h.cx===rec.cx).slice(-1)[0];const pv=prev?recVol(prev).v:0;
  const wk=S.hist.filter(h=>Date.now()-h.ts<7*864e5).length;const T=['Отличная работа!','Тренировка в копилке!','Готово, это победа!','Ещё один шаг к цели!'][S.hist.length%4];
@@ -808,7 +819,7 @@ function restNextCard(){const nx=S.active&&(typeof curSet==='function'?curSet():
  const tg=e.kind==='cardio'?`<b>${e.target}</b> мин`:e.kind==='time'?`<b>${s.reps}</b> с`:`<b>${s.reps}</b> повт.${s.w?` × <b>${num(s.w)}</b> кг`:''}`;
  return`<div class="rnx"><div class="row"><span class="pill acc">Дальше</span><span class="mut sm sp" style="text-align:right">упражнение ${i+1} из ${S.active.ex.length}${e.kind==='cardio'?'':` · подход ${j+1} из ${e.sets.length}`}</span></div><div class="woan" data-ex="${E.id}">${an}</div><h2 style="margin:8px 0 2px">${esc(E.n)}</h2><div class="wotg">${tg}</div></div>`}
 function startRest(sec,next){runTimer(sec,'Отдых',null,next);/* отдых переживает перезагрузку страницы */if(S.active){S.active.rest={end:rest.end,total:sec,next:next||''};save()}$('rNextBox').innerHTML=restNextCard();if($('rNextBox').innerHTML)$('rNext').textContent=''}
-function runTimer(sec,title,cb,next){rest.total=sec;rest.end=Date.now()+sec*1000;rest.warned=false;rest.cnt=0;rest.over=false;rest.cb=cb;$('rNextBox').innerHTML='';$('rCheer').innerHTML='';if(typeof hrPaint==='function')setTimeout(hrPaint,0);$('rLeft').style.color='';$('rTitle').textContent=title;$('rNext').textContent=next||'';$('rSkip').textContent=cb?'Готово':'⏭ Пропустить';try{$('wo').scrollTop=0}catch(e){}
+function runTimer(sec,title,cb,next){rest.t0=Date.now();rest.total=sec;rest.end=Date.now()+sec*1000;rest.warned=false;rest.cnt=0;rest.over=false;rest.cb=cb;$('rNextBox').innerHTML='';$('rCheer').innerHTML='';if(typeof hrPaint==='function')setTimeout(hrPaint,0);$('rLeft').style.color='';$('rTitle').textContent=title;$('rNext').textContent=next||'';$('rSkip').textContent=cb?'Готово':'⏭ Пропустить';try{$('wo').scrollTop=0}catch(e){}
  $('rArc').style.stroke=cb?'#7cc4ff':'#c8f04a';$('rest').classList.add('on');clearInterval(rest.t);rest.t=setInterval(tickRest,250);tickRest();if(!cb)restNotify(sec,next);else{restNotify.title='Время вышло';restNotify(sec,title)}if(cb){beep(1,660,.1);say('Поехали')}}
 function tickRest(){const left=(rest.end-Date.now())/1000;$('rLeft').textContent=fmt(Math.ceil(left));$('rArc').style.strokeDashoffset=615.8*(1-Math.max(0,left)/rest.total);
  {const c=Math.ceil(left);if(left>0&&c<=5&&c!==rest.cnt&&rest.total>=8){rest.cnt=c;beep(1,c===1?784:660,.1)}}
@@ -816,7 +827,7 @@ function tickRest(){const left=(rest.end-Date.now())/1000;$('rLeft').textContent
  if(left<=0){if(!rest.over){rest.over=true;restNotify(0);beep(3,988);buzz([300,120,300]);$('rLeft').style.color='#ef4444';if(rest.cb){say('Время вышло');$('rTitle').textContent='Время вышло, нажми «Готово»'}else{say('Отдых закончен');$('rTitle').textContent='Отдых закончен, нажми «Дальше»';$('rSkip').textContent='Дальше ▶'}}
   $('rLeft').textContent='+'+fmt(Math.floor(-left));$('rArc').style.strokeDashoffset=0}}
 function stopRest(){if(S.active&&S.active.rest){delete S.active.rest;save()}restNotify(0);clearInterval(rest.t);$('rest').classList.remove('on')}
-$('rSkip').onclick=()=>{const cb=rest.cb;const el=Math.round(rest.total-(rest.end-Date.now())/1000);stopRest();if(cb){if(typeof ed==='object'&&ed&&el>0)ed.reps=el;cb()}};
+$('rSkip').onclick=()=>{const cb=rest.cb;const el=rest.t0?Math.round((Date.now()-rest.t0)/1000):Math.round(rest.total-(rest.end-Date.now())/1000);stopRest();if(cb){if(typeof ed==='object'&&ed&&el>0)ed.reps=el;cb()}};
 $('rPlus').onclick=()=>{rest.end+=15000;rest.total+=15;if(S.active&&S.active.rest){S.active.rest.end=rest.end;S.active.rest.total=rest.total;save()}tickRest()};
 $('rMinus').onclick=()=>{rest.end=Math.max(Date.now(),rest.end-15000);if(S.active&&S.active.rest){S.active.rest.end=rest.end;save()}tickRest()};
 
@@ -849,6 +860,7 @@ function tickBike(){const el=(Date.now()-bike.start)/1000;let acc=0,i=0;for(;i<b
 function finishBike(auto){const el=Math.max(0,(bike.run?(Date.now()-bike.start)/1000:bike.paused)-(bike.skip||0));clearInterval(bike.t);bike.run=false;bike.paused=0;bike.skip=0;bike.over=false;
  if(el>=60&&S.active&&S.active.ex[bike.item]){const e=S.active.ex[bike.item];e.sets[0].reps=Math.max(1,Math.round(el/60));e.sets[0].done=true;e.sec=Math.round(el);e.t0=bike.t0||Date.now()-el*1000;const km=parseFloat(String($('bkKm').value).replace(',','.'));if(km>0&&km<=200)e.km=km;save();toast(`${e.id==='bike'?'Велик':EX(e.id).n}: ${Math.round(el/60)} мин 🚴`)}
  if(auto){beep(4,988);buzz([400,150,400])}
+ if(el>0&&el<60)toast('Меньше минуты не записывается. Нажми «Запустить таймер», чтобы продолжить, или «Готово», чтобы закончить');
  $('bkKm').value='';$('bk').classList.remove('on');setBikeMode(bike.mode);renderWo();
  if(S.active&&!nextSet())toast('Все упражнения сделаны. Нажми «Закончить»')}
 $('bkEnd').onclick=()=>finishBike(false);
@@ -930,7 +942,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow"><div class="sp">Health Connect<div class="mut xs">сон, пульс, шаги, калории и вес из других приложений здоровья на телефоне</div></div><button class="btn s ${typeof hcState==='function'&&hcState().on?'sec':''}" data-dev="hc">${typeof hcState==='function'&&hcState().on?'Открыть':'Подключить'}</button></div>
   ${typeof hcStatus==='function'?hcStatus():''}
   <div class="mut xs" style="margin-top:8px">Подходит, если устройство напрямую не подключается: его приложение пишет данные в Health Connect, а мы их читаем. Только чтение.</div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">NookFit 4.89</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0), three.js (MIT License, © 2010–2024 three.js authors). 3D-фигура построена на базовой модели MakeHuman (CC0).</div></details></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">NookFit 4.90</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0), three.js (MIT License, © 2010–2024 three.js authors). 3D-фигура построена на базовой модели MakeHuman (CC0).</div></details></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;

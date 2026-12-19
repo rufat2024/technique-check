@@ -1,12 +1,12 @@
 /* ===== Мастер первого запуска: за руку по шагам ===== */
 const ONB_STEPS=['hi','prof','inv','med','dev','meas','plan','done'];
 let OB={i:0,d:null};
-function onbStart(){OB={i:0,d:{name:S.profile.name||'',sex:S.profile.sex||'',age:S.profile.age||'',height:S.profile.height||'',weight:curWeight()||'',goal:S.profile.goal||'lose',equip:new Set(S.profile.equip&&S.profile.equip.length?S.profile.equip:['none']),limits:new Set(S.med.limits||[]),waist:'',goalW:S.settings.goalWeight||'',freq:3,dur:45,lv:1}};$('onb').classList.add('on');onbDraw()}
+function onbStart(){OB={i:0,d:{name:S.profile.name||'',sex:S.onb?S.profile.sex||'':'',age:S.profile.age||'',height:S.profile.height||'',weight:curWeight()||'',goal:S.onb?S.profile.goal||'':'',equip:new Set(S.profile.equip&&S.profile.equip.length?S.profile.equip:['none']),limits:new Set(S.med.limits||[]),waist:'',goalW:S.settings.goalWeight||'',freq:3,dur:45,lv:1}};$('onb').classList.add('on');onbDraw()}
 /* выход из мастера без прохождения: уже сохранённые данные не трогаются */
 async function onbClose(){if(!S.onb&&!(await ask('Выйти из настройки? Её можно пройти позже: Настройки, «Профиль и цели».','Выйти','Продолжить настройку')))return;S.onb=true;save();$('onb').classList.remove('on');render()}
 function onbEnd(){S.onb=true;save();$('onb').classList.remove('on');show('sum');render()}
 function onbSave(){const d=OB.d,p=S.profile;const n=v=>{const x=parseFloat(String(v).replace(',','.'));return x>0?x:null};
- p.name=String(d.name).trim()||p.name||'';if(d.sex)p.sex=d.sex;if(n(d.age))p.age=Math.round(n(d.age));if(n(d.height))p.height=Math.round(n(d.height));p.goal=d.goal;p.equip=[...d.equip];if(!p.equip.length)p.equip=['none'];S.med.limits=[...d.limits];
+ p.name=String(d.name).trim()||p.name||'';if(d.sex)p.sex=d.sex;if(n(d.age))p.age=Math.round(n(d.age));if(n(d.height))p.height=Math.round(n(d.height));if(d.goal)p.goal=d.goal;p.equip=[...d.equip];if(!p.equip.length)p.equip=['none'];S.med.limits=[...d.limits];
  const w=n(d.weight),ws=n(d.waist);if(w||ws){let r=S.meas.find(m=>m.date===today());if(!r){r={date:today()};S.meas.push(r)}if(w&&!(r.src&&r.src.weight==='ble'))r.weight=Math.round(w*10)/10;if(ws)r.waist=ws}
  if(n(d.goalW))S.settings.goalWeight=n(d.goalW);save()}
 function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
@@ -57,6 +57,7 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  if(q('#obScale'))q('#obScale').onclick=()=>scaleStart();
  const n2=v=>{const x=parseFloat(String(v).replace(',','.'));return x>0?x:0};
  q('#obNext').onclick=()=>{if(k==='done'){onbEnd();return}if(k==='meas'){const gw=n2(d.goalW),cw=n2(d.weight)||curWeight();if(gw&&cw&&d.goal==='lose'&&gw>=cw){toast('Цель «Похудеть»: целевой вес должен быть меньше текущего ('+num(cw)+' кг)');return}}onbSave();
+  if(k==='prof'&&!d.goal){toast('Выбери цель: от неё зависят калории и план');return}
   if(k==='prof'&&!d.sex){toast('Выбери пол: от него зависят расчёт калорий и обращение к тебе');return}
   if(k==='prof'&&!(S.profile.age>0&&S.profile.height>0)){toast('Укажи возраст и рост: без них не посчитать калории и состав тела');return}
   if(k==='meas'){const gw=n2(d.goalW),cw=n2(d.weight)||curWeight();if(gw&&cw&&d.goal==='lose'&&gw>=cw){toast('Цель «Похудеть»: целевой вес должен быть меньше текущего ('+num(cw)+' кг)');return}if(gw&&cw&&d.goal==='muscle'&&gw<=cw){toast('Цель «Набрать»: целевой вес должен быть больше текущего');return}}

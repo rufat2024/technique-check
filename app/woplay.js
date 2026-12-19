@@ -51,7 +51,7 @@ window.addEventListener('load',()=>setTimeout(()=>{try{if(S.active&&$('wo').clas
 document.addEventListener('click',e=>{const b=e.target.closest('[data-wsw]');if(!b||!S.active)return;const di=+b.dataset.wsw,old=S.active.ex[di];if(!old)return;
  openPicker(async ids=>{const id=ids[0];{const lm=typeof invLimit==='function'?invLimit(EX(id)):[];if(lm.length&&!(await ask('«'+esc(EX(id).n)+'» отмечено ⚠ при твоих ограничениях. Всё равно взять?','Взять')))return}const i=newItem(id),k=kindOf(EX(id)),dn=old.sets.filter(q=>q.done);
   const ne={id,kind:k,rest:i.rest,target:i.reps,sets:[...Array(k==='cardio'?1:Math.max(1,old.kind==='cardio'?i.sets:old.sets.length-dn.length))].map(()=>({reps:i.reps,w:i.w,done:false}))};
-  if(dn.length){old.sets=dn;S.active.ex.splice(di+1,0,ne);S.active.cur=di+1}else S.active.ex[di]=ne;save();renderWo();toast(dn.length?'Сделанные подходы остались за прежним упражнением, оставшиеся перешли к «'+EX(id).n+'»':'Заменено: '+EX(id).n)},{one:1,title:'Заменить упражнение',ok:'Заменить',skip:[old.id]})});
+  if(dn.length){old.sets=dn;S.active.ex.splice(di+1,0,ne);S.active.cur=di+1}else S.active.ex[di]=ne;save();renderWo();toast(dn.length?'Сделанные подходы остались за прежним упражнением, оставшиеся перешли к «'+EX(id).n+'»':'Заменено: '+EX(id).n)},{one:1,title:'Заменить: '+EX(old.id).n,ok:'Заменить',skip:S.active.ex.map(q=>q.id),near:EX(old.id).m[0]})});
 /* таймер велотренажёра идёт: экран тренировки показывает его время, а не предлагает запустить заново */
 setInterval(()=>{const o=$('woBkLive');if(!o)return;const t=id=>{const x=$(id);return x?x.textContent.trim():''};o.textContent=bike.run?(t('bkPhase')+' '+t('bkLeft')):'Пауза '+t('bkLeft')},500);
 
@@ -62,3 +62,9 @@ function bkKeep(){try{const a=S.active;if(!a)return;const on=$('bk').classList.c
 let BK_REST=true;setInterval(bkKeep,1500);
 window.addEventListener('load',()=>setTimeout(()=>{try{const a=S.active,b=a&&a.bk;if(b&&a.ex[b.item]&&!a.ex[b.item].sets[0].done){if(!$('wo').classList.contains('on'))openWorkout();openBike(b.item);setBikeMode(b.mode);bike.skip=b.skip||0;bike.t0=b.t0||0;$('bkKm').value=b.km||'';
   if(b.run){bike.run=true;bike.start=b.start;bike.idx=-1;clearInterval(bike.t);bike.t=setInterval(tickBike,300);$('bkGo').textContent='Пауза';tickBike()}else if(b.paused>0){bike.paused=b.paused;bike.start=Date.now()-b.paused*1000;tickBike();$('bkGo').textContent='Продолжить';$('bkPhase').textContent='Пауза'}}}catch(e){}BK_REST=false},120));
+
+/* карточка упражнения, открытая из окна плана дня: «назад» возвращает в это окно */
+{const cf=closeFull;closeFull=function(id){const r=cf.apply(this,arguments);if(id==='exd'&&window.CV_RET){const c=window.CV_RET;window.CV_RET=null;setTimeout(()=>{if(!$('exd').classList.contains('on'))cxView(c)},60)}return r}}
+/* то же приложение открыто в другой вкладке браузера: берём её свежие данные, чтобы не затереть записи */
+try{if(!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())&&'BroadcastChannel' in window&&!window.T_NOASK){const bc=new BroadcastChannel('nookfit'),me=Math.random();let stale=false;const sv=save;save=function(){const r=sv.apply(this,arguments);try{bc.postMessage(me)}catch(e){}return r};
+ const re=()=>{if(stale&&!document.querySelector('#sheet.on')&&!S.active)location.reload()};const born=Date.now();bc.onmessage=e=>{if(e.data!==me&&Date.now()-born>3000){stale=true;setTimeout(re,400)}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)re()})}}catch(e){}
