@@ -979,6 +979,12 @@ await test('Круг 2: поле поиска не добавляет призр
  await ev(pg,async()=>{await startItems('Кардио',[newItem('walk')])});await pg.waitForTimeout(400);ok(!(await pg.innerText('#bk')).includes('undefined'),'undefined в кардио: '+(await pg.innerText('#bkPhase')));
  await pg.click('#bkGo');await pg.fill('#bkKm','1.5');await pg.waitForTimeout(2200);await pg.reload();await pg.waitForTimeout(900);
  const r=await ev(pg,()=>({on:document.getElementById('bk').classList.contains('on'),run:bike.run,km:document.getElementById('bkKm').value,el:(Date.now()-bike.start)/1000}));ok(r.on&&r.run&&r.km==='1.5'&&r.el>=2,'кардио после перезагрузки: '+JSON.stringify(r))});
+await test('Питание: у записи без граммов есть количество порций с пересчётом',async pg=>{
+ await pg.click('nav [data-v=eat]');await ev(pg,()=>{const x=foodDay(today());x.items.length=0;x.items.push({id:uid(),n:'Лаваш большой',kcal:830,p:40,f:41,c:74,t:'13:00',ml:'l'});save();renderFood();foodEdit(0)});
+ ok(await pg.isVisible('#feQ'),'нет поля количества');await pg.click('#sheetIn [data-fqp="0.5"]');
+ const v=await ev(pg,()=>['feQ','feK','feP','feF','feC'].map(i=>document.getElementById(i).value).join('|'));ok(v==='1,5|1245|60|62|111','пересчёт: '+v);
+ await pg.click('#feOk');const r=await ev(pg,()=>{const i=foodDay(today()).items[0];return{k:i.kcal,q:i.q}});ok(r.k===1245&&r.q===1.5,'не сохранилось: '+JSON.stringify(r));
+ await ev(pg,()=>foodEdit(0));await pg.click('#sheetIn [data-fqp="-0.5"]');ok(await ev(pg,()=>document.getElementById('feK').value==='830'),'обратный пересчёт')});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
