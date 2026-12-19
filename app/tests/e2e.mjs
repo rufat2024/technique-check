@@ -819,8 +819,8 @@ await test('Велотренажёр: старт дня с кардио откр
  await ev(pg,()=>{S.active=null;S.settings.bikeWarm=true;return startItems('Вело',[{ex:'bike',sets:1,reps:30,w:0,rest:0}],null)});await pg.waitForTimeout(300);
  ok(await pg.isVisible('#bk.on'),'экран таймера не открылся сам');ok(await ev(pg,()=>!bike.run),'таймер пошёл без кнопки');
  ok(await pg.locator('#bkPlan .bkst3 > div').count()===3&&(await pg.innerText('#bkPlan')).includes('Разминка'),'нет этапов');
- await pg.click('#bkPlan [data-bkw]');ok(await ev(pg,()=>!bike.phases.some(x=>x.n==='Разминка')&&bike.phases.reduce((a,x)=>a+x.s,0)===1800),'разминка не убралась');ok(!(await pg.innerText('#bkPlan .bkst3')).includes('Разминка'),'разминка осталась в плане');
- await pg.click('#bkPlan [data-bkw]');await pg.click('#bkGo');await pg.waitForTimeout(500);ok((await pg.innerText('#bkLbl')).includes('до конца этапа'),'нет подписи этапа');ok((await pg.innerText('#bkTotal')).includes('Этап 1 из '),'нет общего остатка: '+await pg.innerText('#bkTotal'));
+ await pg.click('#bkPlan [data-bkwm="0"]');ok(await ev(pg,()=>!bike.phases.some(x=>x.n==='Разминка')&&bike.phases.reduce((a,x)=>a+x.s,0)===1800),'разминка не убралась');ok(!(await pg.innerText('#bkPlan .bkst3')).includes('Разминка'),'разминка осталась в плане');
+ await pg.click('#bkPlan [data-bkwm="3"]');ok(await ev(pg,()=>bike.phases[0].n==='Разминка'&&bike.phases[0].s===180),'разминка 3 мин не встала');await pg.click('#bkPlan [data-bkwm="5"]');await pg.click('#bkGo');await pg.waitForTimeout(500);ok((await pg.innerText('#bkLbl')).includes('до конца тренировки'),'нет подписи времени тренировки');ok((await pg.innerText('#bkTotal')).includes('Этап 1 из '),'нет общего остатка: '+await pg.innerText('#bkTotal'));
  await ev(pg,()=>{finishBike();document.getElementById('bk').classList.remove('on');S.active=null;closeFull('wo')})});
 await test('Итог кардио: время по таймеру, пульс свёрнутого приложения из фоновых замеров, без «подходов»',async pg=>{
  const r=await ev(pg,async()=>{S.active=null;S.settings.rate=false;const now=Date.now(),t0=now-30*60000;await startItems('Вело',[{ex:'bike',sets:1,reps:30,w:0,rest:0}],null);S.active.start=now-62*60000;
