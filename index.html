@@ -67,8 +67,8 @@ input[type=file]{display:none}
 </style>
 </head>
 <body>
-<header style="display:flex;align-items:center;gap:10px"><button id="bkApp" aria-label="назад" style="display:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;width:42px;height:42px;font-size:20px">←</button><h1>Проверка <b>техники</b></h1></header>
-<script>try{if(localStorage.getItem('podhod-chk-facing')&&history.length>1){const b=document.getElementById('bkApp');b.style.display='block';b.onclick=()=>history.back()}}catch(e){}</script>
+<header><h1>Проверка <b>техники</b></h1></header>
+<script>try{const h=document.querySelector('header');if(!h.querySelector('a')&&localStorage.getItem('podhod-chk-facing')&&history.length>1){const b=document.createElement('button');b.id='bkApp';b.textContent='←';b.setAttribute('aria-label','назад');b.style.cssText='flex:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;width:40px;height:40px;font-size:20px';b.onclick=()=>history.back();h.prepend(b)}}catch(e){}</script>
 <main>
 <div class="chips" id="chips" role="group" aria-label="Упражнение"></div>
 <div id="stage">
