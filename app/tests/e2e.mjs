@@ -11,7 +11,7 @@ const browser=await pw.chromium.launch();
 let fails=0,n=0;
 function ok(c,m){if(!c)throw new Error(m)}
 async function fresh(){const ctx=await browser.newContext({viewport:{width:390,height:844}});const pg=await ctx.newPage();/* старые тесты проверяют блоки, а не вкладки: показываем все блоки сразу; тест вкладок выключает флаг */await pg.addInitScript(()=>{window.PT_ALL=true});pg.errs=[];
- pg.on('pageerror',e=>pg.errs.push(e.message));await pg.goto(BASE);await pg.waitForTimeout(400);await pg.evaluate(()=>{window.STG_ALL=true;S.settings.quickSet=false;show('home')});return pg}
+ pg.on('pageerror',e=>pg.errs.push(e.message));await pg.goto(BASE);await pg.waitForTimeout(400);await pg.evaluate(()=>{window.STG_ALL=true;window.T_NOASK=true;window.T_KEEPCAM=true;S.settings.quickSet=false;show('home')});return pg}
 async function test(name,fn){if(process.env.ONLY&&!name.includes(process.env.ONLY))return;n++;const pg=await fresh();try{await fn(pg);ok(!pg.errs.length,'ошибки JS: '+pg.errs.join(' | '));console.log('✓',name)}
  catch(e){fails++;console.log('✗',name,'\n   ',e.message.split('\n')[0]);try{fs.mkdirSync('test-shots',{recursive:true});await pg.screenshot({path:`test-shots/${n}.png`})}catch(x){}}
  await pg.context().close()}
@@ -400,7 +400,7 @@ await test('Питание: еда, вода, цели, частое, плитк
  ok(!(await pg.locator('#food [data-ffav]').count()),'«часто ем» осталось на экране');await pg.click('#fdAdd');await pg.click('#sheetIn [data-ffav="0"]');ok(await ev(pg,()=>foodSum().n)===1&&(await pg.inputValue('#feN')).length>0&&+(await pg.inputValue('#feK'))>0,'«часто ем» добавило сразу или не заполнило поля');await pg.click('#feOk');r=await ev(pg,()=>foodSum());ok(r.kcal===900&&r.n===2,'«часто ем» не добавило: '+JSON.stringify(r));
  await pg.click('#fdAdd');await pg.fill('#feN','Плов');await pg.fill('#feK','100');const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGP8z8DAwMDAxAADgxMAACQBAQ8U3ZkYAAAAAElFTkSuQmCC','base64');await pg.setInputFiles('#fePhF2',{name:'a.png',mimeType:'image/png',buffer:png});await pg.waitForSelector('#fePh img');await pg.click('#feOk');
  await pg.waitForSelector('#food .fiph');r=await ev(pg,()=>{const x=foodDay(FD).items.find(i=>i.n==='Плов');const o={ph:String(x.ph||''),th:snapTh(x.ph).slice(0,10),srv:JSON.stringify(forServer()).includes('data:image')};x.kcal=0;foodDay(FD).items=foodDay(FD).items.filter(i=>i!==x);save();renderFood();return o});ok(r.ph.startsWith('m')&&r.th.startsWith('data:image')&&!r.srv,'фото блюда: '+JSON.stringify(r));
- await pg.click('#food [data-fi="1"]');await pg.click('#feDel');ok((await ev(pg,()=>foodSum())).kcal===450,'удаление не сработало');
+ await pg.click('#food [data-fi="1"]');await pg.click('#feDel');await pg.click('#askY');ok((await ev(pg,()=>foodSum())).kcal===450,'удаление не сработало');
  const g=await ev(pg,()=>foodGoals());ok(g.kcal>=1200&&g.kcal<=4000&&g.p>=60&&g.water>=1500,'цели по умолчанию странные: '+JSON.stringify(g));
  await pg.click('#fdGoals');await pg.fill('#fgK','2000');await pg.click('#fgOk');ok((await ev(pg,()=>foodGoals())).kcal===2000,'своя цель не сохранилась');
  await pg.click('#fdPrev');ok((await pg.innerText('#food')).includes('Пока пусто'),'вчера не пусто');await pg.click('nav [data-v=sum]');ok((await pg.innerText('#sumPage [data-blk=food]')).includes('450'),'сводка не показывает питание');await pg.click('nav [data-v=hl]');
@@ -941,16 +941,18 @@ await test('Замечания тестировщика: окна поверх, 
  await ev(pg,()=>{startItems('Т',[{ex:'bench',sets:2,reps:12,w:17,rest:60,step:1}],null)});await pg.waitForTimeout(250);await pg.click('#woAdd2');await pg.waitForTimeout(200);
  ok(await ev(pg,()=>{const r=document.getElementById('pick').getBoundingClientRect();const e=document.elementFromPoint(r.left+r.width/2,r.top+200);return !!(e&&e.closest('#pick'))}),'«Добавить упражнение» открылось под тренировкой');
  await pg.click('#pkBack');await ev(pg,()=>{S.active=null;save();closeWorkout()});
- /* профиль: возраст 999 и рост −1 не проходят */
- await ev(pg,()=>editProfile());await pg.fill('#pA','999');await pg.fill('#pH','-1');await pg.click('#sheetIn .btn:not(.sec)');const pr=await ev(pg,()=>({a:S.profile.age,h:S.profile.height}));ok(pr.a<=100&&pr.h>=100,'профиль принял бессмыслицу: '+JSON.stringify(pr));
- await ev(pg,()=>{closeSheet();addMeas()});await pg.fill('#sheetIn [data-k=fat]','150');await pg.fill('#sheetIn [data-k=weight]','99999');await pg.fill('#sheetIn [data-k=waist]','-10');
- const mv=await ev(pg,()=>['fat','weight','waist'].map(k=>+document.querySelector('#sheetIn [data-k='+k+']').value));ok(mv[0]<=70&&mv[1]<=400&&mv[2]>=0,'замеры приняли бессмыслицу: '+mv);
- await ev(pg,()=>{closeSheet();foodGoalsSheet()});await pg.fill('#fgP','99999');ok(await ev(pg,()=>+document.getElementById('fgP').value<=5000),'цель белка без границы');await ev(pg,()=>closeSheet());
+ /* профиль: возраст 999 и рост −1 не сохраняются, окно остаётся, у поля подсказка */
+ const p0=await ev(pg,()=>({a:S.profile.age,h:S.profile.height}));await ev(pg,()=>editProfile());await pg.fill('#pA','999');await pg.fill('#pH','-1');await pg.click('#sheetIn .btn:not(.sec)');
+ const pr=await ev(pg,()=>({a:S.profile.age,h:S.profile.height,open:document.getElementById('sheet').classList.contains('on'),hint:document.querySelectorAll('#sheetIn .nghint').length,v:document.getElementById('pA').value}));
+ ok(pr.a===p0.a&&pr.h===p0.h&&pr.open&&pr.hint>=2&&pr.v==='999','профиль принял бессмыслицу или молча подменил: '+JSON.stringify(pr));
+ await ev(pg,()=>{closeSheet();addMeas()});const m0=await ev(pg,()=>S.meas.length);await pg.fill('#sheetIn [data-k=fat]','150');await pg.fill('#sheetIn [data-k=weight]','99999');await pg.fill('#sheetIn [data-k=waist]','-10');await pg.click('#sheetIn .btn:not(.sec)');
+ ok(await ev(pg,m=>S.meas.length===m&&document.getElementById('sheet').classList.contains('on')&&document.querySelectorAll('#sheetIn .nghint').length===3,m0),'замеры с бессмыслицей сохранились');
+ await ev(pg,()=>{closeSheet();foodGoalsSheet()});await pg.fill('#fgP','99999');await pg.click('#sheetIn .btn:not(.sec)');ok(await ev(pg,()=>document.getElementById('sheet').classList.contains('on')&&!(foodState().goals.p>400)),'цель белка без границы');await ev(pg,()=>closeSheet());
  /* колени: «На свежие» не предлагает приседы и выпады; готовая программа предупреждает */
  const kn=await ev(pg,()=>{S.med.limits=['knee'];save();genFresh();const t=document.getElementById('sheetIn').innerText;closeSheet();show('cx');cxTab='tpl';renderCx();return{t,w:document.querySelectorAll('#cxTpl .tplLim').length}});
  ok(!/присед|выпад/i.test(kn.t),'«На свежие» предложила опасное для коленей: '+kn.t.slice(0,200));ok(kn.w>=1,'готовые программы не предупреждают про колени');
  /* кардио без велотренажёра спрашивает; закрытие сразу не оставляет тренировку */
- await ev(pg,()=>{S.profile.equip=S.profile.equip.filter(x=>x!=='bike');save();show('home')});await pg.click('#qsBike');ok(await pg.isVisible('#cdJ')&&await ev(pg,()=>!S.active),'кардио без тренажёра не спросило');
+ await ev(pg,()=>{S.profile.equip=S.profile.equip.filter(x=>x!=='bike');save();show('home')});await pg.click('#qsBike');ok(await pg.isVisible('#cdW')&&await ev(pg,()=>!S.active),'кардио без тренажёра не спросило');
  await pg.click('#cdB');await pg.waitForTimeout(300);ok(await pg.isVisible('#bk'),'велотренажёр не открылся');await pg.click('#bkClose');ok(await ev(pg,()=>!S.active),'после закрытия осталась незаконченная тренировка');
  /* «Назад» закрывает окно, а не уводит из приложения */
  await ev(pg,()=>openEx('bench'));await pg.goBack();await pg.waitForTimeout(200);ok(pg.url().includes('/app/')&&!(await pg.isVisible('#exd')),'«Назад» не закрыл окно');

@@ -3,21 +3,26 @@ const INV_DEF={dbHandle:2,dbCount:2,bbBar:5,plates:[{w:5,n:4},{w:2.5,n:4},{w:1.2
 /* травмы и болезни: что помечать и не ставить в автоплан */
 const LIMITS={knee:['Колени',/присед|выпад|прыж|зашагив|пистолет|разгибание ног|берпи|скалолаз/i],back:['Поясница',/станов|наклон.*(штанг|гантел)|гудмор|в наклоне|гиперэкст|мах.*гир|скручивани.*с весом/i],hernia:['Грыжа позвоночника',/станов|присед.*(штанг|плеч)|жим.*стоя|гудмор|в наклоне|прыж|мах.*гир|подъ[её]м.*ног|скручив/i],shoulder:['Плечи',/жим.*(сто|сид|над голов|арнольд)|из-за головы|отжимания на брус|протяжк|подтягив|разведени.*сто/i],elbow:['Локти',/французск|разгибани.*(рук|из-за)|отжимания на брус|узким хват/i],wrist:['Запястья',/отжиман|планк|стойка на рук|сгибани.*запяст/i],neck:['Шея',/шраг|из-за головы|мост/i],bp:['Высокое давление',/прыж|берпи|вниз головой|станов|спринт|интервал/i],heart:['Сердце',/берпи|прыж|спринт|интервал|скалолаз/i],joints:['Суставы, большой вес тела',/прыж|берпи|бег|скакал/i]};
 function fixMed(s){s.med=Object.assign({limits:[],note:''},s.med||{});if(s.inv&&s.inv.limits){if(!s.med.limits.length)s.med.limits=s.inv.limits;delete s.inv.limits}return s.med}
-function fixInv(s){s.inv=Object.assign({},JSON.parse(JSON.stringify(INV_DEF)),s.inv||{});if(!Array.isArray(s.inv.plates))s.inv.plates=JSON.parse(JSON.stringify(INV_DEF.plates));fixMed(s);return s.inv}
+/* новый пользователь: ничего не приписываем, блины и гантели он указывает сам */
+const INV_NEW={dbHandle:0,dbCount:2,bbBar:0,plates:[],dbFixed:[],kb:[],incline:false,note:''};
+function fixInv(s){s.inv=Object.assign({},JSON.parse(JSON.stringify(s.inv?INV_DEF:INV_NEW)),s.inv||{});if(!Array.isArray(s.inv.plates))s.inv.plates=JSON.parse(JSON.stringify(INV_DEF.plates));fixMed(s);return s.inv}
 /* все веса, которые собираются из грифа и блинов; per = на сколько снарядов делим блины */
 function invCombos(base,per){const set=new Set([base]);S.inv.plates.forEach(p=>{const k=Math.floor((p.n||0)/(2*per));if(!k||!(p.w>0))return;[...set].forEach(v=>{for(let i=1;i<=k;i++)set.add(+(v+2*i*p.w).toFixed(2))})});return[...set].sort((a,b)=>a-b)}
-function invOptions(E){const eq=S.profile.equip,I=S.inv;if(!E||!E.eq)return null;
+function invOptions(E){const o=invOptions0(E);/* инвентарь не описан (ни блинов, ни готовых весов): считаем, что вариантов не знаем */return o&&o.some(v=>v>0)?o:null}
+function invOptions0(E){const eq=S.profile.equip,I=S.inv;if(!E||!E.eq)return null;
  if(E.eq.includes('bb')||E.eq.includes('ez'))return eq.includes('bb')||eq.includes('ez')?invCombos(I.bbBar||0,1):null;
- if(E.eq.includes('db')){if(!eq.includes('db'))return null;const a=invCombos(I.dbHandle||0,/* одна гантель: все блины на неё */(E.one?1:I.dbCount)||1).concat(I.dbFixed||[]);return[...new Set(a)].sort((x,y)=>x-y)}
+ if(E.eq.includes('db')){if(!eq.includes('db'))return null;const hasPl=(I.plates||[]).some(p=>p.w>0&&p.n>0);/* блинов нет, есть цельные гантели: пустой гриф весом не считаем */const a=(hasPl||!(I.dbFixed||[]).length?invCombos(I.dbHandle||0,/* одна гантель: все блины на неё */(E.one?1:I.dbCount)||1):[]).concat(I.dbFixed||[]);return[...new Set(a)].sort((x,y)=>x-y)}
  if(E.eq.includes('kb'))return(I.kb||[]).length?I.kb.slice().sort((x,y)=>x-y):null;return null}
 /* стартовый вес для упражнения со снарядом, которого ещё нет в истории: лёгкий вариант из того, что реально собрать */
 const BIG_M=['quads','hams','glutes','lats','chest','lowback'];
-function invStart(E,lv){const o=(invOptions(E)||[]).filter(v=>v>0);if(!o.length)return 0;const f=BIG_M.includes(E.m[0])?.15+.1*((lv||1)-1):.05+.07*((lv||1)-1);return o[Math.min(o.length-1,Math.round((o.length-1)*f))]}
+function invStart(E,lv){const o=(invOptions(E)||[]).filter(v=>v>0);if(!o.length){/* веса не описаны: осторожный старт, человек поправит под свои снаряды */const big=BIG_M.includes(E.m[0]),q=E.eq||[];return q.includes('bb')||q.includes('ez')?(big?20:10):q.includes('db')?(big?6:3):q.includes('kb')?8:0}const f=BIG_M.includes(E.m[0])?.15+.1*((lv||1)-1):.05+.07*((lv||1)-1);return o[Math.min(o.length-1,Math.round((o.length-1)*f))]}
 function invNext(E,w,dir){const o=invOptions(E);if(!o||o.length<2)return null;if(dir>0){const n=o.find(v=>v>w+.01);return n==null?{max:true,v:o[o.length-1]}:{v:n}}const r=o.filter(v=>v<w-.01);return{v:r.length?r[r.length-1]:0}}
 /* вес из готовой программы подгоняем под то, что реально собрать из инвентаря (ближайший не тяжелее) */
 function invSnap(E,w){if(!(w>0))return w;const o=(invOptions(E)||[]).filter(v=>v>0);if(o.length<2)return w;const lo=o.filter(v=>v<=w+.01);return lo.length?lo[lo.length-1]:o[0]}
 function invMissing(items){const eq=S.profile.equip;const miss=new Set();items.forEach(i=>EX(i.ex).eq.forEach(x=>{if(!eq.includes(x))miss.add(EQUIP[x])}));return[...miss]}
-function invLimit(E){return(S.med.limits||[]).filter(k=>LIMITS[k]&&LIMITS[k][1].test(E.n)).map(k=>LIMITS[k][0])}
+/* ограничение срабатывает по названию упражнения, а для поясницы и грыжи ещё и по нагруженным мышцам */
+function invLimit(E){const mm=(E.m||[]).concat(E.m2||[]);return(S.med.limits||[]).filter(k=>LIMITS[k]&&(LIMITS[k][1].test(E.n)||(k==='back'||k==='hernia')&&mm.includes('lowback'))).map(k=>LIMITS[k][0])}
+function invLimMark(E){const L=invLimit(E);return L.length?` <span class="xs limk" style="color:#f5a623;white-space:nowrap">⚠ ${L.join(', ').toLowerCase()}</span>`:''}
 function invLine(E){const o=invOptions(E);if(!o||o.length<2)return'';return`Из твоего инвентаря собираются: ${o.slice(0,14).map(num).join(', ')}${o.length>14?' … до '+num(o[o.length-1]):''} кг`}
 function invSummary(){const I=S.inv,eq=S.profile.equip;const a=[];if(eq.includes('db')){const o=invCombos(I.dbHandle,I.dbCount||1).concat(I.dbFixed||[]);a.push(`гантели до ${num(Math.max(...o))} кг`)}if(eq.includes('bb')){const o=invCombos(I.bbBar,1);a.push(`штанга до ${num(o[o.length-1])} кг`)}
  eq.filter(x=>!['db','bb','none'].includes(x)).forEach(x=>a.push(EQUIP[x].toLowerCase()));return a.join(' · ')||'только свой вес'}

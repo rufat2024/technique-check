@@ -11,9 +11,9 @@ function onbSave(){const d=OB.d,p=S.profile;const n=v=>{const x=parseFloat(Strin
  if(n(d.goalW))S.settings.goalWeight=n(d.goalW);save()}
 function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  const chips=(id,opts,has)=>`<div class="row wrapf" style="gap:8px" id="${id}">${Object.entries(opts).map(([a,n])=>`<button class="chip ${has(a)?'on':''}" data-v="${a}">${Array.isArray(n)?n[0]:n}</button>`).join('')}</div>`;
- const inp=(key,label,ph,type)=>`<div><label class="f">${label}</label><input data-ob="${key}" ${type==='text'?'':'type="number" inputmode="decimal"'} value="${esc(String(d[key]??''))}" placeholder="${ph||''}"></div>`;
+ const inp=(key,label,ph,type)=>`<div><label class="f">${label}</label><input data-ob="${key}" ${type==='text'?'maxlength="30"':'type="number" inputmode="decimal"'} value="${esc(String(d[key]??''))}" placeholder="${ph||''}"></div>`;
  let h='',next='Дальше',skip=k!=='prof';
- if(k==='hi'){skip=false;next='Начать';h=`<div style="text-align:center;padding:30px 0 10px"><div style="font-size:64px">💪</div><h1 style="margin:10px 0 6px">NookFit</h1><div class="mut">Настроим приложение под тебя за пару минут: профиль, инвентарь, первые замеры и план на неделю. Любой шаг можно пропустить и вернуться к нему позже.</div></div>
+ if(k==='hi'){skip=false;next='Начать';h=`<div style="text-align:center;padding:30px 0 10px"><div style="font-size:64px">💪</div><h1 style="margin:10px 0 6px">NookFit</h1><div class="mut">Настроим приложение под тебя за пару минут: профиль, инвентарь, первые замеры и план на неделю. Все шаги, кроме первого (о себе), можно пропустить и вернуться к ним позже.</div></div>
   ${syncOn()&&S.sync.google?`<div class="tip" style="margin-top:16px">✓ Ты вошёл как ${esc((S.sync.user&&S.sync.user.email)||'аккаунт Google')}</div>`:`<button class="btn out" id="obG" style="margin-top:16px">Войти через Google</button><div class="mut xs" style="margin-top:6px;text-align:center">Данные сохранятся в аккаунте и перенесутся на новый телефон. Можно и без входа, позже.</div>`}
   <button class="btn sec" id="obImp" style="margin-top:12px">У меня есть сохранённая копия</button>`}
  if(k==='prof')h=`<h2>Расскажи о себе</h2><div class="mut sm">От этого зависят расчёт калорий, пульсовые зоны и состав тела. Возраст и рост нужны обязательно.</div>${inp('name','Как тебя зовут','Имя','text')}
@@ -33,29 +33,30 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
   <div class="mut xs" style="margin-top:10px">Фото «до» можно добавить позже: Аккаунт → Фото прогресса.</div>`;
  if(k==='plan'){next='Собрать план';h=`<h2>План на неделю</h2><div class="mut sm">Соберу комплексы под твою цель, инвентарь и ограничения. Потом любое упражнение меняется в один тап.</div>
   <label class="f">Сколько тренировок в неделю</label>${chips('obFr',{2:'2',3:'3',4:'4',5:'5'},a=>String(d.freq)===a)}
-  <label class="f">Сколько длится тренировка</label>${chips('obDu',{20:'20 мин',30:'30 мин',45:'45 мин',60:'60 мин'},a=>String(d.dur)===a)}`}
+  <label class="f">В какие дни</label>${(()=>{if(!d.days||d.daysFor!==d.freq){d.days=new Set(PLAN_DAYS[d.freq].map(String));d.daysFor=d.freq}return chips('obDays',Object.fromEntries(DAYN.map((n,i)=>[i,n])),a=>d.days.has(a))})()}<div class="mut xs" style="margin-top:4px">Дни можно поменять. Сколько дней отмечено, столько и будет тренировок.</div>
+  <label class="f">Сколько длится тренировка</label>${chips('obDu',{20:'20 мин',30:'30 мин',45:'45 мин',60:'60 мин'},a=>String(d.dur)===a)}<div class="mut xs" style="margin-top:4px">Время примерное, вместе с разминкой и отдыхом. Сам план покажу на следующем шаге, его можно править.</div>`}
  if(k==='done'){skip=false;next='Поехали!';const days=Object.keys(S.week).filter(x=>S.week[x]).map(x=>DAYN[x]);h=`<div style="text-align:center;padding:30px 0 10px"><div style="font-size:64px">🎉</div><h1 style="margin:10px 0 6px">Всё готово${S.profile.name?', '+esc(S.profile.name):''}!</h1>
   <div class="mut">${days.length?'План на неделю собран: '+days.join(', ')+'.':'План можно собрать позже: Комплексы → «Собрать план на неделю».'}</div></div>
-  <div class="card" style="margin-top:14px"><b>С чего начать</b><ul style="margin:8px 0 0;padding-left:18px"><li>Главная: кнопка «Начать тренировку» на сегодня.</li><li>В карточке упражнения есть анимация и проверка техники камерой.</li><li>Все настройки мастера лежат в «Аккаунте», их можно менять.</li></ul></div>`}
+  <div class="card" style="margin-top:14px"><b>С чего начать</b><ul style="margin:8px 0 0;padding-left:18px"><li>Вкладка «Тренировки»: в день по плану там кнопка «Начать тренировку».</li><li>В карточке упражнения есть анимация и проверка техники камерой.</li><li>Все настройки мастера лежат в «Аккаунте», их можно менять.</li></ul></div>`}
  $('onb').innerHTML=`<div class="wrap" style="padding-bottom:calc(130px + var(--sab))">${k!=='done'?`<div style="text-align:right"><button class="pill" id="obClose">✕ Закрыть</button></div>`:''}${OB.i>0&&k!=='done'?`<div class="row" style="margin:6px 0 14px"><button class="ib" id="obBack" aria-label="Назад" style="background:var(--card)">←</button><div class="sp" style="display:flex;gap:4px">${ONB_STEPS.slice(1,-1).map((_,j)=>`<i style="flex:1;height:4px;border-radius:2px;background:${j<OB.i?'var(--acc)':'rgba(128,128,128,.3)'}"></i>`).join('')}</div><span class="mut xs">${OB.i} из ${N}</span></div>`:''}${h}</div>
  <div style="position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(18px + max(var(--sab),28px));background:var(--bg,#0e1013)"><button class="btn" id="obNext">${next}</button>${skip?'<button class="btn sec" id="obSkip" style="margin-top:8px">Пропустить шаг</button>':''}</div>`;
  const el=$('onb');el.scrollTop=0;const q=s=>el.querySelector(s);
  el.querySelectorAll('[data-ob]').forEach(i=>i.oninput=()=>{d[i.dataset.ob]=i.value});
  const one=(id,key,num)=>{const b=q('#'+id);if(b)b.onclick=e=>{const c=e.target.closest('[data-v]');if(!c)return;d[key]=num?+c.dataset.v:c.dataset.v;onbDraw()}};
  const many=(id,set)=>{const b=q('#'+id);if(b)b.onclick=e=>{const c=e.target.closest('[data-v]');if(!c)return;set.has(c.dataset.v)?set.delete(c.dataset.v):set.add(c.dataset.v);c.classList.toggle('on')}};
- one('obSex','sex');one('obGoal','goal');one('obFr','freq',1);one('obDu','dur',1);many('obEq',d.equip);many('obMed',d.limits);
+ one('obSex','sex');one('obGoal','goal');one('obFr','freq',1);one('obDu','dur',1);many('obEq',d.equip);many('obMed',d.limits);if(d.days)many('obDays',d.days);
  const go=n=>{OB.i=Math.max(0,Math.min(ONB_STEPS.length-1,OB.i+n));onbDraw()};
  if(q('#obClose'))q('#obClose').onclick=onbClose;
  if(q('#obBack'))q('#obBack').onclick=()=>{onbSave();go(-1)};
  if(q('#obSkip'))q('#obSkip').onclick=()=>go(1);
  if(q('#obG'))q('#obG').onclick=async()=>{const had=localEmpty();if(!(await googleLogin()))return;if(had&&!localEmpty()){/* в аккаунте уже были данные: мастер не нужен */onbEnd();return}OB.d.name=OB.d.name||S.profile.name||'';onbDraw()};
- if(q('#obImp'))q('#obImp').onclick=()=>{S.onb=true;$('onb').classList.remove('on');$('impFile').click()};
+ if(q('#obImp'))q('#obImp').onclick=()=>{/* мастер закрывается только после удачной загрузки копии */$('impFile').click()};
  if(q('#obInv'))q('#obInv').onclick=()=>{onbSave();editInv()};
  if(q('#obHc'))q('#obHc').onclick=()=>{if(!HC()){toast('Работает в приложении на телефоне');return}hcConnect().then(()=>onbDraw())};
  if(q('#obScale'))q('#obScale').onclick=()=>scaleStart();
  q('#obNext').onclick=()=>{if(k==='done'){onbEnd();return}onbSave();
   if(k==='prof'&&!(S.profile.age>0&&S.profile.height>0)){toast('Укажи возраст и рост: без них не посчитать калории и состав тела');return}
-  if(k==='plan'){const a=planDefaults();a.goal=S.profile.goal;a.freq=d.freq;a.days=null;a.dur=d.dur;a.plan=planBuild(a);if(a.plan.some(p=>p.c.items.length))planApply(a);else toast('Под такой инвентарь упражнений не нашлось, план соберёшь позже')}
+  if(k==='plan'){const a=planDefaults();a.goal=S.profile.goal;a.freq=d.days&&d.days.size?d.days.size:d.freq;a.days=d.days&&d.days.size?[...d.days].map(Number).sort():null;a.dur=d.dur;a.plan=planBuild(a);if(a.plan.some(p=>p.c.items.length))planApply(a);else toast('Под такой инвентарь упражнений не нашлось, план соберёшь позже')}
   go(1)}}
 /* после «Изменить инвентарь» из мастера: подтянуть выбранное обратно */
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='ivOk'&&$('onb').classList.contains('on'))setTimeout(()=>{OB.d.equip=new Set(S.profile.equip);onbDraw()},50)});

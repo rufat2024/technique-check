@@ -1,0 +1,9 @@
+/* Обращение по полу из профиля: тексты написаны в мужском роде, для женского профиля слова заменяются на лету. */
+const FEM={'Замерился':'Замерилась','замерился':'замерилась','Устал':'Устала','Напряжён':'Напряжена','Полон сил':'Полна сил','Красавчик':'Красавица','потренировался':'потренировалась','сбросил':'сбросила','набрал':'набрала','Что съел':'Что съела','взвешивался':'взвешивалась','Пропустил':'Пропустила','пропустил':'пропустила','Голоден':'Голодна','Влюблён':'Влюблена','запыхался':'запыхалась','указал':'указала','записал':'записала','измерил':'измерила','сделал':'сделала','выполнил':'выполнила','Спокоен':'Спокойна','Бодр':'Бодра','Расслаблен':'Расслаблена','Зол':'Зла','Рад':'Рада','Счастлив':'Счастлива','Раздражён':'Раздражена','Встревожен':'Встревожена','Болен':'Больна','Собран':'Собрана','Сонный':'Сонная'};
+const FEM_RE=new RegExp('(?<![А-Яа-яЁё])('+Object.keys(FEM).sort((a,b)=>b.length-a.length).join('|')+')(?![А-Яа-яЁё])','g');
+function femOn(){try{return S.profile.sex==='f'}catch(e){return false}}
+function femText(t){return t.replace(FEM_RE,m=>FEM[m])}
+function femFix(root){if(!femOn()||!root)return;if(root.nodeType===3){const t=root.nodeValue;if(t&&FEM_RE.test(t)){FEM_RE.lastIndex=0;root.nodeValue=femText(t)}FEM_RE.lastIndex=0;return}
+ if(root.nodeType!==1||/^(SCRIPT|STYLE|TEXTAREA|INPUT)$/.test(root.tagName))return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){const t=n.nodeValue;FEM_RE.lastIndex=0;if(t&&t.length>3&&FEM_RE.test(t)){FEM_RE.lastIndex=0;n.nodeValue=femText(t)}}FEM_RE.lastIndex=0}
+try{new MutationObserver(L=>{if(!femOn())return;for(const m of L){if(m.type==='characterData')femFix(m.target);else m.addedNodes.forEach(femFix)}}).observe(document.body,{childList:true,subtree:true,characterData:true});
+ window.addEventListener('load',()=>setTimeout(()=>femFix(document.body),300))}catch(e){}

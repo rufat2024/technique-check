@@ -30,7 +30,7 @@ function sumAttn(){const A=[];const add=(i,bg,t,sub,go)=>A.push({i,bg,t,sub,go})
  if(S.active)add('▶','#5b8def','Тренировка не закончена',S.active.title,'now:resume');
  let R=null;try{R=healthReport()}catch(e){}
  if(R)R.cards.filter(c=>/warn|bad/.test(c.col)&&c.k!=='wo').forEach(c=>add(c.ico,/bad/.test(c.col)?'#f0564f':'#f5a623',c.n+': '+String(c.v).replace(/<[^>]+>/g,''),c.tips[0]||'',c.k==='body'?'body:weight':'met:'+c.k));
- try{const ws=S.meas.filter(m=>m.weight);if(ws.length){const days=Math.round((Date.now()-new Date(ws[ws.length-1].date+'T12:00'))/864e5);if(days>=7)add('⚖','#35c26b','Давно не взвешивался','Последний раз '+days+' дн. назад','now:meas')}
+ try{const ws=S.meas.filter(m=>m.weight);if(ws.length){const days=Math.round((Date.now()-new Date(ws[ws.length-1].date+'T12:00'))/864e5);if(days>=7)add('⚖','#35c26b','Давно не взвешивался','Последний раз '+days+' '+plur(days,'день','дня','дней')+' назад','now:meas')}
   else add('⚖','#35c26b','Нет веса','Запиши вес: от него считаются калории и прогресс','now:meas')}catch(e){}
  try{const noPlan=!Object.values(S.week).some(Boolean);if(noPlan&&!S.active)add('🪄','#ef6b5e','Нет плана на неделю','Соберу за минуту под цель и инвентарь','now:plan')}catch(e){}
  try{const rec=recovery();const cid=S.week[dow()];const c=S.cx.find(x=>x.id===cid);if(c&&!doneOn(td).length){const tired=[...new Set(c.items.flatMap(i=>EX(i.ex).m||[]))].filter(m=>rec[m]!=null&&rec[m]<50);if(tired.length)add('💪','#19b5a5','Мышцы ещё не отдохнули',tired.slice(0,3).map(m=>MUS[m]?MUS[m].n:m).join(', ')+': сегодня лучше полегче','go:rec')}}catch(e){}

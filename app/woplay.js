@@ -9,18 +9,18 @@ function woHero(a,nx){const sr=typeof SR==='object'&&SR?SR:null;const di=sr?sr.i
  const cj=sr?sr.j:nx&&nx[0]===di?nx[1]:-1;const hr=typeof hrLive==='function'?hrLive():0,z=hr?hrZone(hr):null;const cid=typeof srCamId==='function'?srCamId(E,e):null;
  const stage=sr&&sr.cam?`<iframe id="srFr" allow="camera; microphone" src="${CHECK_URL}?embed=1&ex=${encodeURIComponent(sr.cid)}&name=${encodeURIComponent(E.n)}&delay=${S.settings.camDelay||0}&auto=1"></iframe>`:woAnim(E);
  const isT=e.kind==='time',isC=e.kind==='cardio';
- const rows=e.sets.map((s,j)=>{const cur=j===cj;return`<div class="wor ${s.done?'done':''} ${cur?'cur':''}"><span class="won">${s.done?'✓':j+1}</span><span class="wop0">${woPrev(e.id,j)}</span>
+ const rows=e.sets.map((s,j)=>{const cur=j===cj;return`<div class="wor ${s.done?'done':''} ${cur?'cur':''}">${s.done||isC?`<span class="won">${s.done?'✓':j+1}</span>`:`<button class="won" data-i="${di}" data-j="${j}" aria-label="отметить подход ${j+1}">${j+1}</button>`}<span class="wop0">${woPrev(e.id,j)}</span>
   <button class="wov" data-wed="${di},${j}"><b>${s.reps}</b></button>${isC?`<button class="wov" data-wed="${di},${j}"><b>${e.km?num(e.km):'—'}</b></button>`:isT?'':`<button class="wov" data-wed="${di},${j}"><b>${s.w?num(s.w):'—'}</b></button>`}
-  <span class="wogo">${s.done?(s.rpe?rateDot(s.rpe):''):isC?`<button class="ib" data-bike="${di}" aria-label="запустить">▶</button>`:''}</span></div>`}).join('');
+  <span class="wogo">${s.done?(s.rpe?rateDot(s.rpe):''):isC?`<button class="ib" data-bike="${di}" aria-label="таймер">${bike.item===di&&(bike.run||bike.paused)?'⏱':'▶'}</button>`:''}</span></div>`}).join('');
  const allDone=!nx;
  return`<div class="wohero wop ${sr?'srun':''}">
  <div class="wostage ${sr&&sr.cam?'cam':''}" id="woStage"><div class="woan srv ${sr&&sr.cam?'cam':''}" ${sr?'':`data-ex="${E.id}"`}>${stage}</div>
   ${sr&&sr.cam?'':`<div class="wocue" id="woCue">${woCueHtml(E)}</div>`}
-  <div class="wolft"><button class="wic" id="woTip" aria-label="следующая подсказка">💡</button><button class="wic vcp ${typeof VC==='object'&&VC.on?'on':''}" data-vc="tg" aria-label="голосовое управление">🎙</button>${cid?`<button class="wic ${S.settings.camIn!==false?'act':''}" id="srCamT" aria-label="камера">📷</button>`:''}<button class="wic" id="woRestGo" aria-label="запустить отдых">⏱</button></div>
+  <div class="wolft"><button class="wic" id="woTip" data-l="Совет" aria-label="следующая подсказка">💡</button><button class="wic vcp ${typeof VC==='object'&&VC.on?'on':''}" data-vc="tg" data-l="Голос" aria-label="голосовое управление">🎙</button>${cid?`<button class="wic ${S.settings.camIn!==false?'act':''}" id="srCamT" data-l="Камера" aria-label="камера">📷</button>`:''}<button class="wic" id="woRestGo" data-l="Отдых" aria-label="запустить отдых">⏱</button></div>
   <div class="worgt">${a.ex.map((x,i)=>{const X=EX(x.id),d=x.sets.every(s=>s.done);return`<button class="wth ${i===di?'cur':''} ${d?'done':''}" data-cur="${i}" aria-label="${esc(X.n)}">${thumb(X)}${d?'<i>✓</i>':''}</button>`}).join('')}<button class="wth add" id="woAdd2" aria-label="добавить упражнение">＋</button></div>
   <button class="wohr hrp big" data-hr style="${z?'color:'+z[1]:''}">❤ <b>${hr||'—'}</b></button>
  </div>
- <div class="woinf"><div class="row"><h2 class="sp" data-ex="${E.id}" style="cursor:pointer">${esc(E.n)} <span class="mut">›</span></h2>${isC?'':`<button class="pill" data-wed="${di},${Math.max(0,cj)}">✎ Изменить</button>`}</div>
+ <div class="woinf"><div class="row"><h2 class="sp" data-ex="${E.id}" style="cursor:pointer">${esc(E.n)} <span class="mut">›</span></h2><button class="pill" data-wsw="${di}" aria-label="заменить упражнение" title="Заменить упражнение">⇄</button>${isC?'':`<button class="pill" data-wed="${di},${Math.max(0,cj)}">✎ Изменить</button>`}</div>${invLimit(E).length?`<div class="xs" id="woLim" style="color:#f5a623;margin:2px 0">⚠ Осторожно, ты указал: ${invLimit(E).join(', ').toLowerCase()}</div>`:''}
   <div class="mut sm"><span class="wolv">${[1,2,3].map(k=>`<i class="${k<=(E.lv||1)?'on':''}"></i>`).join('')}</span> ⏱ ${e.rest?e.rest+' с':'без отдыха'} · упр. ${di+1}/${a.ex.length}${cj>=0&&!isC?` · подход ${cj+1}/${e.sets.length}`:''}</div>
   <div class="mut xs" id="woHrL" style="min-height:14px;margin-top:2px">${typeof hrLine==='function'?hrLine():''}</div>
   ${sr?`<div class="wotr srt"><div class="wot"><span class="mut xs">⏱ ${isT?'осталось':'время подхода'}</span><b id="srT">${isT?fmt(e.sets[sr.j].reps):'0:00'}</b></div>${sr.cam?`<div class="wot"><span class="mut xs">повторы</span><b id="srR">0 из ${e.sets[sr.j].reps}</b></div>`:''}</div><div class="tip" id="srTip" style="margin-top:8px"></div>`:''}
@@ -30,7 +30,7 @@ function woHero(a,nx){const sr=typeof SR==='object'&&SR?SR:null;const di=sr?sr.i
  <div class="wobar">${sr?`<button class="btn sec" id="srCancel" style="flex:none;width:auto;padding:0 18px">Отмена</button><button class="btn" id="srDone">✓ Записать подход</button>`
   :allDone?`<button class="btn" id="woFin2">🏁 Все подходы сделаны · Закончить</button>`
   :cj<0?`<button class="btn" data-cur="">▶ К следующему: ${esc(EX(a.ex[nx[0]].id).n)}</button>`
-  :isC?`<button class="btn" data-bike="${di}">▶ Запустить таймер</button>`
+  :isC?(bike.item===di&&(bike.run||bike.paused)?`<button class="btn" data-bike="${di}" id="woBkOpen">⏱ <span id="woBkLive">${bike.run?'Идёт':'Пауза'}</span> · открыть таймер</button>`:`<button class="btn" data-bike="${di}">▶ Запустить таймер</button>`)
   :`<button class="btn" id="woGo" data-go="${di},${cj}">▶ Начать подход</button>`}</div></div>`}
 function woAfter(){const st=$('woStage');if(!st)return;const r=$('rest');if(r&&r.parentNode!==st)st.appendChild(r);
  const b=id=>$(id);if(b('woTip'))b('woTip').onclick=()=>{WOP.cue++;woCueTick(true)};
@@ -44,3 +44,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-cur]');if(
 {const rw=renderWo;renderWo=function(){const r=$('rest');if(r&&r.parentNode!==document.body)document.body.appendChild(r);const x=rw.apply(this,arguments);woAfter();return x};
  const ds=doneSet;doneSet=function(){const a=S.active,i=ed&&ed.i;const x=ds.apply(this,arguments);if(a&&a.cur!=null&&a.ex[a.cur]&&a.ex[a.cur].sets.every(s=>s.done)){a.cur=null;save();if(!(typeof SR==='object'&&SR))renderWo()}return x};
  const cw=closeWorkout;closeWorkout=function(){clearInterval(WOP.t);return cw.apply(this,arguments)}}
+
+/* после перезагрузки страницы тренировка была нарисована старым видом (до загрузки этого файла): перерисовываем */
+try{if(S.active&&$('wo').classList.contains('on'))renderWo()}catch(e){}
+/* замена упражнения прямо в тренировке: выбираешь другое из списка, несделанные подходы переходят к нему */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-wsw]');if(!b||!S.active)return;const di=+b.dataset.wsw,old=S.active.ex[di];if(!old)return;
+ openPicker(ids=>{const id=ids[0],i=newItem(id),k=kindOf(EX(id)),dn=old.sets.filter(q=>q.done);
+  const ne={id,kind:k,rest:i.rest,target:i.reps,sets:[...Array(k==='cardio'?1:Math.max(1,old.kind==='cardio'?i.sets:old.sets.length-dn.length))].map(()=>({reps:i.reps,w:i.w,done:false}))};
+  if(dn.length){old.sets=dn;S.active.ex.splice(di+1,0,ne);S.active.cur=di+1}else S.active.ex[di]=ne;save();renderWo();toast('Заменено: '+EX(id).n)});
+ toast('Выбери одно упражнение на замену')});
+/* таймер велотренажёра идёт: экран тренировки показывает его время, а не предлагает запустить заново */
+setInterval(()=>{const o=$('woBkLive');if(!o)return;const t=id=>{const x=$(id);return x?x.textContent.trim():''};o.textContent=bike.run?(t('bkPhase')+' '+t('bkLeft')):'Пауза '+t('bkLeft')},500);

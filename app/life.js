@@ -39,11 +39,11 @@ const CY_PAIN=['нет','слабая','средняя','сильная'],CY_FLO
 function cyInfo(){const c=lifeState().cycle;const P=c.periods.slice().sort((a,b)=>a.s<b.s?-1:1);const lens=[];for(let i=1;i<P.length;i++){const x=dDiff(P[i].s,P[i-1].s);if(x>=15&&x<=60)lens.push(x)}
  const len=lens.length&&!c.manual?Math.round(lens.slice(-6).reduce((s,x)=>s+x,0)/Math.min(6,lens.length)):(c.len||28);const durs=P.filter(p=>p.e).map(p=>dDiff(p.e,p.s)+1).filter(x=>x>0&&x<15);const dur=durs.length&&!c.manual?Math.round(durs.slice(-6).reduce((s,x)=>s+x,0)/Math.min(6,durs.length)):(c.dur||5);
  const last=P[P.length-1]||null;const td=today();let day=0,next='',late=0,ovu='',phase='',on=false;
- if(last){day=dDiff(td,last.s)+1;on=!last.e?day<=12:td<=last.e;next=dShiftL(last.s,len);late=Math.max(0,dDiff(td,next));ovu=dShiftL(next,-14);
+ if(last){day=dDiff(td,last.s)+1;on=!last.e?day<=dur:td<=last.e;/* конец не отмечен: считаем обычную длительность, а не все дни до сегодня */next=dShiftL(last.s,len);late=Math.max(0,dDiff(td,next));ovu=dShiftL(next,-14);
   phase=on?'Менструация':late>0?'Задержка':day<=len-19?'Фолликулярная фаза':day<=len-12?'Овуляция, фертильные дни':'Лютеиновая фаза'}
  const reg=lens.length>=3?Math.max(...lens.slice(-6))-Math.min(...lens.slice(-6)):null;return{P,len,dur,last,day,on,next,late,ovu,phase,lens,reg}}
 const dShiftL=(d,n)=>ds(new Date(new Date(d+'T12:00').getTime()+n*864e5));
-function cyMark(d){const I=cyInfo();const c=lifeState().cycle;const real=I.P.some(p=>d>=p.s&&d<=(p.e||dShiftL(p.s,(d<=today()&&!p.e?Math.min(11,Math.max(0,dDiff(today(),p.s))):I.dur-1))));if(real)return{bg:'#ef5d7a'};
+function cyMark(d){const I=cyInfo();const c=lifeState().cycle;const real=I.P.some(p=>d>=p.s&&d<=(p.e||dShiftL(p.s,(d<=today()&&!p.e?Math.min(I.dur-1,Math.max(0,dDiff(today(),p.s))):I.dur-1))));if(real)return{bg:'#ef5d7a'};
  if(!I.last)return c.days[d]?{dot:'#8b7cf6'}:null;
  for(let k=0;k<6;k++){const s=dShiftL(I.next,k*I.len);if(d>today()&&d>=s&&d<=dShiftL(s,I.dur-1))return{bg:'#ef5d7a33',fg:'var(--tx)',ring:'#ef5d7a'};const o=dShiftL(s,-14);if(d===o)return{bg:'#19b5a5'};if(d>=dShiftL(o,-5)&&d<=dShiftL(o,1))return{bg:'#19b5a533',fg:'var(--tx)'}}
  return c.days[d]?{dot:'#8b7cf6'}:null}

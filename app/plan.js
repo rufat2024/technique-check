@@ -7,7 +7,7 @@ const FOCUS={all:'Всё тело равномерно',upper:'Больше ве
 const SCHEME={lose:{sets:3,reps:15,rest:60},muscle:{sets:4,reps:10,rest:90},strength:{sets:5,reps:6,rest:150},keep:{sets:3,reps:12,rest:75}};
 let PW=null;
 function planDefaults(){const p=S.profile;return{goal:p.goal||'keep',freq:Math.min(6,Math.max(2,p.freq||3)),days:null,dur:45,lv:1,focus:'all',cardio:S.profile.equip.includes('bike')?'rest':'none',time:(S.settings.remind&&S.settings.remind.time)||'19:00',seed:1}}
-function planOk(e,lv){return e.t!=='cardio'&&e.lv<=lv&&e.eq.every(x=>S.profile.equip.includes(x))&&!invLimit(e).length&&(S.inv.incline||!/наклон(ной|е)|вниз головой/i.test(e.n))}
+function planOk(e,lv){return e.t!=='cardio'&&e.lv<=lv&&e.eq.every(x=>S.profile.equip.includes(x))&&!invLimit(e).length&&(S.inv.incline||!/на наклонной|вниз головой/i.test(e.n))}
 function planScore(e,seed){let h=0;const s=e.id+seed;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;
  return(hasAnim(e)?3:0)+(e.chk?2:0)+(S.fav.includes(e.id)?2:0)+(lastFor(e.id)?1:0)+((e.m2||[]).length?1:0)+(h%1000)/1000*(seed>1?4:.5)}
 function planCands(m,lv,seed){return allEx().filter(e=>e.m[0]===m&&planOk(e,lv)).sort((a,b)=>planScore(b,seed)-planScore(a,seed))}

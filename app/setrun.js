@@ -12,14 +12,16 @@ function srTick(){if(!SR||!S.active){clearInterval(srDraw.t);return}const e=S.ac
  if(o){if(e.kind==='time'){const left=s.reps-el;{const c=Math.ceil(left);if(SR.t0&&left>0&&c<=5&&c!==SR.cnt){SR.cnt=c;beep(1,c===1?784:660,.1)}}o.textContent=left>=0?fmt(Math.ceil(left)):'+'+fmt(Math.floor(-left));o.style.color=left<0?'#ef4444':'';if(left<=0&&SR.t0&&!SR.over){SR.over=true;beep(3,988);buzz([300,120,300]);say('Время вышло')}}else o.textContent=fmt(el)}
  const r=$('srR');if(r)r.textContent=SR.reps+' из '+s.reps;if(SR.last&&$('srTip'))$('srTip').textContent=SR.last}
 window.addEventListener('message',ev=>{const d=ev.data;if(!d||d.src!=='podhod-chk'||!SR||!SR.cam)return;if(d.t==='start'||d.started)srGo();if(d.reps!==SR.reps&&d.reps>0&&d.reps===e2(SR))say('План выполнен');SR.reps=d.reps||0;SR.good=d.good||0;if(d.last)SR.last=d.last;srTick()});
+/* камера не запустилась: подход идёт как без камеры (картинка упражнения, таймер), настройка камеры не меняется */
+window.addEventListener('message',ev=>{const d=ev.data;if(!d||d.podhod!=='nocam'||!SR||!SR.cam||window.T_KEEPCAM)return;SR.cam=false;SR.nocam=1;srGo();srDraw();toast('Камера недоступна: идёт таймер, повторы впишешь сам')});
 function e2(sr){try{return S.active.ex[sr.i].sets[sr.j].reps}catch(e){return-1}}
 function srStop(){clearInterval(srDraw.t);const f=$('srFr');if(f){try{f.src='about:blank'}catch(e){}f.remove()}SR=null}
 function srCancel(){srStop();renderWo()}
 /* конец подхода: окно результата (повторы и вес можно поправить), дальше отдых и следующий подход */
-function srFinish(direct,nSay){if(!SR)return;const{i,j}=SR,reps=SR.cam?SR.reps:0,good=SR.good,cam=SR.cam,dur=SR.t0?Math.round((Date.now()-SR.t0)/1000):0;const e=S.active.ex[i],s=e.sets[j];if(dur)s.dur=dur;srStop();renderWo();
+let SR_NC=0;function srFinish(direct,nSay){if(!SR)return;SR_NC=SR.nocam||0;const{i,j}=SR,reps=SR.cam?SR.reps:0,good=SR.good,cam=SR.cam,dur=SR.t0?Math.round((Date.now()-SR.t0)/1000):0;const e=S.active.ex[i],s=e.sets[j];if(dur)s.dur=dur;srStop();renderWo();
  if(direct){ed={i,j,reps:nSay||(reps>0?reps:s.reps),w:s.w,rpe:s.rpe||0};doneSet();return}
  openSet(i,j,true);if(e.kind==='time'&&dur){ed.reps=dur}else if(reps>0)ed.reps=reps;const o=$('seReps');if(o)o.textContent=ed.reps;
- if(cam)toast(reps>0?`Камера насчитала ${reps} повт. Чистых: ${good}`:'Камера не насчитала повторы, проверь число');else if(dur)toast('Подход занял '+fmt(dur))}
+ if(cam&&!SR_NC)toast(reps>0?`Камера насчитала ${reps} повт. Чистых: ${good}`:'Камера не насчитала повторы, проверь число');else if(dur)toast('Подход занял '+fmt(dur))}
 {const rw=renderWo;window.renderWoBase=function(){return rw.apply(this,arguments)};renderWo=function(){if(SR&&S.active)return srTick();return rw.apply(this,arguments)};
  const cw=closeWorkout;closeWorkout=function(){if(SR)srStop();return cw.apply(this,arguments)};
  const fw=finishWorkout;finishWorkout=function(){if(SR)srStop();return fw.apply(this,arguments)};
