@@ -984,7 +984,10 @@ await test('Питание: у записи без граммов есть ко�
  ok(await pg.isVisible('#feQ'),'нет поля количества');await pg.click('#sheetIn [data-fqp="0.5"]');
  const v=await ev(pg,()=>['feQ','feK','feP','feF','feC'].map(i=>document.getElementById(i).value).join('|'));ok(v==='1,5|1245|60|62|111','пересчёт: '+v);
  await pg.click('#feOk');const r=await ev(pg,()=>{const i=foodDay(today()).items[0];return{k:i.kcal,q:i.q}});ok(r.k===1245&&r.q===1.5,'не сохранилось: '+JSON.stringify(r));
- await ev(pg,()=>foodEdit(0));await pg.click('#sheetIn [data-fqp="-0.5"]');ok(await ev(pg,()=>document.getElementById('feK').value==='830'),'обратный пересчёт')});
+ await ev(pg,()=>foodEdit(0));await pg.click('#sheetIn [data-fqp="-0.5"]');ok(await ev(pg,()=>document.getElementById('feK').value==='830'),'обратный пересчёт');
+ await pg.fill('#feG0','400');await pg.dispatchEvent('#feG0','change');ok(await pg.isVisible('#feG')&&await pg.isVisible('#sheetIn [data-fgp="1"]')&&await pg.isVisible('#sheetIn [data-fg]'),'после веса нет граммов и порций');
+ await pg.fill('#feG','200');await pg.dispatchEvent('#feG','input');ok(await ev(pg,()=>document.getElementById('feK').value==='415'),'пересчёт по граммам: '+await ev(pg,()=>document.getElementById('feK').value));
+ await pg.click('#feOk');await ev(pg,()=>foodEdit(0));ok(await pg.isVisible('#feG')&&await ev(pg,()=>document.getElementById('feG').value==='200'),'при повторном открытии нет граммов')});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
