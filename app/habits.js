@@ -19,7 +19,9 @@ function habDay(d){const h=habState(),good=[],bad=[],m=h.days[d]||{};const fx=(S
 const habInfo=x=>x.c?[x.c.bad?'⚠️':'✅',x.c.n]:(HB_BAD[x.k]||HB_GOOD[x.k]);
 /* все дни с начала учёта; кэш до следующего сохранения */
 function habAll(){const h=habState();const key=(S.updated||0)+'|'+today();if(habAll.k===key)return habAll.v;const out=[];const start=h.since>dAgo(399)?h.since:dAgo(399);for(let d=new Date(start+'T12:00');ds(d)<=today();d.setDate(d.getDate()+1))out.push(habDay(ds(d)));habAll.k=key;habAll.v=out;return out}
-function habStats(){const A=habAll();const run=k=>{let cur=0,best=0;A.forEach(x=>{if(x.bad.some(b=>!k||b.k===k)){cur=0}else{cur++;best=Math.max(best,cur)}});return{cur,best}};
+/* день считается в серии «без алкоголя/энергетиков», только если в этот день приложением пользовались */
+function habUsed(d){try{const f=foodState().days[d];if(f&&((f.items&&f.items.length)||f.water>0))return true;if(S.hist.some(h=>h.date===d)||S.meas.some(m=>m.date===d))return true;const h=habState();if(h.days&&h.days[d]&&Object.keys(h.days[d]).length)return true;const L=typeof lifeState==='function'?lifeState():null;if(L&&((L.mood||[]).some(m=>m.d===d)||(L.intim||[]).some(m=>m.d===d)))return true}catch(e){}return false}
+function habStats(){const A=habAll();const run=k=>{let cur=0,best=0;A.forEach(x=>{if(x.bad.some(b=>!k||b.k===k)){cur=0}else if(!(k==='alc'||k==='energy')||habUsed(x.d)){cur++;best=Math.max(best,cur)}});return{cur,best}};
  const last7=A.slice(-7);return{days:A.length,bal:A.reduce((s,x)=>s+x.pts,0),bal7:last7.reduce((s,x)=>s+x.pts,0),good:A.reduce((s,x)=>s+x.good.length,0),bad:A.reduce((s,x)=>s+x.bad.length,0),clean:A.filter(x=>!x.bad.length&&x.good.length).length,alc:run('alc'),energy:run('energy'),any:run(''),skip:run('skip')}}
 /* для сервера и ИИ: короткая сводка за 30 дней */
 function habSummary(n){return habAll().slice(-(n||30)).map(x=>({d:x.d,good:x.good.map(g=>habInfo(g)[1]),bad:x.bad.map(b=>habInfo(b)[1]),pts:x.pts}))}

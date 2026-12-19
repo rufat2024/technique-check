@@ -72,7 +72,7 @@ await test('Замеры: запись, цель, правка, удаление
  ok(await ev(pg,()=>S.meas.length===1&&S.meas[0].weight===99),'замер не записан');ok((await pg.textContent('#measBox')).includes('ИМТ'),'нет ИМТ');
  await pg.click('#measBox [data-goalw]');await pg.fill('#gw','88');await pg.click('#gwOk');ok(await ev(pg,()=>S.settings.goalWeight===88),'цель не сохранилась');
  await pg.click('#measBox [data-bodyopen]');ok(await pg.isVisible('#met #bdSc'),'экран «Тело» не открылся');await pg.click('#bdEdit');await pg.fill('#sheetIn [data-k=weight]','98.5');await pg.click('#mOk');ok(await ev(pg,()=>S.meas[0].weight===98.5),'правка не сохранилась');ok((await pg.innerText('#bdBig')).includes('98,5'),'экран «Тело» не обновился');
- await pg.click('#bdAll summary');await pg.click('#bdAll [data-bedit]');await pg.click('#mDel');ok(await ev(pg,()=>S.meas.length===0),'запись не удалилась')});
+ await pg.click('#bdAll summary');await pg.click('#bdAll [data-bedit]');await pg.click('#mDel');await pg.click('#askY');ok(await ev(pg,()=>S.meas.length===0),'запись не удалилась')});
 
 await test('Настройки: переключатели и тема сохраняются после перезапуска',async pg=>{
  await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));await pg.click('#meSet');await pg.click('#stg [data-tg=voice]');await pg.click('#stg [data-th=light]');await pg.click('#stg [data-rest="120"]');
@@ -291,10 +291,10 @@ await test('Новый пользователь: чистый старт и ма
  await pg.click('#obNext');await pg.click('#obNext');ok(await pg.isVisible('[data-ob=age]'),'пустой профиль пропустили без возраста и роста');
  await pg.fill('[data-ob=name]','Аня');await pg.click('#obSex [data-v=f]');await pg.fill('[data-ob=age]','29');await pg.fill('[data-ob=height]','166');await pg.fill('[data-ob=weight]','64.5');await pg.click('#obGoal [data-v=muscle]');await pg.click('#obNext');
  await pg.click('#obEq [data-v=db]');await pg.click('#obEq [data-v=bench]');await pg.click('#obNext');await pg.click('#obMed [data-v=knee]');await pg.click('#obNext');
- ok(await pg.isVisible('#obHc')&&await pg.isVisible('#obScale'),'нет шага устройств');await pg.click('#obSkip');await pg.fill('[data-ob=waist]','72');await pg.fill('[data-ob=goalW]','60');await pg.click('#obNext');
+ ok(await pg.isVisible('#obHc')&&await pg.isVisible('#obScale'),'нет шага устройств');await pg.click('#obSkip');await pg.fill('[data-ob=waist]','72');await pg.fill('[data-ob=goalW]','68');await pg.click('#obNext');
  await pg.click('#obFr [data-v="3"]');await pg.click('#obDu [data-v="30"]');await pg.click('#obNext');ok((await pg.innerText('#onb')).includes('План на неделю собран'),'план не собран: '+(await pg.innerText('#onb')).slice(0,200));await pg.click('#obNext');
  const r=await ev(pg,()=>({p:S.profile,w:curWeight(),waist:S.meas[0].waist,g:S.settings.goalWeight,med:S.med.limits,cx:S.cx.length,days:Object.values(S.week).filter(Boolean).length,onb:S.onb,bad:S.cx.flatMap(c=>c.items).filter(i=>!EX(i.ex).eq.every(x=>S.profile.equip.includes(x))||invLimit(EX(i.ex)).length).length,vis:document.getElementById('onb').classList.contains('on')}));
- ok(r.p.name==='Аня'&&r.p.sex==='f'&&r.p.age===29&&r.p.height===166&&r.p.goal==='muscle'&&r.w===64.5&&r.waist===72&&r.g===60&&r.med.join()==='knee'&&r.cx>=3&&r.days===3&&r.onb&&!r.bad&&!r.vis,'итог мастера: '+JSON.stringify(r));
+ ok(r.p.name==='Аня'&&r.p.sex==='f'&&r.p.age===29&&r.p.height===166&&r.p.goal==='muscle'&&r.w===64.5&&r.waist===72&&r.g===68&&r.med.join()==='knee'&&r.cx>=3&&r.days===3&&r.onb&&!r.bad&&!r.vis,'итог мастера: '+JSON.stringify(r));
  await pg.reload();await pg.waitForTimeout(400);ok(!(await pg.isVisible('#onb #obNext')),'мастер открылся повторно');await ev(pg,()=>show('home'));ok((await pg.innerText('#hello')).includes('Аня'),'нет приветствия по имени')});
 
 await test('Вход через Google: первый вход переносит данные в аккаунт, MCP-адрес свой, выход и смена адреса',async pg=>{
@@ -673,7 +673,7 @@ await test('Близость: записи от ИИ без деталей по�
 });
 await test('Привычки: считаются по дневнику, ручные отметки, серии и достижения', async()=>{
  const pg=await fresh();const errs=[];pg.on('pageerror',e=>errs.push(e.message));
- const r=await ev(pg,()=>{habState().since=dAgo(9);const x=foodDay(today());x.items.push({n:'Пиво светлое',g:500,kcal:210,t:'20:00'},{n:'Энергетик',g:250,kcal:110,t:'12:00'},{n:'Рис отварной',g:150,kcal:170,t:'13:00'});x.water=5000;save();const t=habDay(today());return{bad:t.bad.map(b=>b.k),good:t.good.map(g=>g.k),s:habStats()}});
+ const r=await ev(pg,()=>{habState().since=dAgo(9);for(let i=1;i<=9;i++)foodDay(dAgo(i)).water=500;const x=foodDay(today());x.items.push({n:'Пиво светлое',g:500,kcal:210,t:'20:00'},{n:'Энергетик',g:250,kcal:110,t:'12:00'},{n:'Рис отварной',g:150,kcal:170,t:'13:00'});x.water=5000;save();const t=habDay(today());return{bad:t.bad.map(b=>b.k),good:t.good.map(g=>g.k),s:habStats()}});
  ok(r.bad.includes('alc')&&r.bad.includes('energy'),'вредные не найдены: '+r.bad);ok(r.good.includes('water')&&r.good.includes('diary'),'полезные не найдены: '+r.good);ok(r.s.alc.cur===0&&r.s.alc.best===9,'серия без алкоголя: '+JSON.stringify(r.s.alc));
  await ev(pg,()=>{show('hl')});await pg.waitForTimeout(300);await pg.click('#healthBox [data-hab]');ok(await pg.isVisible('#life .hbs'),'экран привычек не открылся');
  await pg.click('#life [data-hbm=smoke]');ok(await ev(pg,()=>habDay(today()).bad.some(b=>b.k==='smoke')),'ручная отметка не сработала');
@@ -959,6 +959,11 @@ await test('Замечания тестировщика: окна поверх, 
  /* вес из готовой программы собирается из инвентаря */
  ok(await ev(pg,()=>{const E=EX('bench'),o=invOptions(E)||[];return o.length<2||o.includes(invSnap(E,16.3))}),'вес не подогнан под инвентарь')});
 
+await test('Тренировки: сделанная открывает итоги, несделанная открывает план',async pg=>{
+ await pg.click('nav [data-v=home]');const c=await ev(pg,()=>{const c=S.cx[0];S.week[dow()]=c.id;S.hist=S.hist.filter(h=>h.date!==today());save();show('home');return c.name});
+ ok(!(await pg.isVisible('#nextBox [data-hv]')),'плашка «сделано» без тренировки');await pg.click('#nextBox [data-cv] h2');ok(await pg.isVisible('#cvList')&&(await pg.innerText('#sheetIn')).includes(c)&&await pg.isVisible('#cvGo'),'план несделанной не открылся');await ev(pg,()=>closeSheet());
+ await ev(pg,()=>{const c=S.cx[0];S.hist.push({ts:Date.now(),date:today(),title:c.name,cx:c.id,dur:1800,ex:[{id:c.items[0].ex,kind:kindOf(EX(c.items[0].ex)),sets:[{reps:10,w:20,done:true},{reps:8,w:20,done:true}]}]});save();show('home')});
+ await pg.click('#nextBox [data-hv]');const t=await pg.innerText('#sheetIn');ok(t.includes('Итоги')&&t.includes('30 мин')&&await pg.isVisible('#hvEx')&&t.includes('10×20'),'итоги сделанной не открылись: '+t.slice(0,200))});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);

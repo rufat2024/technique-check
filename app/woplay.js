@@ -46,12 +46,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-cur]');if(
  const cw=closeWorkout;closeWorkout=function(){clearInterval(WOP.t);return cw.apply(this,arguments)}}
 
 /* после перезагрузки страницы тренировка была нарисована старым видом (до загрузки этого файла): перерисовываем */
-try{if(S.active&&$('wo').classList.contains('on'))renderWo()}catch(e){}
+window.addEventListener('load',()=>setTimeout(()=>{try{if(S.active&&$('wo').classList.contains('on')){renderWo();const r=S.active.rest;if(r&&r.end&&!$('rest').classList.contains('on')){const left=Math.round((r.end-Date.now())/1000),tot=r.total;startRest(Math.max(1,left),r.next);rest.total=tot||rest.total}}}catch(e){}},60));
 /* замена упражнения прямо в тренировке: выбираешь другое из списка, несделанные подходы переходят к нему */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-wsw]');if(!b||!S.active)return;const di=+b.dataset.wsw,old=S.active.ex[di];if(!old)return;
  openPicker(ids=>{const id=ids[0],i=newItem(id),k=kindOf(EX(id)),dn=old.sets.filter(q=>q.done);
   const ne={id,kind:k,rest:i.rest,target:i.reps,sets:[...Array(k==='cardio'?1:Math.max(1,old.kind==='cardio'?i.sets:old.sets.length-dn.length))].map(()=>({reps:i.reps,w:i.w,done:false}))};
-  if(dn.length){old.sets=dn;S.active.ex.splice(di+1,0,ne);S.active.cur=di+1}else S.active.ex[di]=ne;save();renderWo();toast('Заменено: '+EX(id).n)});
- toast('Выбери одно упражнение на замену')});
+  if(dn.length){old.sets=dn;S.active.ex.splice(di+1,0,ne);S.active.cur=di+1}else S.active.ex[di]=ne;save();renderWo();toast('Заменено: '+EX(id).n)},{one:1,title:'Заменить упражнение',ok:'Заменить',skip:[old.id]})});
 /* таймер велотренажёра идёт: экран тренировки показывает его время, а не предлагает запустить заново */
 setInterval(()=>{const o=$('woBkLive');if(!o)return;const t=id=>{const x=$(id);return x?x.textContent.trim():''};o.textContent=bike.run?(t('bkPhase')+' '+t('bkLeft')):'Пауза '+t('bkLeft')},500);
