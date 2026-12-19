@@ -965,6 +965,12 @@ await test('Тренировки: сделанная открывает итог
  ok(!(await pg.isVisible('#nextBox [data-hv]')),'плашка «сделано» без тренировки');await pg.click('#nextBox [data-cv] h2');ok(await pg.isVisible('#cvList')&&(await pg.innerText('#sheetIn')).includes(c)&&await pg.isVisible('#cvGo'),'план несделанной не открылся');await ev(pg,()=>closeSheet());
  await ev(pg,()=>{const c=S.cx[0];S.hist.push({ts:Date.now(),date:today(),title:c.name,cx:c.id,dur:1800,ex:[{id:c.items[0].ex,kind:kindOf(EX(c.items[0].ex)),sets:[{reps:10,w:20,done:true},{reps:8,w:20,done:true}]}]});save();show('home')});
  await pg.click('#nextBox [data-hv]');const t=await pg.innerText('#sheetIn');ok(t.includes('Итоги')&&t.includes('30 мин')&&await pg.isVisible('#hvEx')&&t.includes('10×20'),'итоги сделанной не открылись: '+t.slice(0,200))});
+await test('Окно подхода: повторы можно вписать числом; настройки для разработчика в «Дополнительно»',async pg=>{
+ await ev(pg,async()=>{S.active=null;await startItems('Т',[{ex:S.cx[0].items[0].ex,sets:2,reps:10,w:10,rest:30}],null)});await pg.waitForTimeout(300);await ev(pg,()=>openSet(0,0));
+ await pg.click('#seReps');await pg.fill('#seRepsIn','25');await pg.keyboard.press('Enter');ok(await ev(pg,()=>ed.reps===25&&document.getElementById('seReps').textContent==='25'),'число не вписалось');
+ await pg.click('#sheetIn [data-k=reps][data-d="1"]');ok(await ev(pg,()=>ed.reps===26),'кнопка плюс сломалась');await ev(pg,()=>{closeSheet();S.active=null;save();closeFull('wo')});
+ await ev(pg,()=>{openFull('stg');renderSet()});const g=await ev(pg,()=>{const L=[...document.querySelectorAll('#stg .wrap>*')];const i=L.findIndex(e=>e.classList.contains('stgh')&&e.textContent==='Дополнительно');return{i,after:L.slice(i+1).map(e=>(e.querySelector('summary b')||{}).textContent).filter(Boolean),hs:L.slice(i+1).some(e=>e.classList.contains('stgh'))}});
+ ok(g.i>0&&g.after.includes('Отладка')&&g.after.includes('Сторонние данные')&&!g.hs&&!g.after.includes('Тренировка'),'раздел «Дополнительно»: '+JSON.stringify(g))});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
