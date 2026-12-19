@@ -1035,6 +1035,16 @@ await test('Круг 7: удалённое упражнение остаётся
   ok(!r.sg||!(r.sg.nw>3*1.34)||r.sg.nr===10||r.sg.nw===3,'большой шаг не предлагается сразу: '+JSON.stringify(r.sg)+' '+r.nx);
   ok(r.late>0&&r.pred===0,'при задержке прогноза в календаре нет: '+r.late+' '+r.pred);
 });
+await test('Круг 8: цель недели не закрывается брошенной тренировкой и прогулкой вне плана; «шоколад» не газировка', async pg=>{
+  const r=await ev(pg,()=>{S.hist=[];S.week={0:'cA',1:null,2:null,3:null,4:null,5:null,6:null};const td=today();
+    S.hist.push({date:td,ts:Date.now(),title:'A',cx:'cA',dur:1800,ex:[{id:'squat',kind:'reps',target:10,sets:[{reps:10}]}]});const a=streaks().thisWeek;
+    S.hist.push({date:td,ts:Date.now(),title:'Ходьба',dur:1800,ex:[{id:'walk',kind:'cardio',target:30,sets:[{reps:30}]}]});
+    S.hist.push({date:td,ts:Date.now(),title:'B',cx:'cB',part:1,dur:300,ex:[{id:'squat',kind:'reps',target:10,sets:[{reps:10}]}]});const b=streaks().thisWeek;
+    return{a,b,h1:hbAuto('Протеиновый батончик шоколадный'),h2:hbAuto('Кола'),cue:woCues({tips:['Локти под 45°'],bad:['Локти в стороны']})[1][1]}});
+  ok(r.a===1&&r.b===1,'в цель недели идёт только полноценная тренировка: '+r.a+' '+r.b);
+  ok(!r.h1.includes('soda')&&r.h2.includes('soda'),'метка газировки: '+r.h1+' / '+r.h2);
+  ok(r.cue==='Ошибка: локти в стороны','ошибка техники подписана: '+r.cue);
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);

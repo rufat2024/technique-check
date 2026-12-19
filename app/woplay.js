@@ -1,7 +1,7 @@
 /* ===== Экран тренировки-плеер: анимация сверху, лента упражнений, подсказки, таблица подходов, отдых поверх анимации ===== */
 const WOP={cue:0,t:null};
 function curSet(){const a=S.active;if(!a)return null;if(a.cur!=null&&a.ex[a.cur]){const j=a.ex[a.cur].sets.findIndex(s=>!s.done);if(j>=0)return[a.cur,j]}return nextSet()}
-function woCues(E){const L=[];(E.tips||[]).forEach(t=>L.push(['💡',t]));(E.bad||[]).forEach(t=>L.push(['⚠️',t]));return L}
+function woCues(E){const L=[];(E.tips||[]).forEach(t=>L.push(['💡',t]));(E.bad||[]).forEach(t=>L.push(['⚠️','Ошибка: '+String(t).charAt(0).toLowerCase()+String(t).slice(1)]));return L}
 function woCueHtml(E){const L=woCues(E);if(!L.length)return'';const c=L[WOP.cue%L.length];return`<span>${c[0]}</span> ${esc(c[1])}`}
 function woPrev(id,j){const l=lastFor(id);const s=l&&l.sets&&l.sets[j];return s?(s.w?`${s.reps}×${num(s.w)}`:String(s.reps)):'—'}
 function woAnim(E){return EX_ANI.has(E.id)?`<img class="exani" src="img/an/${E.id}.webp" alt="">`:EX_ART.has(E.id)?artAnim(E):`<div class="woth">${thumb(E)}</div>`}

@@ -154,14 +154,16 @@ function closeFull(id){$(id).classList.remove('on');$(id).style.zIndex='';if(id=
 function weekStart(d){const x=new Date(d+'T12:00');x.setDate(x.getDate()-dow(d));return ds(x)}
 function weekDates(){const d=new Date();d.setDate(d.getDate()-dow());return[...Array(7)].map((_,i)=>{const x=new Date(d);x.setDate(d.getDate()+i);return ds(x)})}
 const doneOn=d=>S.hist.filter(h=>h.date===d);
-function streaks(){const byW={};S.hist.forEach(h=>{const w=weekStart(h.date);byW[w]=byW[w]||new Set();byW[w].add(h.date)});
+/* в цель недели идёт не всё: брошенная в начале тренировка (h.part) и кардио вне плана, когда в плане есть свои тренировки, не считаются */
+function woCounts(h){if(h.part)return false;const ex=h.ex||[];if(ex.length&&ex.every(e=>e.kind==='cardio'||kindOf(EX(e.id))==='cardio')){const pl=Object.values(S.week||{}).filter(Boolean);if(pl.length&&!pl.includes(h.cx))return false}return true}
+function streaks(){const byW={};S.hist.forEach(h=>{if(!woCounts(h))return;const w=weekStart(h.date);byW[w]=byW[w]||new Set();byW[w].add(h.date)});
  const goal=S.profile.freq||3;const cur=weekStart(today());const keys=Object.keys(byW).sort();if(!keys.length)return{cur:0,best:0,thisWeek:0};
  let best=0,run=0;let w=keys[0];const end=new Date(cur+'T12:00');
  for(let d=new Date(w+'T12:00');d<=end;d.setDate(d.getDate()+7)){const k=ds(d);const ok=byW[k]&&byW[k].size>=goal;if(ok){run++;best=Math.max(best,run)}else if(k!==cur)run=0}
  return{cur:run,best,thisWeek:byW[cur]?byW[cur].size:0}}
 function totals(){let tons=0,bikeMin=0,km=0;S.hist.forEach(h=>(h.ex||[]).forEach(e=>{const k=kindOf(EX(e.id));e.sets.forEach(s=>{if(k==='reps')tons+=(s.w||0)*s.reps*wMul(e.id);if(k==='cardio')bikeMin+=s.reps});if(e.km)km+=e.km}));
  const first={};let ups=0;S.hist.forEach(h=>(h.ex||[]).forEach(e=>{const m=Math.max(0,...e.sets.map(s=>s.w||0));if(!m)return;if(first[e.id]==null)first[e.id]=m;else if(m>first[e.id]){ups++;first[e.id]=m}}));
- const ws=S.meas.filter(m=>m.weight);const lost=ws.length>1?Math.max(0,ws[0].weight-ws[ws.length-1].weight):0;
+ const ws=S.meas.filter(m=>m.weight);const lost=ws.length>1&&S.profile.goal!=='keep'&&!(typeof goalUp==='function'&&goalUp())?Math.max(0,ws[0].weight-ws[ws.length-1].weight):0;
  /* для долгих достижений: часы, активные месяцы, стаж, дни дневника питания */
  const hours=S.hist.reduce((a,h)=>a+(h.dur||0),0)/3600;const mon={};S.hist.forEach(h=>{const k=String(h.date).slice(0,7);mon[k]=(mon[k]||0)+1});const months=Object.values(mon).filter(n=>n>=8).length;
  const firstD=S.hist.length?Date.parse(S.hist[0].date):0,lastD=S.hist.length?Date.parse(S.hist[S.hist.length-1].date):0;const tenure=firstD&&Date.now()-lastD<21*864e5?Math.floor((lastD-firstD)/864e5):0;
@@ -557,7 +559,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- const MEC={body:'#35c26b',photo:'#ec6ead',hist:'#f5a623',inv:'#5b6cf0',cloud:'#3a9be8'};$('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${MEC[k]};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile sgc" data-meg="stg" style="--c:#8b93a1;display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">NookFit 4.95</div>`;
+ const MEC={body:'#35c26b',photo:'#ec6ead',hist:'#f5a623',inv:'#5b6cf0',cloud:'#3a9be8'};$('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${MEC[k]};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile sgc" data-meg="stg" style="--c:#8b93a1;display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">NookFit 4.96</div>`;
  if(g)window.scrollTo(0,0)}
 $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
 $('meBack').onclick=()=>{/* раздел открыли с другой вкладки: стрелка возвращает туда же */const f=window.ME_FROM;window.ME_FROM='';if(f&&f!=='me'){meGrp='';show(f)}else meOpen('')};
@@ -789,12 +791,13 @@ async function finishWorkout(){const a=S.active;if(!a)return;const woFull=a.ex.e
  /* только кардио: время и пульс считаем по самому таймеру, а не от кнопки «Начать тренировку» */
  const dn=a.ex.filter(e=>e.sets.some(s=>s.done)),onlyC=dn.length&&dn.every(e=>e.kind==='cardio'&&e.sec>0),cSec=onlyC?dn.reduce((q,e)=>q+e.sec,0):0,cFrom=onlyC?Math.min(...dn.map(e=>e.t0||a.start)):a.start;
  const rec={...(typeof hrSummary==='function'?hrSummary(cFrom):{}),date:a.date,ts:Date.now(),cx:a.cx,title:a.title,dur:onlyC?cSec:Math.max(60,Math.round((Date.now()-a.start)/1000)-Math.round(woIdle(a)/1000)),kcal:undefined,ex:a.ex.map(e=>({id:e.id,kind:e.kind,target:e.target,km:e.km,full:e.sets.every(s=>s.done&&s.reps>=e.target),rate:exRate({rate:e.rate,sets:e.sets.filter(s=>s.done)})||undefined,sets:e.sets.filter(s=>s.done).map(s=>({reps:s.reps,w:s.w,rpe:s.rpe}))})).filter(e=>e.sets.length)};
+ {const all=a.ex.reduce((q,e)=>q+e.sets.length,0),dnN=a.ex.reduce((q,e)=>q+e.sets.filter(s=>s.done).length,0);if(all>=4&&dnN<all/2)rec.part=1}
  rec.kcal=kcalEst(rec)||undefined;S.hist.push(rec);S.active=null;save();stopRest();closeWorkout();wake(false);
  const c=S.cx.find(x=>x.id===rec.cx);
  /* сделал все подходы с весом больше плана: план комплекса догоняет сделанное */
  if(c){let ch=0;c.items.forEach(i=>{const e=rec.ex.find(x=>x.id===i.ex);if(!e||!e.full||kindOf(EX(i.ex))!=='reps'||!(i.w>0))return;const mw=Math.min(...e.sets.map(s=>s.w||0));if(mw>i.w){i.w=mw;ch=1}});if(ch)save()}const ups=c&&woFull?c.items.map(i=>({i,sg:suggestion(i)})).filter(x=>x.sg&&x.sg.up):[];
  if(ups.length&&await ask('Отличная тренировка! 💪<br><span class="mut sm" style="font-weight:400">Всё сделано чисто, можно прибавить:<br>'+ups.map(x=>`${esc(EX(x.i.ex).n)}: `+(x.sg.nw===x.i.w?`${x.i.reps} → ${x.sg.nr} повт. (${kg(x.i.w)})`:`${kg(x.i.w)} → ${kg(x.sg.nw)}`+(x.sg.nr?`, повторов ${x.sg.nr}`:''))).join('<br>')+'</span>','Прибавить в комплексе','Пока оставить')){ups.forEach(x=>{x.i.w=x.sg.nw;if(x.sg.nr)x.i.reps=x.sg.nr});save();render();toast('Комплекс обновлён')}
- if(typeof hrKeep==='function'){HR.log=HR.log.slice(-50);hrKeep()}setTimeout(()=>woFinal(rec,prs),350)}
+ if(typeof hrKeep==='function'){HR.log=HR.log.slice(-50);hrKeep()}setTimeout(()=>{woFinal(rec,prs);if(!woCounts(rec))toast(rec.part?'В цель недели не идёт: сделано меньше половины подходов':'Кардио вне плана в цель недели не идёт')},350)}
 
 
 /* подбадривание и итоговый экран */
@@ -964,7 +967,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow"><div class="sp">Health Connect<div class="mut xs">сон, пульс, шаги, калории и вес из других приложений здоровья на телефоне</div></div><button class="btn s ${typeof hcState==='function'&&hcState().on?'sec':''}" data-dev="hc">${typeof hcState==='function'&&hcState().on?'Открыть':'Подключить'}</button></div>
   ${typeof hcStatus==='function'?hcStatus():''}
   <div class="mut xs" style="margin-top:8px">Подходит, если устройство напрямую не подключается: его приложение пишет данные в Health Connect, а мы их читаем. Только чтение.</div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">NookFit 4.95</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0), three.js (MIT License, © 2010–2024 three.js authors). 3D-фигура построена на базовой модели MakeHuman (CC0).</div></details></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">NookFit 4.96</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0), three.js (MIT License, © 2010–2024 three.js authors). 3D-фигура построена на базовой модели MakeHuman (CC0).</div></details></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
