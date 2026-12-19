@@ -59,7 +59,7 @@ function refCard(name){const x=refGet(name);if(!x)return;const K=FR_KIND[x.kind]
  ${x.edited&&base?`<div class="tip" style="margin-top:10px">В общей базе: ${num(base.k)} ккал · Б ${num(base.p)} · Ж ${num(base.f)} · У ${num(base.c)}. При выборе подставляются твои значения.</div>`:''}
  <button class="btn" id="rcAdd" style="margin-top:14px">+ В дневник</button><div class="grid2" style="margin-top:10px"><button class="btn sec" id="rcEdit">✎ Изменить</button><button class="btn sec" data-close>Закрыть</button></div>
  ${x.my?`<button class="lnk danger" id="rcDel" style="display:block;margin:12px auto 0">${x.edited?'Вернуть значения общей базы':'Удалить из справочника'}</button>`:''}`,el=>{
-  el.querySelector('#rcAdd').onclick=()=>{closeSheet();closeFull('fref');show('eat');foodEdit(-1,{n:x.n,k:x.k,p:x.p,f:x.f||0,c:x.c||0,g})};
+  el.querySelector('#rcAdd').onclick=()=>{closeSheet();closeFull('fref');show('eat');foodEdit(-1,{n:x.n,k:x.k,p:x.p,f:x.f||0,c:x.c||0,g,auto:x.auto})};
   el.querySelector('#rcEdit').onclick=()=>refEdit(x.n);
   el.querySelector('#rcKind').onclick=e=>{const b=e.target.closest('[data-rck]');if(!b||b.dataset.rck===x.kind)return;const L=refState();let r=L.find(q=>fnorm(q.n)===fnorm(x.n));if(!r){r={id:uid(),n:x.n,k:x.k,p:x.p,f:x.f||0,c:x.c||0,g:x.g||100};if(x.al)r.al=x.al;L.unshift(r)}r.kind=b.dataset.rck;r.ts=Date.now();save();if($('fref').classList.contains('on'))renderRef();toast('Теперь это '+FR_KIND[r.kind][1].toLowerCase());refCard(x.n)};
   if(el.querySelector('#rcDel'))el.querySelector('#rcDel').onclick=()=>{const f=foodState();f.ref=refState().filter(q=>fnorm(q.n)!==fnorm(x.n));save();closeSheet();renderRef();toast(x.edited?'Вернул значения общей базы':'Удалено из справочника')}})}

@@ -9,7 +9,7 @@ function coSet(k,v){(S.settings.coach=S.settings.coach||{})[k]=v;save()}
 const COS={last:0,idx:-2,at:0,pk:0,msgs:[]};
 function coRange(ph){const mx=hrMax(),c=CO(),r=f=>Math.round(mx*f);const easy=!!ph&&/Разминка|Заминка/.test(ph.n),fast=!!ph&&ph.c==='#ef4444';
  if(c.zone==='own')return easy?[0,c.hi]:[c.lo,c.hi];if(c.zone==='fat')return easy?[0,r(.7)]:[r(.6),r(.7)];if(c.zone==='cardio')return easy?[0,r(.8)]:[r(.7),r(.8)];
- return easy?[0,r(.65)]:fast?[r(.75),r(.9)]:[r(.6),r(.75)]}
+ if(typeof careful==='function'&&careful())return easy?[0,r(.6)]:[r(.55),r(.7)];/* бережный режим: без высокой зоны */return easy?[0,r(.65)]:fast?[r(.75),r(.9)]:[r(.6),r(.75)]}
 function coMsg(t,kind){COS.msgs.push(t);if(COS.msgs.length>30)COS.msgs.shift();say(t);if(!S.settings.voice)toast(t);if(kind==='hi'){beep(2,440,.22);buzz([350,120,350])}else if(kind==='lo'){beep(2,1175,.12);buzz([150,80,150])}else beep(1,880,.1);if(typeof dbgLog==='function')try{dbgLog('подсказка: '+t)}catch(e){}}
 function coPulse(){const now=Date.now();const L=HR.log.filter(x=>now-x[0]<15000);return L.length?Math.round(L.reduce((a,x)=>a+x[1],0)/L.length):(typeof hrLive==='function'?hrLive():0)}
 /* отметки времени: k-я отметка шага step; 100% объявляет сам таймер */
