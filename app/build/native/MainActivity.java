@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AudioFocusPlugin.class);
         registerPlugin(HrBgPlugin.class);
         registerPlugin(PipPlugin.class);
+        registerPlugin(FloatPlugin.class);
         super.onCreate(savedInstanceState);
     }
 

@@ -1,0 +1,143 @@
+package com.rufat.podhod;
+
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+/** Плавающее окно тренировки с настраиваемой прозрачностью (нужно разрешение «поверх других приложений»).
+ *  Показывается, когда приложение ушло с экрана во время тренировки; нажатие возвращает в приложение. */
+@CapacitorPlugin(name = "Float")
+public class FloatPlugin extends Plugin {
+    private boolean want = false, light = true, shown = false;
+    private String ex = "", title = "", big = "", sub = "", hr = "";
+    private String mode = "text"; /* text | down | up */
+    private long ts = 0; private float alpha = 0.85f;
+    private LinearLayout box; private TextView vEx, vT, vBig, vSub;
+    private WindowManager.LayoutParams lp;
+    private int px = -1, py = -1;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private final Runnable tick = new Runnable() { public void run() { if (shown) { paint(); h.postDelayed(this, 500); } } };
+
+    private boolean can() { return Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(getContext()); }
+    private int dp(float v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getContext().getResources().getDisplayMetrics()); }
+    private static String fmt(long s) { if (s < 0) s = 0; return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60); }
+
+    @PluginMethod
+    public void perm(PluginCall call) { JSObject r = new JSObject(); r.put("ok", can()); call.resolve(r); }
+
+    @PluginMethod
+    public void ask(PluginCall call) {
+        try {
+            Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); getContext().startActivity(i);
+        } catch (Exception e) { }
+        call.resolve();
+    }
+
+    /** Состояние от приложения: что показывать, когда оно уйдёт с экрана. */
+    @PluginMethod
+    public void state(PluginCall call) {
+        want = Boolean.TRUE.equals(call.getBoolean("on", false));
+        ex = call.getString("ex", ""); title = call.getString("t", ""); big = call.getString("big", ""); sub = call.getString("sub", "");
+        hr = call.getString("hr", ""); mode = call.getString("mode", "text");
+        Double t = call.getDouble("ts", 0.0); ts = t == null ? 0 : t.longValue();
+        Double a = call.getDouble("alpha", 0.85); alpha = a == null ? 0.85f : Math.max(0.2f, Math.min(1f, a.floatValue()));
+        light = !Boolean.FALSE.equals(call.getBoolean("light", true));
+        h.post(() -> { if (!want) hide(); else if (shown) { style(); paint(); } });
+        call.resolve();
+    }
+
+    @Override protected void handleOnStop() { super.handleOnStop(); h.post(() -> { if (want && can()) show(); }); }
+    @Override protected void handleOnResume() { super.handleOnResume(); h.post(this::hide); }
+    @Override protected void handleOnDestroy() { h.post(this::hide); super.handleOnDestroy(); }
+
+    private TextView tv(float sp, boolean bold) {
+        TextView t = new TextView(getContext()); t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD); t.setSingleLine(true); t.setEllipsize(TextUtils.TruncateAt.END); t.setGravity(Gravity.CENTER);
+        return t;
+    }
+
+    private void style() {
+        if (box == null) return;
+        GradientDrawable g = new GradientDrawable(); g.setCornerRadius(dp(18));
+        g.setColor(light ? Color.rgb(244, 246, 252) : Color.rgb(24, 26, 34)); g.setStroke(dp(1), light ? Color.rgb(214, 220, 238) : Color.rgb(54, 58, 72));
+        box.setBackground(g);
+        int tx = light ? Color.rgb(22, 24, 32) : Color.WHITE, mut = light ? Color.rgb(110, 116, 134) : Color.rgb(160, 166, 184);
+        vEx.setTextColor(tx); vBig.setTextColor(tx); vT.setTextColor(mut); vSub.setTextColor(mut);
+        if (lp != null && shown) { lp.alpha = alpha; try { wm().updateViewLayout(box, lp); } catch (Exception e) { } }
+    }
+
+    private void paint() {
+        if (box == null) return;
+        String b = big; long now = System.currentTimeMillis();
+        if ("down".equals(mode) && ts > 0) b = fmt((ts - now + 999) / 1000); else if ("up".equals(mode) && ts > 0) b = fmt((now - ts) / 1000);
+        vEx.setText(ex); vEx.setVisibility(ex.isEmpty() ? View.GONE : View.VISIBLE);
+        vT.setText(title); vBig.setText(hr.isEmpty() ? b : b + "   ❤ " + hr); vSub.setText(sub); vSub.setVisibility(sub.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    private WindowManager wm() { return (WindowManager) getContext().getSystemService(Context.WINDOW_SERVICE); }
+
+    private void show() {
+        if (shown) return;
+        try {
+            if (box == null) {
+                box = new LinearLayout(getContext()); box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER); box.setPadding(dp(14), dp(10), dp(14), dp(10));
+                vEx = tv(14, true); vT = tv(12, false); vBig = tv(30, true); vSub = tv(11, false);
+                box.addView(vEx); box.addView(vT); box.addView(vBig); box.addView(vSub);
+                box.setOnTouchListener(new View.OnTouchListener() {
+                    float x0, y0; int lx, ly; boolean moved;
+                    public boolean onTouch(View v, MotionEvent e) {
+                        switch (e.getAction()) {
+                            case MotionEvent.ACTION_DOWN: x0 = e.getRawX(); y0 = e.getRawY(); lx = lp.x; ly = lp.y; moved = false; return true;
+                            case MotionEvent.ACTION_MOVE:
+                                float dx = e.getRawX() - x0, dy = e.getRawY() - y0;
+                                if (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6)) moved = true;
+                                if (moved) { lp.x = lx + (int) dx; lp.y = ly + (int) dy; px = lp.x; py = lp.y; try { wm().updateViewLayout(box, lp); } catch (Exception ex) { } }
+                                return true;
+                            case MotionEvent.ACTION_UP: if (!moved) open(); return true;
+                        }
+                        return false;
+                    }
+                });
+            }
+            lp = new WindowManager.LayoutParams(dp(190), WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.TOP | Gravity.START; lp.x = px >= 0 ? px : dp(16); lp.y = py >= 0 ? py : dp(90); lp.alpha = alpha;
+            style(); paint(); wm().addView(box, lp); shown = true; h.removeCallbacks(tick); h.postDelayed(tick, 500);
+        } catch (Exception e) { shown = false; }
+    }
+
+    private void hide() {
+        h.removeCallbacks(tick);
+        if (!shown) return; shown = false;
+        try { wm().removeView(box); } catch (Exception e) { }
+    }
+
+    private void open() {
+        try {
+            Intent i = getContext().getPackageManager().getLaunchIntentForPackage(getContext().getPackageName());
+            if (i != null) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP); getContext().startActivity(i); }
+        } catch (Exception e) { }
+    }
+}
