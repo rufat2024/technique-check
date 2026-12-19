@@ -72,6 +72,6 @@ function planPreview(){const a=PW,P=a.plan;const uniq=[...new Set(P.map(p=>p.c))
    if(hasWeek&&!(await ask('Заменить текущее расписание недели новым планом? Твои комплексы останутся в списке.','Заменить')))return planPreview();
    planApply(a);
    PW=null;closeSheet();cxTab='mine';render();toast('План на неделю сохранён')}})}
-function planApply(a){const P=a.plan;const uniq=[...new Set(P.map(p=>p.c))];S.cx=S.cx.filter(c=>!c.gen);[0,1,2,3,4,5,6].forEach(d=>S.week[d]=null);
+function planApply(a){const P=a.plan;const uniq=[...new Set(P.map(p=>p.c))];if(typeof cxKeepMine==='function')cxKeepMine();S.cx=S.cx.filter(c=>!c.gen);[0,1,2,3,4,5,6].forEach(d=>S.week[d]=null);
  uniq.forEach(c=>{c.items.forEach(i=>delete i.sw);S.cx.push(c)});P.forEach(p=>S.week[p.day]=p.c.id);
  S.planFrom=today();S.profile.goal=a.goal;S.profile.freq=P.filter(p=>p.c.name!=='Кардио').length;S.settings.remind.time=a.time;save();if(typeof setupRemind==='function')setupRemind()}
