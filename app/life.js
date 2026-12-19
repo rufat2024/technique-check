@@ -44,7 +44,8 @@ function cyInfo(){const c=lifeState().cycle;const P=c.periods.slice().sort((a,b)
  const reg=lens.length>=3?Math.max(...lens.slice(-6))-Math.min(...lens.slice(-6)):null;return{P,len,dur,last,day,on,next,late,ovu,phase,lens,reg}}
 const dShiftL=(d,n)=>ds(new Date(new Date(d+'T12:00').getTime()+n*864e5));
 function cyMark(d){const I=cyInfo();const c=lifeState().cycle;const real=I.P.some(p=>d>=p.s&&d<=(p.e||dShiftL(p.s,(d<=today()&&!p.e?Math.min(I.dur-1,Math.max(0,dDiff(today(),p.s))):I.dur-1))));if(real)return{bg:'#ef5d7a'};
- if(!I.last)return c.days[d]?{dot:'#8b7cf6'}:null;
+ /* задержка: прогноз не рисуем, пока не отмечено начало новых месячных */
+ if(!I.last||I.late>0)return c.days[d]?{dot:'#8b7cf6'}:null;
  for(let k=0;k<6;k++){const s=dShiftL(I.next,k*I.len);if(d>today()&&d>=s&&d<=dShiftL(s,I.dur-1))return{bg:'#ef5d7a33',fg:'var(--tx)',ring:'#ef5d7a'};const o=dShiftL(s,-14);if(d===o)return{bg:'#19b5a5'};if(d>=dShiftL(o,-5)&&d<=dShiftL(o,1))return{bg:'#19b5a533',fg:'var(--tx)'}}
  return c.days[d]?{dot:'#8b7cf6'}:null}
 function cyTips(I,partner){if(!I.last)return[partner?'Отметь первый день месячных партнёрши: появятся прогноз и подсказки, как её поддержать.':'Отметь первый день последних месячных: появятся прогноз и подсказки.'];const t=[];

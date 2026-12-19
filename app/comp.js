@@ -42,7 +42,7 @@ function compRows(c,w,p){const fs=fatScale(p),ms=muscleScale(p),bn=boneNorm(p,w)
  add('visc','🫀','Висцеральный жир',String(c.visc),[10,15],[['Норма','g'],['Высокий','y'],['Очень высокий','r']],'',c.visc>=10?'Это жир вокруг внутренних органов, самый вредный. Цель: меньше 10. Он уходит первым при дефиците калорий и кардио: велотренажёр 30–40 минут 3 раза в неделю, меньше сладкого и алкоголя.':'Внутреннего жира мало, отлично.');
  add('protein','🥚','Белок',num(c.protein)+'%',[16,20],[['Мало','r'],['Норма','g'],['Отлично','b']],'%',c.protein<17?'На нижней границе. Ешь 1,6–2 г белка на кг веса в день: мясо, рыба, яйца, творог.':'Белка в теле достаточно.');
  add('muscle','💪','Мышцы',num(c.muscle)+' кг',ms,[['Мало','r'],['Хорошо','g'],['Отлично','b']],' кг',c.muscle<ms[0]?'Мышц маловато: силовые тренировки и белок.':'Мышц достаточно. Главное сохранить их, пока худеешь: не бросай силовые.');
- add('bone','🦴','Костная масса',num(c.bone)+' кг',[bn-1,bn+1],[['Мало','r'],['Норма','g'],['Отлично','b']],' кг','Кости укрепляют силовые нагрузки, кальций и витамин D.');
+ add('bone','🦴','Костная масса',num(c.bone)+' кг',[Math.round((bn-1)*10)/10,bn+1],[['Мало','r'],['Норма','g'],['Отлично','b']],' кг','Кости укрепляют силовые нагрузки, кальций и витамин D.');
  return R}
 function compHtml(date){const p=S.profile;let ms=S.meas.filter(m=>m.weight&&m.fat!=null);if(date)ms=ms.filter(m=>m.date<=date);if(!ms.length)return'';const m=ms[ms.length-1];const c=bodyComp(m.weight,m.fat,p);if(!c)return'';
  const R=compRows(c,m.weight,p);const bad=R.filter(r=>r.col==='r'||r.col==='y').length;const sc=c.score,scol=sc>=80?ZC.g:sc>=60?ZC.y:ZC.r;const h2=(p.height/100)**2;
