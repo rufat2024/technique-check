@@ -49,8 +49,16 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-cur]');if(
 window.addEventListener('load',()=>setTimeout(()=>{try{if(S.active&&$('wo').classList.contains('on')){renderWo();const r=S.active.rest;if(r&&r.end&&!$('rest').classList.contains('on')){const left=Math.round((r.end-Date.now())/1000),tot=r.total;startRest(Math.max(1,left),r.next);rest.total=tot||rest.total}}}catch(e){}},60));
 /* замена упражнения прямо в тренировке: выбираешь другое из списка, несделанные подходы переходят к нему */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-wsw]');if(!b||!S.active)return;const di=+b.dataset.wsw,old=S.active.ex[di];if(!old)return;
- openPicker(ids=>{const id=ids[0],i=newItem(id),k=kindOf(EX(id)),dn=old.sets.filter(q=>q.done);
+ openPicker(async ids=>{const id=ids[0];{const lm=typeof invLimit==='function'?invLimit(EX(id)):[];if(lm.length&&!(await ask('«'+esc(EX(id).n)+'» отмечено ⚠ при твоих ограничениях. Всё равно взять?','Взять')))return}const i=newItem(id),k=kindOf(EX(id)),dn=old.sets.filter(q=>q.done);
   const ne={id,kind:k,rest:i.rest,target:i.reps,sets:[...Array(k==='cardio'?1:Math.max(1,old.kind==='cardio'?i.sets:old.sets.length-dn.length))].map(()=>({reps:i.reps,w:i.w,done:false}))};
-  if(dn.length){old.sets=dn;S.active.ex.splice(di+1,0,ne);S.active.cur=di+1}else S.active.ex[di]=ne;save();renderWo();toast('Заменено: '+EX(id).n)},{one:1,title:'Заменить упражнение',ok:'Заменить',skip:[old.id]})});
+  if(dn.length){old.sets=dn;S.active.ex.splice(di+1,0,ne);S.active.cur=di+1}else S.active.ex[di]=ne;save();renderWo();toast(dn.length?'Сделанные подходы остались за прежним упражнением, оставшиеся перешли к «'+EX(id).n+'»':'Заменено: '+EX(id).n)},{one:1,title:'Заменить упражнение',ok:'Заменить',skip:[old.id]})});
 /* таймер велотренажёра идёт: экран тренировки показывает его время, а не предлагает запустить заново */
 setInterval(()=>{const o=$('woBkLive');if(!o)return;const t=id=>{const x=$(id);return x?x.textContent.trim():''};o.textContent=bike.run?(t('bkPhase')+' '+t('bkLeft')):'Пауза '+t('bkLeft')},500);
+
+/* кардио переживает перезагрузку: состояние таймера лежит в S.active.bk, пока экран кардио в работе */
+function bkKeep(){try{const a=S.active;if(!a)return;const on=$('bk').classList.contains('on')&&(bike.run||bike.paused>0);
+ if(!on){if(a.bk&&!BK_REST){delete a.bk;save()}return}
+ const st={item:bike.item,mode:bike.mode,run:bike.run,start:bike.run?bike.start:0,paused:bike.run?0:bike.paused,skip:bike.skip||0,t0:bike.t0||0,km:$('bkKm').value||''};if(JSON.stringify(st)!==JSON.stringify(a.bk||null)){a.bk=st;save()}}catch(e){}}
+let BK_REST=true;setInterval(bkKeep,1500);
+window.addEventListener('load',()=>setTimeout(()=>{try{const a=S.active,b=a&&a.bk;if(b&&a.ex[b.item]&&!a.ex[b.item].sets[0].done){if(!$('wo').classList.contains('on'))openWorkout();openBike(b.item);setBikeMode(b.mode);bike.skip=b.skip||0;bike.t0=b.t0||0;$('bkKm').value=b.km||'';
+  if(b.run){bike.run=true;bike.start=b.start;bike.idx=-1;clearInterval(bike.t);bike.t=setInterval(tickBike,300);$('bkGo').textContent='Пауза';tickBike()}else if(b.paused>0){bike.paused=b.paused;bike.start=Date.now()-b.paused*1000;tickBike();$('bkGo').textContent='Продолжить';$('bkPhase').textContent='Пауза'}}}catch(e){}BK_REST=false},120));

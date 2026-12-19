@@ -11,7 +11,7 @@ function planOk(e,lv){return e.t!=='cardio'&&e.lv<=lv&&e.eq.every(x=>S.profile.e
 function planScore(e,seed){let h=0;const s=e.id+seed;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;
  return(hasAnim(e)?3:0)+(e.chk?2:0)+(S.fav.includes(e.id)?2:0)+(lastFor(e.id)?1:0)+((e.m2||[]).length?1:0)+(h%1000)/1000*(seed>1?4:.5)}
 function planCands(m,lv,seed){return allEx().filter(e=>e.m[0]===m&&planOk(e,lv)).sort((a,b)=>planScore(b,seed)-planScore(a,seed))}
-function planItem(e,a){const it=newItem(e.id);const sc=SCHEME[a.goal]||SCHEME.keep;if(kindOf(e)==='reps'){it.sets=a.lv===1?Math.min(sc.sets,4):sc.sets;it.reps=e.t==='core'?15:(a.goal==='strength'&&a.lv===1?8:sc.reps);it.rest=e.t==='core'?45:sc.rest;
+function planItem(e,a){const it=newItem(e.id);const sc=SCHEME[a.goal]||SCHEME.keep;if(kindOf(e)==='reps'){it.sets=a.lv===1?Math.min(sc.sets,4):sc.sets;it.reps=e.t==='core'?15:(a.goal==='strength'&&a.lv===1?8:sc.reps);it.rest=e.t==='core'?45:sc.rest;/* новичку упражнения со своим весом на грудь, плечи и трицепс даём короче; после 50 лет тоже */if(a.lv===1&&!e.eq.some(x=>x!=='none'&&x!=='bench')&&['chest','triceps','shoulders'].includes(e.m[0]))it.reps=Math.min(it.reps,8);if((S.profile.age||0)>=50&&a.lv===1)it.sets=Math.min(it.sets,3);
   if(!lastFor(e.id))it.w=invStart(e,a.lv);const o=invOptions(e);if(o&&it.w&&!o.includes(it.w)){const lo=o.filter(v=>v<=it.w);it.w=lo.length?lo[lo.length-1]:o[0]}}return it}
 function planBuild(a){const days=(a.days&&a.days.length?a.days:PLAN_DAYS[a.freq]).slice().sort();const n=days.length;
  const types=n<=3?Array(n).fill('full'):n===4?['upper','lower','upper','lower']:['push','pull','legs','push','pull','legs','full'].slice(0,n);
@@ -25,7 +25,7 @@ function planBuild(a){const days=(a.days&&a.days.length?a.days:PLAN_DAYS[a.freq]
   const items=[];const dayUsed=new Set();
   for(const m of slots){if(items.length>=cnt)break;const c=planCands(m,a.lv,a.seed).filter(e=>!dayUsed.has(e.id));if(!c.length)continue;const e=c.find(x=>!used.has(x.id))||c[0];used.add(e.id);dayUsed.add(e.id);items.push(planItem(e,a))}
   /* если мышц не хватило (мало инвентаря), добираем любыми подходящими */
-  if(items.length<cnt){for(const m of Object.keys(MUS)){if(items.length>=cnt)break;const e=planCands(m,a.lv,a.seed).find(x=>!dayUsed.has(x.id)&&!used.has(x.id));if(e){used.add(e.id);dayUsed.add(e.id);items.push(planItem(e,a))}}}
+  if(items.length<cnt){const cntM=m=>items.filter(i=>EX(i.ex).m[0]===m).length*10+out.reduce((s,o)=>s+o.c.items.filter(i=>EX(i.ex).m[0]===m).length,0);/* сначала мышцы, которых в плане меньше всего: спина, ноги, пресс, а не третья грудь */for(const m of Object.keys(MUS).sort((x,y)=>cntM(x)-cntM(y))){if(items.length>=cnt)break;const e=planCands(m,a.lv,a.seed).find(x=>!dayUsed.has(x.id)&&!used.has(x.id));if(e){used.add(e.id);dayUsed.add(e.id);items.push(planItem(e,a))}}}
   if(cardioAfter&&bike)items.push({ex:bike.id,sets:1,reps:cardioAfter,w:0,rest:0});
   names[tp]=(names[tp]||0)+1;const nm=SPLIT_N[tp]+(types.filter(x=>x===tp).length>1?' '+'ABCDEFG'[names[tp]-1]:'');
   out.push({day:days[k],c:{id:uid(),name:nm,gen:true,items}})});

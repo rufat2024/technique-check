@@ -542,7 +542,7 @@ await test('Экран тренировки: текущее упражнение
  ok(await pg.isVisible('#wo .wohero img.exani')&&(await pg.innerText('#wo .wohero')).includes('Жим гантелей лёжа')&&(await pg.innerText('#wo .wohero')).includes('подход 1/2'),'нет крупного блока');
  ok(await pg.isVisible('#wo .wohero .hrp[data-hr]'),'нет пульса в блоке');await ev(pg,()=>{HR.id='x';hrOnValue('0078')});ok((await pg.innerText('#wo .wohero .hrp')).includes('120'),'пульс не обновился');await ev(pg,()=>{HR.id=null});
  await mark(pg);if(await pg.isVisible('#rest'))await pg.click('#rSkip');ok(await ev(pg,()=>S.active.ex[0].sets[0].done)&&(await pg.innerText('#wo .wohero')).includes('подход 2/2'),'кнопка не отметила подход');
- await pg.click('#wo [data-wed]');ok(await pg.isVisible('#seOk'),'правка не открылась');await pg.click('#seOk');if(await pg.isVisible('#rest'))await pg.click('#rSkip');
+ await pg.click('#wo [data-wed]');ok(await pg.isVisible('#seOk'),'правка не открылась');await pg.click('#seOk');await mark(pg);if(await pg.isVisible('#rest'))await pg.click('#rSkip');
  ok((await pg.innerText('#wo .wohero')).includes('Планка')&&(await pg.innerText('#wo .wohero')).includes('упр. 2/2'),'не перешло к следующему упражнению');
  await ev(pg,()=>{S.active.ex[1].sets[0].done=true;renderWo()});ok((await pg.innerText('#wo .wohero')).includes('Все подходы сделаны'),'нет итога');await ev(pg,()=>{S.active=null;closeFull('wo')});
 });
@@ -768,7 +768,7 @@ await test('Пульс: вид «Час» по минутам, итог по з�
  await pg.click('#mtPrev');ok((await pg.innerText('#mtDate')).includes('07:00–08:00')&&(await pg.innerText('#met')).includes('нет замеров'),'стрелка часа не работает');
  await pg.click('#met [data-mhh="8"]');ok((await pg.innerText('#mtDate')).includes('08:00–09:00'),'чип часа не открыл час');await pg.click('#mtBack');
  const z=await ev(pg,()=>{const t=Date.now();HR.log=[];for(let i=0;i<300;i++)HR.log.push([t-300000+i*1000,i<100?100:i<200?135:160]);const s=hrSummary(t-300001);const html=hrBlock(s);
-  /* без живого пульса берём минутные замеры */HR.log=[];const o=hcState().own;const now=Math.floor(Date.now()/1000);for(let i=5;i>=0;i--)o.push([now-i*60,120]);const s2=hrSummary(Date.now()-6*60000);return{z:s.hrZ,html,avg2:s2.hrAvg}});
+  /* без живого пульса берём минутные замеры */HR.log=[];const o=hcState().own;o.length=0;const now=Math.floor(Date.now()/1000);for(let i=5;i>=0;i--)o.push([now-i*60,120]);const s2=hrSummary(Date.now()-6*60000);return{z:s.hrZ,html,avg2:s2.hrAvg}});
  ok(z.z.filter(v=>v>0).length>=3&&z.html.includes('Время в зонах пульса')&&z.html.includes('Анаэробная')&&z.html.includes('Жиросжигание'),'нет зон в итоге: '+JSON.stringify(z.z));ok(z.avg2===120,'итог не взял минутные замеры: '+z.avg2);
  const c=await ev(pg,()=>{S.settings.voice=false;S.settings.sound=false;COS.msgs.length=0;const mx=hrMax();bike.phases=bikePhases('even',30);bike.run=true;bike.idx=1;COS.idx=1;COS.at=Date.now()-60000;COS.last=0;bike.start=Date.now()-400000;
   const put=v=>{HR.id='x';HR.bpm=v;HR.at=Date.now();HR.log=[[Date.now(),v]]};put(Math.round(mx*.9));coBikeTick();const hi=COS.msgs.slice(-1)[0];COS.last=0;put(Math.round(mx*.4));coBikeTick();const lo=COS.msgs.slice(-1)[0];
@@ -857,7 +857,7 @@ await test('Питание: вкладки сверху, карточки при
  await ev(pg,()=>{S.food={days:{}};const f=foodState(),y=ds(new Date(Date.now()-864e5));f.days[today()]={items:[{id:'a',n:'Каша',kcal:300,p:10,f:5,c:50,t:'08:00'},{id:'b',n:'Плов',kcal:700,p:25,f:30,c:80,t:'13:00'}],water:0};f.days[y]={items:[{id:'c',n:'Плов',kcal:900,p:30,f:40,c:90,t:'13:00'}],water:0};FD=today();FT='today';show('eat')});
  ok(await pg.locator('#ftTabs button').count()===4,'нет вкладок');ok(await pg.locator('#food .fmc').count()===2&&(await pg.innerText('#food .fmc >> nth=0')).includes('Завтрак'),'нет карточек приёмов');
  await pg.click('#food [data-fmadd=d]');await pg.waitForTimeout(200);ok(await pg.locator('#feMl [data-ml=d].on').count()===1,'приём не подставился');await ev(pg,()=>closeSheet());
- await pg.click('#food [data-fmrep=b]');ok(await ev(pg,()=>foodSum().kcal===1300&&foodDay(today()).items.filter(i=>i.n==='Каша').length===2),'повтор приёма не сработал');
+ await pg.click('#food [data-fmrep=b]');await pg.click('#askY');ok(await ev(pg,()=>foodSum().kcal===1300&&foodDay(today()).items.filter(i=>i.n==='Каша').length===2),'повтор приёма не сработал');
  await pg.click('#ftTabs [data-ft=anal]');let t=await pg.innerText('#food');ok(t.includes('Калории по дням')&&t.includes('В среднем')&&t.includes('Больше всего калорий')&&t.includes('Плов'),'анализ: '+t.slice(0,150));ok(await pg.locator('#food .fabar [data-fday]').count()===7,'нет столбиков');
  await pg.click('#food [data-fap="30"]');ok(await pg.locator('#food .fabar [data-fday]').count()===30,'месяц не открылся');
  const y=await ev(pg,()=>ds(new Date(Date.now()-864e5)));await pg.click(`#food .fabar [data-fday="${y}"]`);ok(await ev(pg,y=>FD===y&&FT==='anal',y)&&(await pg.innerText('#fdMini')).includes('900')&&(await pg.innerText('#ftTabs button >> nth=0'))!=='Сегодня','день не показался на месте');
@@ -971,6 +971,14 @@ await test('Окно подхода: повторы можно вписать ч
  await pg.click('#sheetIn [data-k=reps][data-d="1"]');ok(await ev(pg,()=>ed.reps===26),'кнопка плюс сломалась');await ev(pg,()=>{closeSheet();S.active=null;save();closeFull('wo')});
  await ev(pg,()=>{openFull('stg');renderSet()});const g=await ev(pg,()=>{const L=[...document.querySelectorAll('#stg .wrap>*')];const i=L.findIndex(e=>e.classList.contains('stgh')&&e.textContent==='Дополнительно');return{i,after:L.slice(i+1).map(e=>(e.querySelector('summary b')||{}).textContent).filter(Boolean),hs:L.slice(i+1).some(e=>e.classList.contains('stgh'))}});
  ok(g.i>0&&g.after.includes('Отладка')&&g.after.includes('Сторонние данные')&&!g.hs&&!g.after.includes('Тренировка'),'раздел «Дополнительно»: '+JSON.stringify(g))});
+await test('Круг 2: поле поиска не добавляет призрак, поиск упражнений жив, кардио без undefined и переживает перезагрузку',async pg=>{
+ await ev(pg,async()=>{S.profile.sex='f';S.active=null;await startItems('Т',[{ex:S.cx[0].items[0].ex,sets:2,reps:10,w:10,rest:30}],null)});await pg.waitForTimeout(300);
+ await ev(pg,()=>openPicker(()=>{}));await pg.click('#pick .lq');ok((await pg.innerText('#pkOk')).includes('(0)'),'призрак: '+await pg.innerText('#pkOk'));await ev(pg,()=>{closeFull('pick');S.active=null;save();closeFull('wo');show('lib')});
+ await pg.fill('#libBox .lq','жим');await pg.waitForTimeout(150);await pg.click('#libBox [data-ff]');await pg.click('#libBox [data-ff]');await pg.fill('#libBox .lq','мост');await pg.waitForTimeout(150);
+ const L=await ev(pg,()=>[...document.querySelectorAll('#libBox .libl [data-ex]')].map(e=>e.textContent));ok(L.length>0&&L.every(x=>/мост/i.test(x)),'поиск не фильтрует: '+L.slice(0,3).join(' | '));
+ await ev(pg,async()=>{await startItems('Кардио',[newItem('walk')])});await pg.waitForTimeout(400);ok(!(await pg.innerText('#bk')).includes('undefined'),'undefined в кардио: '+(await pg.innerText('#bkPhase')));
+ await pg.click('#bkGo');await pg.fill('#bkKm','1.5');await pg.waitForTimeout(2200);await pg.reload();await pg.waitForTimeout(900);
+ const r=await ev(pg,()=>({on:document.getElementById('bk').classList.contains('on'),run:bike.run,km:document.getElementById('bkKm').value,el:(Date.now()-bike.start)/1000}));ok(r.on&&r.run&&r.km==='1.5'&&r.el>=2,'кардио после перезагрузки: '+JSON.stringify(r))});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);

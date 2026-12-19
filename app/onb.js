@@ -1,12 +1,12 @@
 /* ===== Мастер первого запуска: за руку по шагам ===== */
 const ONB_STEPS=['hi','prof','inv','med','dev','meas','plan','done'];
 let OB={i:0,d:null};
-function onbStart(){OB={i:0,d:{name:S.profile.name||'',sex:S.profile.sex||'m',age:S.profile.age||'',height:S.profile.height||'',weight:curWeight()||'',goal:S.profile.goal||'lose',equip:new Set(S.profile.equip&&S.profile.equip.length?S.profile.equip:['none']),limits:new Set(S.med.limits||[]),waist:'',goalW:S.settings.goalWeight||'',freq:3,dur:45}};$('onb').classList.add('on');onbDraw()}
+function onbStart(){OB={i:0,d:{name:S.profile.name||'',sex:S.profile.sex||'',age:S.profile.age||'',height:S.profile.height||'',weight:curWeight()||'',goal:S.profile.goal||'lose',equip:new Set(S.profile.equip&&S.profile.equip.length?S.profile.equip:['none']),limits:new Set(S.med.limits||[]),waist:'',goalW:S.settings.goalWeight||'',freq:3,dur:45,lv:1}};$('onb').classList.add('on');onbDraw()}
 /* выход из мастера без прохождения: уже сохранённые данные не трогаются */
 async function onbClose(){if(!S.onb&&!(await ask('Выйти из настройки? Её можно пройти позже: Настройки, «Профиль и цели».','Выйти','Продолжить настройку')))return;S.onb=true;save();$('onb').classList.remove('on');render()}
 function onbEnd(){S.onb=true;save();$('onb').classList.remove('on');show('sum');render()}
 function onbSave(){const d=OB.d,p=S.profile;const n=v=>{const x=parseFloat(String(v).replace(',','.'));return x>0?x:null};
- p.name=String(d.name).trim()||p.name||'';p.sex=d.sex;if(n(d.age))p.age=Math.round(n(d.age));if(n(d.height))p.height=Math.round(n(d.height));p.goal=d.goal;p.equip=[...d.equip];if(!p.equip.length)p.equip=['none'];S.med.limits=[...d.limits];
+ p.name=String(d.name).trim()||p.name||'';if(d.sex)p.sex=d.sex;if(n(d.age))p.age=Math.round(n(d.age));if(n(d.height))p.height=Math.round(n(d.height));p.goal=d.goal;p.equip=[...d.equip];if(!p.equip.length)p.equip=['none'];S.med.limits=[...d.limits];
  const w=n(d.weight),ws=n(d.waist);if(w||ws){let r=S.meas.find(m=>m.date===today());if(!r){r={date:today()};S.meas.push(r)}if(w&&!(r.src&&r.src.weight==='ble'))r.weight=Math.round(w*10)/10;if(ws)r.waist=ws}
  if(n(d.goalW))S.settings.goalWeight=n(d.goalW);save()}
 function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
@@ -34,6 +34,7 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  if(k==='plan'){next='Собрать план';h=`<h2>План на неделю</h2><div class="mut sm">Соберу комплексы под твою цель, инвентарь и ограничения. Потом любое упражнение меняется в один тап.</div>
   <label class="f">Сколько тренировок в неделю</label>${chips('obFr',{2:'2',3:'3',4:'4',5:'5'},a=>String(d.freq)===a)}
   <label class="f">В какие дни</label>${(()=>{if(!d.days||d.daysFor!==d.freq){d.days=new Set(PLAN_DAYS[d.freq].map(String));d.daysFor=d.freq}return chips('obDays',Object.fromEntries(DAYN.map((n,i)=>[i,n])),a=>d.days.has(a))})()}<div class="mut xs" style="margin-top:4px">Дни можно поменять. Сколько дней отмечено, столько и будет тренировок.</div>
+  <label class="f">Опыт</label>${chips('obLv',{1:'Новичок',2:'Средний',3:'Опытный'},a=>String(d.lv)===a)}
   <label class="f">Сколько длится тренировка</label>${chips('obDu',{20:'20 мин',30:'30 мин',45:'45 мин',60:'60 мин'},a=>String(d.dur)===a)}<div class="mut xs" style="margin-top:4px">Время примерное, вместе с разминкой и отдыхом. Сам план покажу на следующем шаге, его можно править.</div>`}
  if(k==='done'){skip=false;next='Поехали!';const days=Object.keys(S.week).filter(x=>S.week[x]).map(x=>DAYN[x]);h=`<div style="text-align:center;padding:30px 0 10px"><div style="font-size:64px">🎉</div><h1 style="margin:10px 0 6px">Всё готово${S.profile.name?', '+esc(S.profile.name):''}!</h1>
   <div class="mut">${days.length?'План на неделю собран: '+days.join(', ')+'.':'План можно собрать позже: Комплексы → «Собрать план на неделю».'}</div></div>${days.length?`<div class="card" id="obPlan" style="margin-top:14px"><b>Твой план</b>${Object.keys(S.week).filter(x=>S.week[x]).map(x=>{const c=S.cx.find(q=>q.id===S.week[x]);return c?`<div style="margin-top:8px"><b>${DAYN[x]}: ${esc(c.name)}</b><div class="mut sm">${c.items.map(i=>esc(EX(i.ex).n)+invLimMark(EX(i.ex))).join(', ')}</div></div>`:''}).join('')}<div class="mut xs" style="margin-top:8px">Любое упражнение можно заменить: Тренировки → Комплексы.</div></div>`:''}
@@ -44,7 +45,7 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  el.querySelectorAll('[data-ob]').forEach(i=>i.oninput=()=>{d[i.dataset.ob]=i.value});
  const one=(id,key,num)=>{const b=q('#'+id);if(b)b.onclick=e=>{const c=e.target.closest('[data-v]');if(!c)return;d[key]=num?+c.dataset.v:c.dataset.v;onbDraw()}};
  const many=(id,set)=>{const b=q('#'+id);if(b)b.onclick=e=>{const c=e.target.closest('[data-v]');if(!c)return;set.has(c.dataset.v)?set.delete(c.dataset.v):set.add(c.dataset.v);c.classList.toggle('on')}};
- one('obSex','sex');one('obGoal','goal');one('obFr','freq',1);one('obDu','dur',1);many('obEq',d.equip);many('obMed',d.limits);if(d.days)many('obDays',d.days);
+ one('obSex','sex');one('obGoal','goal');one('obFr','freq',1);one('obDu','dur',1);one('obLv','lv',1);many('obEq',d.equip);many('obMed',d.limits);if(d.days)many('obDays',d.days);
  const go=n=>{OB.i=Math.max(0,Math.min(ONB_STEPS.length-1,OB.i+n));onbDraw()};
  if(q('#obClose'))q('#obClose').onclick=onbClose;
  if(q('#obBack'))q('#obBack').onclick=()=>{onbSave();go(-1)};
@@ -56,10 +57,11 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  if(q('#obScale'))q('#obScale').onclick=()=>scaleStart();
  const n2=v=>{const x=parseFloat(String(v).replace(',','.'));return x>0?x:0};
  q('#obNext').onclick=()=>{if(k==='done'){onbEnd();return}if(k==='meas'){const gw=n2(d.goalW),cw=n2(d.weight)||curWeight();if(gw&&cw&&d.goal==='lose'&&gw>=cw){toast('Цель «Похудеть»: целевой вес должен быть меньше текущего ('+num(cw)+' кг)');return}}onbSave();
+  if(k==='prof'&&!d.sex){toast('Выбери пол: от него зависят расчёт калорий и обращение к тебе');return}
   if(k==='prof'&&!(S.profile.age>0&&S.profile.height>0)){toast('Укажи возраст и рост: без них не посчитать калории и состав тела');return}
   if(k==='meas'){const gw=n2(d.goalW),cw=n2(d.weight)||curWeight();if(gw&&cw&&d.goal==='lose'&&gw>=cw){toast('Цель «Похудеть»: целевой вес должен быть меньше текущего ('+num(cw)+' кг)');return}if(gw&&cw&&d.goal==='muscle'&&gw<=cw){toast('Цель «Набрать»: целевой вес должен быть больше текущего');return}}
   if(k==='plan'&&d.days&&!d.days.size){toast('Отметь хотя бы один день для тренировок');return}
-  if(k==='plan'){const a=planDefaults();a.goal=S.profile.goal;a.freq=d.days&&d.days.size?d.days.size:d.freq;a.days=d.days&&d.days.size?[...d.days].map(Number).sort():null;a.dur=d.dur;a.plan=planBuild(a);if(a.plan.some(p=>p.c.items.length))planApply(a);else toast('Под такой инвентарь упражнений не нашлось, план соберёшь позже')}
+  if(k==='plan'){const a=planDefaults();a.goal=S.profile.goal;a.freq=d.days&&d.days.size?d.days.size:d.freq;a.days=d.days&&d.days.size?[...d.days].map(Number).sort():null;a.dur=d.dur;a.lv=d.lv||1;a.plan=planBuild(a);if(a.plan.some(p=>p.c.items.length))planApply(a);else toast('Под такой инвентарь упражнений не нашлось, план соберёшь позже')}
   go(1)}}
 /* после «Изменить инвентарь» из мастера: подтянуть выбранное обратно */
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='ivOk'&&$('onb').classList.contains('on'))setTimeout(()=>{OB.d.equip=new Set(S.profile.equip);onbDraw()},50)});
