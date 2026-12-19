@@ -990,7 +990,7 @@ await test('Питание: у записи без граммов есть ко�
  await pg.click('#feOk');await ev(pg,()=>foodEdit(0));ok(await pg.isVisible('#feG')&&await ev(pg,()=>document.getElementById('feG').value==='200'),'при повторном открытии нет граммов')});
 await test('Круг 3: цель набора не «достигнута», планка пишет прошедшее время, две гантели в объёме, вес из инвентаря',async pg=>{
  const g=await ev(pg,()=>{S.profile.goal='muscle';S.meas=[{date:dAgo(3),weight:62},{date:today(),weight:62.8}];S.settings.goalWeight=72;save();const a=goalReached(62.8);S.meas.push({date:today(),weight:72.5});const b=goalReached(72.5);S.meas.pop();return{a,b,hit:totals().goalHit}});ok(!g.a&&g.b&&!g.hit,'цель набора: '+JSON.stringify(g));
- const v=await ev(pg,()=>{const db=allEx().find(e=>e.eq.includes('db')&&!e.one&&kindOf(e)==='reps'),bw=allEx().find(e=>e.eq.includes('bb')&&kindOf(e)==='reps');return{d:recVol({ex:[{id:db.id,kind:'reps',sets:[{reps:10,w:5,done:true}]}]}).v,b:recVol({ex:[{id:bw.id,kind:'reps',sets:[{reps:10,w:20,done:true}]}]}).v}});ok(v.d===100&&v.b===200,'объём: '+JSON.stringify(v));
+ const v=await ev(pg,()=>{const db=allEx().find(e=>e.id==='bench'),bw=allEx().find(e=>e.eq.includes('bb')&&kindOf(e)==='reps');return{d:recVol({ex:[{id:db.id,kind:'reps',sets:[{reps:10,w:5,done:true}]}]}).v,b:recVol({ex:[{id:bw.id,kind:'reps',sets:[{reps:10,w:20,done:true}]}]}).v}});ok(v.d===100&&v.b===200,'объём: '+JSON.stringify(v));
  await ev(pg,async()=>{S.active=null;await startItems('Т',[{ex:'plank',sets:1,reps:40,w:0,rest:0}],null)});await pg.waitForTimeout(300);await ev(pg,()=>{openSet(0,0);document.querySelector('#seTimer').click()});await pg.waitForTimeout(1200);
  await ev(pg,()=>{document.getElementById('rMinus').click();document.getElementById('rMinus').click();document.getElementById('rSkip').click()});const r=await ev(pg,()=>S.active.ex[0].sets[0]);ok(r.done&&r.reps>=1&&r.reps<=4,'планка записала: '+JSON.stringify(r));
  const q=await ev(pg,()=>libFilter(allEx(),{q:'жим сидя',fav:false,t:[],eq:[],m:[]}).map(e=>e.n));ok(q.some(n=>/Жим гантелей сидя/i.test(n)),'поиск по словам: '+q.slice(0,3))});
@@ -1006,6 +1006,22 @@ await test('Круг 5: бережный режим для 60+ и давлени
  ok(r.m1==='even'&&r.t&&r.lim>0&&r.z[1]<=Math.round(r.mx*.7),'бережный режим: '+JSON.stringify(r));
  const d=await ev(pg,()=>{const a=S.active;a.start=Date.now()-25*60000;bike.run=true;bike.start=Date.now()-22*60000;bike.t0=bike.start;const run=woIdle(a);finishBike();return{run,idle:woIdle(a),sec:a.ex[0].sec}});ok(d.run===0&&d.idle===0&&d.sec>=1300,'кардио срезано простоем: '+JSON.stringify(d));
  await ev(pg,async()=>{S.profile.age=30;S.med.limits=[];S.active=null;await startItems('Кардио',[newItem('bike')])});ok(await ev(pg,()=>bike.mode==='int'),'велотренажёр молодому не интервалами');await pg.click('#bkModes [data-m=even]');await ev(pg,async()=>{bkClose&&0;S.active=null;document.getElementById('bk').classList.remove('on');await startItems('Кардио',[newItem('bike')])});ok(await ev(pg,()=>bike.mode==='even'),'выбор режима не запомнился')});
+await test('Круг 6: архив графиков дозаполняет старые дни, кардио ровно по минутам, калории не плывут', async pg=>{
+  const r=await ev(pg,()=>{const old=dAgo(40),old2=dAgo(60);S.meas.push({date:dAgo(70),weight:100});
+    S.hist.push({date:old,ts:Date.now()-40*864e5,title:'Кардио',dur:1800,ex:[{id:'bike',kind:'cardio',target:30,sets:[{reps:30}]}]});
+    S.hist.push({date:old2,ts:Date.now()-60*864e5,title:'Ходьба',dur:1800,ex:[{id:'walk',kind:'cardio',target:30,sets:[{reps:30}]}]});
+    const a=hcArc();const mn=a.mn[old],kc=a.kc[old]>0;const k1=kcalEst(S.hist[S.hist.length-2]),kw=kcalEst(S.hist[S.hist.length-1]);
+    S.meas.push({date:today(),weight:90});const k2=kcalEst(S.hist[S.hist.length-2]);
+    (window.ARC_X=window.ARC_X||[]).push(old);S.hist.splice(S.hist.length-2,1);const a2=hcArc();
+    S.settings.bikeWarm=true;S.settings.bikeWarmMin=5;const sum=(m,n)=>bikePhases(m,n).reduce((q,x)=>q+x.s,0)/60;
+    return{mn,kc,k1,k2,kw,gone:a2.mn[old]==null,keep:a2.mn[old2],s:[sum('int',30),sum('even',12),sum('int',12),sum('int',20),sum('even',30)],m:[wMul('row'),wMul('bench'),wMul('goblet')]}});
+  ok(r.mn===30&&r.kc,'старый день с тренировкой попадает в архив: '+JSON.stringify(r));
+  ok(r.k1===r.k2&&r.k1>0,'калории прошлой тренировки не меняются от нового веса: '+r.k1+' '+r.k2);
+  ok(r.kw<r.k1*.8,'ходьба легче велотренажёра: '+r.kw+' '+r.k1);
+  ok(r.gone&&r.keep===30,'удалённая тренировка уходит из архива');
+  ok(r.s.join()==='30,12,12,20,30','этапы кардио дают ровно заданные минуты: '+r.s);
+  ok(r.m.join()==='1,2,1','одна гантель не удваивается: '+r.m);
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);

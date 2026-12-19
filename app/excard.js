@@ -1,6 +1,6 @@
 /* ===== Карточка упражнения: старт, рекорды, прогресс, мышцы в процентах, комплексы, аналоги ===== */
 function exStats(id){const k=kindOf(EX(id));const ses=[];S.hist.forEach(h=>{const e=(h.ex||[]).find(x=>x.id===id);if(e&&e.sets.length)ses.push({d:h.date,sets:e.sets})});
- let w=0,r=0,vol=0,tot=0,n=0;ses.forEach(s=>{let v=0;s.sets.forEach(x=>{w=Math.max(w,x.w||0);r=Math.max(r,x.reps||0);v+=(x.w||0)*(x.reps||0);n++});vol=Math.max(vol,v);tot+=v;s.top=k==='reps'&&s.sets.some(x=>x.w)?Math.max(...s.sets.map(x=>x.w||0)):Math.max(...s.sets.map(x=>x.reps||0));s.vol=v});
+ let w=0,r=0,vol=0,tot=0,n=0;const wm=typeof wMul==='function'?wMul(id):1;ses.forEach(s=>{let v=0;s.sets.forEach(x=>{w=Math.max(w,x.w||0);r=Math.max(r,x.reps||0);v+=(x.w||0)*(x.reps||0)*wm;n++});vol=Math.max(vol,v);tot+=v;s.top=k==='reps'&&s.sets.some(x=>x.w)?Math.max(...s.sets.map(x=>x.w||0)):Math.max(...s.sets.map(x=>x.reps||0));s.vol=v});
  return{k,ses,w,r,vol,tot,n,byW:k==='reps'&&w>0}}
 function exAlts(E){const inv=typeof invFit==='function'?invFit:null;return allEx().filter(x=>x.id!==E.id&&x.m[0]===E.m[0]&&kindOf(x)===kindOf(E)&&!(typeof invLimit==='function'&&invLimit(x).length)).sort((a,b)=>(inv?(inv(b)?1:0)-(inv(a)?1:0):0)||Math.abs(a.lv-E.lv)-Math.abs(b.lv-E.lv)).slice(0,4)}
 function exExtra(id){const E=EX(id),st=exStats(id),u=st.k==='time'?' с':st.k==='cardio'?' мин':' повт.';const el=h=>{const d=document.createElement('div');d.innerHTML=h;return d.firstElementChild};
