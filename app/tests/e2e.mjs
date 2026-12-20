@@ -1110,6 +1110,14 @@ await test('Круг 5.01: после родов до 6 недель силов�
   ok(r.w===20&&/20 нед/.test(r.big)&&!r.bar,'неделя беременности и экран цикла в режиме');
   ok(r.back,'стрелка назад работает после выключателя');
 });
+await test('Питание: правка записи показывает её время и дату, смена даты переносит запись', async pg=>{
+  const r=await ev(pg,()=>{const d0=today(),d1=dAgo(1);FD=d0;const x=foodDay(d0);x.items.push({id:'ai'+(new Date(d0+'T08:15').getTime()).toString(36)+'abc',t:'',n:'Овсянка',kcal:300,p:10});x.items.push({n:'Сыр',kcal:100,p:7,t:'07:40'});
+    const ia=x.items.findIndex(i=>i.n==='Овсянка'),is=x.items.findIndex(i=>i.n==='Сыр');foodEdit(ia);const ta=$('sheetIn').querySelector('#feT').value,da=$('sheetIn').querySelector('#feD').value;closeSheet();
+    foodEdit(is);const ts=$('sheetIn').querySelector('#feT').value;$('sheetIn').querySelector('#feD').value=d1;$('sheetIn').querySelector('#feOk').click();
+    const moved=foodDay(d1).items.some(i=>i.n==='Сыр'&&i.t==='07:40'),gone=!foodDay(d0).items.some(i=>i.n==='Сыр');return{ta,da,ts,moved,gone,d0}});
+  ok(r.ta==='08:15'&&r.da===r.d0&&r.ts==='07:40','время и дата записи: '+JSON.stringify(r));
+  ok(r.moved&&r.gone,'запись перенесена на другой день');
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
