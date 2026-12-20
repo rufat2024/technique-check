@@ -115,6 +115,13 @@ const TOOL_INTIM = { name: 'log_intimacy', description: 'Добавить зап
 const TOOL_MOOD_R = { name: 'get_mood', description: 'Записи раздела «Самочувствие» за период (по умолчанию 30 дней): дата, время, оценка 1–5, заметка.', inputSchema: { type: 'object', properties: { days: { type: 'number' } } } };
 const TOOL_MOOD_W = { name: 'log_mood', description: 'Добавить запись самочувствия по просьбе пользователя: mood 1–5 (1 плохо, 5 отлично), date (ГГГГ-ММ-ДД, по умолчанию сегодня), time (ЧЧ:ММ), note.', inputSchema: { type: 'object', properties: { mood: { type: 'number' }, date: { type: 'string' }, time: { type: 'string' }, note: { type: 'string' } }, required: ['mood'] } };
 const TOOL_CYCLE_R = { name: 'get_cycle', description: 'Раздел «Цикл»: периоды (начало и конец), отметки по дням (боль, выделения, симптомы), настройки длины. Прогноз приблизительный, это не медицинское заключение и не способ контрацепции.', inputSchema: { type: 'object', properties: {} } };
+const TOOL_CYCLE_W = { name: 'log_cycle_periods', description: 'Записать в раздел «Цикл» прошлые или новые месячные по просьбе пользователя (например, история из таблицы). periods: массив { start: ГГГГ-ММ-ДД, end: ГГГГ-ММ-ДД (последний день, если известен) }. Начало ближе 10 дней к уже записанному считается тем же периодом: у него только дописывается конец, если его не было. remove: массив дат начала, которые надо удалить. Прогноз в приложении пересчитается сам.', inputSchema: { type: 'object', properties: { periods: { type: 'array', items: { type: 'object', properties: { start: { type: 'string' }, end: { type: 'string' } }, required: ['start'] } }, remove: { type: 'array', items: { type: 'string' } } } } };
+/* блоки настроек: ключ галочки → ключи S.settings; ИИ меняет только блоки, разрешённые пользователем */
+const SET_BLK = { set_wo: ['rest', 'bikeModes', 'bikeWarm', 'bikeWarmMin', 'coach', 'pip', 'pipA', 'pipKind', 'quickSet', 'rate', 'awake', 'sound', 'vibro', 'duck', 'm3dSex'], set_cam: ['camDelay', 'camFace', 'camSet', 'camVoice', 'camIn'], set_voice: ['vc', 'voice'], set_rem: ['rem', 'remind'], set_look: ['mode', 'theme', 'swipe', 'hrLine', 'font'], set_prof: ['goalWeight', 'hgoals'], set_food: ['favN'], set_life: ['mods', 'cyc', 'intimKcal'], set_dev: ['hrDevice', 'hrName', 'scaleName', 'hrBg', 'hrDay'] };
+/* w=false: блоки, разрешённые на чтение; w=true: разрешённые на запись */
+const setKeys = (sh, w) => { const o = {}; for (const b in SET_BLK) if (sh && sh[(w ? 'w_' : '') + b]) SET_BLK[b].forEach(k => o[k] = b); return o; };
+const TOOL_SET_R = { name: 'get_app_settings', description: 'Настройки приложения (settings: ключ → значение) и профиль (имя, возраст, рост, пол, цель, тренировок в неделю, опыт). Видны только блоки, которые пользователь разрешил читать.', inputSchema: { type: 'object', properties: {} } };
+const TOOL_SET_W = { name: 'set_app_settings', description: 'Поменять настройки приложения и профиль по просьбе пользователя. settings: объект ключ → новое значение (только ключи, которые вернул get_app_settings, тот же тип; у вложенного объекта меняются переданные поля). profile (блок «Профиль и цели»): name, age, height, sex (m|f), goal (lose|muscle|keep|strength), freq (1–7), lv. food_goals (блок «Питание»): kcal, p, f, c, water (0 = расчёт приложения). Доступы к данным для ИИ так поменять нельзя: их включает только сам пользователь.', inputSchema: { type: 'object', properties: { settings: { type: 'object' }, profile: { type: 'object' }, food_goals: { type: 'object' } } } };
 const TOOLS = [
   { name: 'get_habits', description: 'Привычки пользователя по дням за 30 дней: полезные (тренировка, шаги, вода, белок, сон, дневник питания, свои) и вредные (алкоголь, энергетики, газировка, фастфуд, поздняя еда, перебор калорий, пропуск тренировки, мало сна, свои), баланс очков. Считает приложение.', inputSchema: { type: 'object', properties: {} } },
   { name: 'get_overview', description: 'Сводка: профиль, текущий вес, комплексы и расписание недели, восстановление мышц в %, тренировки за 14 дней, заметка тренера.', inputSchema: { type: 'object', properties: {} } },
@@ -156,7 +163,13 @@ async function callTool(env, name, a = {}) {
   if (!sh.hr) v.hist = v.hist.map(h => ({ ...h, hrAvg: undefined, hrMax: undefined }));
   const hidden = Object.keys(sh).filter(k => !sh[k] && k !== 'edit' && k !== 'photos');
   const need = (k) => { if (!sh[k]) throw new Error(OFF); };
-  if (['save_complex', 'delete_complex', 'set_schedule', 'add_measurement', 'update_profile', 'import_health_history', 'log_workout', 'log_habit', 'save_food_item', 'set_food_photo'].includes(name) || (name === 'log_food' && !a.photo_id)) need('edit');
+  /* запись: у каждого пункта своя галочка w_<пункт>; старые версии приложения её не знают, тогда действует общая «edit» (а у личных разделов галочка чтения) */
+  const canW = k => sh['w_' + k] !== undefined ? !!sh['w_' + k] : (['mood', 'cycle', 'intimW'].includes(k) ? !!sh[k] : !!sh.edit);
+  const OFFW = 'Пользователь не разрешил ИИ менять эти данные (приложение → Аккаунт → Облако и ИИ → «Доступ ИИ», тумблер «Менять»).';
+  const needW = (...ks) => { if (!ks.some(canW)) throw new Error(OFFW); };
+  { const W = { save_complex: ['plan'], delete_complex: ['plan'], set_schedule: ['plan'], add_measurement: ['meas'], import_health_history: ['steps', 'sleep', 'hr', 'hist'], log_workout: ['hist'], log_habit: ['habits'], save_food_item: ['food'], set_food_photo: ['food'], log_mood: ['mood'], log_cycle_periods: ['cycle'], log_intimacy: ['intimW'] }[name];
+    if (W) needW(...W); if (name === 'log_food' && !a.photo_id) needW('food');
+    if (name === 'update_profile') { if (a.equip != null) needW('inv'); if (['goal', 'freq', 'age', 'height'].some(k => a[k] != null)) needW('profile'); } }
   switch (name) {
     case 'get_overview': return { ...overview(v), inventory: v.inv ? { ...v.inv, note_units: 'кг; plates: w=вес блина, n=штук; dbHandle/bbBar=вес грифа' } : undefined, injuries_and_conditions: v.med, hidden_by_user: hidden };
     case 'get_history': need('hist'); return histView(v, a.days || 30);
@@ -268,12 +281,37 @@ async function callTool(env, name, a = {}) {
     case 'get_mood': { if (!(s.share && s.share.mood)) throw new Error('Неизвестный инструмент: ' + name);
       const from = new Date(Date.now() - (a.days || 30) * 864e5).toISOString().slice(0, 10); const L = ((s.life || {}).mood || []).filter(x => x.d >= from);
       return { count: L.length, entries: L.map(x => ({ date: x.d, time: x.t || undefined, mood: x.m, note: x.note || undefined })) }; }
-    case 'log_mood': { if (!(s.share && s.share.mood)) throw new Error('Неизвестный инструмент: ' + name); need('edit');
+    case 'log_mood': { if (!(s.share && s.share.mood)) throw new Error('Неизвестный инструмент: ' + name);
       const m = Math.round(Number(a.mood)); if (!(m >= 1 && m <= 5)) throw new Error('mood должен быть от 1 до 5'); const d = /^\d{4}-\d{2}-\d{2}$/.test(String(a.date || '')) ? a.date : new Date().toISOString().slice(0, 10);
       const L = s.life = s.life || {}; L.mood = L.mood || []; const t = /^\d{1,2}:\d{2}$/.test(String(a.time || '')) ? String(a.time).padStart(5, '0') : '';
       L.mood.push({ id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), d, t, m, note: a.note ? String(a.note).slice(0, 200) : '', src: 'ai' }); await saveState(env, s); return { ok: true, date: d, mood: m }; }
     case 'get_cycle': { if (!(s.share && s.share.cycle)) throw new Error('Неизвестный инструмент: ' + name);
       const c = (s.life || {}).cycle || {}; return { periods: (c.periods || []).map(p => ({ start: p.s, end: p.e || null })), days: c.days || {}, cycle_length_days: c.len || null, period_length_days: c.dur || null, note: 'Прогноз приблизительный: не медицинское заключение и не способ контрацепции.' }; }
+    case 'log_cycle_periods': { if (!(s.share && s.share.cycle)) throw new Error('Неизвестный инструмент: ' + name);
+      const L = s.life = s.life || {}; const c = L.cycle = L.cycle || {}; c.periods = c.periods || []; const D = x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) && !isNaN(new Date(x)); const dd = (a, b) => Math.abs((new Date(a) - new Date(b)) / 864e5);
+      const today = new Date().toISOString().slice(0, 10); let added = 0, updated = 0, removed = 0, skipped = 0;
+      for (const r of (Array.isArray(a.remove) ? a.remove.slice(0, 200) : [])) { if (!D(r)) continue; const n0 = c.periods.length; c.periods = c.periods.filter(p => p.s !== r); if (c.periods.length < n0) { removed++; c.gone = (c.gone || []).concat(r).slice(-200); } }
+      for (const e of (Array.isArray(a.periods) ? a.periods.slice(0, 200) : [])) { const st = String(e && e.start || ''), en = e && e.end ? String(e.end) : null;
+        if (!D(st) || st > today || (en && (!D(en) || en < st || dd(en, st) > 14))) { skipped++; continue; }
+        const ex = c.periods.find(p => dd(p.s, st) < 10); if (ex) { if (en && !ex.e) { ex.e = en; updated++; } else skipped++; continue; }
+        c.periods.push({ s: st, e: en, src: 'ai' }); if (c.gone) c.gone = c.gone.filter(x => x !== st); added++; }
+      c.periods.sort((x, y) => x.s < y.s ? -1 : 1); if (added || updated || removed) await saveState(env, s);
+      return { ok: true, added, updated, removed, skipped, total_periods: c.periods.length, note: skipped ? 'Пропущены неверные даты, будущие начала, периоды длиннее 14 дней и повторы.' : undefined }; }
+    case 'get_app_settings': { const K = setKeys(s.share); if (!Object.keys(K).length) throw new Error('Неизвестный инструмент: ' + name);
+      const st = s.settings || {}, o = {}; for (const k in K) if (k in st) o[k] = st[k]; const p = s.profile || {}, fg = (s.food || {}).goals || {};
+      return { readable_blocks: Object.keys(SET_BLK).filter(b => sh[b]), writable_blocks: Object.keys(SET_BLK).filter(b => sh['w_' + b]), settings: o, profile: sh.set_prof ? { name: p.name, age: p.age, height: p.height, sex: p.sex, goal: p.goal, freq: p.freq, lv: p.lv } : undefined, food_goals: sh.set_food ? fg : undefined }; }
+    case 'set_app_settings': { const K = setKeys(s.share, true);
+      const st = s.settings = s.settings || {}; const ch = [], bad = []; const ty = v => Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v;
+      for (const [k, v] of Object.entries(a.settings && typeof a.settings === 'object' ? a.settings : {})) {
+        if (!K[k]) { bad.push(k + ': блок не разрешён или настройки нет'); continue; } if (v === null || v === undefined) { bad.push(k + ': пустое значение'); continue; }
+        const t0 = k in st && st[k] !== null ? ty(st[k]) : null; if (t0 && t0 !== ty(v) && !(t0 === 'boolean' && (v === 0 || v === 1))) { bad.push(k + ': нужен тип ' + t0); continue; }
+        st[k] = t0 === 'object' ? Object.assign({}, st[k], v) : v; ch.push(k); }
+      const PR = { name: v => String(v).slice(0, 40), age: v => (v = Math.round(+v)) >= 10 && v <= 100 ? v : undefined, height: v => (v = Math.round(+v)) >= 100 && v <= 230 ? v : undefined, sex: v => v === 'm' || v === 'f' ? v : undefined, goal: v => ['lose', 'muscle', 'keep', 'strength'].includes(v) ? v : undefined, freq: v => (v = Math.round(+v)) >= 1 && v <= 7 ? v : undefined, lv: v => String(v).slice(0, 20) };
+      const pe = Object.entries(a.profile && typeof a.profile === 'object' ? a.profile : {}); if (pe.length && !(sh.w_set_prof || canW('profile'))) bad.push('profile: менять профиль не разрешено'); else { const P = s.profile = s.profile || {};
+        for (const [k, v] of pe) { if (!PR[k]) { bad.push('profile.' + k + ': нельзя менять'); continue; } const x = PR[k](v); if (x === undefined) { bad.push('profile.' + k + ': неверное значение'); continue; } P[k] = x; ch.push('profile.' + k); } }
+      const fe = Object.entries(a.food_goals && typeof a.food_goals === 'object' ? a.food_goals : {}); if (fe.length && !(sh.w_set_food || canW('food'))) bad.push('food_goals: менять питание не разрешено'); else { const F = s.food = s.food || {}; const G = F.goals = F.goals || {};
+        for (const [k, v] of fe) { const lim = { kcal: 6000, p: 400, f: 300, c: 800, water: 8000 }[k]; const x = Math.round(+v); if (!lim || !(x >= 0 && x <= lim)) { bad.push('food_goals.' + k + ': неверное значение'); continue; } G[k] = x; ch.push('food_goals.' + k); } }
+      if (ch.length) await saveState(env, s); return { ok: !!ch.length, changed: ch, rejected: bad.length ? bad : undefined, note: 'Телефон подхватит изменения при следующей синхронизации.' }; }
     case 'get_intimacy': { if (!(s.share && s.share.intimW)) throw new Error('Неизвестный инструмент: ' + name);
       const from = new Date(Date.now() - (a.days || 90) * 864e5).toISOString().slice(0, 10); const L = ((s.life || {}).intim || []).filter(x => x.d >= from);
       return { count: L.length, entries: L.map(x => ({ date: x.d, time: x.t || undefined, type: x.type, my_count: x.n, partner_count: x.pn, feel: x.feel, duration_min: x.dur, note: x.note || undefined })) }; }
@@ -307,7 +345,7 @@ async function mcp(req, env) {
           instructions: 'Данные тренировок пользователя из приложения NookFit. Начинай с get_overview, данные браслета и весов (шаги, сон, пульс, вес) в get_health. Меняй план через save_complex и set_schedule, используя id из list_exercises. Отвечай по-русски.',
         });
         case 'ping': return ok({});
-        case 'tools/list': { let extra = []; try { const s0 = await needState(env); const q = s0.share || {}; if (q.intimW) extra.push(TOOL_INTIM_R, TOOL_INTIM); if (q.mood) extra.push(TOOL_MOOD_R, TOOL_MOOD_W); if (q.cycle) extra.push(TOOL_CYCLE_R); } catch (e) {} return ok({ tools: TOOLS.concat(extra) }); }
+        case 'tools/list': { let extra = []; try { const s0 = await needState(env); const q = s0.share || {}; if (q.intimW) extra.push(TOOL_INTIM_R, TOOL_INTIM); if (q.mood) extra.push(TOOL_MOOD_R, TOOL_MOOD_W); if (q.cycle) extra.push(TOOL_CYCLE_R, TOOL_CYCLE_W); if (Object.keys(SET_BLK).some(b => q[b])) extra.push(TOOL_SET_R); if (Object.keys(SET_BLK).some(b => q['w_' + b]) || q.w_profile || q.w_food) extra.push(TOOL_SET_W); } catch (e) {} return ok({ tools: TOOLS.concat(extra) }); }
         case 'tools/call': {
           try { const r = await callTool(env, m.params.name, m.params.arguments || {}); return ok({ content: r && r.__content ? r.__content : [{ type: 'text', text: JSON.stringify(r, null, 1) }] }); }
           catch (e) { return ok({ content: [{ type: 'text', text: 'Ошибка: ' + e.message }], isError: true }); }

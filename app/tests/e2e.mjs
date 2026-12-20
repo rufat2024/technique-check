@@ -1123,6 +1123,18 @@ await test('Сводка: «Помощь ИИ» уходит в самый ко�
  await ev(pg,()=>{S.layout={sum:{ord:['attn','day','food','ai','tips'],off:[]}};delete S.settings.layAi6;show('sum');renderSum()});
  const r=await ev(pg,()=>{const L=[...document.querySelectorAll('#sumPage [data-blk]')].map(e=>e.dataset.blk);return L[L.length-1]+'|'+S.layout.sum.ord[S.layout.sum.ord.length-1]});ok(r==='ai|ai','порядок: '+r)});
 
+await test('Доступ ИИ по группам, блоки настроек, история цикла от ИИ не теряется',async pg=>{
+ await ev(pg,()=>{S.sync.url='https://x.invalid';S.sync.token='t';S.share={};S.settings.mods=Object.assign({},S.settings.mods,{cycle:true});renderCloud()});await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));
+ const t=await pg.textContent('#cloudBox');ok(['Тренировки','Здоровье и тело','Питание','Личное','Приложение'].every(x=>t.includes(x))&&t.includes('Настройки камеры')&&t.includes('Читать')&&t.includes('Менять'),'нет групп: '+t.slice(0,200));
+ ok(await ev(pg,()=>S.share.w_hist===true&&S.share.w_mood===false&&S.share.w_set_cam===false),'запись не взяла старое «менять данные»');
+ await ev(pg,()=>{S.share.edit=false});
+ await pg.click('#cloudBox [data-sharew=set_cam]');ok(await ev(pg,()=>S.share.w_set_cam===true&&S.share.set_cam===true&&!S.share.w_set_look),'«менять» не включило чтение');
+ await pg.click('#cloudBox [data-share=set_cam]');ok(await ev(pg,()=>!S.share.set_cam&&!S.share.w_set_cam),'выключение чтения не сняло запись');
+ const gi=await ev(pg,()=>SHARE_G.findIndex(g=>g[0]==='Здоровье и тело'));await pg.click(`#cloudBox [data-shg="${gi}"][data-m=w]`);ok(await ev(pg,()=>S.share.w_meas&&S.share.w_steps&&S.share.w_set_dev&&S.share.meas&&S.share.set_dev&&S.share.w_spo2===undefined),'группа «менять» не включила всё');
+ await pg.click(`#cloudBox [data-shg="${gi}"][data-m=r]`);ok(await ev(pg,()=>S.share.photos&&S.share.med),'группа «читать» не включила недостающее');await pg.click(`#cloudBox [data-shg="${gi}"][data-m=r]`);ok(await ev(pg,()=>!S.share.meas&&!S.share.w_meas&&!S.share.photos&&!S.share.set_dev),'группа «читать» не выключила всё');
+ const r=await ev(pg,()=>{const loc={life:{cycle:{len:31,periods:[{s:'2026-11-28',e:'2026-12-01'},{s:'2026-10-28',e:null}],gone:['2026-09-27'],days:{}}}},srv={life:{cycle:{periods:[{s:'2026-11-29',e:'2026-12-02'},{s:'2026-01-10',e:'2026-01-14',src:'ai'},{s:'2026-09-27'},{s:'2026-10-28',e:'2026-11-01'}],gone:['2026-10-28']}}};const m=merge(srv,loc).life.cycle;return m.len+'|'+m.periods.map(p=>p.s).join(',')});
+ ok(r==='31|2026-01-10,2026-11-28','слияние цикла: '+r)});
+
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
