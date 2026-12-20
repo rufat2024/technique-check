@@ -1065,6 +1065,16 @@ await test('Цикл: подсказки по фазе для тренирово
   ok(r.b==='foll'&&r.up2,'в первой половине цикла прибавка предлагается');
   ok(r.card&&r.off&&r.none,'карточка, выключатель, не для мужского профиля');
 });
+await test('Цикл: еда и вес по фазе, свои выключатели', async pg=>{
+  const r=await ev(pg,()=>{S.profile.sex='f';const m=lifeMods();m.cycle=true;m.partner=false;const c=lifeState().cycle;c.manual=true;c.len=28;c.dur=5;foodState().goals.kcal=0;
+    c.periods=[{s:dAgo(10),e:dAgo(6)}];const k0=foodGoals().kcal;c.periods=[{s:dAgo(25),e:dAgo(21)}];const g=foodGoals(),ph=cycPhase().k;
+    FD=today();FT='today';show('eat');const note=!!document.querySelector('#cycFood');const w1=cycWater(today()),w0=cycWater(dAgo(12));
+    cycSet().food=false;const k2=foodGoals().kcal;cycSet().weight=false;openLife('cycle');const chips=document.querySelectorAll('#cycCard [data-cyc]').length;
+    c.periods=[{s:dAgo(1),e:null}];cycSet().food=true;const iron=/желез/.test((cycFoodTip()||{}).t||'');return{k0,k1:g.kcal,ph,note,w1,w0,k2,chips,iron}});
+  ok(r.ph==='pms'&&r.k1===r.k0+100&&r.note,'перед месячными норма выше на 100 и есть подпись: '+JSON.stringify(r));
+  ok(r.k2===r.k0&&r.chips===3,'выключатель еды возвращает норму, выключателей три');
+  ok(r.w1&&!r.w0&&r.iron,'дни воды определяются, в месячные совет про железо');
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
