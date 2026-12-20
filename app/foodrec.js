@@ -16,7 +16,7 @@ function recRefOf(it){const r=it&&it.n?refGet(it.n):null;if(r)return Object.assi
 function recPic(R,sz){const ph=refPh(R.n),K=FR_KIND[R.kind||'d']||FR_KIND.d;return ph?`<img src="${ph}" alt="" style="width:${sz}px;height:${sz}px;border-radius:${sz/3.5}px;object-fit:cover;flex:none">`:`<span class="tpi" style="width:${sz}px;height:${sz}px;border-radius:${sz/3.5}px;background:${K[2]};font-size:${sz/2.2}px;flex:none">${K[0]}</span>`}
 /* шаг 1: выбор позиции из справочника */
 let RECQ='';
-function recPick(opt){opt=opt||{};const f=foodState();
+function recPick(opt){opt=opt||{};window.REC_DRAFT=null;const f=foodState();
  const list=()=>{const tk=fnorm(RECQ).split(/\s+/).filter(Boolean);let L;if(tk.length)L=refAll().filter(x=>{const na=fnorm(x.n)+' '+fnorm(x.al||'');return tk.every(t=>na.includes(t))}).sort((a,b)=>(refStarred(b.n)?2:0)+(b.my?1:0)-(refStarred(a.n)?2:0)-(a.my?1:0)||a.n.length-b.n.length);
   else{const seen=new Set(),out=[];const put=x=>{if(x&&!seen.has(fnorm(x.n))){seen.add(fnorm(x.n));out.push(x)}};f.star.forEach(s=>put(refGet(s.n)));{const hide=f.favHide||[];f.fav.filter(q=>!hide.includes(q.n)).slice(0,S.settings.favN||10).forEach(q=>put(refGet(q.n)||recRefOf({n:q.n,kcal:q.kcal,p:q.p,f:q.f,c:q.cb,g:q.g})))}refState().slice(0,20).forEach(x=>put(refGet(x.n)));L=out}
   return L.slice(0,40)};
@@ -69,12 +69,16 @@ foodEdit=function(k,pre){const x=foodDay(FD);const it=k>=0?x.items[k]:null;
   const er=el.querySelector('#recEditRef');if(er)er.onclick=()=>refEdit(R.n,reopen());
   const tr=el.querySelector('#recToRef');if(tr)tr.onclick=()=>{const L=refState();if(!L.some(q=>fnorm(q.n)===fnorm(R.n)))L.unshift({id:uid(),n:R.n,k:R.k,p:R.p,f:R.f||0,c:R.c||0,g:R.g||100,kind:R.kind,auto:R.auto?1:undefined,ts:Date.now()});save();toast('Добавлено в справочник');reopen()(R.n)};
   const bk=el.querySelector('#recBack');if(bk)bk.onclick=()=>recPick();
+  /* правка позиции из окна «Скопировать»: дата, время и приём берутся из того окна, назад возвращает туда же */
+  if(window.REC_DRAFT&&!it&&window.REC_DRAFT.n===R.n){['#feMl','#feD','#feT'].forEach(q=>{const n=el.querySelector(q);const w=q==='#feMl'?n:n.parentNode;w.style.display='none';if(q==='#feMl'&&w.previousElementSibling)w.previousElementSibling.style.display='none'});{const g=el.querySelector('#feD').closest('.grid2');if(g)g.style.display='none'}
+   el.querySelector('#feOk').textContent='Готово';const back=()=>{window.REC_DRAFT=null;closeSheet();fcOpen()};if(bk){bk.textContent='‹ Назад';bk.onclick=back}const cl=el.querySelector('#feOk').parentNode.querySelector('[data-close]');if(cl){cl.removeAttribute('data-close');cl.onclick=back}}
   el.querySelector('#feOk').onclick=()=>{const v=val();if(!(v>0)){toast('Укажи количество больше нуля');return}if(u==='pc'&&!(R.pc>0)){toast('Вес штуки не задан в справочнике');return}
    const V=recVals(R,u,v),tm=T.value||hhmm(new Date()),mlb=M.querySelector('.on'),ml=mlb?mlb.dataset.ml:foodMlAuto(tm);
    const z=it||{id:uid()};['g','q','u','a','k100','p100','f100','c100','hb','f','c','like','full','note'].forEach(q=>delete z[q]);{const nt=el.querySelector('#recNote').value.trim().slice(0,300);if(lk)z.like=lk;if(fl)z.full=fl;if(nt)z.note=nt}
    Object.assign(z,{n:R.n,kcal:Math.round(V.kcal),p:Math.round(V.p),f:Math.round(V.f),c:Math.round(V.c),t:tm,ml,u,a:recR1(v)});
    if(R.auto)z.q=recR1(V.q);else Object.assign(z,{g:Math.round(V.g),k100:R.k,p100:R.p,f100:R.f||0,c100:R.c||0});
    if(phCh){if(ph){const id=z.ph&&String(z.ph).startsWith('m')?z.ph:'m'+uid();snapTh(id,ph);z.ph=id}else delete z.ph}
+   {const DR=window.REC_DRAFT;if(DR&&!it&&DR.n===R.n){window.REC_DRAFT=null;closeSheet();DR(z);return}}
    if(!it){x.items.push(z);try{foodFav(z)}catch(e){}}
    const nd=el.querySelector('#feD').value;let D=x;if(nd&&nd!==FD&&nd<=today()){x.items.splice(x.items.indexOf(z),1);D=foodDay(nd);D.items.push(z);toast('Запись перенесена на '+dshort(nd))}
    D.items.sort((a,b)=>(a.t||'')<(b.t||'')?-1:1);save();closeSheet();renderFood();if(!(nd&&nd!==FD))toast(it?'Сохранено':'Записано: '+R.n)};

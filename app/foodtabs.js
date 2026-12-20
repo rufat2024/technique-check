@@ -88,21 +88,35 @@ openRef=function(q){FR={q:q||'',tab:'all',kind:''};FT='ref';if(view!=='eat')show
 /* приложение открыто через полночь: «Сегодня» переходит на новый день, записи не уходят во вчера */
 {let d0=today();setInterval(()=>{try{const t=today();if(t===d0)return;if(typeof FD!=='undefined'&&FD===d0)FD=t;d0=t;if(typeof selDay!=='undefined')selDay=dow();render()}catch(e){}},15000)}
 
-/* «Скопировать» приём: окно быстрого добавления тех же блюд (дата, время, приём, количество каждой позиции) */
-function fcQty(i){if(i.u&&i.a>0&&REC_U[i.u])return[i.a,REC_U[i.u][0]];if(i.g>0)return[i.g,'г'];if(i.q>0)return[i.q,'порц.'];return[1,'порц.']}
-function foodMealCopy(m){const x=foodState().days[FD]||{items:[]},L=x.items.filter(i=>foodMl(i)===m);if(!L.length)return;let ml=m;
- const tiles=()=>FOOD_ML.map(q=>`<button class="tl ${q[0]===ml?'on':''}" data-fcm="${q[0]}" style="--c:${FM_COL[q[0]]}"><span style="font-size:22px">${q[2]}</span><span class="xs">${q[1]}</span></button>`).join('');
- sheet(`<h2>⧉ Скопировать приём</h2><div class="grid2"><div><label class="f">Дата</label><input id="fcD" type="date" value="${today()}" max="${today()}"></div><div><label class="f">Время</label><input id="fcT" type="time" value="${hhmm(new Date())}"></div></div>
+/* «Скопировать» приём: позиции как карточки справочника, количество кнопками и единицами, «Изменить» открывает обычное окно записи, «Убрать» убирает из копии */
+function fcDraft(i){const R=recRefOf(i)||{n:i.n,k:i.kcal||0,p:i.p||0,f:i.f||0,c:i.c||0,auto:1,kind:'d',tmp:1},U=recUnits(R);let u=i.u&&U.includes(i.u)?i.u:R.auto?'por':U[0],a;if(R.auto)a=i.q||1;else if(i.u&&i.a>0&&U.includes(i.u))a=i.a;else{u=U[0];a=i.g>0?i.g:(R.g||100)}
+ const it=Object.assign({},i);['id','ph','like','full','note','t','ml'].forEach(q=>delete it[q]);return{it,R,u,a}}
+function fcItem(D,t,ml){const V=recVals(D.R,D.u,D.a),z=Object.assign({},D.it,{id:uid(),t,ml,n:D.R.n,kcal:Math.round(V.kcal),p:Math.round(V.p),f:Math.round(V.f),c:Math.round(V.c),u:D.u,a:recR1(D.a)});['g','q','k100','p100','f100','c100'].forEach(q=>delete z[q]);
+ if(D.R.auto)z.q=recR1(V.q);else Object.assign(z,{g:Math.round(V.g),k100:D.R.k,p100:D.R.p,f100:D.R.f||0,c100:D.R.c||0});return z}
+let FCP=null;
+function foodMealCopy(m){const x=foodState().days[FD]||{items:[]},L=x.items.filter(i=>foodMl(i)===m);if(!L.length)return;FCP={ml:m,d:today(),t:hhmm(new Date()),L:L.map(fcDraft)};fcOpen()}
+function fcOpen(){const P=FCP;if(!P)return;
+ const tiles=()=>FOOD_ML.map(q=>`<button class="tl ${q[0]===P.ml?'on':''}" data-fcm="${q[0]}" style="--c:${FM_COL[q[0]]}"><span style="font-size:22px">${q[2]}</span><span class="xs">${q[1]}</span></button>`).join('');
+ const card=(D,k)=>{const K=FR_KIND[D.R.kind||'d']||FR_KIND.d,U=recUnits(D.R);return`<div class="card fcc" data-fcc="${k}" style="--c:${K[2]};background:color-mix(in srgb,${K[2]} 10%,var(--card))"><div class="row" style="gap:12px">${recPic(D.R,48)}<div class="sp"><b style="font-size:17px;line-height:1.25;display:block">${esc(D.R.n)}</b><div class="mut xs" data-fck="${k}"></div></div></div>
+  <div class="row" style="gap:8px;margin-top:10px"><button class="btn sec s" data-fcs="${k}" data-d="-1" style="width:52px">−</button><input data-fcq="${k}" type="number" inputmode="decimal" data-ng-off value="${recR1(D.a)}" style="flex:1;text-align:center;font-size:20px;margin:0"><button class="btn sec s" data-fcs="${k}" data-d="1" style="width:52px">＋</button></div>
+  ${U.length>1?`<div class="seg" style="margin-top:8px">${U.map(q=>`<button data-fcu="${k}" data-u="${q}" class="${q===D.u?'on':''}">${q==='por'?'порции':REC_U[q][0]}</button>`).join('')}</div>`:`<div class="mut xs" style="margin-top:6px;text-align:center">${D.u==='por'?'порции':REC_U[D.u][0]}</div>`}
+  <div class="grid2" style="margin-top:10px"><button class="btn sec s" data-fce="${k}">✎ Изменить</button><button class="btn sec s" data-fcx="${k}" style="color:var(--bad)">✕ Убрать</button></div></div>`};
+ sheet(`<h2>⧉ Скопировать приём</h2><div class="grid2"><div><label class="f">Дата</label><input id="fcD" type="date" value="${P.d}" max="${today()}"></div><div><label class="f">Время</label><input id="fcT" type="time" value="${P.t}"></div></div>
  <label class="f">Приём</label><div class="fctl" id="fcM">${tiles()}</div>
- <label class="f">Что записать</label><div class="list">${L.map((i,k)=>{const [a,u]=fcQty(i),ph=typeof foodPh==='function'?foodPh(i):'';return`<div class="row" style="gap:10px"><input type="checkbox" data-fci="${k}" checked style="width:22px;height:22px;flex:none">${ph?`<img class="fiph" src="${ph}" alt="">`:''}<div class="sp"><b>${esc(i.n||'Еда')}</b><div class="mut xs" data-fck="${k}">${i.kcal||0} ккал</div></div><input data-fcq="${k}" type="number" inputmode="decimal" value="${a}" style="width:84px;text-align:right"><span class="mut sm" style="width:40px">${u}</span></div>`}).join('')}</div>
- <button class="btn" id="fcOk" style="margin-top:14px">Записать</button><button class="btn sec" data-close style="margin-top:10px">Отмена</button>`,el=>{
-  const rat=k=>{const v=+String(el.querySelector(`[data-fcq="${k}"]`).value).replace(',','.');return v>0?v/fcQty(L[k])[0]:0};
-  el.addEventListener('input',e=>{const q=e.target.closest('[data-fcq]');if(!q)return;const k=+q.dataset.fcq;el.querySelector(`[data-fck="${k}"]`).textContent=Math.round((L[k].kcal||0)*rat(k))+' ккал'});
-  el.querySelector('#fcM').onclick=e=>{const t=e.target.closest('[data-fcm]');if(!t)return;ml=t.dataset.fcm;el.querySelector('#fcM').innerHTML=tiles()};
-  el.querySelector('#fcOk').onclick=()=>{const d=el.querySelector('#fcD').value||today(),t=el.querySelector('#fcT').value||hhmm(new Date());if(d>today()){toast('Дата не может быть в будущем');return}
-   const ks=[...el.querySelectorAll('[data-fci]')].filter(c=>c.checked).map(c=>+c.dataset.fci);if(!ks.length){toast('Отметь хотя бы одну позицию');return}if(ks.some(k=>!(rat(k)>0))){toast('Укажи количество больше нуля');return}
-   const day=foodDay(d);ks.forEach(k=>{const i=L[k],r=rat(k),z=Object.assign({},i,{id:uid(),t,ml});['ph','like','full','note'].forEach(q=>delete z[q]);['kcal','p','f','c'].forEach(q=>{if(z[q]!=null)z[q]=Math.round((+z[q]||0)*r*(q==='kcal'?1:10))/(q==='kcal'?1:10)});['g','a','q'].forEach(q=>{if(+z[q]>0)z[q]=Math.round(z[q]*r*100)/100});day.items.push(z)});
-   save();closeSheet();FD=d;renderFood();toast(ks.length===1?'Записано':'Записано позиций: '+ks.length)}})}
+ <label class="f">Что записать</label><div id="fcL">${P.L.length?P.L.map(card).join(''):'<div class="mut sm" style="margin:10px 0">Всё убрано. Закрой окно или добавь еду через «＋ Добавить».</div>'}</div>
+ <button class="btn" id="fcOk" style="margin-top:14px" ${P.L.length?'':'disabled'}>Записать${P.L.length>1?' все '+P.L.length:''}</button><button class="btn sec" data-close style="margin-top:10px">Отмена</button>`,el=>{
+  const sum=k=>{const D=P.L[k],V=recVals(D.R,D.u,D.a),u100=D.R.kind==='n'?'мл':'г';el.querySelector(`[data-fck="${k}"]`).textContent=`${Math.round(V.kcal)} ккал · Б ${num(recR1(V.p))} · Ж ${num(recR1(V.f))} · У ${num(recR1(V.c))}${V.g&&D.u!=='g'&&D.u!=='ml'?' · '+Math.round(V.g)+' '+u100:''}`};P.L.forEach((D,k)=>sum(k));
+  const keep=()=>{P.d=el.querySelector('#fcD').value||today();P.t=el.querySelector('#fcT').value||P.t};
+  const step=D=>D.u==='kg'||D.u==='l'?0.1:D.u==='pc'||D.u==='por'?0.5:D.R.kind==='n'?50:10;
+  el.addEventListener('input',e=>{const q=e.target.closest('[data-fcq]');if(!q)return;const k=+q.dataset.fcq,v=parseFloat(String(q.value).replace(',','.'));P.L[k].a=v>0?v:0;sum(k)});
+  el.onclick=e=>{let b;if((b=e.target.closest('[data-fcm]'))){P.ml=b.dataset.fcm;el.querySelector('#fcM').innerHTML=tiles()}
+   else if((b=e.target.closest('[data-fcs]'))){const k=+b.dataset.fcs,D=P.L[k],st=step(D);D.a=recR1(Math.max(st,(D.a||0)+st*(+b.dataset.d)));el.querySelector(`[data-fcq="${k}"]`).value=D.a;sum(k)}
+   else if((b=e.target.closest('[data-fcu]'))){const k=+b.dataset.fcu,D=P.L[k],nu=b.dataset.u;if(nu===D.u)return;const g=recGrams(D.R,D.u,D.a);D.u=nu;if(!D.R.auto){const per=nu==='pc'?D.R.pc:nu==='por'?(D.R.g||100):REC_U[nu][1];if(per>0)D.a=recR1(g/per)}keep();fcOpen()}
+   else if((b=e.target.closest('[data-fcx]'))){keep();P.L.splice(+b.dataset.fcx,1);fcOpen()}
+   else if((b=e.target.closest('[data-fce]'))){keep();const k=+b.dataset.fce,D=P.L[k];window.REC_KEEP={n:D.R.n,u:D.u,a:D.a};window.REC_DRAFT=Object.assign(z=>{P.L[k]=fcDraft(z);fcOpen()},{n:D.R.n});
+    foodEdit(-1,D.R.tmp?{n:D.R.n,k:D.R.k,p:D.R.p,f:D.R.f,c:D.R.c,g:D.R.g,auto:D.R.auto}:{n:D.R.n})}
+   else if(e.target.closest('#fcOk')){keep();if(P.d>today()){toast('Дата не может быть в будущем');return}if(P.L.some(D=>!(D.a>0))){toast('Укажи количество больше нуля');return}if(P.L.some(D=>D.u==='pc'&&!(D.R.pc>0))){toast('Вес штуки не задан в справочнике');return}
+    const day=foodDay(P.d);P.L.forEach(D=>day.items.push(fcItem(D,P.t,P.ml)));day.items.sort((a,b)=>(a.t||'')<(b.t||'')?-1:1);const n=P.L.length;FCP=null;save();closeSheet();FD=P.d;renderFood();toast(n===1?'Записано':'Записано позиций: '+n)}}})}
 /* 5.06: «Избранное» теперь выше кнопок записи; старый сохранённый порядок блоков поправляем один раз */
 try{const L=S.layout&&S.layout.eat;if(L&&L.ord&&!S.settings.layStar6){const a=L.ord.indexOf('add'),b=L.ord.indexOf('star');if(a>=0&&b>a){L.ord.splice(b,1);L.ord.splice(a,0,'star')}S.settings.layStar6=1;save()}}catch(e){}
 /* 5.06: «Помощь ИИ» на «Сводке» в самый конец (Rufat 20.12); сохранённый порядок поправляем один раз, дальше его можно менять в «Настроить страницу» */
