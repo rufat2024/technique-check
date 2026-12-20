@@ -79,7 +79,7 @@ $('food').addEventListener('click',e=>{let b;
  else if((b=e.target.closest('[data-fcm]'))){const [y,m]=FC.split('-').map(Number),d=new Date(y,m-1+(+b.dataset.fcm),1),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');if(k<=today().slice(0,7)){FC=k;renderFood()}}
  else if((b=e.target.closest('[data-fday]'))){if(b.dataset.fday>today())return;FD=b.dataset.fday;const y=window.scrollY;if(FT==='cal')FC=FD.slice(0,7);if(FT==='today')FT='cal';renderFood();window.scrollTo(0,y)}
  else if((b=e.target.closest('[data-ftop]'))){if(typeof refGet==='function'&&refGet(b.dataset.ftop)){openRef();refCard(b.dataset.ftop)}else toast('Этой позиции нет в справочнике')}
- else if((b=e.target.closest('[data-fmadd]'))){const m=b.dataset.fmadd;foodEdit(-1);setTimeout(()=>{const q=document.querySelector(`#feMl [data-ml="${m}"]`);if(q)q.click()},30)}
+ else if((b=e.target.closest('[data-fmadd]'))){const m=b.dataset.fmadd;window.REC_ML=m;foodEdit(-1)}
  else if((b=e.target.closest('[data-fmrep]'))){const x=foodState().days[FD]||{items:[]},L=x.items.filter(i=>foodMl(i)===b.dataset.fmrep);if(!L.length)return;const to=today();ask('Записать ещё раз на сегодня: '+L.map(i=>esc(i.n)).join(', ')+'?','Записать').then(y=>{if(!y)return;L.forEach(i=>{const c=Object.assign({},i);delete c.id;delete c.t;foodAdd(c,to);const z=foodDay(to).items;z[z.length-1].ml=b.dataset.fmrep;if(i.ph)z[z.length-1].ph=i.ph});save();const was=FD;FD=to;renderFood();toast(was===to?'Приём записан ещё раз':'Приём повторён на сегодня')})}});
 /* «Справочник» — это вкладка, а не отдельное окно */
 openRef=function(q){FR={q:q||'',tab:'all',kind:''};FT='ref';if(view!=='eat')show('eat');else renderFood();window.scrollTo(0,0)};
