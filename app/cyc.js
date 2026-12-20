@@ -28,3 +28,28 @@ const CYC_W='Перед месячными и в первые дни вес ча
 function cycWater(d){try{if(S.profile.sex!=='f'||!lifeMods().cycle||lifeMods().partner)return false;const I=cyInfo();if(!I.last)return false;const near=s=>{const x=dDiff(d,s);return x>=-5&&x<=2};return I.P.some(p=>near(p.s))||(!(I.late>0)&&near(I.next))}catch(e){return false}}
 {const c1=coachTips;coachTips=function(){let t=c1();if(cycSet().weight&&cycWater(today())){const n=t.length;t=t.filter(x=>!/вес вырос|Вес стоит на месте|вес снизился.*цель набрать/.test(x));if(t.length<n)t.push('Цикл: '+CYC_W.charAt(0).toLowerCase()+CYC_W.slice(1))}return t}}
 {const b0=bdInfo;bdInfo=function(){let h=b0();try{if(BD.key==='weight'&&BD.sel&&cycSet().weight&&cycWater(BD.sel))h+=`<div class="tip" id="cycW" style="margin-top:10px">⚖️ Цикл: ${CYC_W.charAt(0).toLowerCase()+CYC_W.slice(1)}</div>`}catch(e){}return h}}
+/* прогноз самочувствия: симптомы, которые в прошлых циклах (не меньше двух) приходились на этот же день цикла ±1 */
+function cycDayOf(d,P){let s=null;P.forEach(p=>{if(p.s<=d)s=p.s});return s?{n:dDiff(d,s)+1,s}:null}
+function cycForecast(off){try{if(cycSet().fc===false)return null;const p=cycPhase();if(!p)return null;const I=cyInfo(),c=lifeState().cycle;const target=p.day+(off||0);const cur=I.last.s;const hit={};
+ for(const d in c.days){const x=c.days[d],q=cycDayOf(d,I.P);if(!q||q.s===cur||Math.abs(q.n-target)>1)continue;const L=(x.sym||[]).slice();if(x.pain>=2)L.push('_pain');L.forEach(k=>{(hit[k]=hit[k]||new Set()).add(q.s)})}
+ const out=Object.keys(hit).filter(k=>hit[k].size>=2).map(k=>k==='_pain'?'боль':(CY_SYM[k]||k).toLowerCase());return out.length?{day:target,list:out}:null}catch(e){return null}}
+{const c2=coachTips;coachTips=function(){const t=c2();const f=cycForecast(1);if(f)t.splice(Math.min(2,t.length),0,`Цикл: завтра день ${f.day}. В прошлых циклах в эти дни бывало: ${f.list.join(', ')}. Запланируй день полегче.`);return t}}
+/* отчёт для врача: циклы, задержки и симптомы за полгода */
+function cycReport(){const I=cyInfo(),c=lifeState().cycle,from=dAgo(183);const P=I.P.filter(p=>p.s>=from);const L=[];L.push('Отчёт по циклу за 6 месяцев (на '+dshort(today())+')');
+ if(!P.length){L.push('Отметок месячных за этот срок нет.');return L.join('\n')}
+ const lens=[];for(let i=1;i<I.P.length;i++)if(I.P[i].s>=from)lens.push(dDiff(I.P[i].s,I.P[i-1].s));const ok=lens.filter(x=>x>=15&&x<=60);
+ L.push('Циклов отмечено: '+P.length);if(ok.length)L.push(`Длина цикла: в среднем ${Math.round(ok.reduce((a,b)=>a+b,0)/ok.length)} дн., от ${Math.min(...ok)} до ${Math.max(...ok)} дн.`);
+ const durs=P.filter(p=>p.e).map(p=>dDiff(p.e,p.s)+1);if(durs.length)L.push(`Длительность месячных: в среднем ${Math.round(durs.reduce((a,b)=>a+b,0)/durs.length)} дн.`);
+ const late=lens.filter(x=>x>I.len+7).length;L.push('Циклов длиннее обычного больше чем на неделю: '+late);if(I.late>0)L.push('Сейчас задержка: '+I.late+' дн.');
+ L.push('','Начало месячных:');P.forEach((p,i)=>L.push('  '+dshort(p.s)+(p.e?' – '+dshort(p.e):'')));
+ const sy={};let pain=0,heavy=0;for(const d in c.days){if(d<from)continue;const x=c.days[d];(x.sym||[]).forEach(k=>sy[k]=(sy[k]||0)+1);if(x.pain>=2)pain++;if(x.flow>=3)heavy++}
+ L.push('','Дней со средней или сильной болью: '+pain,'Дней с обильными выделениями: '+heavy);const ks=Object.keys(sy).sort((a,b)=>sy[b]-sy[a]);if(ks.length){L.push('Симптомы (дней):');ks.forEach(k=>L.push('  '+(CY_SYM[k]||k)+': '+sy[k]))}
+ L.push('','Записи ведёт сама пользовательница в приложении. Это не медицинское заключение.');return L.join('\n')}
+function cycReportSheet(){const txt=cycReport();sheet(`<h2>Отчёт для врача</h2><pre id="cycRep" style="white-space:pre-wrap;font:inherit;font-size:14px;margin:8px 0;max-height:52vh;overflow:auto">${esc(txt)}</pre><div class="grid2"><button class="btn" id="cycRepCp">Скопировать</button><button class="btn sec" id="cycRepSh">Поделиться</button></div><button class="btn sec" data-close style="margin-top:10px">Закрыть</button>`,el=>{
+ el.querySelector('#cycRepCp').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Скопировано')}catch(e){toast('Не получилось скопировать: выдели текст вручную')}};
+ el.querySelector('#cycRepSh').onclick=async()=>{try{if(navigator.share)await navigator.share({text:txt});else{await navigator.clipboard.writeText(txt);toast('Скопировано: вставь в сообщение')}}catch(e){}}})}
+{const r1=renderCycle;renderCycle=function(){r1();try{if(lifeMods().partner)return;const cd=document.querySelector('#cycCard');if(!cd)return;const f0=cycSet().fc!==false?(cycForecast(0)||cycForecast(1)):null;
+ cd.querySelector('.row.wrapf').insertAdjacentHTML('beforeend',`<button class="chip ${cycSet().fc!==false?'on':''}" data-cyc="fc">${cycSet().fc!==false?'✓ ':''}Прогноз</button>`);
+ cd.querySelector('[data-cyc=fc]').onclick=()=>{cycSet().fc=cycSet().fc===false;save();renderCycle()};
+ if(f0)cd.querySelector('.mut.xs').insertAdjacentHTML('beforebegin',`<div class="tip" style="margin-top:10px">🔮 В прошлых циклах около дня ${f0.day} бывало: ${f0.list.join(', ')}.</div>`);
+ cd.insertAdjacentHTML('afterend','<button class="btn sec" id="cycRepBtn" style="margin:0 0 12px">📄 Отчёт для врача</button>');document.querySelector('#cycRepBtn').onclick=cycReportSheet}catch(e){}}}

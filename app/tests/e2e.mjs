@@ -1072,8 +1072,18 @@ await test('Цикл: еда и вес по фазе, свои выключат�
     cycSet().food=false;const k2=foodGoals().kcal;cycSet().weight=false;openLife('cycle');const chips=document.querySelectorAll('#cycCard [data-cyc]').length;
     c.periods=[{s:dAgo(1),e:null}];cycSet().food=true;const iron=/желез/.test((cycFoodTip()||{}).t||'');return{k0,k1:g.kcal,ph,note,w1,w0,k2,chips,iron}});
   ok(r.ph==='pms'&&r.k1===r.k0+100&&r.note,'перед месячными норма выше на 100 и есть подпись: '+JSON.stringify(r));
-  ok(r.k2===r.k0&&r.chips===3,'выключатель еды возвращает норму, выключателей три');
+  ok(r.k2===r.k0&&r.chips===4,'выключатель еды возвращает норму, выключателей четыре');
   ok(r.w1&&!r.w0&&r.iron,'дни воды определяются, в месячные совет про железо');
+});
+await test('Цикл: прогноз самочувствия по прошлым циклам и отчёт для врача', async pg=>{
+  const r=await ev(pg,()=>{S.profile.sex='f';const m=lifeMods();m.cycle=true;m.partner=false;const c=lifeState().cycle;c.manual=true;c.len=28;c.dur=5;
+    c.periods=[{s:dAgo(66),e:dAgo(62)},{s:dAgo(38),e:dAgo(34)},{s:dAgo(10),e:dAgo(6)}];c.days={};
+    c.days[dAgo(66-11)]={pain:0,flow:0,sym:['head']};c.days[dAgo(38-11)]={pain:2,flow:0,sym:['head','weak']};
+    const f=cycForecast(1),tip=coachTips().some(x=>/завтра день 12/.test(x));const rep=cycReport();openLife('cycle');const btn=!!document.querySelector('#cycRepBtn'),chips=document.querySelectorAll('#cycCard [data-cyc]').length;
+    document.querySelector('#cycRepBtn').click();const sh=!!document.querySelector('#sheetIn #cycRep');closeSheet();cycSet().fc=false;const off=cycForecast(1)===null;return{f,tip,rep,btn,chips,sh,off}});
+  ok(r.f&&r.f.day===12&&r.f.list.join()==='голова'&&r.tip,'прогноз берёт симптом из двух прошлых циклов: '+JSON.stringify(r.f));
+  ok(/Циклов отмечено: 3/.test(r.rep)&&/в среднем 28 дн/.test(r.rep)&&/Голова: 2/.test(r.rep),'отчёт: '+r.rep.slice(0,300));
+  ok(r.btn&&r.sh&&r.chips===4&&r.off,'кнопка отчёта, окно, четыре выключателя');
 });
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
