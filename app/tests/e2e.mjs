@@ -1045,6 +1045,14 @@ await test('Круг 8: цель недели не закрывается бро
   ok(!r.h1.includes('soda')&&r.h2.includes('soda'),'метка газировки: '+r.h1+' / '+r.h2);
   ok(r.cue==='Ошибка: локти в стороны','ошибка техники подписана: '+r.cue);
 });
+await test('До выпуска: редактор комплекса не подменяет пустые поля, итог прошлой недели в советах', async pg=>{
+  const r=await ev(pg,async()=>{const it={ex:'squat',sets:3,reps:12,w:0,rest:60};editItem(it,()=>{});const el=document.querySelector('#sheetIn');el.querySelector('#iS').value='';el.querySelector('#iOk').click();const keep=it.sets===3&&!!document.querySelector('#sheetIn #iOk');
+    el.querySelector('#iS').value='4';el.querySelector('#iOk').click();closeSheet();
+    S.hist=[{date:dAgo(21),ts:1,title:'A',dur:1800,ex:[{id:'squat',kind:'reps',target:10,sets:[{reps:10}]}]}];const mon=dow()<=1;const tips=coachTips().join(' | ');
+    return{keep,sets:it.sets,mon,tips}});
+  ok(r.keep&&r.sets===4,'пустое поле не сохраняется, верное сохраняется: '+JSON.stringify(r));
+  ok(!r.mon||/Прошлая неделя/.test(r.tips),'итог прошлой недели: '+r.tips);
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
