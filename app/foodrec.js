@@ -32,13 +32,13 @@ foodEdit=function(k,pre){const x=foodDay(FD);const it=k>=0?x.items[k]:null;
  if(!it&&!(pre&&pre.n)){recPick();return}
  let R=it?recRefOf(it):refGet(pre.n);if(!R){if(pre&&pre.k>=0)R={n:pre.n,k:pre.k,p:pre.p||0,f:pre.f||0,c:pre.c||0,g:pre.g||100,auto:pre.auto,kind:foodIsDrink(pre.n)?'n':'d',tmp:1};else{recPick();return}}R=Object.assign({},R);
  const U=recUnits(R);let u=it&&it.u&&U.includes(it.u)?it.u:R.auto?'por':U[0],a;
- if(it){if(R.auto)a=it.q||1;else if(it.u&&it.a>0&&U.includes(it.u))a=it.a;else{u=U[0];a=it.g>0?it.g:(R.g||100)}}else a=R.auto?1:(R.g||100);
+ const KP=window.REC_KEEP;window.REC_KEEP=null;if(KP&&KP.n===R.n&&U.includes(KP.u)){u=KP.u;a=KP.a}else if(it){if(R.auto)a=it.q||1;else if(it.u&&it.a>0&&U.includes(it.u))a=it.a;else{u=U[0];a=it.g>0?it.g:(R.g||100)}}else a=R.auto?1:(R.g||100);
  let ph=it&&it.ph&&String(it.ph).startsWith('m')?snapTh(it.ph):'',phCh=false;
  const ml0=it?foodMl(it):window.REC_ML||foodMlAuto(hhmm(new Date()));window.REC_ML=null;
  const hb=hbOf(R),K=FR_KIND[R.kind||'d']||FR_KIND.d,u100=R.kind==='n'?'мл':'г';
  sheet(`<h2>${it?'Изменить запись':'Записать'}</h2>
-  <div class="card" style="margin:8px 0 0;--c:${K[2]};background:color-mix(in srgb,${K[2]} 10%,var(--card))"><div class="row" style="gap:12px">${recPic(R,56)}<div class="sp"><b style="font-size:18px">${esc(R.n)}</b><div class="mut xs">${K[0]} ${K[1]} · ${R.auto?'на порцию':'на 100 '+u100}: ${num(R.k)} ккал · Б ${num(R.p)} · Ж ${num(R.f||0)} · У ${num(R.c||0)}</div>
-   <div class="mut xs">${R.auto?'вес порции не указан':'порция '+(R.g||100)+' '+u100}${R.pc>0?' · 1 шт '+R.pc+' '+u100:''}</div></div>${R.tmp?'':`<button class="ib" id="recStar" aria-label="Избранное" style="font-size:22px;color:${refStarred(R.n)?'#f5a623':'var(--mut)'}">${refStarred(R.n)?'★':'☆'}</button>`}</div>
+  <div class="card" style="margin:8px 0 0;--c:${K[2]};background:color-mix(in srgb,${K[2]} 10%,var(--card))"><div class="row" style="gap:12px"><button id="recOpen" class="row sp" style="gap:12px;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer">${recPic(R,56)}<div class="sp"><b style="font-size:18px">${esc(R.n)}${R.tmp?'':' <span class="mut">›</span>'}</b><div class="mut xs">${K[0]} ${K[1]} · ${R.auto?'на порцию':'на 100 '+u100}: ${num(R.k)} ккал · Б ${num(R.p)} · Ж ${num(R.f||0)} · У ${num(R.c||0)}</div>
+   <div class="mut xs">${R.auto?'вес порции не указан':'порция '+(R.g||100)+' '+u100}${R.pc>0?' · 1 шт '+R.pc+' '+u100:''}</div></div></button>${R.tmp?'':`<button class="ib" id="recStar" aria-label="Избранное" style="font-size:22px;color:${refStarred(R.n)?'#f5a623':'var(--mut)'}">${refStarred(R.n)?'★':'☆'}</button>`}</div>
    ${hb.length?`<div class="row wrapf" style="gap:6px;margin-top:8px">${hb.map(q=>`<span class="chip on bad" style="pointer-events:none">${HB_BAD[q][0]} ${q==='sweet'?'Сладкое':q==='soda'?'Газировка':HB_BAD[q][1]}</span>`).join('')}</div>`:''}
    ${R.tmp?`<div class="tip" style="margin-top:10px">Этой позиции нет в справочнике. Добавь её, чтобы выбирать дальше и менять вид, привычки и фото. <button class="lnk" id="recToRef">Добавить в справочник</button></div>`:`<button class="lnk" id="recEditRef" style="margin-top:8px">✎ Изменить в справочнике</button>`}</div>
   <label class="f">Сколько</label><div class="row" style="gap:8px"><button class="btn sec s" id="recM" style="width:52px">−</button><input id="recA" type="number" inputmode="decimal" data-ng-off value="${recR1(a)}" style="flex:1;text-align:center;font-size:20px;margin:0"><button class="btn sec s" id="recP" style="width:52px">＋</button></div>
@@ -65,6 +65,7 @@ foodEdit=function(k,pre){const x=foodDay(FD);const it=k>=0?x.items[k]:null;
   el.querySelector('#recFl').onclick=e=>{const b=e.target.closest('[data-fl]');if(!b)return;fl=+b.dataset.fl===fl?0:+b.dataset.fl;el.querySelectorAll('#recFl [data-fl]').forEach(q=>q.classList.toggle('on',+q.dataset.fl===fl))};
   const st=el.querySelector('#recStar');if(st)st.onclick=()=>{const on=refStarTg(R.n);st.textContent=on?'★':'☆';st.style.color=on?'#f5a623':'var(--mut)';toast(on?'В избранном':'Убрано из избранного')};
   const reopen=()=>{const kk=it?x.items.indexOf(it):-1;return n=>{if(kk>=0){it.n=n;foodEdit(kk)}else foodEdit(-1,{n})}};
+  el.querySelector('#recOpen').onclick=()=>{if(R.tmp)return;const back=reopen(),keep={n:R.n,u,a:val()||a};window.REC_BACK=()=>{window.REC_KEEP=keep;back(R.n)};refCard(R.n)};
   const er=el.querySelector('#recEditRef');if(er)er.onclick=()=>refEdit(R.n,reopen());
   const tr=el.querySelector('#recToRef');if(tr)tr.onclick=()=>{const L=refState();if(!L.some(q=>fnorm(q.n)===fnorm(R.n)))L.unshift({id:uid(),n:R.n,k:R.k,p:R.p,f:R.f||0,c:R.c||0,g:R.g||100,kind:R.kind,auto:R.auto?1:undefined,ts:Date.now()});save();toast('Добавлено в справочник');reopen()(R.n)};
   const bk=el.querySelector('#recBack');if(bk)bk.onclick=()=>recPick();
@@ -85,7 +86,8 @@ foodEdit=function(k,pre){const x=foodDay(FD);const it=k>=0?x.items[k]:null;
  const ok=el.querySelector('#reOk');if(!ok)return;const h=ok.onclick;ok.onclick=()=>{const nm=(el.querySelector('#reN').value||'').trim(),pc=parseFloat(String((el.querySelector('#rePc')||{}).value||'').replace(',','.'));window.REC_GO=next||null;
   try{h()}finally{window.REC_GO=null}const r=refState().find(q=>fnorm(q.n)===fnorm(x?x.n:nm));if(r){if(pc>0)r.pc=Math.round(pc);else delete r.pc;save()}if(next&&r&&window.REC_WAIT===r.n){window.REC_WAIT=null;next(r.n)}}}}
 /* после сохранения в справочнике: обратно в запись (если пришли из неё), иначе карточка позиции */
-{const rc0=refCard;refCard=function(name){if(window.REC_GO){window.REC_GO=null;window.REC_WAIT=name;return}rc0(name);
+{const rc0=refCard;refCard=function(name){if(window.REC_GO){window.REC_GO=null;window.REC_WAIT=name;return}const bk=window.REC_BACK;window.REC_BACK=null;rc0(name);
+ if(bk)try{const el=$('sheetIn'),ad=el.querySelector('#rcAdd');if(ad){ad.textContent='‹ Назад к записи';ad.onclick=bk}const ed=el.querySelector('#rcEdit');if(ed)ed.onclick=()=>refEdit(name,n=>{bk()})}catch(e){}
  try{const el=$('sheetIn'),h=el.querySelector('h2');const x=refGet(name);if(!h||!x)return;const on=refStarred(x.n);h.insertAdjacentHTML('beforeend',` <button class="ib" id="rcStar" aria-label="Избранное" style="font-size:22px;vertical-align:middle;color:${on?'#f5a623':'var(--mut)'}">${on?'★':'☆'}</button>`);
   el.querySelector('#rcStar').onclick=()=>{const v=refStarTg(x.n);const b=el.querySelector('#rcStar');b.textContent=v?'★':'☆';b.style.color=v?'#f5a623':'var(--mut)';toast(v?'В избранном':'Убрано из избранного');if($('fref').classList.contains('on'))renderRef()};
   if(x.pc>0){const m=el.querySelector('.card .mut.xs');if(m)m.insertAdjacentHTML('afterend',`<div class="mut xs">1 шт: ${x.pc} г</div>`)}}catch(e){}}}
