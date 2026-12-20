@@ -506,7 +506,7 @@ await test('Напитки, время приёма, блюда в избран�
  await ev(pg,()=>{S.food={days:{},goals:{},fav:[],star:[{id:'x',t:'p',n:'Манты',k:225,p:10,f:9,c:25,g:250}]};FD=today();save();show('eat')});
  ok(await ev(pg,()=>{const q=foodState().star[0];return q.t==='d'&&q.kcal===563}),'манты не стали блюдом');
  ok(await ev(pg,()=>foodFind('редбулл').some(x=>x.n==='Энергетик')&&foodFind('red bull').length>0&&foodFind('американо').length>0),'поиск напитков');
- ok(await pg.locator('#food [data-fdr]').count()===0,'ряд быстрых напитков остался');await pg.click('#food [data-fdn]');ok(await ev(pg,()=>$('fref').classList.contains('on')&&FR.kind==='n'&&!!document.querySelector('#frKinds .on[data-frk=n]')),'напитки справочника не открылись');await ev(pg,()=>{closeFull('fref');foodDrink(0)});
+ ok(await pg.locator('#food [data-fdr]').count()===0&&await pg.locator('#food [data-fdn]').count()===0,'ряд напитков или «Другой напиток» остался');ok(await ev(pg,()=>{const b=[...document.querySelectorAll('#food [data-blk]')].map(e=>e.dataset.blk);return b.indexOf('star')>=0&&b.indexOf('star')<b.indexOf('add')}),'избранное не выше кнопок записи');ok(await pg.locator('#food [data-fst=n]').count()===1&&await pg.locator('#food [data-fst=m]').count()===0,'нет вкладки «Напитки» или остались «Приёмы»');await ev(pg,()=>foodDrink(0));
  ok(await pg.isVisible('#sheet.on #feT')&&(await pg.innerText('#recU')).includes('мл'),'напиток: нет времени или мл');
  await pg.fill('#feT','07:15');await pg.click('#feOk');ok(await ev(pg,()=>{const i=foodDay(today()).items;return i.length===1&&i[0].t==='07:15'&&/Кофе/.test(i[0].n)}),'время не сохранилось');
  await ev(pg,()=>foodEdit(-1,null));await pg.fill('#rcpQ','Манты');await pg.click('#rcpL [data-rcp="Манты"]');ok((await pg.innerText('#recStar'))==='★','звёздочка не показывает избранное');await pg.fill('#feT','13:40');await pg.click('#feOk');
@@ -860,7 +860,7 @@ await test('Питание: вкладки сверху, карточки при
  await ev(pg,()=>{S.food={days:{}};const f=foodState(),y=ds(new Date(Date.now()-864e5));f.days[today()]={items:[{id:'a',n:'Каша',kcal:300,p:10,f:5,c:50,t:'08:00'},{id:'b',n:'Плов',kcal:700,p:25,f:30,c:80,t:'13:00'}],water:0};f.days[y]={items:[{id:'c',n:'Плов',kcal:900,p:30,f:40,c:90,t:'13:00'}],water:0};FD=today();FT='today';show('eat')});
  ok(await pg.locator('#ftTabs button').count()===4,'нет вкладок');ok(await pg.locator('#food .fmc').count()===2&&(await pg.innerText('#food .fmc >> nth=0')).includes('Завтрак'),'нет карточек приёмов');
  await pg.click('#food [data-fmadd=d]');await recAdd(pg,'Гречка тест',120,4,{noOpen:1,keep:1});ok(await pg.locator('#feMl [data-ml=d].on').count()===1,'приём не подставился');await ev(pg,()=>closeSheet());
- await pg.click('#food [data-fmrep=b]');await pg.click('#askY');ok(await ev(pg,()=>foodSum().kcal===1300&&foodDay(today()).items.filter(i=>i.n==='Каша').length===2),'повтор приёма не сработал');
+ ok(await pg.locator('#food [data-fmrep]').count()===0,'«Повторить» осталось');await pg.click('#food [data-fmcp=b]');await pg.fill('#sheetIn [data-fcq="0"]','2');await pg.dispatchEvent('#sheetIn [data-fcq="0"]','input');ok((await pg.innerText('#sheetIn [data-fck="0"]')).startsWith('600'),'количество не пересчитало калории');await pg.click('#fcM [data-fcm=s]');await pg.fill('#fcT','17:30');await pg.click('#fcOk');ok(await ev(pg,()=>{const z=foodDay(today()).items.filter(i=>i.n==='Каша');return foodSum().kcal===1600&&z.length===2&&z[1].ml==='s'&&z[1].t==='17:30'&&z[1].kcal===600&&z[1].id!==z[0].id}),'копия приёма не записалась');
  await pg.click('#ftTabs [data-ft=anal]');let t=await pg.innerText('#food');ok(t.includes('Калории по дням')&&t.includes('В среднем')&&t.includes('Больше всего калорий')&&t.includes('Плов'),'анализ: '+t.slice(0,150));ok(await pg.locator('#food .fabar [data-fday]').count()===7,'нет столбиков');
  await pg.click('#food [data-fap="30"]');ok(await pg.locator('#food .fabar [data-fday]').count()===30,'месяц не открылся');
  const y=await ev(pg,()=>ds(new Date(Date.now()-864e5)));await pg.click(`#food .fabar [data-fday="${y}"]`);ok(await ev(pg,y=>FD===y&&FT==='anal',y)&&(await pg.innerText('#fdMini')).includes('900')&&(await pg.innerText('#ftTabs button >> nth=0'))!=='Сегодня','день не показался на месте');
@@ -1119,6 +1119,10 @@ await test('Питание: правка записи показывает её 
   ok(r.ta==='08:15'&&r.da===r.d0&&r.ts==='07:40','время и дата записи: '+JSON.stringify(r));
   ok(r.moved&&r.gone,'запись перенесена на другой день');
 });
+await test('Сводка: «Помощь ИИ» уходит в самый конец и при старом порядке блоков',async pg=>{
+ await ev(pg,()=>{S.layout={sum:{ord:['attn','day','food','ai','tips'],off:[]}};delete S.settings.layAi6;show('sum');renderSum()});
+ const r=await ev(pg,()=>{const L=[...document.querySelectorAll('#sumPage [data-blk]')].map(e=>e.dataset.blk);return L[L.length-1]+'|'+S.layout.sum.ord[S.layout.sum.ord.length-1]});ok(r==='ai|ai','порядок: '+r)});
+
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
@@ -1131,9 +1135,8 @@ await test('Питание: поиск по названию, расчёт по 
  await pg.click('#fdAdd');await pg.fill('#rcpQ','Мой суп');await pg.click('#rcpNew');await pg.fill('#reK','300');await pg.fill('#reP','20');await pg.fill('#reF','10');await pg.fill('#reC','30');await pg.click('#reKind [data-rk=d]');await pg.click('#reOk');
  await pg.waitForSelector('#recA');ok((await pg.innerText('#sheetIn .card')).includes('Мой суп'),'после справочника не вернулось в запись');await pg.click('#recStar');await pg.click('#feOk');
  await pg.click('#food [data-fst=d]');await pg.click('#food [data-fs]');await pg.click('#feOk');ok((await ev(pg,()=>foodSum().kcal))===137+206+600,'избранное блюдо не добавилось');r=await ev(pg,()=>({s:foodSum(),g:foodGoals()}));ok(r.s.f===2+3+20&&r.s.c===60&&r.g.f>30&&r.g.c>=50,'итоги БЖУ: '+JSON.stringify(r));ok((await pg.innerText('#food [data-blk=goal]')).includes('Жиры')&&(await pg.innerText('#food [data-blk=goal]')).includes('Углеводы'),'нет полос жиров и углеводов');
- await pg.click('#fmSave');await pg.fill('#fmN','Обед мой');await pg.uncheck('#sheetIn [data-fmi="0"]');await pg.click('#fmOk');r=await ev(pg,()=>foodState().meals);ok(r.length===1&&r[0].items.length===3&&r[0].n==='Обед мой','приём не сохранился: '+JSON.stringify(r));
- await ev(pg,()=>{foodState().days={};renderFood()});await pg.click('#food [data-fst=m]');await pg.click('#food [data-fs]');ok((await ev(pg,()=>foodSum()).then(s=>s.kcal+'/'+s.n))==='806/3','приём не добавился целиком');
- await pg.click('#fsEdit');await pg.click('#sheetIn [data-fsd]');await pg.click('#sheetIn [data-close]');ok((await ev(pg,()=>foodState().meals.length))===0,'приём не удалился');
+ ok(await pg.locator('#fmSave').count()===0,'«Сохранить приём» осталось');
+ r=await ev(pg,()=>foodState().star.length);await pg.click('#fsEdit');await pg.click('#sheetIn [data-fsd]');await pg.click('#sheetIn [data-close]');ok((await ev(pg,()=>foodState().star.length))===r-1,'избранное не удалилось');
  await pg.click('#food [data-fi="0"]');ok(await pg.isVisible('#recA'),'запись продукта не открылась');await pg.fill('#recA','100');await pg.click('#feOk');ok((await ev(pg,()=>foodDay(today()).items[0].kcal))===137,'правка граммов не пересчитала')});
 
 await test('Еда по фото: без своего ИИ подсказка, с ним фото ждёт расчёта, ответ ИИ попадает в дневник',async pg=>{
