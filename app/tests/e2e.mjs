@@ -1053,6 +1053,18 @@ await test('До выпуска: редактор комплекса не под
   ok(r.keep&&r.sets===4,'пустое поле не сохраняется, верное сохраняется: '+JSON.stringify(r));
   ok(!r.mon||/Прошлая неделя/.test(r.tips),'итог прошлой недели: '+r.tips);
 });
+await test('Цикл: подсказки по фазе для тренировок, прибавка откладывается, выключатель', async pg=>{
+  const r=await ev(pg,()=>{S.profile.sex='f';const m=lifeMods();m.cycle=true;m.partner=false;const c=lifeState().cycle;c.manual=true;c.len=28;c.dur=5;c.periods=[{s:dAgo(1),e:null}];
+    const a=cycPhase(),tip=coachTips().some(x=>/^Цикл, день 2/.test(x));
+    S.hist.push({date:today(),ts:Date.now(),title:'Т',dur:600,ex:[{id:'bbbench',kind:'reps',target:10,full:true,rate:7,sets:[{reps:10,w:20},{reps:10,w:20}]}]});
+    const sg=suggestion({ex:'bbbench',sets:2,reps:10,w:20,step:2.5});
+    c.periods=[{s:dAgo(7),e:dAgo(3)}];const b=cycPhase(),sg2=suggestion({ex:'bbbench',sets:2,reps:10,w:20,step:2.5});
+    openLife('cycle');const card=!!document.querySelector('#cycCard .tip');document.querySelector('#cycWo').click();const off=!cycSet().wo&&!coachTips().some(x=>/^Цикл/.test(x));
+    S.profile.sex='m';const none=cycPhase()===null;return{a:a&&a.k,tip,up:!!(sg&&sg.up),b:b&&b.k,up2:!!(sg2&&sg2.up),card,off,none}});
+  ok(r.a==='mens'&&r.tip&&!r.up,'в месячные совет есть, прибавка отложена: '+JSON.stringify(r));
+  ok(r.b==='foll'&&r.up2,'в первой половине цикла прибавка предлагается');
+  ok(r.card&&r.off&&r.none,'карточка, выключатель, не для мужского профиля');
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
