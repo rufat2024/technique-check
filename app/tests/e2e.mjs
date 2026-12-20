@@ -1099,6 +1099,17 @@ await test('Цикл: режимы беременность и после род
   ok(r.P.k==='post'&&r.P.w===3&&r.k2===r.k0+400&&/^После родов, 3 нед/.test(r.t2),'после родов: '+JSON.stringify(r.P)+' '+r.k2);
   ok(r.back&&r.male,'обычный режим возвращает цикл, мужской профиль без режима');
 });
+await test('Круг 5.01: после родов до 6 недель силовые с ⚠ и вопросом, неделя беременности, экран цикла в режиме', async pg=>{
+  const r=await ev(pg,async()=>{S.profile.sex='f';S.med=S.med||{};S.med.limits=[];const m=lifeMods();m.cycle=true;m.partner=false;const c=lifeState().cycle;c.manual=true;c.len=28;c.periods=[{s:dAgo(300),e:dAgo(296)}];
+    const st=cycSet();st.mode='post';st.birth=dAgo(14);const lim=invLimit(EX('goblet')).join(),walk=invLimit(EX('walk')).join();
+    window.T_NOASK=false;startItems('Т',[{ex:'goblet',sets:3,reps:10,w:5,rest:60}]);await new Promise(r=>setTimeout(r,300));const askd=!!document.querySelector('#askN');if(askd)document.querySelector('#askN').click();await new Promise(r=>setTimeout(r,200));window.T_NOASK=true;const act=!!S.active;
+    st.mode='preg';st.due=dAgo(-140);const w=cycMode().w;openLife('cycle');const big=$('cyBig').textContent;const bar=!!document.querySelector('#life .cybar');document.querySelector('#cycCard [data-cyc]').click();const back=typeof $('lfBack').onclick==='function';
+    st.mode='';closeFull('life');return{lim,walk,askd,act,w,big,bar,back}});
+  ok(/После родов/.test(r.lim)&&!r.walk,'до 6 недель силовые помечены, ходьба нет: '+JSON.stringify(r));
+  ok(r.askd&&!r.act,'старт тренировки спрашивает, «Не сейчас» не начинает');
+  ok(r.w===20&&/20 нед/.test(r.big)&&!r.bar,'неделя беременности и экран цикла в режиме');
+  ok(r.back,'стрелка назад работает после выключателя');
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);

@@ -17,7 +17,7 @@ function cycWoTip(){const p=cycPhase();if(!p||!cycSet().wo)return null;const T=C
 /* карточка на экране цикла: подсказка и выключатель */
 {const r0=renderCycle;renderCycle=function(){r0();try{if(S.profile.sex!=='f'||lifeMods().partner)return;const w=cycWoTip(),on=cycSet().wo;const box=document.querySelector('#life .mhero');if(!box)return;
  box.insertAdjacentHTML('afterend',`<div class="card" id="cycCard"><div class="row"><h3 class="sp" style="margin:0">Подсказки по фазе</h3></div><div class="row wrapf" style="gap:6px;margin-top:8px">${[['wo','Тренировки'],['food','Еда'],['weight','Вес']].map(([k,n])=>`<button class="chip ${cycSet()[k]?'on':''}" data-cyc="${k}"${k==='wo'?' id="cycWo"':''}>${cycSet()[k]?'✓ ':''}${n}</button>`).join('')}</div>${(f=>f?`<div class="tip" style="margin-top:10px">${f.ico} ${f.t}</div>`:'')(cycFoodTip())}${cycSet().weight&&cycWater(today())?'<div class="tip" style="margin-top:10px">⚖️ '+CYC_W+'</div>':''}${on?(w?`<div class="tip" style="margin-top:10px">${w.ico} <b>${w.n}.</b> ${w.t}</div>`:'<div class="mut sm" style="margin-top:8px">Появятся, когда отмечены последние месячные и нет задержки.</div>'):'<div class="mut sm" style="margin-top:8px">Выключено: советы и прибавка веса не зависят от цикла.</div>'}<div class="mut xs" style="margin-top:6px">Это общие ориентиры, а не медицинский совет: слушай своё самочувствие.</div></div>`);
- document.querySelectorAll('#cycCard [data-cyc]').forEach(b=>b.onclick=()=>{const k=b.dataset.cyc;cycSet()[k]=!cycSet()[k];save();renderCycle()})}catch(e){}}}
+ document.querySelectorAll('#cycCard [data-cyc]').forEach(b=>b.onclick=()=>{const k=b.dataset.cyc;cycSet()[k]=!cycSet()[k];save();renderLife()})}catch(e){}}}
 
 /* еда по фазе: перед месячными норма калорий выше на 100 (только расчётная, своя цель не трогается), в месячные напоминание про железо и воду */
 const CYC_K=100;
@@ -37,13 +37,14 @@ function cycForecast(off){try{if(cycSet().fc===false)return null;const p=cycPhas
  const out=Object.keys(hit).filter(k=>hit[k].size>=2).map(k=>k==='_pain'?'боль':(CY_SYM[k]||k).toLowerCase());return out.length?{day:target,list:out}:null}catch(e){return null}}
 {const c2=coachTips;coachTips=function(){const t=c2();const f=cycForecast(1);if(f)t.splice(Math.min(2,t.length),0,`Цикл: завтра день ${f.day}. В прошлых циклах в эти дни бывало: ${f.list.join(', ')}. Запланируй день полегче.`);return t}}
 /* отчёт для врача: циклы, задержки и симптомы за полгода */
-function cycReport(){const I=cyInfo(),c=lifeState().cycle,from=dAgo(183);const P=I.P.filter(p=>p.s>=from);const L=[];L.push('Отчёт по циклу за 6 месяцев (на '+dshort(today())+')');
+const dfull=d=>d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4);
+function cycReport(){const I=cyInfo(),c=lifeState().cycle,from=dAgo(183);const P=I.P.filter(p=>p.s>=from);const L=[];L.push('Отчёт по циклу за 6 месяцев (на '+dfull(today())+')');{const m=cycMode(),st=cycSet();if(m&&m.k==='preg')L.push('Сейчас беременность, '+m.w+' нед. (ПДР '+dfull(st.due)+')');if(st.birth)L.push('Роды: '+dfull(st.birth))}
  if(!P.length){L.push('Отметок месячных за этот срок нет.');return L.join('\n')}
- const lens=[];for(let i=1;i<I.P.length;i++)if(I.P[i].s>=from)lens.push(dDiff(I.P[i].s,I.P[i-1].s));const ok=lens.filter(x=>x>=15&&x<=60);
+ const lens=[];const bd=cycSet().birth;for(let i=1;i<I.P.length;i++)if(I.P[i].s>=from&&!(bd&&I.P[i-1].s<=bd&&I.P[i].s>=bd))lens.push(dDiff(I.P[i].s,I.P[i-1].s));const ok=lens.filter(x=>x>=15&&x<=60);
  L.push('Циклов отмечено: '+P.length);if(ok.length)L.push(`Длина цикла: в среднем ${Math.round(ok.reduce((a,b)=>a+b,0)/ok.length)} дн., от ${Math.min(...ok)} до ${Math.max(...ok)} дн.`);
  const durs=P.filter(p=>p.e).map(p=>dDiff(p.e,p.s)+1);if(durs.length)L.push(`Длительность месячных: в среднем ${Math.round(durs.reduce((a,b)=>a+b,0)/durs.length)} дн.`);
- const late=lens.filter(x=>x>I.len+7).length;L.push('Циклов длиннее обычного больше чем на неделю: '+late);if(I.late>0)L.push('Сейчас задержка: '+I.late+' дн.');
- L.push('','Начало месячных:');P.forEach((p,i)=>L.push('  '+dshort(p.s)+(p.e?' – '+dshort(p.e):'')));
+ const late=lens.filter(x=>x>I.len+7&&x<=60).length;L.push('Циклов длиннее обычного больше чем на неделю: '+late);if(I.late>0&&!cycMode())L.push('Сейчас задержка: '+I.late+' дн.');
+ L.push('','Начало месячных:');P.forEach((p,i)=>L.push('  '+dfull(p.s)+(p.e?' – '+dfull(p.e):'')));
  const sy={};let pain=0,heavy=0;for(const d in c.days){if(d<from)continue;const x=c.days[d];(x.sym||[]).forEach(k=>sy[k]=(sy[k]||0)+1);if(x.pain>=2)pain++;if(x.flow>=3)heavy++}
  L.push('','Дней со средней или сильной болью: '+pain,'Дней с обильными выделениями: '+heavy);const ks=Object.keys(sy).sort((a,b)=>sy[b]-sy[a]);if(ks.length){L.push('Симптомы (дней):');ks.forEach(k=>L.push('  '+(CY_SYM[k]||k)+': '+sy[k]))}
  L.push('','Записи ведёт сама пользовательница в приложении. Это не медицинское заключение.');return L.join('\n')}
@@ -52,11 +53,11 @@ function cycReportSheet(){const txt=cycReport();sheet(`<h2>Отчёт для в�
  el.querySelector('#cycRepSh').onclick=async()=>{try{if(navigator.share)await navigator.share({text:txt});else{await navigator.clipboard.writeText(txt);toast('Скопировано: вставь в сообщение')}}catch(e){}}})}
 {const r1=renderCycle;renderCycle=function(){r1();try{if(lifeMods().partner)return;const cd=document.querySelector('#cycCard');if(!cd)return;const f0=cycSet().fc!==false?(cycForecast(0)||cycForecast(1)):null;
  cd.querySelector('.row.wrapf').insertAdjacentHTML('beforeend',`<button class="chip ${cycSet().fc!==false?'on':''}" data-cyc="fc">${cycSet().fc!==false?'✓ ':''}Прогноз</button>`);
- cd.querySelector('[data-cyc=fc]').onclick=()=>{cycSet().fc=cycSet().fc===false;save();renderCycle()};
+ cd.querySelector('[data-cyc=fc]').onclick=()=>{cycSet().fc=cycSet().fc===false;save();renderLife()};
  if(f0)cd.querySelector('.mut.xs').insertAdjacentHTML('beforebegin',`<div class="tip" style="margin-top:10px">🔮 В прошлых циклах около дня ${f0.day} бывало: ${f0.list.join(', ')}.</div>`);
  cd.insertAdjacentHTML('afterend','<button class="btn sec" id="cycRepBtn" style="margin:0 0 12px">📄 Отчёт для врача</button>');document.querySelector('#cycRepBtn').onclick=cycReportSheet}catch(e){}}}
 /* режимы «беременность» и «после родов»: S.settings.cyc.mode ''|'preg'|'post', due (ПДР), birth (дата родов), bf (кормит грудью) */
-function cycMode(){try{if(S.profile.sex!=='f')return null;const s=cycSet();if(s.mode==='preg'&&s.due){const w=Math.max(1,Math.min(42,40-Math.floor(dDiff(s.due,today())/7)));return{k:'preg',w,tri:w<=13?1:w<=27?2:3}}
+function cycMode(){try{if(S.profile.sex!=='f')return null;const s=cycSet();if(s.mode==='preg'&&s.due){const w=Math.max(1,Math.min(42,Math.floor((280-dDiff(s.due,today()))/7)));return{k:'preg',w,tri:w<=13?1:w<=27?2:3}}
  if(s.mode==='post'&&s.birth){const w=Math.max(0,Math.floor(dDiff(today(),s.birth)/7));return{k:'post',w,bf:!!s.bf}}}catch(e){}return null}
 /* в этих режимах фазы цикла не считаем: прогноз, подсказки по фазе и дни воды молчат */
 {const p0=cycPhase;cycPhase=function(){return cycMode()?null:p0()}}
@@ -65,7 +66,9 @@ function cycMode(){try{if(S.profile.sex!=='f')return null;const s=cycSet();if(s.
 const CYC_PREG=/прыж|выпрыг|б[её]рпи|скалолаз|паук|спринт|интервал|вниз головой|скручив|подъ[её]м.*ног|велосипед(?!н)|станов|гудмор|мах.*гир|супермен|дворник|в упоре лёжа.*прыж/i,CYC_PREG16=/лёж|леж|пуловер|ягодичн.*мост/i,
  CYC_POST=/прыж|выпрыг|б[её]рпи|скалолаз|паук|спринт|скручив|подъ[её]м.*ног|велосипед(?!н)|планк|станов|гудмор|мах.*гир/i;
 {const l0=invLimit;invLimit=function(E){const L=l0(E);const m=cycMode();if(!m)return L;const n=E.n||'';
- if(m.k==='preg'&&(CYC_PREG.test(n)||m.w>=16&&CYC_PREG16.test(n)))L.push('Беременность');else if(m.k==='post'&&m.w<12&&CYC_POST.test(n))L.push('После родов');return L}}
+ if(m.k==='preg'&&(CYC_PREG.test(n)||m.w>=16&&CYC_PREG16.test(n)))L.push('Беременность');else if(m.k==='post'&&(m.w<6?!/ходьб|дыхан|кегел|растяж/i.test(n):m.w<12&&CYC_POST.test(n)))L.push('После родов');return L}}
+/* до 6 недель после родов тренировка только после явного «да» */
+{const st0=startItems;startItems=async function(){const m=cycMode();if(m&&m.k==='post'&&m.w<6&&!window.T_NOASK&&!(await ask(`После родов прошло ${m.w} ${plur(m.w,'неделя','недели','недель')}. Силовые обычно начинают с 6–8 недели и после разрешения врача. Сейчас лучше прогулка и упражнения для тазового дна.`,'Врач разрешил, начать','Не сейчас')))return;return st0.apply(this,arguments)}}
 /* бережный режим: ровный темп, спокойные зоны пульса */
 {const c0=careful;careful=function(){const m=cycMode();return!!(m&&(m.k==='preg'||m.w<12))||c0()}}
 const CYC_TRI={1:'Первый триместр: усталость и тошнота бывают часто. Тренируйся коротко, по самочувствию, пей воду.',2:'Второй триместр: обычно сил больше. С 16 недели убираем упражнения лёжа на спине, вместо них сидя и на наклонной.',3:'Третий триместр: короче и легче, больше ходьбы, растяжки и дыхания. Не задерживай дыхание на усилии.'};
@@ -83,6 +86,15 @@ function cycModeSheet(){const s=cycSet(),m=s.mode||'';sheet(`<h2>Режим</h2>
  el.querySelectorAll('[data-cym]').forEach(b=>b.onclick=()=>{k=b.dataset.cym;el.querySelectorAll('[data-cym]').forEach(x=>x.classList.toggle('on',x===b));el.querySelector('#cymPreg').style.display=k==='preg'?'':'none';el.querySelector('#cymPost').style.display=k==='post'?'':'none'});
  el.querySelector('#cymOk').onclick=()=>{if(k==='preg'){const v=el.querySelector('#cymDue').value;if(!v||dDiff(v,today())<-14||dDiff(v,today())>290){toast('Укажи дату родов: не раньше двух недель назад и не позже чем через 41 неделю');return}s.due=v}
   if(k==='post'){const v=el.querySelector('#cymBirth').value;if(!v||v>today()){toast('Укажи дату родов, не позже сегодня');return}s.birth=v;s.bf=el.querySelector('#cymBf').checked}
-  s.mode=k;save();closeSheet();renderCycle();toast(k?'Режим включён':'Обычный режим')}})}
+  s.mode=k;save();closeSheet();renderLife();toast(k?'Режим включён':'Обычный режим')}})}
 {const r2=renderCycle;renderCycle=function(){r2();try{if(S.profile.sex!=='f'||lifeMods().partner)return;const m=cycMode(),cd=document.querySelector('#cycCard');const html=`<div class="card" id="cymCard"><div class="row"><h3 class="sp" style="margin:0">${m?(m.k==='preg'?'🤰 Беременность, '+m.w+' нед.':'👶 После родов, '+m.w+' нед.'):'Режим'}</h3><button class="btn sec s" id="cymBtn">${m?'Изменить':'Беременность или после родов'}</button></div>${m?`<div class="tip" style="margin-top:10px">${cycModeTip()}</div>`:''}</div>`;
  if(cd)cd.insertAdjacentHTML('beforebegin',html);else{const h=document.querySelector('#life .mhero');if(h)h.insertAdjacentHTML('afterend',html)}document.querySelector('#cymBtn').onclick=cycModeSheet}catch(e){}}}
+
+/* экран цикла в режимах: вместо «Задержка N дн.» неделя режима, кнопки начала месячных и полоса цикла скрыты */
+{const r3=renderCycle;renderCycle=function(){r3();try{const m=cycMode();if(!m)return;const b=$('cyBig');if(b){b.textContent=m.k==='preg'?m.w+' нед.':m.w+' нед. после родов';const sub=b.parentNode.querySelector('.mut.sm');if(sub)sub.textContent=m.k==='preg'?'Беременность, '+m.tri+' триместр · прогноз цикла выключен':'Прогноз цикла выключен до первых месячных'}
+ const h=document.querySelector('#life .mhero');if(h){h.querySelectorAll('.cybar,.cybar+.row').forEach(x=>x.remove());const n=h.querySelector('#cyNow');if(n&&m.k==='preg')n.style.display='none'}}catch(e){}}}
+/* беременность: нормы веса и «идеальный вес» не применяются */
+{const b1=bdInfo;bdInfo=function(){let h=b1();try{const m=cycMode();if(m&&m.k==='preg'&&BD.key==='weight')h=`<div class="tip" style="margin-bottom:10px">🤰 В беременность нормы и «идеальный вес» не применяются. Сколько набирать, подскажет врач.</div>`+h.replace(/<[^<]*[Ии]деальн[^<]*<\/[a-z0-9]+>/g,'')}catch(e){}return h}}
+/* итог прошлой недели первым: последняя обёртка */
+{const cw2=coachTips;coachTips=function(){const t=cw2();const i=t.findIndex(x=>/^Прошлая неделя/.test(x));if(i>0)t.unshift(t.splice(i,1)[0]);return t}}
+function cycModeHead(){const m=cycMode();if(!m)return'';return m.k==='post'&&m.w<6?'Сегодня лучше прогулка и тазовое дно':m.k==='preg'?'Тренируйся по самочувствию':''}
