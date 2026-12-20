@@ -1,7 +1,7 @@
 /* Окно «Что съел» и справочник: фото и избранное в карточке позиции, крестик и стрелки у чисел,
    признаки привычек (алкоголь, энергетик, газировка, сладкое, фастфуд) у позиций */
 const HB_TAG=['alc','energy','soda','sweet','fast'];
-const HB_SWEET=/торт|конфет|шоколад|печень|морожен|пирожн|вафл|зефир|халва|варень|сгущ|пончик|мармелад|пахлав/i;
+const HB_SWEET=/торт(?!ил|ел)|конфет|шоколад|печенье|печенья|морожен|(?<![а-яё])сахар(?![а-яё]* ?(нет|без))|пирожн|вафл|зефир|халва|варень|сгущ|пончик|мармелад|пахлав/i;
 function hbAuto(n){n=String(n||'');const o=[];for(const k of['alc','energy','soda','fast'])if(HB_BAD[k][2].test(n)&&!(k==='soda'&&/без сахара|zero|зеро|лайт/i.test(n)))o.push(k);if(HB_SWEET.test(n))o.push('sweet');return o}
 /* признаки записи дневника: свои у записи, иначе из справочника, иначе по названию */
 function hbOf(i){if(Array.isArray(i.hb))return i.hb;const r=refState().find(x=>fnorm(x.n)===fnorm(i.n));if(r&&Array.isArray(r.hb))return r.hb;return hbAuto(i.n)}

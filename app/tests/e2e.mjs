@@ -1085,6 +1085,20 @@ await test('Цикл: прогноз самочувствия по прошлы�
   ok(/Циклов отмечено: 3/.test(r.rep)&&/в среднем 28 дн/.test(r.rep)&&/Голова: 2/.test(r.rep),'отчёт: '+r.rep.slice(0,300));
   ok(r.btn&&r.sh&&r.chips===4&&r.off,'кнопка отчёта, окно, четыре выключателя');
 });
+await test('Цикл: режимы беременность и после родов', async pg=>{
+  const r=await ev(pg,()=>{S.profile.sex='f';S.profile.age=28;S.med=S.med||{};S.med.limits=[];const m=lifeMods();m.cycle=true;m.partner=false;const c=lifeState().cycle;c.manual=true;c.len=28;c.periods=[{s:dAgo(10),e:dAgo(6)}];foodState().goals.kcal=0;
+    const k0=foodGoals().kcal,cr0=careful();const st=cycSet();st.mode='preg';st.due=dAgo(-140);const M=cycMode();
+    const lim=n=>invLimit(EX(allEx().find(e=>e.n===n).id)).join();const L={jb:lim('Жим гантелей лёжа'),sq:lim('Гоблет-присед с гантелью')};const k1=foodGoals().kcal,ph=cycPhase(),cr=careful(),tip=coachTips()[0];
+    openLife('cycle');const card=document.querySelector('#cymCard h3').textContent;document.querySelector('#cymBtn').click();const sh=!!document.querySelector('#sheetIn #cymDue');closeSheet();
+    st.mode='post';st.birth=dAgo(21);st.bf=true;const P=cycMode(),k2=foodGoals().kcal,t2=coachTips()[0];st.mode='';const back=cycMode()===null&&!!cycPhase();
+    S.profile.sex='m';st.mode='preg';const male=cycMode()===null;S.profile.sex='f';st.mode='';return{M,L,k0,k1,ph,cr0,cr,tip,card,sh,P,k2,t2,back,male}});
+  ok(r.M.k==='preg'&&r.M.w===20&&r.M.tri===2,'неделя и триместр: '+JSON.stringify(r.M));
+  ok(/Беременность/.test(r.L.jb)&&!/Беременность/.test(r.L.sq),'лёжа на спине с 16 недели помечено, присед нет: '+JSON.stringify(r.L));
+  ok(r.k1===r.k0+340&&r.ph===null&&!r.cr0&&r.cr&&/^Беременность, 20 нед/.test(r.tip),'калории, фаза выключена, бережный режим, совет: '+r.k0+' '+r.k1+' '+r.tip);
+  ok(/20 нед/.test(r.card)&&r.sh,'карточка режима и окно');
+  ok(r.P.k==='post'&&r.P.w===3&&r.k2===r.k0+400&&/^После родов, 3 нед/.test(r.t2),'после родов: '+JSON.stringify(r.P)+' '+r.k2);
+  ok(r.back&&r.male,'обычный режим возвращает цикл, мужской профиль без режима');
+});
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);
