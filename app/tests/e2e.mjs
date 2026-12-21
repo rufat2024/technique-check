@@ -1137,6 +1137,15 @@ await test('Доступ ИИ по группам, блоки настроек, 
  const r=await ev(pg,()=>{const loc={life:{cycle:{len:31,periods:[{s:'2026-11-28',e:'2026-12-01'},{s:'2026-10-28',e:null}],gone:['2026-09-27'],days:{}}}},srv={life:{cycle:{periods:[{s:'2026-11-29',e:'2026-12-02'},{s:'2026-01-10',e:'2026-01-14',src:'ai'},{s:'2026-09-27'},{s:'2026-10-28',e:'2026-11-01'}],gone:['2026-10-28']}}};const m=merge(srv,loc).life.cycle;return m.len+'|'+m.periods.map(p=>p.s).join(',')});
  ok(r==='31|2026-01-10,2026-11-28','слияние цикла: '+r)});
 
+await test('Тренировка с браслета: ошибочную можно изменить и удалить, правка переживает новую загрузку',async pg=>{
+ await ev(pg,()=>{const h=hcState(),d=today();h.wo=[{t:'running',s:d+'T02:25:00.000Z',min:347,kcal:28,src:'mi'},{t:'walking',s:d+'T10:00:00.000Z',min:30,kcal:120}];delete S.woFix;save();openMet('min','d',d)});
+ let t=await pg.innerText('#met');ok(t.includes('похоже на ошибку'),'нет пометки об ошибке: '+t.slice(-300));
+ await pg.click('#met [data-bwo$="T02:25:00.000Z"]');ok(await pg.isVisible('#bwOk'),'окно правки не открылось');await pg.click('#bwDel');await pg.click('#askY');
+ ok(await ev(pg,()=>hcState().wo.length===1&&S.woFix[today()+'T02:25:00.000Z'].del===1),'не удалилась');
+ await pg.click('#met [data-bwo]');await pg.click('#bwT [data-bwt=cycling]');await pg.fill('#bwM','45');await pg.click('#bwOk');
+ const r=await ev(pg,()=>{const h=hcState(),d=today();h.wo=[{t:'running',s:d+'T02:25:00.000Z',min:347,kcal:28},{t:'walking',s:d+'T10:00:00.000Z',min:30,kcal:120}];woFixApply(h);return JSON.stringify(h.wo.map(w=>[w.t,w.min,w.kcal]))});
+ ok(r==='[["cycling",45,120]]','после новой загрузки: '+r);ok((await pg.innerText('#met')).includes('изменено'),'нет пометки «изменено»');await ev(pg,()=>{closeFull('met');delete S.woFix;hcState().wo=[]})});
+
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);

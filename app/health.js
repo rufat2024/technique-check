@@ -80,7 +80,7 @@ async function hcSync(loud,force){const H=HC();const h=hcState();if(!H||!h.on||h
   ka.forEach(x=>{const d=ds(new Date(x.startDate));(kby[d]=kby[d]||{d}).act=Math.round(x.value||0)});kt.forEach(x=>{const d=ds(new Date(x.startDate));(kby[d]=kby[d]||{d}).total=Math.round(x.value||0)});
   h.kcal=Object.values(kby).filter(x=>x.act>0||x.total>0).sort((a,b)=>a.d<b.d?-1:1);diag.types.calories={n:h.kcal.filter(x=>x.act>0).length};diag.types.totalCalories={n:h.kcal.filter(x=>x.total>0).length};
   try{const w=(await H.queryWorkouts({startDate:isoDay(dAgo(29)),endDate:end,limit:100,ascending:true})).workouts||[];diag.types.workouts={n:w.length,src:[...new Set(w.map(x=>x.sourceName).filter(Boolean))].slice(0,3)};
-   h.wo=w.map(x=>({t:x.workoutType,s:x.startDate,min:Math.round((x.duration||(Date.parse(x.endDate)-Date.parse(x.startDate))/1000)/60),kcal:x.totalEnergyBurned?Math.round(x.totalEnergyBurned):null,km:x.totalDistance?Math.round(x.totalDistance/100)/10:null,src:x.sourceName})).filter(x=>x.min>0)}
+   h.wo=w.map(x=>({t:x.workoutType,s:x.startDate,min:Math.round((x.duration||(Date.parse(x.endDate)-Date.parse(x.startDate))/1000)/60),kcal:x.totalEnergyBurned?Math.round(x.totalEnergyBurned):null,km:x.totalDistance?Math.round(x.totalDistance/100)/10:null,src:x.sourceName})).filter(x=>x.min>0);woFixApply(h)}
   catch(e){diag.types.workouts={n:0,err:String(e.message||e).slice(0,120)}}
   const ox=await rd('oxygenSaturation',isoDay(dAgo(13)),500);h.spo2=ox.length?Math.round(ox[ox.length-1].value):null;
   if(typeof kcalFix==='function')kcalFix();try{hcArc()}catch(e){}h.last=Date.now();diag.took=Date.now()-diag.at;diag.hrDays=h.hr.slice(-3).map(x=>({d:x.d,avg:x.avg,rest:x.rest,calc:x.calc,cover:x.cover,last:x.last,lastT:x.lastT}));diag.nights=h.sleep.slice(-2).map(n=>({d:n.d,start:n.start,end:n.end,min:n.min}));diag.today={steps:(h.steps.find(x=>x.d===today())||{}).v,kcal:h.kcal.find(x=>x.d===today())||null,hr:h.hr.find(x=>x.d===today())||null};h.diag=diag;hcMsg='';save();
@@ -330,3 +330,21 @@ function hcHistSheet(){const h=hcState();const def=h.histFrom||dAgo(90);const fd
     if(R.err.length)out.innerHTML+=`<br><span class="mut xs">Не прочиталось: ${R.err.slice(0,3).join('; ')}</span>`;if(typeof render==='function')render()}
    catch(e){out.textContent='Не получилось: '+String(e.message||e).slice(0,100)}}})}
 document.addEventListener('click',e=>{if(e.target.closest('[data-dev=hcHist]')||e.target.closest('#hcHist'))hcHistSheet()});
+
+/* тренировки с браслета: правка и удаление. Браслет при каждом чтении присылает список заново, поэтому правки хранятся в S.woFix по времени начала и накладываются снова */
+function woFixApply(h){const F=S.woFix||{};if(!h||!h.wo)return;h.wo=h.wo.filter(w=>!(F[w.s]&&F[w.s].del)).map(w=>{const f=F[w.s];if(!f)return w;const o=Object.assign({},w,f);o.fx=1;return o})}
+/* похоже на ошибку браслета: долго, но почти без калорий */
+const woOdd=w=>w.min>=150&&(!w.kcal||w.kcal/w.min<1.5);
+function bandWoEdit(s){const h=hcState(),w=(h.wo||[]).find(x=>x.s===s);if(!w)return;const d=ds(new Date(w.s)),T=['running','walking','cycling','strengthTraining','hiking','swimming','yoga','elliptical','rowing','stairClimbing','other'];let t=WO_N[w.t]?w.t:'other';
+ const tm=new Date(w.s).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+ sheet(`<h2>Тренировка с браслета</h2><div class="mut sm">${dshort(d)}, начало ${tm}${w.src?' · '+esc(w.src):''}. Браслет иногда пишет лишнее: правка или удаление сохранятся и при следующей загрузке данных.</div>
+ ${woOdd(w)?`<div class="tip" style="margin-top:10px">⚠ ${w.min} мин и всего ${w.kcal||0} ккал: похоже, браслет ошибся. Если такой тренировки не было, удали её.</div>`:''}
+ <label class="f">Вид</label><div class="tlg" id="bwT" style="grid-template-columns:repeat(3,1fr);gap:6px">${T.map(q=>`<button class="tl ${q===t?'on':''}" data-bwt="${q}" style="--c:#3a9be8;padding:10px 4px;text-align:center">${WO_N[q]}</button>`).join('')}</div>
+ <div class="grid2"><div><label class="f">Минут</label><input id="bwM" type="number" inputmode="numeric" value="${w.min}"></div><div><label class="f">Ккал</label><input id="bwK" type="number" inputmode="numeric" value="${w.kcal||''}"></div></div>
+ <button class="btn" id="bwOk" style="margin-top:14px">Сохранить</button><div class="grid2" style="margin-top:10px"><button class="btn sec" id="bwDel" style="color:var(--bad)">Удалить</button><button class="btn sec" data-close>Отмена</button></div>`,el=>{
+  el.querySelector('#bwT').onclick=e=>{const b=e.target.closest('[data-bwt]');if(!b)return;t=b.dataset.bwt;el.querySelectorAll('[data-bwt]').forEach(q=>q.classList.toggle('on',q===b))};
+  const done=msg=>{(window.ARC_X=window.ARC_X||[]).push(d);woFixApply(h);save();closeSheet();try{hcArc()}catch(e){}if(typeof renderMet==='function'&&document.querySelector('#met.on,#met.full.on'))renderMet();render();toast(msg)};
+  el.querySelector('#bwOk').onclick=()=>{const m=Math.round(+el.querySelector('#bwM').value),k=Math.round(+el.querySelector('#bwK').value||0);if(!(m>0&&m<=600)){toast('Минут: от 1 до 600');return}if(k<0||k>5000){toast('Ккал: от 0 до 5000');return}
+   S.woFix=S.woFix||{};S.woFix[s]={t,min:m,kcal:k||null};done('Сохранено')};
+  el.querySelector('#bwDel').onclick=async()=>{if(!(await ask('Удалить эту тренировку с браслета? Она не вернётся и при следующей загрузке данных.','Удалить')))return;S.woFix=S.woFix||{};S.woFix[s]={del:1};done('Удалено')}})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-bwo]');if(b)bandWoEdit(b.dataset.bwo)});
