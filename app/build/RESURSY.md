@@ -13,12 +13,14 @@
 | react-body-highlighter (контуры мышц) | app/body.js | MIT, © 2020 GV79 | app/build/LICENSE-react-body-highlighter.txt, с 5.21 также в app/LICENSES.txt (в APK) | есть |
 | Шрифты Manrope, Inter, Golos Text, Montserrat, Nunito, Rubik | app/img/fn/ | SIL OFL 1.1 | app/img/fn/LICENSE-*.txt (в APK) | есть |
 | Capacitor и плагины | сборка APK | MIT | в node_modules при сборке | есть |
+| @capacitor-mlkit/barcode-scanning (сканер штрихкодов, с 5.34) | сборка APK | Apache 2.0; сам сканер Google ML Kit бесплатный, условия Google ML Kit Terms | в node_modules при сборке | есть |
 
 ## Данные и модели
 
 | Ресурс | Где | Источник | Права | Подтверждение |
 |---|---|---|---|---|
 | Фото и описания упражнений | app/img/<упражнение>/0.jpg, 1.jpg; app/lib.js | github.com/yuhonas/free-exercise-db, скрипт app/build/build_library.py | заявлено public domain | нужно: записать ревизию (коммит) репозитория на дату сборки и сохранить его LICENSE |
+| Данные о продуктах по штрихкоду (с 5.34) | запрос с телефона к world.openfoodfacts.org, найденное сохраняется в справочник пользователя | Open Food Facts | база ODbL, содержимое Database Contents License; нужна ссылка на источник (есть в карточке позиции: «данные: Open Food Facts (ODbL)») | есть |
 | 3D-модели тела | app/img/3d/male.*, female.* | MakeHuman base mesh и targets, скрипт app/build/mh_build.py | CC0 | нужно: записать версию MakeHuman, откуда взяты base.obj и файлы target, сохранить текст CC0 |
 
 ## Картинки и анимации (Gemini)

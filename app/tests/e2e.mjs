@@ -1585,5 +1585,39 @@ await test('Копии в облаке и правки ИИ 5.33: список, 
  const r=await ev(pg,()=>({h:S.hist.map(h=>h.id).join(),tomb:!!S.tomb['h:n1'],mt:S.hist[0].mt>Date.now()-60000,tok:S.sync.token.length}));
  ok(r.h==='o1'&&r.tomb&&r.mt&&r.tok===20,'копия не вернулась '+JSON.stringify(r));const last=srv.puts[srv.puts.length-1];ok(last&&last.state.hist.length===1&&last.state.hist[0].id==='o1','на сервер не ушло')});
 
+/* ===== 5.34: этап «Питание» ===== */
+await test('Питание 5.34: рецепт из продуктов считает КБЖУ на 100 г и порцию',async pg=>{
+ await ev(pg,()=>{foodState().ref=[{id:'a1',n:'Рис тест',k:340,p:7,f:1,c:74,g:70,kind:'p',ts:1},{id:'a2',n:'Курица тест',k:110,p:23,f:2,c:0,g:150,kind:'p',ts:1}];save();show('eat');fxRecipe(null)});
+ await pg.fill('#rbN','Плов тест');await pg.fill('#rbQ','рис тест');await pg.click('#rbR [data-rba="Рис тест"]');await pg.fill('#rbQ','курица тест');await pg.click('#rbR [data-rba="Курица тест"]');
+ await pg.fill('.rbG[data-i="0"]','300');await pg.fill('.rbG[data-i="1"]','500');await pg.fill('#rbOut','1600');await pg.fill('#rbPor','4');
+ ok((await pg.innerText('#rbSum')).includes('98'),'ккал на 100 г: '+await pg.innerText('#rbSum'));await pg.click('#rbOk');
+ const r=await ev(pg,()=>refGet('Плов тест'));ok(r&&r.k===98.1&&r.g===400&&r.rc.length===2&&r.kind==='d'&&r.out===1600,'позиция: '+JSON.stringify(r));
+ ok(await pg.isVisible('#rcRc')&&(await pg.innerText('#rcRc')).includes('Курица тест'),'нет состава в карточке')});
+await test('Питание 5.34: норма по динамике веса только предлагается и принимается кнопкой',async pg=>{
+ const r=await ev(pg,()=>{S.profile.goal='lose';foodState().goals={};S.meas=S.meas.filter(m=>!m.weight);const f=foodState();for(let i=1;i<=21;i++){const d=fxD(today(),-i);f.days[d]={items:[{id:'x'+i,n:'Еда',kcal:2500,p:150,f:80,c:250}],water:0}}
+  for(let i=0;i<4;i++)S.meas.push({date:fxD(today(),-21+i*7),weight:100-i*0.5});S.meas.sort((a,b)=>a.date<b.date?-1:1);save();const b=foodGoals().kcal,A=fadTick(true);return{b,A,after:foodGoals().kcal}});
+ ok(r.A.calc.tdee>2950&&r.A.calc.tdee<3150,'расход: '+JSON.stringify(r.A.calc));ok(r.A.sug&&Math.abs(r.A.sug-r.b)<=150&&r.after===r.b,'предложение или норма сменилась сама: '+JSON.stringify(r));
+ await ev(pg,()=>{show('eat');renderFood()});ok(await pg.isVisible('#fadTip'),'нет подсказки на «Сегодня»');await pg.click('#fadTip');ok(await pg.isVisible('#fadCard')&&await pg.isVisible('#fadOk'),'в целях нет предложения');
+ await pg.click('#fadOk');const k=await ev(pg,()=>foodGoals().kcal);ok(k===r.A.sug,'не принялась: '+k)});
+await test('Питание 5.34: «Что съесть» подбирает из справочника и открывает запись с количеством',async pg=>{
+ await ev(pg,()=>{foodState().ref=[{id:'b1',n:'Творог тест',k:120,p:18,f:5,c:3,g:200,kind:'p',ts:1}];foodState().star=[{id:'s1',t:'p',n:'Творог тест',k:120,p:18,f:5,c:3,g:200}];FD=today();FT='today';save();show('eat');renderFood()});
+ ok(await pg.isVisible('#fxPick'),'нет блока');ok((await pg.innerText('#fxPick')).includes('Творог тест'),'избранное не предложено: '+await pg.innerText('#fxPick'));
+ await pg.click('#fxPick [data-fxp]:has-text("Творог тест")');ok(+(await pg.inputValue('#recA'))===200&&(await pg.innerText('#sheetIn h2'))==='Записать','запись не открылась с количеством');
+ await pg.click('#fxMore').catch(()=>{});});
+await test('Питание 5.34: покупки — добавить, отметить, набрать по неделе с раскладкой рецепта',async pg=>{
+ await ev(pg,()=>{const f=foodState();f.ref=[{id:'c1',n:'Суп тест',k:50,p:3,f:2,c:5,g:300,kind:'d',rc:[{n:'Картошка тест',g:500,k:80,p:2,f:0,c:17},{n:'Говядина тест',g:300,k:200,p:20,f:12,c:0}],out:1600,por:5,ts:1}];f.days[fxD(today(),-2)]={items:[{id:'i1',n:'Суп тест',kcal:400,g:800},{id:'i2',n:'Хлеб тест',kcal:250,g:100}],water:0};f.shop=[];save();show('eat');renderFood()});
+ await pg.click('#fdShop');await pg.fill('#shQ','Молоко');await pg.fill('#shA','2 л');await pg.click('#shAdd');ok((await pg.innerText('#shL')).includes('Молоко'),'не добавилось');
+ await pg.click('#shL [data-shd]');ok(await ev(pg,()=>fxShopLive()[0].done===1),'не отметилось');await pg.click('#shWeek');
+ const L=await ev(pg,()=>fxShopLive().map(x=>x.n+':'+(x.g||x.q||'')).join('|'));ok(L.includes('Картошка тест:250')&&L.includes('Говядина тест:150')&&L.includes('Хлеб тест:100')&&!L.includes('Суп тест'),'неделя: '+L);
+ await pg.click('#shClr');ok(await ev(pg,()=>!fxShopLive().some(x=>x.n==='Молоко')&&fxShopL().some(x=>x.n==='Молоко'&&x.del)),'купленное не убралось');
+ const m=await ev(pg,()=>{const a={food:{shop:[{id:'1',n:'A',ts:5,done:1}]}},b={food:{shop:[{id:'1',n:'A',ts:3},{id:'2',n:'B',ts:1}]}};const r=merge(a,b);return r.food.shop.map(x=>x.n+(x.done?'+':'')).sort().join()});ok(m==='A+,B','слияние покупок: '+m)});
+await test('Питание 5.34: штрихкод находит продукт в Open Food Facts, второй раз из своего справочника',async pg=>{
+ let hits=0;await pg.route('https://world.openfoodfacts.org/**',r=>{hits++;const u=r.request().url();if(u.includes('/4601234567890'))r.fulfill({contentType:'application/json',body:JSON.stringify({status:1,product:{product_name_ru:'Йогурт клубничный',brands:'Тестмолоко',serving_quantity:125,nutriments:{'energy-kcal_100g':85,proteins_100g:3.2,fat_100g:2.5,carbohydrates_100g:12}}})});else r.fulfill({contentType:'application/json',body:JSON.stringify({status:0})})});
+ await ev(pg,()=>{show('eat');foodEdit(-1)});await pg.click('#rcpBc');await pg.fill('#bcIn','4601234567890');await pg.click('#bcOk');await pg.waitForSelector('#recA');
+ const r=await ev(pg,()=>refState().find(x=>x.bc==='4601234567890'));ok(r&&r.n==='Йогурт клубничный (Тестмолоко)'&&r.k===85&&r.g===125&&r.src==='off','позиция: '+JSON.stringify(r));ok(+(await pg.inputValue('#recA'))===125,'порция не из базы');
+ await ev(pg,()=>{closeSheet();fxCode('4601234567890','rec')});await pg.waitForSelector('#recA');ok(hits===1,'второй раз снова в сеть: '+hits);
+ await ev(pg,()=>{closeSheet();fxCode('2000000000001','rec')});await pg.waitForSelector('#reBc');await pg.fill('#reN','Батончик тест');await pg.fill('#reK','400');await pg.click('#reOk');await pg.waitForSelector('#recA');
+ ok(await ev(pg,()=>(refGet('Батончик тест')||{}).bc==='2000000000001'),'код не сохранился у своей позиции')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

@@ -34,7 +34,7 @@ jobs:
           cd pbuild
           npm init -y >/dev/null
           # версии закреплены точно, чтобы сборка повторялась (отчёт 5.20, п. 13)
-          npm i @capacitor/core@9.2.0 @capacitor/cli@9.2.0 @capacitor/android@9.2.0 @capacitor/app@9.0.2 @capacitor/local-notifications@9.0.1 @capacitor-community/text-to-speech@9.0.0 @capgo/capacitor-health@9.0.1 @capacitor-community/bluetooth-le@8.4.0 @capgo/capacitor-social-login@9.0.3 @capacitor-community/speech-recognition@9.0.0
+          npm i @capacitor/core@9.2.0 @capacitor/cli@9.2.0 @capacitor/android@9.2.0 @capacitor/app@9.0.2 @capacitor/local-notifications@9.0.1 @capacitor-community/text-to-speech@9.0.0 @capgo/capacitor-health@9.0.1 @capacitor-community/bluetooth-le@8.4.0 @capgo/capacitor-social-login@9.0.3 @capacitor-community/speech-recognition@9.0.0 @capacitor-mlkit/barcode-scanning@9.0.0
           cat > capacitor.config.json <<'JSON'
           {"appId":"com.rufat.podhod","appName":"NookFit","webDir":"www","backgroundColor":"#0e1013","android":{"allowMixedContent":false}}
           JSON
@@ -44,6 +44,9 @@ jobs:
           cp ../app/build/native/*.java android/app/src/main/java/com/rufat/podhod/
           sed -i 's#</application>#    <service android:name=".HrBgService" android:exported="false" android:foregroundServiceType="connectedDevice" />\n    </application>#' android/app/src/main/AndroidManifest.xml
           grep -n "HrBgService" android/app/src/main/AndroidManifest.xml
+          # сканер штрихкодов Google (ML Kit): модуль скачивается вместе с приложением
+          sed -i 's#</application>#    <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />\n    </application>#' android/app/src/main/AndroidManifest.xml
+          grep -n "barcode_ui" android/app/src/main/AndroidManifest.xml
           sed -i -E 's#(android:name="[^"]*MainActivity")#\1 android:supportsPictureInPicture="true"#' android/app/src/main/AndroidManifest.xml
           grep -n "supportsPictureInPicture" android/app/src/main/AndroidManifest.xml
           npx cap sync android
