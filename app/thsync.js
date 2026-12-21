@@ -10,8 +10,13 @@ function thWanted(){const f=S.food||{},W=new Set();Object.values(f.days||{}).for
 async function thSync(){if(THS.busy||typeof syncOn!=='function'||!syncOn())return;THS.busy=true;
  try{/* первый раз: всё, что уже есть на телефоне, уходит на сервер */
   if(!localStorage.getItem('podhod-thmig')){const W=thWanted();thQ(thQ().concat(Object.keys(thAll()).filter(k=>W.has(k))));localStorage.setItem('podhod-thmig','1')}
-  let q=thQ();const M=thAll();
-  while(q.length){const part=q.slice(0,20),set={};part.forEach(k=>{if(M[k])set[k]=M[k]});if(Object.keys(set).length){const r=await api('/api/thumbs',{method:'PUT',body:JSON.stringify({set})});if(r.status!==200)break}q=q.slice(part.length);thQ(q)}
+  /* 5.29: после ответа очередь перечитывается заново: убираются только отправленные ключи, чьё фото не поменялось за время запроса.
+     Новые задания, добавленные во время отправки, остаются */
+  const tried=new Set();
+  for(;;){const q=thQ().filter(k=>!tried.has(k));if(!q.length)break;const part=q.slice(0,20),M0=thAll(),set={};part.forEach(k=>{tried.add(k);if(M0[k])set[k]=M0[k]});
+   if(Object.keys(set).length){const r=await api('/api/thumbs',{method:'PUT',body:JSON.stringify({set})});if(r.status!==200)break}
+   const cur=thAll();thQ(thQ().filter(k=>!(part.includes(k)&&(!set[k]||cur[k]===set[k]))))}
+  const M=thAll();
   const need=[...thWanted()].filter(k=>!M[k]&&!THS.miss.has(k));let got=0;
   for(let i=0;i<need.length&&i<240;i+=40){const part=need.slice(i,i+40);const r=await api('/api/thumbs?keys='+encodeURIComponent(part.join(',')));if(r.status!==200)break;const th=(r.body&&r.body.th)||{};const cur=thAll();part.forEach(k=>{if(th[k]){cur[k]=th[k];got++}else THS.miss.add(k)});try{localStorage.setItem('podhod-snapth',JSON.stringify(cur))}catch(e){}}
   if(got){try{if(typeof dbgLog==='function')dbgLog('данные','фото еды с сервера: '+got)}catch(e){}thRedraw()}

@@ -1,6 +1,6 @@
 'use strict';
 /* ================= ФОТО ПРОГРЕССА =================
-   Хранятся только на телефоне (IndexedDB), на сервер не уходят. */
+   Хранятся на телефоне (IndexedDB), на сервер не уходят. */
 const PH={db:null,list:[],pose:'front'};
 const POSES={front:'Спереди',side:'Сбоку',back:'Сзади'};
 function phDb(){return PH.db||(PH.db=new Promise((ok,no)=>{const r=indexedDB.open('podhod-photos',1);
@@ -12,7 +12,7 @@ function phResize(file){return new Promise((ok,no)=>{const img=new Image();img.o
 function wOn(d){let w=null;S.meas.forEach(m=>{if(m.weight&&m.date<=d)w=m.weight});return w}
 function renderPhotos(){const box=$('photoBox');if(!box)return;const L=PH.list;const byDate={};L.forEach(p=>(byDate[p.date]=byDate[p.date]||[]).push(p));const dates=Object.keys(byDate).sort().reverse();
  box.innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Фото прогресса</h2><button class="btn s" id="phAdd">+ Фото</button></div>
- <div class="mut sm" style="margin-top:4px">Снимайся раз в 2–4 недели при одном свете и в одной позе. Фото хранятся только на телефоне.</div>
+ <div class="mut sm" style="margin-top:4px">Снимайся раз в 2–4 недели при одном свете и в одной позе. <span id="phWhere">${S.share&&S.share.photos&&typeof syncOn==='function'&&syncOn()?'Последние 12 фото в уменьшенном виде хранятся и в аккаунте (галочка «Фото прогресса» в «Облако и ИИ»).':'Фото хранятся только на телефоне.'}</span></div>
  ${L.length>1?`<button class="btn out" id="phCmp" style="margin-top:12px">⇆ Сравнить «до / после»</button>`:''}
  ${dates.length?dates.map(d=>`<div style="margin-top:14px"><div class="row sm"><b class="sp">${dshort(d)}.${d.slice(0,4)}</b><span class="mut">${wOn(d)?num(wOn(d))+' кг':''}</span></div>
   <div class="phg">${byDate[d].map(p=>`<button data-ph="${p.id}"><img src="${p.data}" alt=""><span>${POSES[p.pose]||''}</span></button>`).join('')}</div></div>`).join('')

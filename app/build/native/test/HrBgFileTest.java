@@ -45,4 +45,19 @@ public class HrBgFileTest {
         try (FileOutputStream o = new FileOutputStream(f)) { o.write(new byte[(int) HrBgFile.MAX_BYTES + 1]); }
         assertFalse(HrBgFile.append(f, 1, 60));
     }
+
+    @Test public void recoverAfterInterruptedReplace() throws Exception {
+        File f = tmp(); File t = new File(f.getPath() + ".tmp");
+        try (FileOutputStream o = new FileOutputStream(t)) { o.write("5,70\n".getBytes("UTF-8")); }
+        HrBgFile.recover(f);
+        assertTrue(f.exists()); assertFalse(t.exists()); assertEquals(5, HrBgFile.read(f, 10).rows.get(0)[0]);
+    }
+
+    @Test public void failedReplaceKeepsOriginal() throws Exception {
+        File f = tmp(); HrBgFile.append(f, 1, 60); HrBgFile.append(f, 2, 61);
+        File t = new File(f.getPath() + ".tmp"); t.mkdir(); new File(t, "x").createNewFile(); /* .tmp занят папкой: запись остатка сорвётся */
+        try { HrBgFile.drop(f, 5); } catch (Exception e) { /* ожидаемо */ }
+        assertEquals(2, HrBgFile.read(f, 10).rows.size());
+        new File(t, "x").delete(); t.delete();
+    }
 }

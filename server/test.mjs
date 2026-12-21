@@ -117,6 +117,13 @@ await t('запись ИИ и телефона одновременно: тел�
  const m=fin.meas.find(x=>x.date==='2026-12-20');assert.ok(m.mt>0,'у замера от ИИ нет отметки правки')});
 await t('встроенный платный ИИ выключен и ничего не пишет в ai_log',async()=>{const e2={...env,ANTHROPIC_API_KEY:'sk-test'};const r=await worker.fetch(new Request('https://x/api/ai',{method:'POST',headers:{Authorization:'Bearer '+A.token,'Content-Type':'application/json'},body:JSON.stringify({mode:'ask',question:'личное'})}),e2);
  assert.equal(r.status,501);assert.equal((await r.json()).error,'disabled')});
+await t('пустой аккаунт: две первые записи с base=0 — вторая получает 409 и копию первой',async()=>{const sid='u:222';T.state.delete(sid);
+ T.delay=10;const [r1,r2]=await Promise.all([call('/api/state',{method:'PUT',token:B.token,body:{state:st('Б1'),base:0}}),call('/api/state',{method:'PUT',token:B.token,body:{state:st('Б2'),base:0}})]);T.delay=0;
+ assert.equal([r1.status,r2.status].sort().join(','),'200,409');const lost=r1.status===409?r1:r2;assert.ok(lost.body.state&&lost.body.updated>0)});
+await t('миниатюры: две одновременные записи с разных телефонов сохраняются обе, ответ перечисляет принятые',async()=>{
+ T.delay=10;const [a,b]=await Promise.all([call('/api/thumbs',{method:'PUT',token:B.token,body:{set:{x1:'data:image/jpeg;base64,AAAA'}}}),call('/api/thumbs',{method:'PUT',token:B.token,body:{set:{y1:'data:image/jpeg;base64,BBBB',bad:'javascript:1'}}})]);T.delay=0;
+ assert.equal(a.status,200);assert.equal(b.status,200);assert.deepEqual(b.body.keys,['y1']);
+ const g=await call('/api/thumbs?keys=x1,y1',{token:B.token});assert.deepEqual(Object.keys(g.body.th).sort(),['x1','y1'])});
 await t('смена MCP-адреса, выход, удаление аккаунта',async()=>{const r=(await call('/api/mcp/rotate',{method:'POST',token:A.token})).body;assert.equal((await mcp(A.mcp,'get_overview')).status,401);assert.equal((await mcp(r.mcp,'get_overview')).status,200);
  assert.equal((await call('/api/auth/logout',{method:'POST',token:B.token})).status,200);assert.equal((await call('/api/state',{token:B.token})).status,401);
  assert.equal((await call('/api/account',{method:'DELETE',token:A.token})).status,200);assert.equal((await call('/api/state',{token:A.token})).status,401);assert.ok(!T.state.has('u:111')&&!T.users.has('111'));assert.ok(T.state.has('u:222')&&T.state.has('main'))});

@@ -12,15 +12,29 @@ function rvList(s){const L=[];
  const D=(s.food&&s.food.days)||{};for(const d in D)((D[d]&&D[d].items)||[]).forEach(i=>{if(i&&i.id)L.push(['f',i.id,i,[d,i]])});
  (s.meas||[]).forEach(m=>{if(m&&m.date)L.push(['m',m.date,m,m])});
  const N=s.notes||{};for(const k in N)L.push(['n',k,null,N[k]]);
+ /* 5.29: поля профиля, настроек, доступа ИИ, расписания; инвентарь и ограничения целиком (отметка в s.fmt) */
+ RV_FIELDS.forEach(([t,sec])=>{const O=s[sec];if(O&&typeof O==='object')for(const k in O)if(!(t==='s'&&RV_SET_LOCAL.includes(k)))L.push([t,k,null,O[k]])});
+ ['inv','med'].forEach(k=>{if(s[k]!=null)L.push(['S',k,null,s[k]])});
+ /* комплексы, свои упражнения, самочувствие, близость, справочник и избранное еды: отметка mt в самом объекте */
+ RV_LISTS.forEach(([t,get,key])=>{(get(s)||[]).forEach(o=>{if(o&&typeof o==='object'){const k=key(o);if(k)L.push([t,k,o,o])}})});
+ /* избранные упражнения: только присутствие */
+ (s.fav||[]).forEach(id=>{if(id!=null)L.push(['fv',String(id),null,1])});
  return L}
-const rvMt=(s,t,k,o)=>t==='n'?((s.nmt&&s.nmt[k])||0):((o&&o.mt)||0);
-function rvSetMt(s,t,k,o,v){if(t==='n'){s.nmt=s.nmt||{};s.nmt[k]=v}else o.mt=v}
+/* настройки, которые относятся к этому телефону и не синхронизируются */
+const RV_SET_LOCAL=['hrDevice','hrName','hrBg','hrDay','scaleName','camIn','camFace','pip','pipKind','pipA','awake','duck','debug','vc','vcWake'];
+const RV_FIELDS=[['p','profile'],['s','settings'],['sh','share'],['w','week']];
+const rvLow=t=>String(t||'').toLowerCase().replace(/ё/g,'е').trim();
+const RV_LISTS=[['c',s=>s.cx,o=>o.id],['x',s=>s.custom,o=>o.id],['lm',s=>s.life&&s.life.mood,o=>o.id],['li',s=>s.life&&s.life.intim,o=>o.id],
+ ['fr',s=>s.food&&s.food.ref,o=>o.n&&rvLow(o.n)],['fs',s=>s.food&&s.food.star,o=>o.n&&(o.t||'')+'|'+rvLow(o.n)]];
+const RV_FMT=new Set(['p','s','sh','w','S','fv']);
+const rvMt=(s,t,k,o)=>t==='n'?((s.nmt&&s.nmt[k])||0):RV_FMT.has(t)?((s.fmt&&s.fmt[t+':'+k])||0):((o&&o.mt)||0);
+function rvSetMt(s,t,k,o,v){if(t==='n'){s.nmt=s.nmt||{};s.nmt[k]=v}else if(RV_FMT.has(t)){s.fmt=s.fmt||{};s.fmt[t+':'+k]=v}else o.mt=v}
 /* mode 'save': изменённым ставится mt, исчезнувшим отметка удаления; 'base': только запомнить текущее (после загрузки и слияния) */
 function rvTrack(s,mode){const now=Date.now(),H=s._rv&&typeof s._rv==='object'?s._rv:(s._rv={}),seen={};s.tomb=s.tomb||{};const sv=mode==='save';
  rvList(s).forEach(([t,k,o,x])=>{const id=t+':'+k,h=rvHash(x);seen[id]=1;
   if(H[id]===undefined){H[id]=h;if(sv&&!rvMt(s,t,k,o))rvSetMt(s,t,k,o,now)}
   else if(H[id]!==h){H[id]=h;if(sv)rvSetMt(s,t,k,o,now)}});
- for(const id in H)if(!seen[id]){if(sv)s.tomb[id]=now;delete H[id]}
+ for(const id in H)if(!seen[id]){if(sv)s.tomb[id]=now;delete H[id];if(s.fmt)delete s.fmt[id]}
  if(s.nmt)for(const k in s.nmt)if(!(s.notes&&k in s.notes))delete s.nmt[k];
  const old=now-RV_KEEP_DAYS*864e5;for(const id in s.tomb)if(!(s.tomb[id]>old))delete s.tomb[id]}
 /* слияние отметок удаления: берётся более поздняя */
@@ -36,9 +50,10 @@ function rvMergeHist(sh,lh,tomb,since,conf){const S2=new Map(),L2=new Map();(sh|
  new Set([...S2.keys(),...L2.keys()]).forEach(k=>{const w=rvPick('h',k,S2.get(k),L2.get(k),since,conf,hk);if(!rvDead(tomb,'h',k,w.mt)){if(!w.id)w.id=k;out.push(w)}});
  return out.sort((a,b)=>(a.ts||Date.parse(a.date))-(b.ts||Date.parse(b.date)))}
 /* записи еды по id через весь дневник: правка, удаление и перенос на другой день */
-function rvMergeFood(sd,ld,tomb,since,conf){const all=(D,M,loose)=>{for(const d in (D||{}))((D[d]&&D[d].items)||[]).forEach(i=>{if(!i)return;if(i.id)M.set(i.id,{d,i});else loose.push({d,i})})};
+function rvMergeFood(sd,ld,tomb,since,conf){const all=(D,M,loose)=>{for(const d in (D||{}))((D[d]&&D[d].items)||[]).forEach(i=>{if(!i)return;if(i.id)M.set(i.id,{d,i,mt:i.mt||0});else loose.push({d,i})})};
  const SM=new Map(),LM=new Map(),loose=[];all(sd,SM,loose);all(ld,LM,loose);const at={};
- new Set([...SM.keys(),...LM.keys()]).forEach(id=>{const s=SM.get(id),l=LM.get(id);const w=rvPick('f',id,s&&s.i,l&&l.i,since,conf);const src=w===(l&&l.i)?l:s;if(!rvDead(tomb,'f',id,w.mt))(at[src.d]=at[src.d]||[]).push(w)});
+ /* день входит в сравнение: перенос на разные дни на двух телефонах тоже конфликт (5.29) */
+ new Set([...SM.keys(),...LM.keys()]).forEach(id=>{const w=rvPick('f',id,SM.get(id),LM.get(id),since,conf,x=>[x.d,x.i]);if(!rvDead(tomb,'f',id,w.mt))(at[w.d]=at[w.d]||[]).push(w.i)});
  /* записи без id (очень старые): без повторов по содержимому */
  const seen=new Set();loose.forEach(({d,i})=>{const j=d+JSON.stringify(i);if(seen.has(j))return;seen.add(j);(at[d]=at[d]||[]).push(i)});
  for(const d in at)at[d].sort((a,b)=>(a.t||'')<(b.t||'')?-1:1);return at}
@@ -54,3 +69,24 @@ function rvMergeNotes(server,local,tomb){const sn=server.notes||{},ln=local.note
  new Set([...Object.keys(sn),...Object.keys(ln)]).forEach(k=>{const a=k in sn?(st[k]||0):-1,b=k in ln?(lt[k]||0):-1;const useL=b>a;const v=useL?ln[k]:sn[k],t=useL?b:a;
   if(rvDead(tomb,'n',k,Math.max(0,t)))return;notes[k]=v;if(t>0)nmt[k]=t});
  return{notes,nmt}}
+
+/* ===== 5.29: поля и списки, которые раньше при конфликте всегда брались с сервера ===== */
+/* поля объекта (профиль, настройки, доступ ИИ, расписание): по каждому ключу побеждает более свежая правка.
+   Без отметок с обеих сторон остаётся серверное, как раньше; настройки этого телефона всегда свои */
+function rvMergeFields(t,so,lo,sf,lf,tomb,since,conf,localKeys){so=so||{};lo=lo||{};sf=sf||{};lf=lf||{};const out={};
+ new Set([...Object.keys(so),...Object.keys(lo)]).forEach(k=>{if(localKeys&&localKeys.includes(k)){if(k in lo)out[k]=lo[k];else out[k]=so[k];return}
+  const a=k in so?(sf[t+':'+k]||0):-1,b=k in lo?(lf[t+':'+k]||0):-1;const useL=b>a;const v=useL?lo[k]:so[k],mt=Math.max(0,useL?b:a);
+  if(conf&&t==='p'&&since&&a>since&&b>since&&JSON.stringify(so[k])!==JSON.stringify(lo[k]))conf.push({t,k,mine:{v:lo[k],mt:b},cloud:{v:so[k],mt:a},win:useL?'mine':'cloud'});
+  if(rvDead(tomb,t,k,mt))return;out[k]=v});return out}
+/* список объектов по ключу (комплексы, свои упражнения, самочувствие, близость): свежая правка побеждает, удалённое не возвращается; порядок как на сервере */
+function rvMergeObjs(t,sl,ll,key,tomb,since,conf){const S2=new Map(),L2=new Map(),order=[];(sl||[]).forEach(o=>{if(!o)return;const k=key(o);if(k==null)return;S2.set(k,o);order.push(k)});(ll||[]).forEach(o=>{if(!o)return;const k=key(o);if(k==null)return;L2.set(k,o);if(!S2.has(k))order.push(k)});
+ const out=[];order.forEach(k=>{const w=rvPick(t,k,S2.get(k),L2.get(k),since,['c','x'].includes(t)?conf:null);if(!rvDead(tomb,t,k,w.mt))out.push(w)});return out}
+/* отметки правки полей: максимум с обеих сторон */
+function rvFmt(a,b){const o=Object.assign({},a||{});for(const k in (b||{}))if(!(o[k]>=b[k]))o[k]=b[k];return o}
+/* общая точка слияния: основное merge (с дополнениями модулей) и затем правила удаления для того, что дописывают модули.
+   push и pull вызывают только её (отчёт 5.26, п. 15) */
+function mergeAll(server,local,since,conf){const m=merge(server,local,since,conf);try{rvPost(m,server,local)}catch(e){}return m}
+function rvPost(m,server,local){const tomb=m.tomb||{};const fmt=m.fmt||{};
+ if(m.food){if(Array.isArray(m.food.ref))m.food.ref=m.food.ref.filter(o=>!(o&&o.n&&rvDead(tomb,'fr',rvLow(o.n),o.mt)));
+  if(Array.isArray(m.food.star))m.food.star=m.food.star.filter(o=>!(o&&o.n&&rvDead(tomb,'fs',(o.t||'')+'|'+rvLow(o.n),o.mt)))}
+ if(Array.isArray(m.fav))m.fav=m.fav.filter(id=>!rvDead(tomb,'fv',String(id),fmt['fv:'+id]))}

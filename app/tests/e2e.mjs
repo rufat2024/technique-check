@@ -1,8 +1,8 @@
 // Автотесты Подхода. Запуск: node app/tests/e2e.mjs  (из корня репозитория, нужен playwright)
-import {createRequire} from 'module';import http from 'http';import fs from 'fs';import path from 'path';
+import {createRequire} from 'module';import {fileURLToPath} from 'url';import http from 'http';import fs from 'fs';import path from 'path';
 const require=createRequire(import.meta.url);
 let pw;try{pw=require('playwright')}catch(e){pw=require(process.env.PW_PATH||'/opt/node-tools/node_modules/playwright')}
-const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'../..');
+const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');/* fileURLToPath: путь верный и в Windows */
 const MIME={'.html':'text/html','.js':'text/javascript','.json':'application/json','.jpg':'image/jpeg','.png':'image/png','.wasm':'application/wasm','.css':'text/css'};
 const srv=http.createServer((q,r)=>{const f=path.join(ROOT,decodeURIComponent(q.url.split('?')[0]));if(!f.startsWith(ROOT)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);r.end();return}
  r.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r)});
@@ -1408,6 +1408,80 @@ await test('Низкая готовность: при старте предла�
 await test('Восстановление мышц: прогноз в часах',async pg=>{
  const r=await ev(pg,()=>{S.hist=[{date:today(),ts:Date.now()-2*36e5,title:'т',dur:1800,ex:[{id:'squat',sets:[1,2,3,4,5].map(()=>({reps:12,w:40,rpe:9}))}]}];save();show('rec');renderRec();const b=document.querySelector('#recList [data-mu=quads] em');return{t:b&&b.textContent,eta:recEta().quads}});
  ok(r.eta>1&&r.eta<=121,'прогноз '+r.eta);ok(/^свежая (через|сегодня|завтра|послезавтра|в|во|не)/.test(r.t||''),'подпись: '+r.t)});
+
+/* ===== 5.29: разбор кода 5.26 ===== */
+const SRVR=async(pg,srv)=>pg.route('https://podhod.rufat2005.workers.dev/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,st=200)=>rt.fulfill({status:st,contentType:'application/json',body:JSON.stringify(o)});
+ if(u.pathname==='/api/state'&&rq.method()==='PUT'){const b=rq.postDataJSON();srv.puts.push(b);if(srv.fail){srv.fail--;return J({error:'server'},500)}if(!b.force&&(b.base||0)!==srv.updated)return J({error:'conflict',state:srv.state,updated:srv.updated},409);srv.state=b.state;srv.updated++;return J({updated:srv.updated})}
+ if(u.pathname==='/api/state')return J({state:srv.state,updated:srv.updated});if(u.pathname==='/api/thumbs'&&rq.method()==='PUT'){srv.th=(srv.th||0)+1;if(srv.thHold){const h=srv.thHold;srv.thHold=null;await h()}return J({ok:true,keys:Object.keys(rq.postDataJSON().set||{})})}return J({ok:true})});
+const idle=pg=>ev(pg,async()=>{for(let i=0;i<60&&syncBusy;i++)await new Promise(r=>setTimeout(r,100))});
+await test('Синхронизация 5.29: после слияния и ошибки 500 признак «не отправлено» переживает перезапуск',async pg=>{
+ const srv={state:{v:2,hist:[{id:'s1',ts:1,date:'2026-12-01',title:'С сервера',dur:600,ex:[]}],meas:[],cx:[]},updated:9,puts:[],fail:1};await SRVR(pg,srv);
+ await ev(pg,()=>{S.sync={url:SERVER,token:'t'.repeat(20),base:3};S.hist.push({id:'l1',ts:2,date:'2026-12-02',title:'Моя',dur:900,ex:[]});save();clearTimeout(pushT)});
+ await ev(pg,()=>pull());await idle(pg);
+ const st=await ev(pg,()=>{const L=JSON.parse(localStorage.getItem(KEY));return{dirty:L.dirty,has:L.hist.some(h=>h.id==='l1'),srvh:L.hist.some(h=>h.id==='s1')}});
+ ok(st.dirty&&st.has&&st.srvh,'на диске после 500: '+JSON.stringify(st));
+ await pg.reload();await pg.waitForTimeout(500);await idle(pg);await ev(pg,async()=>{for(let i=0;i<40&&(syncBusy||S.dirty);i++)await new Promise(r=>setTimeout(r,100))});
+ ok(srv.state.hist.some(h=>h.id==='l1'),'после перезапуска тренировка не ушла')});
+
+await test('Слияние 5.29: профиль, комплексы и настройки с телефона не теряются, своя правка на двух телефонах даёт выбор',async pg=>{
+ const r=await ev(pg,()=>{const srv={profile:{age:30,height:180},settings:{rest:90,hrDevice:'X'},cx:[{id:'k1',name:'А',items:[]}],week:{0:'k1'},hist:[],meas:[]};
+  S.profile=Object.assign(S.profile,{age:30,height:180});S.cx=[{id:'k1',name:'А',items:[]}];S.settings.rest=90;rvTrack(S,'base');
+  S.profile.age=42;S.cx[0].name='Б';S.settings.rest=60;S.settings.hrDevice='MY';save();
+  const m=mergeAll(srv,forServer(),0,[]);
+  const conf=[];const L=forServer();const m2=mergeAll({...srv,profile:{age:35,height:180},fmt:{'p:age':S.fmt['p:age']-10}},L,S.fmt['p:age']-1000,conf);
+  return{age:m.profile.age,cx:m.cx[0].name,rest:m.settings.rest,dev:m.settings.hrDevice,conf:conf.filter(c=>c.t==='p').map(c=>[c.k,c.mine.v,c.cloud.v])}});
+ ok(r.age===42&&r.cx==='Б'&&r.rest===60&&r.dev==='MY','правки телефона потерялись: '+JSON.stringify(r));ok(JSON.stringify(r.conf)==='[["age",42,35]]','нет выбора по возрасту: '+JSON.stringify(r.conf))});
+
+await test('Слияние 5.29: удалённые самочувствие, избранное и продукт справочника не возвращаются, повторное добавление остаётся',async pg=>{
+ const r=await ev(pg,()=>{S.life=S.life||{};S.life.mood=[{id:'md1',d:'2026-12-01',t:'10:00',m:4}];S.fav=['squat'];S.food=S.food||{days:{}};S.food.ref=[{id:'r1',n:'Плов',k:200}];rvTrack(S,'base');
+  const old=JSON.parse(JSON.stringify(forServer()));old.notes={x:'другая правка'};
+  S.life.mood=[];S.fav=[];S.food.ref=[];save();const m=mergeAll(old,forServer(),0,[]);
+  S.fav=['squat'];save();const m2=mergeAll(old,forServer(),0,[]);
+  return{mood:(m.life.mood||[]).length,fav:m.fav.length,ref:(m.food.ref||[]).length,fav2:m2.fav.join()}});
+ ok(r.mood===0&&r.fav===0&&r.ref===0,'удалённое вернулось: '+JSON.stringify(r));ok(r.fav2==='squat','повторно добавленное избранное пропало')});
+
+await test('Синхронизация 5.29: пустой аккаунт — первая запись условная, без force',async pg=>{
+ const srv={state:null,updated:0,puts:[]};await SRVR(pg,srv);
+ await ev(pg,async()=>{S.sync={url:SERVER,token:'t'.repeat(20),base:5};S.notes.squat='x';save();clearTimeout(pushT);await pull()});await idle(pg);
+ ok(srv.puts.length&&srv.puts.every(p=>!p.force&&p.base===0),'первая запись: '+JSON.stringify(srv.puts.map(p=>[p.force,p.base])))});
+
+await test('Пульс в фоне 5.29: если запись не легла на диск, ack не вызывается; два вызова подряд не забирают пакет дважды',async pg=>{
+ const r=await ev(pg,async()=>{const now=Math.floor(Date.now()/1000);const st={running:true,connected:true};let file=[[now-600,61],[now-540,62]],acks=0,takes=0;
+  window.Capacitor=window.Capacitor||{};Capacitor.Plugins=Capacitor.Plugins||{};
+  Capacitor.Plugins.HrBg={start:async()=>{},stop:async()=>{},status:async()=>st,take:async()=>{takes++;await new Promise(r=>setTimeout(r,50));return{samples:file.slice(),upto:file.length,more:false}},ack:async o=>{acks++;file=file.slice(o.upto)}};
+  S.settings.hrDevice='AA';S.settings.hrBg=true;hcState().own=[];
+  const ls=Storage.prototype.setItem,put=DBS.put;Storage.prototype.setItem=function(){throw new Error('full')};DBS.put=()=>new Promise(r=>setTimeout(()=>r(false),100));
+  await hbgSync();const a1=acks;Storage.prototype.setItem=ls;DBS.put=put;
+  await Promise.all([hbgSync(),hbgSync()]);return{a1,acks,takes,file:file.length}});
+ ok(r.a1===0,'ack до записи: '+JSON.stringify(r));ok(r.acks===1&&r.takes===2&&r.file===0,'параллельные вызовы: '+JSON.stringify(r))});
+
+await test('Миниатюры 5.29: новое фото, добавленное во время отправки, остаётся в очереди',async pg=>{
+ let release;const srv={state:null,updated:0,puts:[],thHold:()=>new Promise(r=>release=r)};await SRVR(pg,srv);
+ await ev(pg,()=>{S.sync={url:SERVER,token:'t'.repeat(20),base:0};localStorage.setItem('podhod-thmig','1');const M={A:'data:image/jpeg;base64,AA'};localStorage.setItem('podhod-snapth',JSON.stringify(M));thQ(['A']);window._th=thSync()});
+ await pg.waitForTimeout(300);await ev(pg,()=>{const M=thAll();M.B='data:image/jpeg;base64,BB';M.A='data:image/jpeg;base64,A2';localStorage.setItem('podhod-snapth',JSON.stringify(M));thQ(thQ().concat(['B','A']))});
+ release();await ev(pg,()=>window._th);const q=await ev(pg,()=>thQ());
+ ok(srv.th===2,'B не отправлен: запросов '+srv.th);ok(q.join()==='A','новая версия A должна остаться в очереди: '+q)});
+
+await test('Слияние 5.29: перенос одной записи еды на разные дни на двух телефонах — выбор, после выбора одна запись',async pg=>{
+ const r=await ev(pg,()=>{const it={id:'f',n:'Каша',kcal:300};const conf=[];
+  const m=mergeAll({food:{days:{'2026-10-01':{items:[{...it,mt:2000}],water:0}}},hist:[],meas:[]},{food:{days:{'2026-10-02':{items:[{...it,mt:3000}],water:0}}},hist:[],meas:[]},1000,conf);
+  S.food=m.food;const c=conf.find(x=>x.t==='f');if(c)confApply(c,c.cloud);const cnt=Object.entries(S.food.days).map(([d,x])=>[d,(x.items||[]).length]).filter(x=>x[1]);
+  return{n:conf.length,d1:c&&c.cloud.d,d2:c&&c.mine.d,cnt}});
+ ok(r.n===1&&r.d1==='2026-10-01'&&r.d2==='2026-10-02','конфликт переноса не найден: '+JSON.stringify(r));ok(JSON.stringify(r.cnt)==='[["2026-10-01",1]]','после выбора: '+JSON.stringify(r.cnt))});
+
+await test('Фото прогресса 5.29: подпись говорит, где хранятся фото',async pg=>{
+ await ev(pg,()=>{S.share.photos=false;show('me');try{meOpen('all')}catch(e){}if(typeof renderPhotos==='function')renderPhotos()});
+ ok((await pg.innerText('#photoBox')).includes('только на телефоне'),'нет подписи «только на телефоне»');
+ await ev(pg,()=>{S.share.photos=true;S.sync={url:SERVER,token:'t'.repeat(20),base:0};if(typeof renderPhotos==='function')renderPhotos();else render()});
+ ok((await pg.innerText('#photoBox')).includes('в аккаунте'),'при включённой галочке подпись не изменилась')});
+
+await test('Проверка техники 5.29: «Стоп» во время запуска камеры закрывает поток, анализ не стартует',async pg=>{
+ await pg.addInitScript(()=>{window.__gum=[];navigator.mediaDevices.getUserMedia=()=>new Promise(r=>{const c=document.createElement('canvas');c.width=64;c.height=48;const s=c.captureStream(5);window.__gum.push({r,s})})});
+ await pg.goto(BASE.replace('/app/index.html?demo=1','/index.html'));await pg.waitForTimeout(800);
+ await pg.evaluate(()=>document.getElementById('bCam').click());await pg.waitForTimeout(200);await pg.evaluate(()=>document.getElementById('bStop').click());
+ await pg.evaluate(()=>{const g=window.__gum[0];g.r(g.s)});await pg.waitForTimeout(500);
+ const r=await pg.evaluate(()=>({tracks:window.__gum[0].s.getTracks().map(t=>t.readyState),st:document.getElementById('status').textContent}));
+ ok(r.tracks.every(t=>t==='ended'),'поток не закрыт: '+r.tracks);ok(!/Камера работает/.test(r.st),'анализ запустился: '+r.st)});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

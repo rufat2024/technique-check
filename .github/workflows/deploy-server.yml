@@ -31,7 +31,7 @@ jobs:
         working-directory: server
         run: |
           set -e
-          (cat ../app/data.js; echo; cat ../app/lib.js; echo; echo 'const LIB_ALL=LIB.concat(LIB_EXTRA);'; echo 'export {LIB_ALL as LIB,MUS,EQUIP,TEMPLATES,TYPES};') > src/data.js
+          node gen-data.mjs
           npm ci --no-audit --no-fund
           node test.mjs
           DBID=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);const d=a.find(x=>x.name==="podhod");console.log(d?d.uuid:"")})')

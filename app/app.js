@@ -52,9 +52,11 @@ function migrate(o,s){
 let storeUp=false,saveBad=false;
 function persist(){const j=JSON.stringify(S);let ls=true;try{localStorage.setItem(KEY,j)}catch(e){ls=false}
  if(ls&&storeUp)try{localStorage.removeItem('podhod-idb')}catch(e){}
- if(storeUp&&DBS.ok)DBS.save(j).then(ok=>{if(ok&&!ls){try{localStorage.removeItem(KEY);localStorage.setItem('podhod-idb','1')}catch(x){}}saveMark(ok||ls)});
- else saveMark(ls);
+ /* lastSaved: обещание с итогом именно этой записи (true, если она лежит хотя бы в одном долговечном хранилище) */
+ if(storeUp&&DBS.ok)lastSaved=DBS.save(j).then(ok=>{if(ok&&!ls){try{localStorage.removeItem(KEY);localStorage.setItem('podhod-idb','1')}catch(x){}}saveMark(ok||ls);return!!(ok||ls)},()=>{saveMark(ls);return ls});
+ else{saveMark(ls);lastSaved=Promise.resolve(ls)}
  return ls||(storeUp&&DBS.ok)}
+let lastSaved=Promise.resolve(true);
 /* плашка «Не сохранено»: держится, пока запись не пройдёт */
 function saveMark(ok){if(ok===!saveBad)return;saveBad=!ok;let b=document.getElementById('saveErr');
  if(saveBad){if(!b){b=document.createElement('div');b.id='saveErr';b.setAttribute('role','alert');b.innerHTML='<b>Не сохранено</b><span class="sp"></span><button class="pill" id="seRe">Повторить</button><button class="pill" id="seEx">Экспорт</button>';document.body.appendChild(b);
@@ -574,7 +576,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- const MEC={body:'#35c26b',photo:'#ec6ead',hist:'#f5a623',inv:'#5b6cf0',cloud:'#3a9be8'};$('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${MEC[k]};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile sgc" data-meg="stg" style="--c:#8b93a1;display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">NookFit 5.28</div>`;
+ const MEC={body:'#35c26b',photo:'#ec6ead',hist:'#f5a623',inv:'#5b6cf0',cloud:'#3a9be8'};$('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${MEC[k]};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile sgc" data-meg="stg" style="--c:#8b93a1;display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">NookFit 5.29</div>`;
  if(g)window.scrollTo(0,0)}
 $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
 $('meBack').onclick=()=>{/* раздел открыли с другой вкладки: стрелка возвращает туда же */const f=window.ME_FROM;window.ME_FROM='';if(f&&f!=='me'){meGrp='';show(f)}else meOpen('')};
@@ -992,7 +994,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow"><div class="sp">Health Connect<div class="mut xs">сон, пульс, шаги, калории и вес из других приложений здоровья на телефоне</div></div><button class="btn s ${typeof hcState==='function'&&hcState().on?'sec':''}" data-dev="hc">${typeof hcState==='function'&&hcState().on?'Открыть':'Подключить'}</button></div>
   ${typeof hcStatus==='function'?hcStatus():''}
   <div class="mut xs" style="margin-top:8px">Подходит, если устройство напрямую не подключается: его приложение пишет данные в Health Connect, а мы их читаем. Только чтение.</div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">NookFit 5.28</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0), three.js (MIT License, © 2010–2024 three.js authors). 3D-фигура построена на базовой модели MakeHuman (CC0).</div></details></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">NookFit 5.29</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0), three.js (MIT License, © 2010–2024 three.js authors). 3D-фигура построена на базовой модели MakeHuman (CC0).</div></details></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
@@ -1072,7 +1074,7 @@ async function googleLogin(){let id;try{id=await googleIdToken()}catch(e){const 
  let r;try{const f=await fetch(SERVER+'/api/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:id})});r={status:f.status,body:await f.json().catch(()=>null)}}catch(e){toast('Нет связи с сервером, попробуй позже');return false}
  if(r.status!==200||!r.body||!r.body.token){toast('Сервер не принял вход'+(r.body&&r.body.reason?': '+r.body.reason:''));return false}
  const b=r.body;S.sync={url:SERVER,token:b.token,mcp:b.mcp,user:b.user,base:0,google:true};if(!S.profile.name&&b.user&&b.user.name)S.profile.name=String(b.user.name).split(' ')[0];persist();
- if(!b.hasState){/* первый вход: всё, что есть на телефоне, становится данными аккаунта */await push(true);toast('Вход выполнен, данные сохранены в аккаунт')}
+ if(!b.hasState){/* первый вход: всё, что есть на телефоне, становится данными аккаунта; условно, на случай второго телефона */S.sync.base=0;await push();toast('Вход выполнен, данные сохранены в аккаунт')}
  else if(localEmpty()){await pull();toast('Вход выполнен, данные загружены из аккаунта')}
  else{const how=await new Promise(res=>sheet(`<h2>В аккаунте уже есть данные</h2><div class="mut sm">На этом телефоне тоже есть тренировки и замеры. Что сделать?</div><button class="btn" data-h="merge" style="margin-top:14px">Объединить (ничего не потеряется)</button><button class="btn sec" data-h="server" style="margin-top:10px">Взять из аккаунта, заменить на телефоне</button><button class="btn sec" data-h="local" style="margin-top:10px">Оставить с телефона, заменить в аккаунте</button>`,el=>el.addEventListener('click',e=>{const x=e.target.closest('[data-h]');if(x){closeSheet();res(x.dataset.h)}})));
   if(how==='local')await push(true);else{if(how==='merge')S.dirty=true;else S.dirty=false;await pull()}toast('Вход выполнен')}
@@ -1114,14 +1116,22 @@ function merge(server,local,since,conf){const m=clone(server);server=clone(serve
  m.hist=rvMergeHist(server.hist,local.hist,tomb,since,conf);
  m.meas=rvMergeMeas(server.meas,local.meas,tomb,since,conf);
  m.fav=[...new Set((server.fav||[]).concat(local.fav||[]))];
+ /* 5.29: профиль, настройки, доступ ИИ, расписание по полям; инвентарь и ограничения целиком; комплексы и свои упражнения по id — свежая правка побеждает */
+ {const sf=server.fmt||{},lf=local.fmt||{};m.fmt=rvFmt(sf,lf);
+  if(server.profile||local.profile)m.profile=rvMergeFields('p',server.profile,local.profile,sf,lf,tomb,since,conf);
+  if(server.settings||local.settings)m.settings=rvMergeFields('s',server.settings,local.settings,sf,lf,tomb,since,null,RV_SET_LOCAL);
+  if(server.share||local.share)m.share=rvMergeFields('sh',server.share,local.share,sf,lf,tomb,since,null);
+  if(server.week||local.week)m.week=rvMergeFields('w',server.week,local.week,sf,lf,tomb,since,null);
+  ['inv','med'].forEach(k=>{if(local[k]!=null&&(lf['S:'+k]||0)>(sf['S:'+k]||0))m[k]=local[k]});
+  if(server.cx||local.cx)m.cx=rvMergeObjs('c',server.cx,local.cx,o=>o.id,tomb,since,conf)}
  /* питание: дни и записи объединяются, ничего не теряется */
  {const sf=server.food||{},lf=local.food||{};const days={},FI=rvMergeFood(sf.days,lf.days,tomb,since,conf);for(const d in FI)(days[d]=days[d]||{items:[],water:0}).items=FI[d];for(const src of [sf.days||{},lf.days||{}])for(const d in src){const x=src[d],y=days[d]||(days[d]={items:[],water:0});y.water=Math.max(y.water||0,x.water||0);if(x.wl){const del=new Set((y.wlx||[]).concat(x.wlx||[])),W=new Map();(y.wl||[]).concat(x.wl).forEach(q=>{if(!del.has(q.id))W.set(q.id,q)});y.wl=[...W.values()].sort((a,b)=>(a.t||'')<(b.t||'')?-1:1);if(del.size)y.wlx=[...del].slice(-300);(y._w0=y._w0||[]).push(+x.w0||0)}}
   /* вода записями: старое количество без времени берём меньшее (его можно только уменьшить), итог = оно + записи */
   for(const d in days){const y=days[d];if(y.wl){y.w0=Math.min(...(y._w0||[0]));y.water=Math.round(y.w0+y.wl.reduce((s,q)=>s+(+q.ml||0),0))}delete y._w0}
   const sn=new Map(),rk={wait:1,done:2,del:3};for(const q of (sf.snaps||[]).concat(lf.snaps||[])){const o=sn.get(q.id);if(!o||(rk[q.st]||0)>(rk[o.st]||0))sn.set(q.id,q)}
   if(sf.days||lf.days||sn.size||lf.star||sf.star||lf.meals||sf.meals)m.food={days,goals:Object.keys(lf.goals||{}).length?lf.goals:(sf.goals||{}),fav:(lf.fav&&lf.fav.length?lf.fav:sf.fav)||[],star:lf.star||sf.star||[],meals:lf.meals||sf.meals||[],snaps:[...sn.values()]}}
- const cs=new Map();(local.custom||[]).forEach(e=>cs.set(e.id,e));(server.custom||[]).forEach(e=>cs.set(e.id,e));m.custom=[...cs.values()];
- {const sl=server.life||{},ll=local.life||{};if(server.life||local.life){const un=(a,b)=>{const M=new Map();(a||[]).concat(b||[]).forEach(x=>M.set(x.id,x));return[...M.values()].sort((p,q)=>((p.d||'')+(p.t||''))<((q.d||'')+(q.t||''))?-1:1)};m.life={mood:un(sl.mood,ll.mood),intim:un(sl.intim,ll.intim),cycle:cyMerge(sl.cycle,ll.cycle)}}}
+ m.custom=rvMergeObjs('x',server.custom,local.custom,o=>o.id,tomb,since,conf);
+ {const sl=server.life||{},ll=local.life||{};if(server.life||local.life){const un=(a,b,t)=>{return rvMergeObjs(t,a,b,o=>o.id,tomb,since,null).sort((p,q)=>((p.d||'')+(p.t||''))<((q.d||'')+(q.t||''))?-1:1)};m.life={mood:un(sl.mood,ll.mood,'lm'),intim:un(sl.intim,ll.intim,'li'),cycle:cyMerge(sl.cycle,ll.cycle)}}}
  {const N=rvMergeNotes(server,local,tomb);m.notes=N.notes;m.nmt=N.nmt}
  if(server.woFix||local.woFix)m.woFix={...(server.woFix||{}),...(local.woFix||{})};
  /* журнал отладки: берём более свежий, иначе при слиянии только что отправленный терялся */
@@ -1129,7 +1139,9 @@ function merge(server,local,since,conf){const m=clone(server);server=clone(serve
  m.flags={...(local.flags||{}),...(server.flags||{})};
  if((local.health&&local.health.last||0)>(server.health&&server.health.last||0))m.health=local.health;
  return m}
-function adopt(st,updated){const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:S.rev};S=Object.assign(defaults(),st,keep);S.onb=true;fixSettings(S);try{rvTrack(S,'base')}catch(e){}S.sync.base=updated;S.updated=updated;S.dirty=false;
+/* dirty: принятое состояние ещё не отправлено (слияние с правками телефона) — признак и новый номер правки пишутся сразу, до записи на диск (отчёт 5.26, п. 1) */
+function adopt(st,updated,dirty){const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:S.rev};S=Object.assign(defaults(),st,keep);S.onb=true;fixSettings(S);try{rvTrack(S,'base')}catch(e){}S.sync.base=updated;S.updated=updated;
+ if(dirty){S.dirty=true;S.rev=(S.rev||0)+1}else{S.dirty=false;S.sync.at=Date.now()}
  try{persist()}catch(e){}}
 let pushT=null,syncBusy=false,syncMsg='',pushAgain=false,syncConf=[];
 function schedulePush(){if(!syncOn())return;clearTimeout(pushT);pushT=setTimeout(()=>push(),2500)}
@@ -1138,7 +1150,7 @@ const hm=t=>new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-dig
    если за время отправки появилась новая правка, она уходит сразу следом. Запись на сервере условная (base), при 409 слияние и повтор */
 async function push(force,tries){if(!syncOn())return;if(syncBusy){pushAgain=true;return}syncBusy=true;pushAgain=false;const rev=S.rev||0;tries=tries||0;let again=false;
  try{const r=await api('/api/state',{method:'PUT',body:JSON.stringify({state:forServer(),base:S.sync.base||0,force:!!force})});
-  if(r.status===409&&r.body&&r.body.state){const m=merge(r.body.state,forServer(),S.sync.at||0,syncConf);const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:(S.rev||0)+1};S=Object.assign(defaults(),m,keep);S.onb=true;fixSettings(S);try{rvTrack(S,'base')}catch(e){}S.sync.base=r.body.updated;S.dirty=true;persist();
+  if(r.status===409&&r.body&&r.body.state){const m=mergeAll(r.body.state,forServer(),S.sync.at||0,syncConf);const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:(S.rev||0)+1};S=Object.assign(defaults(),m,keep);S.onb=true;fixSettings(S);try{rvTrack(S,'base')}catch(e){}S.sync.base=r.body.updated;S.dirty=true;persist();
    if(tries<4)again=true;else{syncMsg='Облако занято, повторю позже';clearTimeout(pushT);pushT=setTimeout(()=>{if(S.dirty)push()},20000)}}
   else if(r.status===200){S.sync.base=r.body.updated;S.sync.at=Date.now();
    if((S.rev||0)===rev){S.dirty=false;syncMsg='Синхронизировано '+hm(Date.now())}else{S.dirty=true;pushAgain=true;syncMsg='Сохраняю…'}persist()}
@@ -1150,22 +1162,29 @@ async function push(force,tries){if(!syncOn())return;if(syncBusy){pushAgain=true
  if(pushAgain&&S.dirty){pushAgain=false;return push()}
  if(syncConf.length)confSheet()}
 /* одна и та же запись изменена на двух телефонах: выбрать, какую оставить (по умолчанию осталась более свежая) */
-function confDesc(t,x){if(!x)return'удалено';if(t==='h')return Math.round((x.dur||0)/60)+' мин · '+(x.ex||[]).reduce((q,e)=>q+((e.sets||[]).length),0)+' подх.'+(x.kcal?' · '+x.kcal+' ккал':'');if(t==='f')return(x.n||'Еда')+' · '+(x.kcal||0)+' ккал';if(t==='m')return Object.entries(x).filter(([k])=>!['date','mt','src'].includes(k)).map(([k,v])=>k+' '+v).join(', ');return''}
-function confSheet(){if(!syncConf.length||document.getElementById('sheet')&&document.getElementById('sheet').classList.contains('on'))return;const c=syncConf.shift();const T={h:'Тренировка',f:'Запись еды',m:'Замер'}[c.t]||'Запись';const nm=c.t==='h'?(c.mine.title||'')+' · '+dshort(c.mine.date):c.t==='m'?dshort(c.k):'';
+const CONF_T={h:'Тренировка',f:'Запись еды',m:'Замер',c:'Комплекс',x:'Своё упражнение',p:'Профиль'};
+const PROF_N={name:'имя',age:'возраст',height:'рост',sex:'пол',goal:'цель',freq:'тренировок в неделю',equip:'оборудование'};
+function confDesc(t,x){if(!x)return'удалено';if(t==='p')return String(Array.isArray(x.v)?x.v.join(', '):x.v);if(t==='f')return(x.i.n||'Еда')+' · '+(x.i.kcal||0)+' ккал · '+dshort(x.d);
+ if(t==='h')return Math.round((x.dur||0)/60)+' мин · '+(x.ex||[]).reduce((q,e)=>q+((e.sets||[]).length),0)+' подх.'+(x.kcal?' · '+x.kcal+' ккал':'');
+ if(t==='m')return Object.entries(x).filter(([k])=>!['date','mt','src'].includes(k)).map(([k,v])=>k+' '+v).join(', ');
+ if(t==='c')return(x.name||'')+' · упражнений '+((x.items||[]).length);if(t==='x')return x.n||'';return''}
+function confApply(c,x){x=clone(x);const now=Date.now();
+ if(c.t==='p'){S.profile[c.k]=x.v;S.fmt=S.fmt||{};S.fmt['p:'+c.k]=now;return}
+ if(c.t==='f'){const D=(S.food&&S.food.days)||{};for(const d in D)if(D[d].items)D[d].items=D[d].items.filter(q=>q.id!==c.k);x.i.mt=now;const y=foodDay(x.d);y.items.push(x.i);y.items.sort((a,b)=>(a.t||'')<(b.t||'')?-1:1);return}
+ x.mt=now;const L={h:S.hist,m:S.meas,c:S.cx,x:S.custom}[c.t]||[];const key={h:rvIdH,m:o=>o.date,c:o=>o.id,x:o=>o.id}[c.t];const i=L.findIndex(o=>key(o)===c.k);if(i>=0)L[i]=x;else L.push(x)}
+function confSheet(){if(!syncConf.length||document.getElementById('sheet')&&document.getElementById('sheet').classList.contains('on'))return;const c=syncConf.shift();const T=CONF_T[c.t]||'Запись';
+ const nm=c.t==='h'?(c.mine.title||'')+' · '+dshort(c.mine.date):c.t==='m'?dshort(c.k):c.t==='p'?(PROF_N[c.k]||c.k):'';
  const btn=(w,lbl,x)=>`<button class="btn ${c.win===w?'':'sec'}" data-cf="${w}" style="margin-top:10px;text-align:left"><b>${lbl}</b> · ${x&&x.mt?hm(x.mt):''}<div class="xs">${esc(confDesc(c.t,x))}</div></button>`;
- sheet(`<h2>${T} изменена на двух телефонах</h2><div class="mut sm">${esc(nm)} Выбери, какую оставить.</div>${btn('mine','Моя',c.mine)}${btn('cloud','Облако',c.cloud)}`,el=>el.addEventListener('click',e=>{const b=e.target.closest('[data-cf]');if(!b)return;closeSheet();
-  if(b.dataset.cf!==c.win){const x=clone(b.dataset.cf==='mine'?c.mine:c.cloud);x.mt=Date.now();
-   if(c.t==='h'){const i=S.hist.findIndex(h=>rvIdH(h)===c.k);if(i>=0)S.hist[i]=x}
-   else if(c.t==='m'){const i=S.meas.findIndex(m=>m.date===c.k);if(i>=0)S.meas[i]=x}
-   else if(c.t==='f'){const D=(S.food&&S.food.days)||{};for(const d in D){const i=(D[d].items||[]).findIndex(q=>q.id===c.k);if(i>=0)D[d].items[i]=x}}
-   save();render();toast('Оставлено: '+(b.dataset.cf==='mine'?'моя':'облако'))}
+ sheet(`<h2>${T}: правка на двух телефонах</h2><div class="mut sm">${esc(nm)} Выбери, что оставить.</div>${btn('mine','Моя',c.mine)}${btn('cloud','Облако',c.cloud)}`,el=>el.addEventListener('click',e=>{const b=e.target.closest('[data-cf]');if(!b)return;closeSheet();
+  if(b.dataset.cf!==c.win){confApply(c,b.dataset.cf==='mine'?c.mine:c.cloud);save();render();toast('Оставлено: '+(b.dataset.cf==='mine'?'моя':'облако'))}
   setTimeout(confSheet,300)}))}
 async function pull(){if(!syncOn())return;
  try{const r=await api('/api/state');if(r.status!==200){syncMsg=r.status===401?'Неверный токен':'Ошибка сервера '+r.status;updSync();return}
   const {state,updated}=r.body;
-  if(!state){await push(true);return}
+  /* пустой аккаунт: обычная условная запись с base=0; если другой телефон успел первым, придёт 409 и слияние (п. 4) */
+  if(!state){S.sync.base=0;await push();return}
   if(syncBusy){pushAgain=true;return}
-  if(updated>(S.sync.base||0)){if(S.dirty){const m=merge(state,forServer(),S.sync.at||0,syncConf);adopt(m,updated);S.dirty=true;S.rev=(S.rev||0)+1;await push()}else{adopt(state,updated);S.sync.at=Date.now()}render();
+  if(updated>(S.sync.base||0)){if(S.dirty){const m=mergeAll(state,forServer(),S.sync.at||0,syncConf);adopt(m,updated,true);await push()}else adopt(state,updated);render();
    if(S.coachNote&&S.coachNote.ts>(S.flags.noteSeen||0)){S.flags.noteSeen=S.coachNote.ts;persist();toast('✦ Новое сообщение от тренера')}}
   else if(S.dirty)await push();
   syncMsg=syncMsg||'Синхронизировано'}catch(e){syncMsg='Нет связи с сервером';try{if(typeof dbgLog==='function')dbgLog('сервер','pull не вышел: '+String(e&&e.message||e).slice(0,120)+(navigator.onLine===false?' (телефон без сети)':''))}catch(x){}}updSync()}

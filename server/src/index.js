@@ -46,9 +46,13 @@ async function writeState(env, state, base) {
 /* запись из MCP: поверх той версии, которую инструмент прочитал */
 async function saveState(env, state) { return writeState(env, state, BASE.has(state) ? BASE.get(state) : 0); }
 /* миниатюры фото еды (150 px): отдельная строка, чтобы не раздувать основное состояние */
-async function loadTh(env) { const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind((env.SID || 'main') + ':th').first(); try { return row ? JSON.parse(row.json) || {} : {}; } catch (e) { return {}; } }
+async function loadTh(env) { const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind((env.SID || 'main') + ':th').first(); let th = {}; try { th = row ? JSON.parse(row.json) || {} : {}; } catch (e) {} BASE.set(th, row ? row.updated : 0); return th; }
+/* миниатюры тоже пишутся условно (по версии строки), иначе два телефона одновременно затирали фото друг друга */
 async function saveTh(env, th) { const K = Object.keys(th); if (K.length > 250) K.sort((a, b) => (th[a].ts || 0) - (th[b].ts || 0)).slice(0, K.length - 250).forEach(k => delete th[k]);
-  await env.DB.prepare('INSERT INTO state (id, json, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated = excluded.updated').bind((env.SID || 'main') + ':th', JSON.stringify(th), Date.now()).run(); }
+  const id = (env.SID || 'main') + ':th', base = BASE.get(th) || 0, updated = Math.max(Date.now(), base + 1), j = JSON.stringify(th);
+  const r = base ? await env.DB.prepare('UPDATE state SET json = ?, updated = ? WHERE id = ? AND updated = ?').bind(j, updated, id, base).run()
+    : await env.DB.prepare('INSERT INTO state (id, json, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING').bind(id, j, updated).run();
+  if (!(r && r.meta && r.meta.changes === 1)) throw new ConflictError(); BASE.set(th, updated); }
 function imgMime(bytes) { const b = bytes; if (b[0] === 0xFF && b[1] === 0xD8) return 'image/jpeg'; if (b[0] === 0x89 && b[1] === 0x50) return 'image/png'; if (b[0] === 0x47 && b[1] === 0x49) return 'image/gif'; if (b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57) return 'image/webp'; return ''; }
 function b64of(bytes) { let t = ''; for (let i = 0; i < bytes.length; i += 0x8000) t += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(t); }
 async function needState(env) {
@@ -220,8 +224,8 @@ async function callTool(env, name, a = {}) {
     case 'save_food_item': { need('food'); const nm = String(a.name || '').trim().slice(0, 60); if (nm.length < 2) throw new Error('Нужно название.'); const k = Number(a.kcal_100); if (!(k >= 0) || a.kcal_100 == null) throw new Error('Нужны калории на 100 г: kcal_100.');
       const f = s.food = s.food || {}; f.days = f.days || {}; f.ref = Array.isArray(f.ref) ? f.ref : []; const nrm = (t) => String(t).toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim(); const num0 = (v) => Math.max(0, Math.round((Number(v) || 0) * 10) / 10);
       let r = f.ref.find(x => nrm(x.n) === nrm(nm)); const isNew = !r; if (!r) { r = { id: 'ai' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), n: nm }; f.ref.unshift(r); }
-      Object.assign(r, { k: num0(k), p: num0(a.protein_100), f: num0(a.fat_100), c: num0(a.carbs_100), g: Number(a.portion_g) > 0 ? Math.round(Number(a.portion_g)) : (r.g || 100), ts: Date.now() }); const kd = { product: 'p', dish: 'd', drink: 'n' }[a.kind]; if (kd) r.kind = kd;
-      if (a.favorite) { f.star = Array.isArray(f.star) ? f.star : []; f.star = f.star.filter(x => !(x.t === 'p' && nrm(x.n) === nrm(nm))); f.star.unshift({ id: 'ai' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), ai: 1, t: 'p', n: r.n, k: r.k, p: r.p, f: r.f, c: r.c, g: r.g }); }
+      Object.assign(r, { k: num0(k), p: num0(a.protein_100), f: num0(a.fat_100), c: num0(a.carbs_100), g: Number(a.portion_g) > 0 ? Math.round(Number(a.portion_g)) : (r.g || 100), ts: Date.now(), mt: Date.now() }); const kd = { product: 'p', dish: 'd', drink: 'n' }[a.kind]; if (kd) r.kind = kd;
+      if (a.favorite) { f.star = Array.isArray(f.star) ? f.star : []; f.star = f.star.filter(x => !(x.t === 'p' && nrm(x.n) === nrm(nm))); f.star.unshift({ id: 'ai' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), ai: 1, mt: Date.now(), t: 'p', n: r.n, k: r.k, p: r.p, f: r.f, c: r.c, g: r.g }); }
       await saveState(env, s); return { ok: true, created: isNew, item: { name: r.n, kcal_100: r.k, protein_100: r.p, fat_100: r.f, carbs_100: r.c, portion_g: r.g }, favorite: !!a.favorite }; }
     case 'set_food_photo': { need('food'); const nm = String(a.name || '').trim().slice(0, 60); if (nm.length < 2) throw new Error('Нужно название: name.'); let bytes = null; const MAX = 400 * 1024;
       if (a.image_base64) { const raw = String(a.image_base64).replace(/^data:[^,]*,/, '').replace(/\s+/g, ''); if (raw.length > MAX * 1.4) throw new Error('Картинка больше 400 КБ: уменьши её.'); try { const bin = atob(raw); bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); } catch (e) { throw new Error('image_base64 не читается как base64.'); } }
@@ -299,7 +303,7 @@ async function callTool(env, name, a = {}) {
     case 'log_mood': { if (!(s.share && s.share.mood)) throw new Error('Неизвестный инструмент: ' + name);
       const m = Math.round(Number(a.mood)); if (!(m >= 1 && m <= 5)) throw new Error('mood должен быть от 1 до 5'); const d = /^\d{4}-\d{2}-\d{2}$/.test(String(a.date || '')) ? a.date : new Date().toISOString().slice(0, 10);
       const L = s.life = s.life || {}; L.mood = L.mood || []; const t = /^\d{1,2}:\d{2}$/.test(String(a.time || '')) ? String(a.time).padStart(5, '0') : '';
-      L.mood.push({ id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), d, t, m, note: a.note ? String(a.note).slice(0, 200) : '', src: 'ai' }); await saveState(env, s); return { ok: true, date: d, mood: m }; }
+      L.mood.push({ id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), d, t, m, note: a.note ? String(a.note).slice(0, 200) : '', src: 'ai', mt: Date.now() }); await saveState(env, s); return { ok: true, date: d, mood: m }; }
     case 'get_cycle': { if (!(s.share && s.share.cycle)) throw new Error('Неизвестный инструмент: ' + name);
       const c = (s.life || {}).cycle || {}; return { periods: (c.periods || []).map(p => ({ start: p.s, end: p.e || null })), days: c.days || {}, cycle_length_days: c.len || null, period_length_days: c.dur || null, note: 'Прогноз приблизительный: не медицинское заключение и не способ контрацепции.' }; }
     case 'log_cycle_periods': { if (!(s.share && s.share.cycle)) throw new Error('Неизвестный инструмент: ' + name);
@@ -337,7 +341,7 @@ async function callTool(env, name, a = {}) {
         const it = { id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d, t, type, src: 'ai' }; const n = num(e.my_count, 20), pn = num(e.partner_count, 20), feel = num(e.feel, 5), dur = num(e.duration_min, 600);
         if (n != null) it.n = n; if (pn != null && type === 'sex') it.pn = pn; if (feel) it.feel = feel; if (dur) it.dur = dur; if (e.note) it.note = String(e.note).slice(0, 200);
         if (L.intim.some(q => q.d === d && (q.t || '') === t && q.type === type && (q.n ?? null) === (it.n ?? null) && (q.pn ?? null) === (it.pn ?? null))) { skipped++; continue; }
-        L.intim.push(it); added++; }
+        it.mt = Date.now(); L.intim.push(it); added++; }
       L.intim.sort((x, y) => (x.d + (x.t || '')) < (y.d + (y.t || '')) ? -1 : 1); if (added) await saveState(env, s); return { ok: true, added, skipped, note: skipped ? 'Пропущены повторы и записи без даты ГГГГ-ММ-ДД.' : undefined }; }
     case 'set_coach_note': {
       s.coachNote = a.text ? { text: String(a.text).slice(0, 2000), ts: Date.now() } : null; await saveState(env, s); return { ok: true };
@@ -495,9 +499,12 @@ export default {
         catch (e) { if (!e.conflict) throw e; return json({ error: 'conflict', ...(await loadState(env)) }, 409); }
       }
       if (url.pathname === '/api/thumbs' && req.method === 'GET') { const th = await loadTh(env); const keys = (url.searchParams.get('keys') || '').split(',').filter(Boolean).slice(0, 60); const out = {}; keys.forEach(k => { if (th[k]) out[k] = th[k].d; }); return json({ th: out, count: Object.keys(th).length }); }
-      if (url.pathname === '/api/thumbs' && req.method === 'PUT') { const b = await req.json(); const th = await loadTh(env); let n = 0;
-        Object.entries(b.set || {}).slice(0, 60).forEach(([k, d]) => { if (/^[\w-]{1,40}$/.test(k) && typeof d === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(d) && d.length <= 40000) { th[k] = { d, ts: Date.now() }; n++; } });
-        (Array.isArray(b.del) ? b.del : []).forEach(k => { delete th[k]; }); await saveTh(env, th); return json({ ok: true, saved: n, count: Object.keys(th).length }); }
+      if (url.pathname === '/api/thumbs' && req.method === 'PUT') { const b = await req.json();
+        /* при конфликте версии перечитываем строку и применяем те же изменения ещё раз; keys — какие миниатюры реально приняты */
+        for (let i = 0; ; i++) { const th = await loadTh(env); const keys = [];
+          Object.entries(b.set || {}).slice(0, 60).forEach(([k, d]) => { if (/^[\w-]{1,40}$/.test(k) && typeof d === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(d) && d.length <= 40000) { th[k] = { d, ts: Date.now() }; keys.push(k); } });
+          (Array.isArray(b.del) ? b.del : []).forEach(k => { delete th[k]; });
+          try { await saveTh(env, th); return json({ ok: true, saved: keys.length, keys, count: Object.keys(th).length }); } catch (e) { if (!e.conflict || i >= 5) throw e; } } }
       if (url.pathname === '/api/ai' && req.method === 'POST') return ai(req, env);
       return json({ error: 'not_found' }, 404);
     } catch (e) { return json({ error: 'server', message: e.message }, 500); }

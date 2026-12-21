@@ -2,7 +2,7 @@
   "name": "podhod-server",
   "private": true,
   "type": "module",
-  "scripts": { "deploy": "wrangler deploy" },
+  "scripts": { "deploy": "wrangler deploy", "data": "node gen-data.mjs", "test": "node gen-data.mjs && node test.mjs" },
   "dependencies": { "@anthropic-ai/sdk": "latest" },
   "devDependencies": { "wrangler": "^4" }
 }

@@ -251,7 +251,7 @@ const EX=[
  get rep(){const s=this._s||{};return s.main?{m:'main',hi:s.hi,lo:s.lo}:{m:'main',hi:1e9,lo:-1e9}},
  get angleAt(){const s=this._s||{};return{el:'el',knee:'knee',hipA:'hip',shA:'sh'}[s.main]||'sh'},
  pre(P,s){s.vis={};for(const j in this.J)s.vis[j]=Math.min(...this.J[j].map(k=>P[k]?P[k].v??1:0))},
- metrics(p,s){this._s=s;const t=performance.now()/1000;const a={};for(const j in this.J){const [x,y,z]=this.J[j];a[j]=p[x]&&p[y]&&p[z]?ang(p[x],p[y],p[z]):null}
+ metrics(p,s){this._s=s;const t=(typeof mNow==='function'?mNow():performance.now())/1000;const a={};for(const j in this.J){const [x,y,z]=this.J[j];a[j]=p[x]&&p[y]&&p[z]?ang(p[x],p[y],p[z]):null}
   s.buf=s.buf||[];s.buf.push({t,a,v:s.vis||{}});while(s.buf.length&&t-s.buf[0].t>6)s.buf.shift();
   if(!s.main||t-(s.lastMove||t)>8){let best=null,br=0;for(const j in this.J){const xs=s.buf.filter(f=>f.a[j]!=null&&(f.v[j]??1)>.5).map(f=>f.a[j]).sort((q,w)=>q-w);if(xs.length<12)continue;
     const lo=xs[Math.floor(xs.length*.05)],hi=xs[Math.floor(xs.length*.95)];if(hi-lo>br){br=hi-lo;best={j,lo,hi}}}
@@ -421,33 +421,39 @@ $('oFull').onchange=e=>loadModel(e.target.checked);
 
 /* sources */
 const vid=document.createElement('video');vid.playsInline=true;vid.muted=true;
+/* номер операции: «Стоп» или смена источника делают старый запуск устаревшим; после каждого await проверяем номер (разбор 5.26, п. 8, 10) */
+let camOp=0,fileURL=null,rafId=0,lastVT=-1,mediaT=0;
+/* время для подсчёта повторов: у файла — время самого видео (не зависит от скорости 0,5×), у камеры — часы телефона (п. 9) */
+const mNow=()=>src==='file'?mediaT:performance.now();
 async function startCam(){
- stop();
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}},audio:false})}
- catch(e){dbgEv('камера не запустилась: '+(e&&e.name||e));$('status').textContent='Нет доступа к камере. Разреши приложению камеру в настройках телефона и нажми «Камера» снова.';if(EMBED){$('empty').innerHTML='<div>Камера недоступна.<br>Делай подход без неё: сам посчитай повторы и нажми «Записать подход».</div>';const b=$('eStart');if(b)b.style.display='none';try{parent.postMessage({podhod:'nocam'},'*')}catch(x){}}return}
- vid.srcObject=stream;vid.loop=false;await vid.play();src='cam';try{const tr=stream.getVideoTracks()[0].getSettings();dbgEv('cam '+facing+' '+tr.width+'x'+tr.height+' model '+(modelFull?'full':'lite'))}catch(e){}if(cdSec>0&&!EMBED){cdEnd=performance.now()+cdSec*1000;say('Приготовься')}go();
+ stop();const op=++camOp;let s0;
+ try{s0=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}},audio:false});if(op!==camOp){s0.getTracks().forEach(t=>t.stop());dbgEv('камера: запуск отменён');return}stream=s0}
+ catch(e){if(op!==camOp)return;dbgEv('камера не запустилась: '+(e&&e.name||e));$('status').textContent='Нет доступа к камере. Разреши приложению камеру в настройках телефона и нажми «Камера» снова.';if(EMBED){$('empty').innerHTML='<div>Камера недоступна.<br>Делай подход без неё: сам посчитай повторы и нажми «Записать подход».</div>';const b=$('eStart');if(b)b.style.display='none';try{parent.postMessage({podhod:'nocam'},'*')}catch(x){}}return}
+ vid.removeAttribute('src');vid.srcObject=stream;vid.loop=false;try{await vid.play()}catch(e){}if(op!==camOp)return;src='cam';try{const tr=stream.getVideoTracks()[0].getSettings();dbgEv('cam '+facing+' '+tr.width+'x'+tr.height+' model '+(modelFull?'full':'lite'))}catch(e){}if(cdSec>0&&!EMBED){cdEnd=performance.now()+cdSec*1000;say('Приготовься')}go();
 }
 function startFile(f){
- if(!f)return;stop();resetReps();vid.srcObject=null;vid.src=URL.createObjectURL(f);vid.loop=false;
- vid.playbackRate=+$('oSpeed').value;vid.onloadeddata=()=>{vid.play();src='file';go()};
- vid.onended=()=>{running=false;$('status').textContent=`Видео разобрано: ${reps} повт. Смотри разбор ниже.`;say(`Готово. ${reps} повторов`)};
+ if(!f)return;stop();const op=++camOp;resetReps();vid.srcObject=null;fileURL=URL.createObjectURL(f);vid.src=fileURL;vid.loop=false;
+ vid.playbackRate=+$('oSpeed').value;vid.onloadeddata=()=>{if(op!==camOp)return;vid.play();src='file';lastVT=-1;go()};
+ vid.onended=()=>{if(op!==camOp)return;running=false;$('status').textContent=`Видео разобрано: ${reps} повт. Смотри разбор ниже.`;say(`Готово. ${reps} повторов`)};
 }
 $('oSpeed').onchange=()=>{vid.playbackRate=+$('oSpeed').value};
 $('bCam').onclick=startCam;
 $('bRec').onclick=()=>$('fRec').click();$('bOpen').onclick=()=>$('fOpen').click();
 $('fRec').onchange=e=>startFile(e.target.files[0]);$('fOpen').onchange=e=>startFile(e.target.files[0]);
 $('bStop').onclick=stop;
-function stop(){dbgEv('stop reps='+reps);dbgSave();running=false;try{vid.pause()}catch(e){}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+function stop(){dbgEv('stop reps='+reps);dbgSave();camOp++;running=false;cancelAnimationFrame(rafId);try{vid.pause()}catch(e){}vid.onloadeddata=null;vid.onended=null;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}if(fileURL){try{vid.removeAttribute('src');vid.load()}catch(e){}URL.revokeObjectURL(fileURL);fileURL=null}}
 
-function go(){$('empty').style.display='none';running=true;smooth=null;wsm=null;hist=[];$('status').textContent=src==='cam'?'Камера работает. Отойди так, чтобы всё тело было в кадре.':'Разбираю видео…';requestAnimationFrame(loop)}
+function go(){$('empty').style.display='none';running=true;smooth=null;wsm=null;hist=[];$('status').textContent=src==='cam'?'Камера работает. Отойди так, чтобы всё тело было в кадре.':'Разбираю видео…';cancelAnimationFrame(rafId);rafId=requestAnimationFrame(loop)}
 
 /* бережём телефон: с живой камеры не чаще ~20 кадров в секунду; если точная модель не успевает, переходим на быструю */
 let lastInf=0,slowN=0;
 window.addEventListener('pagehide',()=>stop());
 function loop(){
  if(!running)return;
- if(src==='cam'&&performance.now()-lastInf<48){requestAnimationFrame(loop);return}
- if(vid.readyState>=2&&!busy&&landmarker){lastInf=performance.now();
+ if(src==='cam'&&performance.now()-lastInf<48){rafId=requestAnimationFrame(loop);return}
+ /* файл: один и тот же кадр видео не разбираем дважды */
+ if(src==='file'&&vid.readyState>=2&&vid.currentTime===lastVT){rafId=requestAnimationFrame(loop);return}
+ if(vid.readyState>=2&&!busy&&landmarker){lastInf=performance.now();if(src==='file'){lastVT=vid.currentTime;mediaT=lastVT*1000}
   const W=vid.videoWidth,H=vid.videoHeight;
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
   let ts=performance.now();if(ts<=lastTs)ts=lastTs+1;lastTs=ts;
@@ -462,7 +468,7 @@ function loop(){
    analyse(smooth,W,H,wsm);
   }else if(!cd){okStreak=0;showWarn('Человек не найден. Встань в кадр целиком, в 2,5–3 метрах от телефона.');}
  }
- requestAnimationFrame(loop);
+ rafId=requestAnimationFrame(loop);
 }
 
 /* предупреждения на экран не выводим (просьба: «пускай в отладку записывается и хватит»): только журнал */
@@ -527,7 +533,7 @@ function analyse(L,W,H,WL){
  showWarn(warn);
 
  drawSkeleton(L,W,H);
- if(miss.length){dbgS({v:null,ph:phase,vis:Math.min(...ex.need.map(k=>P[k].v)),w:'не видно: '+miss.join(', ')});if(performance.now()-(st.goodT||0)>1500){phase=null;acc=null;st.hadOk=false}return}
+ if(miss.length){dbgS({v:null,ph:phase,vis:Math.min(...ex.need.map(k=>P[k].v)),w:'не видно: '+miss.join(', ')});if(mNow()-(st.goodT||0)>1500){phase=null;acc=null;st.hadOk=false}return}
  const P3={};if(WL){for(const k in I){const q=WL[I[k]];P3[k]={x:q.x,y:q.y,z:q.z}}const n=WL[0];P3.nose={x:n.x,y:n.y,z:n.z}}
  if(ex.pre)ex.pre(P,st);
  let m=ex.metrics(WL&&!ex.use2d?P3:P,st);
@@ -546,7 +552,7 @@ function analyse(L,W,H,WL){
 
  /* reps */
  const r=ex.rep;hist.push(m[r.m]);if(hist.length>5)hist.shift();const v=hist.slice().sort((a,b)=>a-b)[hist.length>>1];
- const t=performance.now();if(okStreak>=8)st.hadOk=true;const ok=okStreak>=8||(st.hadOk&&okStreak>=2);st.goodT=t;
+ const t=mNow();if(okStreak>=8)st.hadOk=true;const ok=okStreak>=8||(st.hadOk&&okStreak>=2);st.goodT=t;
  if(!acc)acc={};
  for(const k in m){const a=acc[k]||(acc[k]={min:Infinity,max:-Infinity});a.min=Math.min(a.min,m[k]);a.max=Math.max(a.max,m[k])}
  const g=ex.gate?ex.gate(P,st):true;dbgS({v,ph:phase,vis:Math.min(...ex.need.map(k=>P[k].v)),w:warn});
@@ -569,11 +575,11 @@ function altShow(){let e=$('repsAlt');if(!e){e=document.createElement('span');e.
 /* попеременное упражнение: повтор второй руки; в подход идёт число на одну руку */
 function altRep(sd){const c=st.cnt||(st.cnt={L:0,R:0});c[sd]++;const n=Math.max(c.L,c.R);dbgEv('rep '+sd+' L'+c.L+' R'+c.R);altShow();if(n>reps){reps=n;$('reps').textContent=reps;say(String(reps));lastSpoken=performance.now()}}
 function finishRep(){
- if(ex.alt){const c=st.cnt||(st.cnt={L:0,R:0});c[side]++;altShow();const n=Math.max(c.L,c.R);dbgEv('rep '+side+' L'+c.L+' R'+c.R);if(n<=reps){acc=null;lastRep=performance.now();return}reps=n-1}
+ if(ex.alt){const c=st.cnt||(st.cnt={L:0,R:0});c[side]++;altShow();const n=Math.max(c.L,c.R);dbgEv('rep '+side+' L'+c.L+' R'+c.R);if(n<=reps){acc=null;lastRep=mNow();return}reps=n-1}
  reps++;$('reps').textContent=reps;dbgEv('rep '+reps);
- const k=src==='file'?(vid.playbackRate||1):1,tn=performance.now();
+ const k=1,tn=mNow();/* время уже видео-время, поправка на скорость не нужна */
  const o=(VW.v==='front'&&ex.front?frontJudge(acc):VW.v==='front'&&ex.frontArms&&acc.asym?armsJudge(acc):ex.judge(acc)).concat(tempoJudge((TM.t-repStart)/1000*k,(tn-TM.t)/1000*k));const lvl=worst(...o.map(x=>x[0]));
- logItems.push({n:reps,lvl,o});renderLog();acc=null;lastRep=performance.now();
+ logItems.push({n:reps,lvl,o});renderLog();acc=null;lastRep=mNow();
  const bad=o.find(x=>x[0]==='r')||o.find(x=>x[0]==='y');
  if(!ex.quiet||reps%10===0||lvl!==finishRep.lv){say(bad?`${reps}. ${bad[1].split(':')[0]}`:`${reps}. Хорошо`);lastSpoken=performance.now()}finishRep.lv=lvl;
 }

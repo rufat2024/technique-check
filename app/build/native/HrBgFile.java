@@ -51,15 +51,27 @@ public final class HrBgFile {
         return b;
     }
 
-    /** Убрать первые upto байт (уже сохранённые приложением); дописанное позже остаётся. */
+    /**
+     * Убрать первые upto байт (уже сохранённые приложением); дописанное позже остаётся.
+     * Исходный файл не удаляется, пока замена не подтверждена: остаток сначала пишется в .tmp, затем заменяет файл.
+     * Если замена сорвалась, файл остаётся целым (замеры придут ещё раз, приложение отбросит повторы).
+     */
     public static void drop(File f, long upto) throws Exception {
+        recover(f);
         if (upto <= 0 || !f.exists()) return;
         long len = f.length();
-        if (upto >= len) { f.delete(); return; }
+        if (upto >= len) { if (!f.delete() && f.exists()) throw new Exception("не удалось удалить файл"); return; }
         byte[] rest = new byte[(int) (len - upto)];
         try (RandomAccessFile r = new RandomAccessFile(f, "r")) { r.seek(upto); r.readFully(rest); }
         File tmp = new File(f.getPath() + ".tmp");
-        try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(rest); }
-        if (!tmp.renameTo(f)) { f.delete(); if (!tmp.renameTo(f)) throw new Exception("не удалось заменить файл"); }
+        try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(rest); o.getFD().sync(); }
+        if (!tmp.renameTo(f)) { tmp.delete(); throw new Exception("не удалось заменить файл"); }
+    }
+
+    /** После прерванной замены: если остался .tmp, а основного файла нет, вернуть .tmp на место; лишний .tmp убрать. */
+    public static void recover(File f) {
+        File tmp = new File(f.getPath() + ".tmp");
+        if (!tmp.exists()) return;
+        if (!f.exists()) tmp.renameTo(f); else tmp.delete();
     }
 }
