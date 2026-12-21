@@ -486,9 +486,9 @@ await test('Питание: показатели нажимаются и отк�
  await pg.click('#fnut [data-fnk=water]');await pg.click('#fnut [data-fnw="500"]');ok((await pg.innerText('#fnBig'))==='500','вода');await pg.click('#fnGoal');ok(await pg.isVisible('#sheet.on'),'цели не открылись');await pg.click('#sheetIn [data-close]');
  await pg.click('#fnBack');ok(!(await pg.isVisible('#fnut.on'))&&await pg.isVisible('#food'),'назад');});
 await test('Картинки упражнений в два кадра и жест обновления',async pg=>{
- await ev(pg,()=>{window.EX_ALL=true;openEx('squat')});await pg.click('#exMode [data-md=g]');ok(await pg.locator('#exAnim .xf img').count()===2&&(await pg.getAttribute('#exAnim .xf img.b','src'))==='img/ex/squat-1.webp','нет двух кадров');ok(await ev(pg,async()=>(await fetch('img/ex/crunch-0.webp')).ok),'нет файла кадра');
- await pg.click('#exMode [data-md=a]');ok(await pg.locator('#exAnim svg').count()===1,'схема не осталась запасом');await pg.click('#exMode [data-md=g]');ok(await pg.locator('#exAnim .xf img').count()===2,'картинка не вернулась');
- await ev(pg,()=>{window.M3D_OFF=true;openEx('deadlift')});ok(await pg.locator('#exAnim svg').count()===1,'без 3D и картинки должна быть схема');await ev(pg,()=>{window.M3D_OFF=false});await ev(pg,()=>{closeFull('exd');show('lib')});ok(await pg.locator('#v-lib img.exart').count()>=10,'нет миниатюр');
+ await ev(pg,()=>{openEx('squat')});ok(await pg.isVisible('#exAnim img.exani')&&await pg.locator('#exMode [data-md=g]').count()===0,'анимация не заменила картинку');ok(await ev(pg,async()=>(await fetch('img/ex/crunch-0.webp')).ok),'нет файла кадра');
+ 
+ const nid=(await ev(pg,()=>allEx().find(e=>hasAnim(e)&&!EX_ANI.has(e.id)&&!EX_ART.has(e.id)).id));await ev(pg,id=>{window.M3D_OFF=true;openEx(id)},nid);ok(await pg.locator('#exAnim svg').count()===1,'без 3D и картинки должна быть схема');await ev(pg,()=>{window.M3D_OFF=false});await ev(pg,()=>{closeFull('exd');show('lib')});ok(await pg.locator('#v-lib img.exart').count()>=10,'нет миниатюр');
  await ev(pg,()=>show('hl'));const r=await ev(pg,async()=>{window.__r=0;const o=render;render=function(){window.__r++;return o.apply(this,arguments)};const d=await refreshAll();return{n:window.__r,d}});ok(r.n>=1&&Array.isArray(r.d),'обновление не сработало');
  ok(await ev(pg,async()=>{const ev1=(t,y)=>document.dispatchEvent(new TouchEvent(t,{touches:t==='touchend'?[]:[new Touch({identifier:1,target:document.body,clientY:y})],bubbles:true}));window.scrollTo(0,0);window.__r=0;ev1('touchstart',100);ev1('touchmove',180);ev1('touchmove',260);ev1('touchend',260);await new Promise(q=>setTimeout(q,300));return window.__r>=1}),'жест не обновил');});
 await test('3D-фигура упражнения: модель, поза, пауза, скорость, М и Ж',async pg=>{
@@ -527,7 +527,7 @@ await test('Карточка тренировки: картинки и мышц�
 await test('Гифка упражнения и значки цикла',async pg=>{
  await ev(pg,()=>openEx('bench'));ok(await pg.isVisible('#exAnim img.exani')&&await pg.locator('#exMode [data-md=v].on').count()===1,'гифка не показана первой');
  ok(await ev(pg,async()=>(await fetch('img/an/bench.webp')).ok&&(await fetch('img/cy/cramp.webp')).ok&&(await fetch('img/cy/sick.webp')).ok),'нет файлов');
- ok(await pg.locator('#exMode [data-md=a],#exMode [data-md=p]').count()===0&&await pg.locator('#exMode [data-md=g]').count()===0,'схема, фото или картинка не убраны');await ev(pg,()=>openEx('plank'));ok(await pg.locator('#exMode [data-md=a]').count()===1&&await pg.locator('#exAnim svg').count()===1,'у упражнения без картинки нет схемы');
+ ok(await pg.locator('#exMode [data-md=a],#exMode [data-md=p]').count()===0&&await pg.locator('#exMode [data-md=g]').count()===0,'схема, фото или картинка не убраны');const nid2=(await ev(pg,()=>allEx().find(e=>hasAnim(e)&&!EX_ANI.has(e.id)&&!EX_ART.has(e.id)).id));await ev(pg,id=>openEx(id),nid2);ok(await pg.locator('#exMode [data-md=a]').count()===1&&await pg.locator('#exAnim svg').count()===1,'у упражнения без картинки нет схемы');
  await ev(pg,()=>{closeFull('exd');lifeMods().cycle=true;openLife('cycle');cyDaySheet(today(),1)});ok(await pg.locator('#sheetIn .cysy img').count()===10&&await pg.locator('#sheetIn .seg img.cyi').count()===8,'нет значков симптомов');
  await ev(pg,()=>{closeSheet();openLife('mood')});ok(await pg.locator('#life img.cyi').count()>5,'нет лиц самочувствия');
 });
