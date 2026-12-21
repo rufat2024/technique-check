@@ -1231,13 +1231,13 @@ await test('Еда по фото: без своего ИИ подсказка, �
 
 await test('Сводка: важное наверху, блоки страниц можно скрывать и переставлять',async pg=>{
  await pg.click('nav [data-v=sum]');ok((await pg.innerText('#sumPage .attn')).includes('ТРЕБУЕТ ВНИМАНИЯ')||(await pg.innerText('#sumPage .attn')).includes('ВСЁ В ПОРЯДКЕ'),'нет блока внимания');
- let ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(ids==='attn,day,tr,nums,mood,habits,food,tips,ai','блоки сводки: '+ids);
+ let ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(ids==='q3,attn,day,tr,nums,mood,habits,food,tips,ai','блоки сводки: '+ids);
  await ev(pg,()=>{S.meas=[];S.week={};render()});const at=await pg.innerText('#sumPage .attn');ok(at.includes('Нет веса')&&at.includes('Нет плана'),'внимание не показало вес и план');
  await pg.click('#sumPage [data-layedit]');await pg.click('#sheetIn [data-lm=tips][data-dir="-1"]');await pg.click('#sheetIn [data-lm=tips][data-dir="-1"]');await pg.click('#sheetIn [data-lt=ai]');await pg.click('#sheetIn [data-close]');
- ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(ids.split(',').indexOf('tips')<ids.split(',').indexOf('habits')&&ids.split(',').length===9,'порядок не поменялся: '+ids);
+ ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(ids.split(',').indexOf('tips')<ids.split(',').indexOf('habits')&&ids.split(',').length===10,'порядок не поменялся: '+ids);
  ok(!(await pg.isVisible('#sumPage [data-blk=ai]'))&&await pg.isVisible('#sumPage [data-blk=tips]'),'блок не скрылся');
  await pg.click('nav [data-v=hl]');await pg.click('nav [data-v=sum]');ok(!(await pg.isVisible('#sumPage [data-blk=ai]')),'раскладка не сохранилась');
- await pg.click('#sumPage [data-layedit]');await pg.click('#layReset');await pg.click('#sheetIn [data-close]');ok(await pg.isVisible('#sumPage [data-blk=ai]')&&(await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join()))==='attn,day,tr,nums,mood,habits,food,tips,ai','сброс не вернул');
+ await pg.click('#sumPage [data-layedit]');await pg.click('#layReset');await pg.click('#sheetIn [data-close]');ok(await pg.isVisible('#sumPage [data-blk=ai]')&&(await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join()))==='q3,attn,day,tr,nums,mood,habits,food,tips,ai','сброс не вернул');
  await pg.click('nav [data-v=hl]');await pg.click('#v-hl [data-layedit]');const first=await ev(pg,()=>document.querySelector('#healthBox .hgrid .hcd').dataset.blk);await pg.click(`#sheetIn [data-lt=${first}]`);await pg.click('#sheetIn [data-lt=rings]');await pg.click('#sheetIn [data-close]');
  ok(!(await pg.isVisible(`#healthBox [data-blk=${first}]`))&&!(await pg.isVisible('#healthBox .hlr')),'карточка здоровья не скрылась');await ev(pg,()=>renderHealth());ok(!(await pg.isVisible('#healthBox .hlr')),'после перерисовки блок вернулся');
  await pg.click('nav [data-v=home]');await pg.click('#v-home [data-layedit]');await pg.click('#sheetIn [data-lm=quick][data-dir="-1"]');await pg.click('#sheetIn [data-close]');
@@ -1389,6 +1389,24 @@ await test('Авто-копия: делается и при ведении то�
  const r=await ev(pg,async()=>{await DBS.wipe();try{localStorage.removeItem('nf-snap-at')}catch(e){}const st={hist:[],meas:[],cx:[],food:{days:{'2026-12-10':{items:[{id:'a',n:'Каша',kcal:300}],water:0}}}};
   await DBS.snap(JSON.stringify(st));const one=(await DBS.snaps()).length;await DBS.snap(JSON.stringify({hist:[],meas:[],cx:[]}));show('me');try{meOpen('all')}catch(e){}bkStatus();return{one,txt:document.getElementById('bkPhone').textContent,cnt:(await DBS.snaps())[0].food}});
  ok(r.one===1,'нет копии при одном питании');ok(/Копия · сегодня \d\d:\d\d/.test(r.txt),'статус копии: '+r.txt);ok(r.cnt===1,'в списке копий нет дней питания')});
+
+await test('Главное: три вопроса первыми на «Сводке»',async pg=>{
+ const r=await ev(pg,()=>{window.healthReport=()=>({cards:[],tips:[],ready:{v:82,t:'Готов к полной тренировке'}});S.profile.goal='lose';
+  S.meas=[{date:dAgo(25),weight:99},{date:today(),weight:97.5}];S.hist=[{date:dAgo(20),ts:Date.now()-20*864e5,title:'т',dur:1800,ex:[{id:'bench',sets:[{reps:12,w:20}]}]},{date:dAgo(2),ts:Date.now()-2*864e5,title:'т',dur:1800,ex:[{id:'bench',sets:[{reps:12,w:22}]}]}];save();show('sum');renderSum();
+  const q=document.getElementById('q3'),f0=document.querySelector('#sumPage [data-blk]');return{first:q===f0,rows:q?q.querySelectorAll('[data-sm]').length:0,txt:q?q.textContent:''}});
+ ok(r.first,'карточка не первая');ok(r.rows===3,'строк '+r.rows);ok(/Готовность 82/.test(r.txt),'нет готовности');ok(/становишься лучше/.test(r.txt)&&/вес −1,5 кг/.test(r.txt)&&/рекорды в 1/.test(r.txt),'прогресс: '+r.txt);
+ const r2=await ev(pg,()=>{S.layout={sum:{ord:[],off:['q3']}};renderSum();return document.getElementById('q3').classList.contains('blkOff')});ok(r2,'скрытие блока не работает')});
+
+await test('Низкая готовность: при старте предлагает облегчить, план не меняется',async pg=>{
+ const before=await ev(pg,()=>{window.healthReport=()=>({cards:[],tips:[],ready:{v:35,t:'Сегодня лучше лёгкая нагрузка или отдых'}});S.hist=[];save();return JSON.stringify(S.cx.find(c=>c.id==='c1').items)});
+ await ev(pg,()=>{startCx('c1')});await pg.waitForSelector('#lgY');await pg.click('#lgY');await pg.waitForTimeout(200);
+ const r=await ev(pg,()=>{const c=S.cx.find(c=>c.id==='c1');const a=S.active;return{light:a&&a.light,plan:JSON.stringify(c.items),diff:a.ex.some((e,k)=>{const i=c.items[k];return e.sets.length<i.sets||(e.sets[0]&&(e.sets[0].w<i.w||e.sets[0].reps<i.reps))}),tg:a.ex.every((e,k)=>e.kind==='cardio'||e.target===c.items[k].reps)}});
+ ok(r.light===35,'нет отметки облегчения');ok(r.plan===before,'план комплекса изменился');ok(r.diff,'тренировка не облегчилась');ok(r.tg,'цель упражнения изменилась');
+ await ev(pg,()=>{S.active=null;save();window.healthReport=()=>({cards:[],tips:[],ready:{v:80,t:''}});startCx('c1')});await pg.waitForTimeout(200);ok(await pg.locator('#lgY:visible').count()===0,'при хорошей готовности спросил');ok(await ev(pg,()=>!!S.active&&!S.active.light),'тренировка не началась как в плане')});
+
+await test('Восстановление мышц: прогноз в часах',async pg=>{
+ const r=await ev(pg,()=>{S.hist=[{date:today(),ts:Date.now()-2*36e5,title:'т',dur:1800,ex:[{id:'squat',sets:[1,2,3,4,5].map(()=>({reps:12,w:40,rpe:9}))}]}];save();show('rec');renderRec();const b=document.querySelector('#recList [data-mu=quads] em');return{t:b&&b.textContent,eta:recEta().quads}});
+ ok(r.eta>1&&r.eta<=121,'прогноз '+r.eta);ok(/^свежая (через|сегодня|завтра|послезавтра|в|во|не)/.test(r.t||''),'подпись: '+r.t)});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
