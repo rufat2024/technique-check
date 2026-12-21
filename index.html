@@ -147,7 +147,7 @@ const EX=[
   if(a.lift.max>.45)o.push(['r','Пятки отрываются: вес на пятки и середину стопы']);else if(a.lift.max>.25)o.push(['y','Пятки чуть отрываются']);
   return o},
  angleAt:'knee'},
-{id:'press',name:'Жим гантелей сидя',how:'Сядь боком к камере. Оцениваются амплитуда, вертикальность предплечий и прогиб назад.',need:['sh','el','wr','hip'],
+{id:'press',name:'Жим гантелей сидя',frontArms:true,how:'Сядь боком или лицом к камере, ракурс определится сам. Сбоку оцениваются амплитуда, вертикальность предплечий и прогиб назад. Лицом: обе руки, амплитуда, предплечья и ровность рук.',need:['sh','el','wr','hip'],
  rep:{m:'el',hi:155,lo:110},
  metrics(p,s){const dir=Math.sign(p.nose.x-p.sh.x)||1;return{el:ang(p.sh,p.el,p.wr),fa:fromUp(p.el,p.wr),back:(p.hip.x-p.sh.x)*dir/len(p.sh,p.hip)*57}},
  colors(m){return{fore:lv(m.fa,20,35),upper:'g',torso:lv(m.back,15,25)}},
@@ -479,7 +479,7 @@ function showWarn(t){
 
 /* ===== умная камера: ракурс, вид спереди, темп ===== */
 const VW={v:'side',sp:null},TM={min:Infinity,t:0};
-function setView(v){if(VW.v===v)return;VW.v=v;if(!ex.front)return;const t=v==='front'?'Ракурс: спереди. Слежу за коленями и перекосом.':'Ракурс: сбоку. Слежу за глубиной и корпусом.';$('status').textContent=t;if(src==='cam'&&performance.now()-lastSpoken>2500){say(v==='front'?'Вижу тебя спереди':'Вижу тебя сбоку');lastSpoken=performance.now()}}
+function setView(v){if(VW.v===v)return;VW.v=v;acc=null;if(ex.frontArms){$('status').textContent=v==='front'?'Ракурс: лицом. Слежу за обеими руками.':'Ракурс: сбоку. Слежу за амплитудой и спиной.';return}if(!ex.front)return;const t=v==='front'?'Ракурс: спереди. Слежу за коленями и перекосом.':'Ракурс: сбоку. Слежу за глубиной и корпусом.';$('status').textContent=t;if(src==='cam'&&performance.now()-lastSpoken>2500){say(v==='front'?'Вижу тебя спереди':'Вижу тебя сбоку');lastSpoken=performance.now()}}
 function frontM(L,W,H,bent){const p=i=>({x:L[i].x*W,y:L[i].y*H});const lh=p(23),rh=p(24),lk=p(25),rk=p(26),la=p(27),ra=p(28),ls=p(11),rs=p(12);const mid=(lh.x+rh.x)/2;
  /* колено относительно линии таз–стопа: плюс = ушло к середине тела */
  const kin=(h,k,a)=>{const leg=len(h,k)+len(k,a);const t=(k.y-h.y)/((a.y-h.y)||1);const lx=h.x+(a.x-h.x)*t;return(k.x-lx)*(Math.sign(mid-lx)||1)/leg};
@@ -492,6 +492,10 @@ function frontJudge(a){const o=[];
  if(a.tilt&&a.tilt.max>10)o.push(['y','Плечи перекошены: держи их на одной высоте']);
  if(ex.id!=='lunge'&&a.shift&&a.shift.max>.45)o.push(['y','Корпус уходит вбок: нагружай обе ноги одинаково']);
  return ex.auto?ex.judge(a).concat(o.filter(x=>x[0]!=='g')):o}
+/* жим лицом к камере: обе руки */
+function armsJudge(a){const o=[];o.push(a.el.min<=95?['g','Амплитуда полная']:a.el.min<=115?['y','Опускай гантели ниже, до уровня плеч']:['r','Слишком короткая амплитуда']);
+ if(a.fa.max>35)o.push(['r','Предплечья гуляют: держи гантели точно над локтями']);else if(a.fa.max>20)o.push(['y','Предплечья чуть наклонены']);
+ if(a.asym.max>.45)o.push(['r','Руки идут неровно: одна гантель заметно ниже другой']);else if(a.asym.max>.3)o.push(['y','Руки чуть неровно: держи гантели на одной высоте']);else o.push(['g','Руки идут ровно']);return o}
 /* темп опускания: dn = от верхней точки до нижней, up = обратно */
 function tempoJudge(dn,up){if(ex.quiet||!(dn>0)||!(up>0))return[];
  if(ex.auto)return Math.min(dn,up)<.5?[['y','Рывок: одна из фаз быстрее полсекунды, двигайся плавно']]:[];
@@ -516,7 +520,10 @@ function analyse(L,W,H,WL){
  const spRaw=Math.abs(L[11].x-L[12].x)*W/len(P.sh,P.hip);VW.sp=VW.sp==null?spRaw:VW.sp*.85+spRaw*.15;
  if(VW.sp>.62)setView('front');else if(VW.sp<.42)setView('side');
  const front=VW.v==='front'&&!!ex.front;
- if(!warn&&!ex.noSide&&!ex.front&&spRaw>.55)warn='Встань боком к камере, так видно технику.';
+ /* жим лицом к камере: смотрим обе руки, прогиб спереди не виден */
+ const farm=VW.v==='front'&&!!ex.frontArms;
+ if(farm&&!warn){const J=IDX[side==='L'?'R':'L'];const mo=['sh','el','wr'].filter(k=>{const q=L[J[k]];return vis(J[k])<(ex.visMin||.5)||q.x<.01||q.x>.99||q.y<.01||q.y>.99});if(mo.length){miss.push('вторая рука');warn='Не видно второй руки. Отодвинь телефон дальше, чтобы обе руки были в кадре.';okStreak=0}}
+ if(!warn&&!ex.noSide&&!ex.front&&!ex.frontArms&&spRaw>.55)warn='Встань боком к камере, так видно технику.';
  showWarn(warn);
 
  drawSkeleton(L,W,H);
@@ -524,7 +531,10 @@ function analyse(L,W,H,WL){
  const P3={};if(WL){for(const k in I){const q=WL[I[k]];P3[k]={x:q.x,y:q.y,z:q.z}}const n=WL[0];P3.nose={x:n.x,y:n.y,z:n.z}}
  if(ex.pre)ex.pre(P,st);
  let m=ex.metrics(WL&&!ex.use2d?P3:P,st);
- if(front){const mv=m[ex.rep.m];const bent=ex.auto?st.main==='knee':mv<150;const F=frontM(L,W,H,bent);if(ex.auto){if(st.main!=='knee')delete F.shift;Object.assign(m,F)}else m=Object.assign({[ex.rep.m]:mv},F);
+ if(farm){const q=i=>({x:L[i].x*W,y:L[i].y*H}),arm=sd=>{const J=IDX[sd];return{el:ang(q(J.sh),q(J.el),q(J.wr)),fa:fromUp(q(J.el),q(J.wr))}};const A=arm('L'),B=arm('R'),sw=Math.max(1,len(q(11),q(12)));
+  m={el:(A.el+B.el)/2,fa:Math.max(A.fa,B.fa),asym:Math.abs(L[15].y-L[16].y)*H/sw};const w=Math.max(8,W/90);
+  for(const [sd,X] of [['L',A],['R',B]]){const J=IDX[sd];const c=C[lv(X.fa,20,35)];line(q(J.el),q(J.wr),c,w);line(q(J.sh),q(J.el),C['g'],w)}line(q(11),q(12),C[m.asym>.4?'y':'g'],w)}
+ else if(front){const mv=m[ex.rep.m];const bent=ex.auto?st.main==='knee':mv<150;const F=frontM(L,W,H,bent);if(ex.auto){if(st.main!=='knee')delete F.shift;Object.assign(m,F)}else m=Object.assign({[ex.rep.m]:mv},F);
   const q=i=>({x:L[i].x*W,y:L[i].y*H}),w=Math.max(8,W/90);const cl=lv(F.kl,.06,.1),cr=lv(F.kr,.06,.1);
   line(q(23),q(25),C[cl],w);line(q(25),q(27),C[cl],w);line(q(24),q(26),C[cr],w);line(q(26),q(28),C[cr],w);line(q(11),q(12),C[F.tilt>10?'y':'g'],w)}
  else{const col=ex.colors(m);
@@ -550,7 +560,7 @@ function analyse(L,W,H,WL){
  if(ex.alt&&st.other){const O=st.other;if(O.sh&&O.el&&O.wr&&Math.min(O.sh.v,O.el.v,O.wr.v)>=.45){const a=ang(O.sh,O.el,O.wr);const H=st.oh||(st.oh=[]);H.push(a);if(H.length>5)H.shift();const ov=H.slice().sort((x,y)=>x-y)[H.length>>1];
    if(ov>r.hi){if(st.oph==='lo'&&t-(st.ot||0)>450&&t-(st.ot||0)<12000)altRep(side==='L'?'R':'L');st.oph='hi';st.ot=t;st.olo=0}else if(ov<r.lo&&st.oph==='hi'){st.olo=(st.olo||0)+1;if(st.olo>=3)st.oph='lo'}}}
  /* live tip */
- const tip=front?(m.valg>.1?'Колени в стороны, не своди внутрь':m.tilt>12?'Плечи ровно':''):ex.live(m);const now=performance.now();
+ const tip=farm?(m.fa>35?'Гантель над локтем':m.asym>.45?'Жми обеими руками ровно':''):front?(m.valg>.1?'Колени в стороны, не своди внутрь':m.tilt>12?'Плечи ровно':''):ex.live(m);const now=performance.now();
  if(tip){$('tip').textContent=tip;$('tip').style.display='block';tipT=now;if(tip!==lastTip&&now-lastSpoken>2500&&src==='cam'){say(tip);lastSpoken=now}lastTip=tip}
  else if(now-tipT>1500){$('tip').style.display='none';lastTip=''}
 }
@@ -562,7 +572,7 @@ function finishRep(){
  if(ex.alt){const c=st.cnt||(st.cnt={L:0,R:0});c[side]++;altShow();const n=Math.max(c.L,c.R);dbgEv('rep '+side+' L'+c.L+' R'+c.R);if(n<=reps){acc=null;lastRep=performance.now();return}reps=n-1}
  reps++;$('reps').textContent=reps;dbgEv('rep '+reps);
  const k=src==='file'?(vid.playbackRate||1):1,tn=performance.now();
- const o=(VW.v==='front'&&ex.front?frontJudge(acc):ex.judge(acc)).concat(tempoJudge((TM.t-repStart)/1000*k,(tn-TM.t)/1000*k));const lvl=worst(...o.map(x=>x[0]));
+ const o=(VW.v==='front'&&ex.front?frontJudge(acc):VW.v==='front'&&ex.frontArms&&acc.asym?armsJudge(acc):ex.judge(acc)).concat(tempoJudge((TM.t-repStart)/1000*k,(tn-TM.t)/1000*k));const lvl=worst(...o.map(x=>x[0]));
  logItems.push({n:reps,lvl,o});renderLog();acc=null;lastRep=performance.now();
  const bad=o.find(x=>x[0]==='r')||o.find(x=>x[0]==='y');
  if(!ex.quiet||reps%10===0||lvl!==finishRep.lv){say(bad?`${reps}. ${bad[1].split(':')[0]}`:`${reps}. Хорошо`);lastSpoken=performance.now()}finishRep.lv=lvl;

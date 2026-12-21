@@ -375,6 +375,20 @@ await test('Умная камера: ракурс спереди, завал к�
  await ev(pg,()=>document.getElementById('bReset').click());const c=await run({kx:.15,cave:0,dn:1.6,up:.9,reps:1});ok(c.st.view==='side','ракурс не «сбоку»: '+c.st.view);ok(c.st.reps===1&&/Глубина/.test(c.log[0])&&!/ровно над стопами/.test(c.log[0]),'сбоку включились проверки вида спереди: '+c.log[0]);
  ok((await ev(pg,()=>__chk.tempo(.5,2.2,'curl')))[0][0]==='g','бицепс: опускание это обратная фаза')});
 
+await test('Жим сидя лицом к камере: обе руки, без «встань боком» и без прогиба',async pg=>{
+ await ev(pg,()=>{localStorage.setItem('fitai-ex','press');localStorage.setItem('fitai-seen-press','1')});await pg.goto(BASE.replace('/app/index.html','/index.html'));await pg.waitForTimeout(500);
+ /* сидит лицом: плечи широко, локти в стороны; th 0 = руки вверху, 1 = гантели у плеч; lag = насколько правая рука отстаёт */
+ const run=o=>ev(pg,async o=>{const W=720,H=1280;const fig=(a,b)=>{const L=[];for(let i=0;i<33;i++)L.push({x:.5,y:.3,z:0,visibility:1});const P=(i,x,y)=>L[i]={x,y,z:0,visibility:1};
+   P(0,.5,.3);P(11,.62,.4);P(12,.38,.4);P(23,.56,.58);P(24,.44,.58);
+   const arm=(sg,th,e,w)=>{P(e,.5+sg*(.18+.06*th),.30+.12*th);P(w,.5+sg*(.20+.04*th),.18+.12*th)};arm(1,a,13,15);arm(-1,b,14,16);return L};
+  const sl=ms=>new Promise(r=>setTimeout(r,ms));const warns=new Set();const feed=async(a,b)=>{__chk.frame(fig(a,b),null,W,H);const w=document.getElementById('warn');if(w&&w.textContent)warns.add(w.textContent);await sl(30)};
+  for(let i=0;i<25;i++)await feed(0,0);
+  for(let r=0;r<o.reps;r++){for(const dir of [1,-1]){const t0=performance.now();let t;while((t=(performance.now()-t0)/1000)<1.4){const k=dir>0?t/1.4:1-t/1.4;await feed(k,Math.max(0,Math.min(1,k-o.lag*dir)))}}for(let i=0;i<12;i++)await feed(0,0)}
+  return{st:__chk.state(),log:__chk.log().map(x=>x.o.map(y=>y[0]+':'+y[1]).join(' | ')),warns:[...warns]}},o);
+ const a=await run({reps:2,lag:0});
+ ok(a.st.view==='front','ракурс не «спереди»: '+a.st.view);ok(a.st.reps===2,'повторов '+a.st.reps+' '+JSON.stringify(a.log));ok(!a.warns.some(w=>/боком/.test(w)),'просит встать боком: '+a.warns);
+ ok(a.log.every(x=>/Амплитуда полная/.test(x)&&/Руки идут ровно/.test(x)&&!/прогиб/i.test(x)),'ровный жим оценён неверно: '+a.log[0]);
+ await ev(pg,()=>document.getElementById('bReset').click());const b=await run({reps:1,lag:.5});ok(b.st.reps===1&&/неровно/.test(b.log[0]),'отстающая рука не замечена: '+b.log[0])});
 await test('Хранение: IndexedDB, восстановление без localStorage, переполнение, авто-копии',async pg=>{
  await pg.waitForTimeout(300);await ev(pg,()=>{S.meas.push({date:'2026-12-01',weight:101});save()});await pg.waitForTimeout(400);
  ok(await ev(pg,async()=>JSON.parse(await DBS.get('state')).meas.length===1),'состояние не попало в IndexedDB');
