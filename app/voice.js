@@ -26,6 +26,8 @@ function vcHandle(raw){const t=String(raw||'').toLowerCase().replace(/ё/g,'е')
 /* слово-маркер: команда выполняется, только если перед ней сказано «Тренер» (приложение само это слово не произносит, поэтому не слышит себя).
    «Тренер» отдельно, а команда следом в течение 8 с, тоже работает (на «Тренер» отвечает коротким сигналом). Выключается в настройках голоса. */
 const VC_WAKE='тренер';
+/* «Тренер» услышан: озвучка сразу замолкает, чтобы слушать команду */
+function vcHush(){try{const T=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.TextToSpeech;if(T&&T.stop)T.stop().catch(()=>{});if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}VC.mute=0}
 function vcWakeOn(){return S.settings.vcWake!==false}
 function vcWake(M){if(!vcWakeOn())return M;const out=[];for(const m of M){const t=String(m||'').toLowerCase().replace(/ё/g,'е');const i=t.search(/тренер\S*/);if(i>=0){out.push(t.slice(i).replace(/^тренер\S*[\s,.!?]*/,'').trim());continue}if(VC.armed&&Date.now()-VC.armed<8000)out.push(t)}return out}
 function vcLog(m){if(typeof dbgLog==='function'&&vcLog.l!==m){vcLog.l=m;dbgLog('голос',m)}}
@@ -34,7 +36,7 @@ function vcHeard(txt,ok){VC.txt=txt;vcLog((ok?'команда «'+ok+'»: ':'у�
 function vcWant(){return!!(S.settings.vc&&S.active&&$('wo').classList.contains('on')&&!document.hidden)}
 function vcPaint(){document.querySelectorAll('.vcp').forEach(b=>{b.classList.toggle('on',VC.on);b.title=VC.on?'слушаю':'голос выключен'})}
 async function vcListen(){const P=vcPlug();if(!P||VC.busy||!vcWant())return;VC.busy=true;
- try{if(!VC.lis.length){VC.lis.push(await P.addListener('partialResults',d=>{const M=(d&&d.matches)||[];VC.act=Date.now();if(!M.length)return;const W=vcWake(M);if(!W.length){if(Date.now()<VC.mute)vcLog('пропущено (говорит приложение): '+M[0]);else vcLog('без слова «'+VC_WAKE+'»: '+M[0]);return}if(!vcWakeOn()&&Date.now()<VC.mute){vcLog('пропущено (говорит приложение): '+M[0]);return}if(Date.now()-VC.last<1800)return;let ok='';for(const m of W){if(!m){if(!VC.armed||Date.now()-VC.armed>8000){if(typeof beep==='function')beep(1,1046,.06)}VC.armed=Date.now();continue}ok=vcHandle(m);if(ok){VC.armed=0;P.stop().catch(()=>{});break}}vcHeard(M[0],ok)}));
+ try{if(!VC.lis.length){VC.lis.push(await P.addListener('partialResults',d=>{const M=(d&&d.matches)||[];VC.act=Date.now();if(!M.length)return;const W=vcWake(M);if(vcWakeOn()&&W.length&&Date.now()<VC.mute){vcHush();vcLog('«Тренер»: озвучка остановлена')}if(!W.length){if(Date.now()<VC.mute)vcLog('пропущено (говорит приложение): '+M[0]);else vcLog('без слова «'+VC_WAKE+'»: '+M[0]);return}if(!vcWakeOn()&&Date.now()<VC.mute){vcLog('пропущено (говорит приложение): '+M[0]);return}if(Date.now()-VC.last<1800)return;let ok='';for(const m of W){if(!m){if(!VC.armed||Date.now()-VC.armed>8000){if(typeof beep==='function')beep(1,1046,.06)}VC.armed=Date.now();continue}ok=vcHandle(m);if(ok){VC.armed=0;P.stop().catch(()=>{});break}}vcHeard(M[0],ok)}));
    VC.lis.push(await P.addListener('listeningState',d=>{VC.act=Date.now();vcLog('микрофон: '+(d&&d.status));if(d&&d.status==='stopped'){VC.on=false;vcPaint();setTimeout(vcListen,500)}}))}
   const pr=P.start({language:'ru-RU',maxResults:3,partialResults:true,popup:false});if(pr&&pr.catch)pr.catch(e=>{vcLog('распознавание оборвалось: '+String(e&&e.message||e).slice(0,60));VC.on=false;vcPaint();setTimeout(vcListen,400)});VC.on=true;VC.err=0;VC.t0=VC.act=Date.now()}
  catch(e){VC.on=false;VC.err=(VC.err||0)+1;vcLog('ошибка запуска: '+(e&&e.message||e));if(VC.err<40)setTimeout(vcListen,VC.err>5?5000:1200)}

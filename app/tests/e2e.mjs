@@ -618,6 +618,7 @@ await test('Голосовое управление: команды отмеча
  /* слово-маркер: своя речь приложения («Отдых 90 секунд. Дальше…») не становится командой */
  ok(await ev(pg,()=>{VC.armed=0;return vcWake(['отдых 90 секунд дальше жим']).length===0&&vcWake(['Тренер, дальше'])[0]==='дальше'&&vcWake(['тренеру готово'])[0]==='готово'}),'слово-маркер не отсекает чужую речь');
  ok(await ev(pg,()=>{const a=vcWake(['тренер']);VC.armed=Date.now();const b=vcWake(['готово']);VC.armed=0;return a[0]===''&&b[0]==='готово'}),'«Тренер», а команда следом, не работает');
+ ok(await ev(pg,()=>{let st=0;window.Capacitor={Plugins:{TextToSpeech:{stop:async()=>{st++},speak:async()=>{}}}};VC.mute=Date.now()+5000;vcHush();const r=st===1&&VC.mute===0;delete window.Capacitor;return r}),'«Тренер» не останавливает озвучку');
  ok(await ev(pg,()=>{S.settings.vcWake=false;const r=vcWake(['дальше'])[0]==='дальше';S.settings.vcWake=true;return r}),'без маркера команды не проходят');
  await ev(pg,()=>vcHandle('закончить тренировку'));await pg.waitForTimeout(900);if(await pg.isVisible('#askN'))await pg.click('#askN');ok(await ev(pg,()=>!S.active&&S.hist.length===1),'«закончить тренировку» не сохранило')});
 
