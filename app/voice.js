@@ -23,13 +23,18 @@ function vcHandle(raw){const t=String(raw||'').toLowerCase().replace(/ё/g,'е')
   if(resting&&!timed){did='дальше';$('rSkip').click();if(/нач\S* подход|поехали|старт/.test(t)){const nx=curSet();if(nx&&S.active.ex[nx[0]].kind!=='cardio')setRun(nx[0],nx[1])}else vcSay(vcNextText())}
   else if(!resting){const nx=curSet();if(nx&&S.active.ex[nx[0]].kind!=='cardio'){did='начать подход';setRun(nx[0],nx[1])}}}
  if(did){VC.last=Date.now();VC.heard=did;toast('🎙 '+did);vcPaint()}return did}
+/* слово-маркер: команда выполняется, только если перед ней сказано «Тренер» (приложение само это слово не произносит, поэтому не слышит себя).
+   «Тренер» отдельно, а команда следом в течение 6 с, тоже работает. Выключается в настройках голоса. */
+const VC_WAKE='тренер';
+function vcWakeOn(){return S.settings.vcWake!==false}
+function vcWake(M){if(!vcWakeOn())return M;const out=[];for(const m of M){const t=String(m||'').toLowerCase().replace(/ё/g,'е');const i=t.search(/тренер\S*/);if(i>=0){out.push(t.slice(i).replace(/^тренер\S*[\s,.!?]*/,'').trim());continue}if(VC.armed&&Date.now()-VC.armed<6000)out.push(t)}return out}
 function vcLog(m){if(typeof dbgLog==='function'&&vcLog.l!==m){vcLog.l=m;dbgLog('голос',m)}}
 /* показывает на экране, что услышал микрофон, и сработала ли команда */
 function vcHeard(txt,ok){VC.txt=txt;vcLog((ok?'команда «'+ok+'»: ':'услышал: ')+txt);let e=$('vcHd');if(!e){e=document.createElement('div');e.id='vcHd';document.body.appendChild(e)}e.textContent=ok?'🎙 '+txt+' ✓':'🎙 '+txt;e.classList.toggle('ok',!!ok);e.classList.add('on');clearTimeout(vcHeard.t);vcHeard.t=setTimeout(()=>e.classList.remove('on'),ok?1800:3000)}
 function vcWant(){return!!(S.settings.vc&&S.active&&$('wo').classList.contains('on')&&!document.hidden)}
 function vcPaint(){document.querySelectorAll('.vcp').forEach(b=>{b.classList.toggle('on',VC.on);b.title=VC.on?'слушаю':'голос выключен'})}
 async function vcListen(){const P=vcPlug();if(!P||VC.busy||!vcWant())return;VC.busy=true;
- try{if(!VC.lis.length){VC.lis.push(await P.addListener('partialResults',d=>{const M=(d&&d.matches)||[];VC.act=Date.now();if(!M.length)return;if(Date.now()<VC.mute){vcLog('пропущено (говорит приложение): '+M[0]);return}if(Date.now()-VC.last<1800)return;let ok='';for(const m of M){ok=vcHandle(m);if(ok){P.stop().catch(()=>{});break}}vcHeard(M[0],ok)}));
+ try{if(!VC.lis.length){VC.lis.push(await P.addListener('partialResults',d=>{const M=(d&&d.matches)||[];VC.act=Date.now();if(!M.length)return;const W=vcWake(M);if(!W.length){if(Date.now()<VC.mute)vcLog('пропущено (говорит приложение): '+M[0]);else vcLog('без слова «'+VC_WAKE+'»: '+M[0]);return}if(!vcWakeOn()&&Date.now()<VC.mute){vcLog('пропущено (говорит приложение): '+M[0]);return}if(Date.now()-VC.last<1800)return;let ok='';for(const m of W){if(!m){VC.armed=Date.now();continue}ok=vcHandle(m);if(ok){VC.armed=0;P.stop().catch(()=>{});break}}vcHeard(M[0],ok)}));
    VC.lis.push(await P.addListener('listeningState',d=>{VC.act=Date.now();vcLog('микрофон: '+(d&&d.status));if(d&&d.status==='stopped'){VC.on=false;vcPaint();setTimeout(vcListen,500)}}))}
   const pr=P.start({language:'ru-RU',maxResults:3,partialResults:true,popup:false});if(pr&&pr.catch)pr.catch(e=>{vcLog('распознавание оборвалось: '+String(e&&e.message||e).slice(0,60));VC.on=false;vcPaint();setTimeout(vcListen,400)});VC.on=true;VC.err=0;VC.t0=VC.act=Date.now()}
  catch(e){VC.on=false;VC.err=(VC.err||0)+1;vcLog('ошибка запуска: '+(e&&e.message||e));if(VC.err<40)setTimeout(vcListen,VC.err>5?5000:1200)}
@@ -38,9 +43,10 @@ async function vcStop(){const P=vcPlug();VC.on=false;vcPaint();if(P){try{await P
 async function vcEnable(){const P=vcPlug();if(!P){toast('Голосовое управление работает в приложении на телефоне');return false}
  try{const a=await P.available();if(!a.available){toast('На телефоне нет распознавания речи');return false}let p=await P.checkPermissions();if(p.speechRecognition!=='granted')p=await P.requestPermissions();if(p.speechRecognition!=='granted'){toast('Нужен доступ к микрофону');return false}return true}catch(e){toast('Не удалось включить микрофон');return false}}
 function vcCard(){const on=!!S.settings.vc;return`<div class="card" id="vcCard"><h3>Голосовое управление</h3><div class="srow"><div class="sp">Команды голосом в тренировке<div class="mut xs">микрофон слушает только пока открыта тренировка. Запись никуда не сохраняется.</div></div><button class="tg ${on?'on':''}" data-vc="tg" aria-label="переключить"></button></div>
- ${on?`<div class="list" style="margin-top:8px">${VC_CMDS.map(c=>`<div><b>${c[0]}</b><div class="mut xs">${c[1]}</div></div>`).join('')}</div>`:''}</div>`}
+ ${on?`<div class="srow" style="margin-top:8px"><div class="sp">Слово-маркер «Тренер»<div class="mut xs">команда работает, только если сначала сказать «Тренер», например «Тренер, готово». Так приложение не слышит само себя</div></div><button class="tg ${S.settings.vcWake!==false?'on':''}" data-vcw="tg" aria-label="переключить слово-маркер"></button></div><div class="list" style="margin-top:8px">${VC_CMDS.map(c=>`<div><b>${c[0]}</b><div class="mut xs">${c[1]}</div></div>`).join('')}</div>`:''}</div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-vcw]');if(!b)return;S.settings.vcWake=S.settings.vcWake===false;save();b.classList.toggle('on',S.settings.vcWake!==false);toast(S.settings.vcWake!==false?'Команды со словом «Тренер»':'Команды без слова-маркера')});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-vc]');if(!b)return;
- if(S.settings.vc){S.settings.vc=false;save();vcStop();toast('Голос выключен')}else{if(!(await vcEnable())&&!window.VC_TEST)return;S.settings.vc=true;save();toast('Голос включён: скажи «Готово» или «Дальше»');vcListen()}
+ if(S.settings.vc){S.settings.vc=false;save();vcStop();toast('Голос выключен')}else{if(!(await vcEnable())&&!window.VC_TEST)return;S.settings.vc=true;save();toast(S.settings.vcWake!==false?'Голос включён: скажи «Тренер, готово» или «Тренер, дальше»':'Голос включён: скажи «Готово» или «Дальше»');vcListen()}
  if($('stg').classList.contains('on'))renderSet();if($('wo').classList.contains('on'))renderWo()});
 /* не слушать собственный голос приложения */
 {const say0=say;say=function(t){if(t&&(S.settings.voice||say.force))VC.mute=Date.now()+1200+String(t).length*75;return say0(t)}}

@@ -615,6 +615,10 @@ await test('Голосовое управление: команды отмеча
  await ev(pg,()=>startRest(30));ok(await ev(pg,()=>vcHandle('пропустить'))&&!(await pg.isVisible('#rest')),'«пропустить» не сработало');await ev(pg,()=>startRest(30));ok(await ev(pg,()=>vcHandle('хватит отдыхать'))&&!(await pg.isVisible('#rest')),'«хватит отдыхать» не сработало');
  ok(await ev(pg,()=>vcHandle('готово десять повторов'))&&await ev(pg,()=>S.active.ex[0].sets[1].reps===10),'число повторов не понято');await ev(pg,()=>vcHandle('дальше'));
  ok(await ev(pg,()=>vcHandle('какая сегодня погода'))==='','лишняя фраза принята за команду');
+ /* слово-маркер: своя речь приложения («Отдых 90 секунд. Дальше…») не становится командой */
+ ok(await ev(pg,()=>{VC.armed=0;return vcWake(['отдых 90 секунд дальше жим']).length===0&&vcWake(['Тренер, дальше'])[0]==='дальше'&&vcWake(['тренеру готово'])[0]==='готово'}),'слово-маркер не отсекает чужую речь');
+ ok(await ev(pg,()=>{const a=vcWake(['тренер']);VC.armed=Date.now();const b=vcWake(['готово']);VC.armed=0;return a[0]===''&&b[0]==='готово'}),'«Тренер», а команда следом, не работает');
+ ok(await ev(pg,()=>{S.settings.vcWake=false;const r=vcWake(['дальше'])[0]==='дальше';S.settings.vcWake=true;return r}),'без маркера команды не проходят');
  await ev(pg,()=>vcHandle('закончить тренировку'));await pg.waitForTimeout(900);if(await pg.isVisible('#askN'))await pg.click('#askN');ok(await ev(pg,()=>!S.active&&S.hist.length===1),'«закончить тренировку» не сохранило')});
 
 await test('Камера в стиле приложения, «назад» возвращает в тренировку',async pg=>{
