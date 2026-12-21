@@ -1092,7 +1092,9 @@ function merge(server,local){const m=clone(server);
  m.meas=[...ms.values()].sort((a,b)=>a.date<b.date?-1:1);
  m.fav=[...new Set((server.fav||[]).concat(local.fav||[]))];
  /* питание: дни и записи объединяются, ничего не теряется */
- {const sf=server.food||{},lf=local.food||{};const days={};for(const src of [sf.days||{},lf.days||{}])for(const d in src){const x=src[d],y=days[d]||(days[d]={items:[],water:0});const ids=new Set(y.items.map(i=>i.id));(x.items||[]).forEach(i=>{if(!ids.has(i.id))y.items.push(i)});y.water=Math.max(y.water||0,x.water||0)}
+ {const sf=server.food||{},lf=local.food||{};const days={};for(const src of [sf.days||{},lf.days||{}])for(const d in src){const x=src[d],y=days[d]||(days[d]={items:[],water:0});const ids=new Set(y.items.map(i=>i.id));(x.items||[]).forEach(i=>{if(!ids.has(i.id))y.items.push(i)});y.water=Math.max(y.water||0,x.water||0);if(x.wl){const del=new Set((y.wlx||[]).concat(x.wlx||[])),W=new Map();(y.wl||[]).concat(x.wl).forEach(q=>{if(!del.has(q.id))W.set(q.id,q)});y.wl=[...W.values()].sort((a,b)=>(a.t||'')<(b.t||'')?-1:1);if(del.size)y.wlx=[...del].slice(-300);(y._w0=y._w0||[]).push(+x.w0||0)}}
+  /* вода записями: старое количество без времени берём меньшее (его можно только уменьшить), итог = оно + записи */
+  for(const d in days){const y=days[d];if(y.wl){y.w0=Math.min(...(y._w0||[0]));y.water=Math.round(y.w0+y.wl.reduce((s,q)=>s+(+q.ml||0),0))}delete y._w0}
   const sn=new Map(),rk={wait:1,done:2,del:3};for(const q of (sf.snaps||[]).concat(lf.snaps||[])){const o=sn.get(q.id);if(!o||(rk[q.st]||0)>(rk[o.st]||0))sn.set(q.id,q)}
   if(sf.days||lf.days||sn.size||lf.star||sf.star||lf.meals||sf.meals)m.food={days,goals:Object.keys(lf.goals||{}).length?lf.goals:(sf.goals||{}),fav:(lf.fav&&lf.fav.length?lf.fav:sf.fav)||[],star:lf.star||sf.star||[],meals:lf.meals||sf.meals||[],snaps:[...sn.values()]}}
  const cs=new Map();(local.custom||[]).forEach(e=>cs.set(e.id,e));(server.custom||[]).forEach(e=>cs.set(e.id,e));m.custom=[...cs.values()];

@@ -1146,6 +1146,17 @@ await test('Тренировка с браслета: ошибочную мож�
  const r=await ev(pg,()=>{const h=hcState(),d=today();h.wo=[{t:'running',s:d+'T02:25:00.000Z',min:347,kcal:28},{t:'walking',s:d+'T10:00:00.000Z',min:30,kcal:120}];woFixApply(h);return JSON.stringify(h.wo.map(w=>[w.t,w.min,w.kcal]))});
  ok(r==='[["cycling",45,120]]','после новой загрузки: '+r);ok((await pg.innerText('#met')).includes('изменено'),'нет пометки «изменено»');await ev(pg,()=>{closeFull('met');delete S.woFix;hcState().wo=[]})});
 
+await test('Вода: записи за день с временем, правка, удаление, старое количество без времени',async pg=>{
+ await ev(pg,()=>{S.food={days:{}};const f=foodState();f.days[today()]={items:[{id:'d1',n:'Кофе с молоком',kcal:30,g:250,t:'09:00'}],water:600};FD=today();save();show('eat');FNK='water';openFnut('water')});
+ let t=await pg.innerText('#fnut');ok(t.includes('Записи за день')&&t.includes('без времени')&&t.includes('600 мл')&&t.includes('Кофе с молоком'),'нет списка: '+t.slice(-400));
+ await pg.click('#fnut [data-fnw="250"]');await pg.click('#fnut [data-fnw="500"]');ok(await ev(pg,()=>{const x=foodDay(today());return x.wl.length===2&&x.w0===600&&x.water===1350&&foodSum().water===1600}),'кнопки не записали');
+ await pg.click('#fnut [data-fnw="-250"]');ok(await ev(pg,()=>{const x=foodDay(today());return x.water===1100&&x.wl.reduce((s,q)=>s+q.ml,0)===500}),'−250 не убрало из последней');
+ const id=await ev(pg,()=>foodDay(today()).wl[0].id);await pg.click(`#fnut [data-wle="${id}"]`);await pg.click('#wlQ [data-wlq="330"]');await pg.fill('#wlT','07:30');await pg.click('#wlOk');
+ ok(await ev(pg,id=>{const x=foodDay(today()),q=x.wl.find(z=>z.id===id);return q&&q.ml===330&&q.t==='07:30'&&x.water===600+x.wl.reduce((s,z)=>s+z.ml,0)&&x.wl[0]===q},id),'правка не сохранилась: '+await ev(pg,()=>JSON.stringify(foodDay(today()))));
+ await pg.click('#fnut [data-wle="w0"]');await pg.click('#wlDel');await pg.click('#askY');ok(await ev(pg,()=>{const x=foodDay(today());return x.w0===0&&x.water===x.wl.reduce((s,z)=>s+z.ml,0)}),'старое не удалилось');
+ const m=await ev(pg,id=>{const a={food:{days:{[today()]:{items:[],water:930,w0:600,wl:[{id,t:'07:30',ml:330}]}}}},b={food:{days:{[today()]:{items:[],water:330,w0:0,wl:[{id,t:'07:30',ml:330},{id:'wX',t:'12:00',ml:200}],wlx:['wY']}}}};return merge(a,b).food.days[today()].water},id);ok(m===530,'слияние воды: '+m);
+ await pg.click('#fnut [data-wli="0"]');ok(await pg.isVisible('#recA'),'напиток не открылся');await ev(pg,()=>{closeSheet();closeFull('fnut')})});
+
 await test('Питание: поиск по названию, расчёт по граммам, избранные продукты, блюда и приёмы',async pg=>{
  ok((await ev(pg,()=>FOOD_DB.length))>=250,'база продуктов мала');let r=await ev(pg,()=>foodFind('греч вар').map(x=>x.n));ok(r[0]==='Гречка варёная','поиск: '+r);
  for(const q of ['Манты','ПЛОВ','лагман','самса','шурпа','лепешка','норин'])ok((await ev(pg,q=>foodFind(q).length,q))>0,'не нашлось: '+q);

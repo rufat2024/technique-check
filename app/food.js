@@ -33,7 +33,11 @@ function renderFood(){if(!FD)FD=today();const f=foodState(),s=foodSum(FD),g=food
  const E=$('food');E.querySelector('#fdGoals').onclick=foodGoalsSheet;E.querySelector('#fdAdd').onclick=()=>foodEdit(-1);
  E.querySelector('#fdPrev').onclick=()=>{FD=ds(new Date(new Date(FD+'T12:00').getTime()-864e5));renderFood()};E.querySelector('#fdNext').onclick=()=>{if(isT)return;FD=ds(new Date(new Date(FD+'T12:00').getTime()+864e5));renderFood()};
  E.querySelector('#fdW').onclick=()=>foodWater(250);E.querySelector('#fdSnap').onclick=foodSnapStart;E.querySelector('#fdSnapFile').onchange=E.querySelector('#fdSnapPick').onchange=e=>{const f=e.target.files[0];e.target.value='';foodSnapAdd(f)}}
-function foodWater(ml){const x=foodDay(FD);x.water=Math.max(0,(x.water||0)+ml);save();renderFood()}
+/* вода записями: x.wl [{id,t,ml}], x.w0 — старое количество без времени, x.water = w0 + сумма записей (так её читают сервер и ИИ) */
+function wlInit(x){if(!x.wl){x.wl=[];x.w0=Math.max(0,x.water||0)}return x}
+function wlSum(x){x.water=Math.max(0,Math.round((x.w0||0)+(x.wl||[]).reduce((s,q)=>s+(+q.ml||0),0)));return x.water}
+function foodWater(ml){const x=wlInit(foodDay(FD));if(ml>0){const t=FD===today()?hhmm(new Date()):'12:00';x.wl.push({id:'w'+uid(),t,ml:Math.round(ml)})}else{let r=-ml;const L=x.wl.slice().sort((a,b)=>a.t<b.t?1:-1);for(const q of L){if(r<=0)break;const c=Math.min(r,q.ml);q.ml-=c;r-=c;if(q.ml<=0){x.wl=x.wl.filter(z=>z!==q);(x.wlx=x.wlx||[]).push(q.id)}}if(r>0)x.w0=Math.max(0,(x.w0||0)-r)}
+ wlSum(x);save();renderFood()}
 function foodFav(it){const f=foodState();const i=f.fav.findIndex(q=>q.n.toLowerCase()===it.n.toLowerCase());const c=i>=0?f.fav.splice(i,1)[0].c||1:0;f.fav.unshift({n:it.n,kcal:it.kcal,p:it.p||0,f:it.f||0,cb:it.c||0,c:c+1});f.fav.sort((a,b)=>(b.c||1)-(a.c||1));f.fav=f.fav.slice(0,30)}
 function foodAdd(it,d){const x=foodDay(d||FD||today());const n=new Date();x.items.push({id:uid(),t:String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'),n:String(it.n||'Еда').slice(0,60),kcal:Math.max(0,Math.round(+it.kcal||0)),p:Math.max(0,Math.round(+it.p||0))});{const z=x.items[x.items.length-1];['g','k100','p100','f100','c100','f','c'].forEach(q=>{if(it[q]!=null&&isFinite(+it[q]))z[q]=+it[q]})}if(it.n)foodFav(x.items[x.items.length-1]);save()}
 /* поиск по своей таблице продуктов и избранным продуктам */
