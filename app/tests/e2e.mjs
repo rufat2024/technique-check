@@ -520,9 +520,9 @@ await test('Напитки, время приёма, блюда в избран�
 });
 await test('Карточка тренировки: картинки и мышцы нажимаются',async pg=>{
  await ev(pg,()=>{selDay=Object.keys(S.week).map(Number).find(d=>S.week[d]);show('home')});
- ok(await pg.locator('#v-home .thumbs [data-ex]').count()>0&&await pg.locator('#v-home [data-msh]').count()>0,'нет нажимаемых картинок');
+ ok(await pg.locator('#v-home .exr[data-ex] .th').count()>0&&await pg.locator('#v-home [data-msh]').count()>0,'нет нажимаемых картинок');
  await pg.click('#v-home [data-msh]');ok(await pg.isVisible('#sheet.on'),'мышца не открылась');await ev(pg,()=>closeSheet());
- await pg.click('#v-home .thumbs [data-ex]');ok(await pg.isVisible('#exd.on'),'упражнение не открылось');
+ await pg.click('#v-home .exr[data-ex] .th >> nth=0');ok(await pg.isVisible('#exd.on'),'упражнение не открылось');
 });
 await test('Гифка упражнения и значки цикла',async pg=>{
  await ev(pg,()=>openEx('bench'));ok(await pg.isVisible('#exAnim img.exani')&&await pg.locator('#exMode [data-md=v].on').count()===1,'гифка не показана первой');
