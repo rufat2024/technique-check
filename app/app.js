@@ -103,7 +103,7 @@ function figure(e,t){const ps=POSE[e.p]||POSE.squat;const q=lerp(ps[0],ps[1],t);
  return s}
 const svgFig=(e,t)=>`<svg viewBox="0 -12 200 200">${figure(e,t==null?.55:t)}</svg>`;
 const hasAnim=e=>!String(e.id).startsWith('x_');
-const EX_ANI=new Set(['bench','press','triceps','rdl','curl','bike','row','goblet','lunge','pushup','lateral','bbbench']);const EX_ART=new Set(['squat','bench','press','row','triceps','curl','bike','bbbench','goblet','pushup','lateral','skull','crunch']);
+const EX_ANI=new Set(['bench','press','triceps','rdl','curl','bike','row','goblet','lunge','pushup','lateral','bbbench','skull']);const EX_ART=new Set(['squat','bench','press','row','triceps','curl','bike','bbbench','goblet','pushup','lateral','skull','crunch']);
 const artAnim=e=>`<div class="xf" style="aspect-ratio:1/1;max-height:340px;margin:0 auto"><img src="img/ex/${e.id}-0.webp" alt=""><img src="img/ex/${e.id}-1.webp" alt="" class="b"></div>`;
 const thumb=e=>EX_ANI.has(e.id)?`<img class="exart" src="img/an/${e.id}.webp" loading="lazy" alt="">`:EX_ART.has(e.id)?`<img class="exart" src="img/ex/${e.id}-1.webp" loading="lazy" alt="">`:e.img&&!hasAnim(e)?`<img src="img/${e.img}/0.jpg" loading="lazy" alt="">`:svgFig(e);
 const photoAnim=e=>`<div class="xf"><img src="img/${e.img}/0.jpg" alt=""><img src="img/${e.img}/1.jpg" alt="" class="b"></div>`;
