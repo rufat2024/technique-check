@@ -11,6 +11,11 @@ function flState(){const a=S.active,on=!!(S.settings.pip&&S.settings.pipKind==='
  return{on:true,ex:i.ex||'',t:i.t||'',big:i.big||'',sub:i.sub||'',hr,mode,ts,alpha:(S.settings.pipA||85)/100,light}}
 async function flSync(){const P=flPlug();if(!P)return;const s=flState(),k=JSON.stringify(s);if(k===PIP.fl)return;PIP.fl=k;try{await P.state(s)}catch(e){}}
 setInterval(flSync,1000);
+/* плавающее окно не появится без разрешения «поверх других приложений»: проверяем во время тренировки, пишем в журнал и подсказываем один раз */
+async function flPermCheck(){const P=flPlug();if(!P||!(S.settings.pip&&S.settings.pipKind==='float'&&S.active))return;try{const r=await P.perm();const ok=!!(r&&r.ok);if(PIP.flPerm!==ok&&typeof dbgLog==='function')dbgLog('экран','мини-окно: разрешение поверх приложений '+(ok?'есть':'нет'));PIP.flPerm=ok;
+ if(!ok&&PIP.flWarn!==S.active.start&&$('wo').classList.contains('on')){PIP.flWarn=S.active.start;toast('Мини-окно не покажется: нет разрешения «поверх других приложений». Настройки → Мини-окно → Разрешить')}}catch(e){}}
+setInterval(flPermCheck,5000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.active&&S.settings.pip&&typeof dbgLog==='function')dbgLog('экран','свернул в тренировке: мини-окно '+(S.settings.pipKind==='float'?'плавающее, разрешение '+(PIP.flPerm===false?'нет':PIP.flPerm?'есть':'не проверено'):'обычное, система '+(PIP.sup?'умеет':'не умеет')))});
 function pipSheet(){const P=flPlug(),k=S.settings.pipKind==='float'?'float':'pip';
  sheet(`<h2>Мини-окно</h2><div class="mut sm">Во время тренировки ушёл в другое приложение, а таймер, упражнение и пульс остаются в маленьком окне. Нажатие на окно возвращает сюда.</div>
  <div class="srow" style="margin-top:10px"><div class="sp">Показывать мини-окно</div><span class="tg ${S.settings.pip?'on':''}" id="ppOn"></span></div>

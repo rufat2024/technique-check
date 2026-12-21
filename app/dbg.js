@@ -31,7 +31,7 @@ window.addEventListener('load',()=>{try{
 function dbgCam(){try{return JSON.parse(localStorage.getItem('podhod-dbg')||'[]')}catch(e){return[]}}
 function dbgJournal(){const s=S.settings;let errs=[];try{errs=JSON.parse(localStorage.getItem('podhod-errs')||'[]')}catch(e){}
  return{app:(document.body.innerHTML.match(/NookFit (\d[\d.]*)/)||[])[1]||'',made:new Date().toISOString(),ua:navigator.userAgent,screen:innerWidth+'x'+innerHeight+'@'+devicePixelRatio,
-  settings:{camSet:s.camSet,camDelay:s.camDelay,camFace:s.camFace,quickSet:s.quickSet,mode:s.mode,hr:!!s.hrDevice,pip:!!s.pip,pipKind:s.pipKind||'pip',pipSup:typeof PIP==='object'?PIP.sup:null,pipSent:typeof PIP==='object'?PIP.sent:null,voice:!!s.voice},
+  settings:{camSet:s.camSet,camDelay:s.camDelay,camFace:s.camFace,quickSet:s.quickSet,mode:s.mode,hr:!!s.hrDevice,pip:!!s.pip,pipKind:s.pipKind||'pip',pipSup:typeof PIP==='object'?PIP.sup:null,pipSent:typeof PIP==='object'?PIP.sent:null,flPerm:typeof PIP==='object'?PIP.flPerm:null,voice:!!s.voice},
   state:dbgState(),ev:dbgEvs(),note:'ev: [время, раздел, событие]; cam[].s: [сек, угол, фаза, okStreak, видимость %, повторы, предупреждение, вид, сторона]',errs,cam:dbgCam()}}
 const dbgText=()=>JSON.stringify(dbgJournal());
 function dbgSync(){try{if(S.settings.debug)localStorage.setItem('podhod-debug','1');else localStorage.removeItem('podhod-debug')}catch(e){}}
