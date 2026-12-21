@@ -1,0 +1,52 @@
+package com.rufat.podhod;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.util.Map;
+
+/** Связь приложения с виджетом: set — цифры дня, take — вода и действия, нажатые на виджете. */
+@CapacitorPlugin(name = "NfWidget")
+public class NfWidgetPlugin extends Plugin {
+    @PluginMethod
+    public void set(PluginCall call) {
+        Context c = getContext();
+        SharedPreferences.Editor e = NfWidget.sp(c).edit();
+        e.putString("date", call.getString("date", ""));
+        e.putInt("steps", call.getInt("steps", 0));
+        e.putInt("stepsGoal", call.getInt("stepsGoal", 0));
+        e.putInt("kcal", call.getInt("kcal", 0));
+        e.putInt("kcalGoal", call.getInt("kcalGoal", 0));
+        e.putInt("water", call.getInt("water", 0));
+        e.putInt("waterGoal", call.getInt("waterGoal", 0));
+        e.putString("wo", call.getString("wo", ""));
+        e.putBoolean("woDone", Boolean.TRUE.equals(call.getBoolean("woDone", false)));
+        e.putInt("step", call.getInt("step", 250));
+        e.apply();
+        NfWidget.refresh(c);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void take(PluginCall call) {
+        Context c = getContext();
+        SharedPreferences p = NfWidget.sp(c);
+        JSArray pend = new JSArray();
+        for (Map.Entry<String, Integer> en : NfPend.parse(p.getString("pend", "")).entrySet()) {
+            JSObject o = new JSObject();
+            o.put("d", en.getKey());
+            o.put("ml", en.getValue());
+            pend.put(o);
+        }
+        JSObject r = new JSObject();
+        r.put("pend", pend);
+        r.put("action", p.getString("action", ""));
+        p.edit().remove("pend").remove("action").apply();
+        call.resolve(r);
+    }
+}

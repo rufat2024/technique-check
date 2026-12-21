@@ -1,5 +1,6 @@
 package com.rufat.podhod;
 
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
@@ -12,7 +13,28 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(HrBgPlugin.class);
         registerPlugin(PipPlugin.class);
         registerPlugin(FloatPlugin.class);
+        registerPlugin(NfWidgetPlugin.class);
         super.onCreate(savedInstanceState);
+        nfQuick(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        nfQuick(intent);
+    }
+
+    /* нажатие на виджете: запоминаем действие, приложение заберёт его через NfWidget.take() */
+    private void nfQuick(Intent i) {
+        try {
+            String a = i == null ? null : i.getStringExtra(NfWidget.EXTRA);
+            if (a == null || a.isEmpty()) return;
+            i.removeExtra(NfWidget.EXTRA);
+            NfWidget.sp(this).edit().putString("action", a).apply();
+            if (getBridge() != null && getBridge().getWebView() != null)
+                getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript("window.dispatchEvent(new CustomEvent('nfquick'))", null));
+        } catch (Exception e) { }
     }
 
     /* пользователь уходит в другое приложение во время тренировки: остаёмся маленьким окном */

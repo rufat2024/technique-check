@@ -44,6 +44,10 @@ jobs:
           cp ../app/build/native/*.java android/app/src/main/java/com/rufat/podhod/
           sed -i 's#</application>#    <service android:name=".HrBgService" android:exported="false" android:foregroundServiceType="connectedDevice" />\n    </application>#' android/app/src/main/AndroidManifest.xml
           grep -n "HrBgService" android/app/src/main/AndroidManifest.xml
+          # виджет на главный экран (5.35): разметка, плитки и приёмник
+          cp -r ../app/build/native/res/. android/app/src/main/res/
+          sed -i 's#</application>#    <receiver android:name=".NfWidget" android:exported="false" android:label="NookFit">\n        <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>\n        <meta-data android:name="android.appwidget.provider" android:resource="@xml/nf_widget_info" />\n    </receiver>\n    </application>#' android/app/src/main/AndroidManifest.xml
+          grep -n "NfWidget" android/app/src/main/AndroidManifest.xml
           # сканер штрихкодов Google (ML Kit): модуль скачивается вместе с приложением
           sed -i 's#</application>#    <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />\n    </application>#' android/app/src/main/AndroidManifest.xml
           grep -n "barcode_ui" android/app/src/main/AndroidManifest.xml

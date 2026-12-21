@@ -1619,5 +1619,28 @@ await test('Питание 5.34: штрихкод находит продукт 
  await ev(pg,()=>{closeSheet();fxCode('2000000000001','rec')});await pg.waitForSelector('#reBc');await pg.fill('#reN','Батончик тест');await pg.fill('#reK','400');await pg.click('#reOk');await pg.waitForSelector('#recA');
  ok(await ev(pg,()=>(refGet('Батончик тест')||{}).bc==='2000000000001'),'код не сохранился у своей позиции')});
 
+await test('Удобство 5.35: кнопка «+», вода одним нажатием, вес и самочувствие в два, недавняя еда',async pg=>{
+ await ev(pg,()=>{show('sum');const f=foodState();refState().push({id:'ov1',n:'Овсянка тест',k:120,p:4,g:100});f.days[dAgo(1)]={items:[{id:'a1',t:'08:00',n:'Овсянка тест',kcal:300,p:10,u:'g',a:250,g:250}],water:0};save()});
+ ok(await pg.isVisible('#qaFab'),'нет кнопки «+»');await pg.click('#qaFab');ok(await pg.isVisible('#sheet [data-qa=water]'),'окно не открылось');
+ ok((await pg.innerText('#sheet .qarc')).includes('Овсянка тест'),'нет недавней еды');
+ await pg.click('[data-qa=water]');await pg.click('[data-qa=water]');ok(await ev(pg,()=>qaWaterNow())===500,'вода не 500');ok(await pg.isVisible('#qaWl'),'окно закрылось после воды');
+ await pg.click('#qaWm');ok(await ev(pg,()=>qaWaterNow())===250,'отмена воды не сработала');
+ await pg.click('[data-qa=mood]');await pg.click('#sheet [data-mood=happy]');ok(await ev(pg,()=>lifeState().mood.some(x=>x.m==='happy'&&x.d===today())),'самочувствие не записалось');
+ await ev(pg,()=>{S.meas=[{date:dAgo(3),weight:90}];save();qaAction('weight')});ok(+(await pg.inputValue('#qwV'))===90,'прошлый вес не подставлен');
+ await pg.click('[data-qw="-0.1"]');await pg.click('[data-qw="-1"]');await pg.click('#qwOk');ok(await ev(pg,()=>(S.meas.find(m=>m.date===today())||{}).weight)===88.9,'вес не 88,9');
+ await ev(pg,()=>qaOpen());await pg.click('[data-qar="0"]');await pg.waitForSelector('#recA');ok(+(await pg.inputValue('#recA'))===250,'недавнее: количество не перенеслось')});
+await test('Удобство 5.35: сравнение двух периодов',async pg=>{
+ const r=await ev(pg,()=>{S.hist=[{date:dAgo(2),title:'A',dur:1800,ex:[]},{date:dAgo(3),title:'B',dur:1200,ex:[]},{date:dAgo(9),title:'C',dur:600,ex:[]}];S.meas=[{date:dAgo(10),weight:82},{date:dAgo(1),weight:81}];
+  const f=foodState();f.days[dAgo(1)]={items:[{id:'x',t:'09:00',n:'Еда',kcal:2000,p:120}],water:0};f.days[dAgo(8)]={items:[{id:'y',t:'09:00',n:'Еда',kcal:2400,p:80}],water:0};save();openCmp('w');
+  const L=cmpCalc().L;const g=k=>L.find(x=>x.k===k)||{};return{wo:[g('wo').a,g('wo').b],wmin:[g('wmin').a,g('wmin').b],eat:[g('eat').a,g('eat').b],w:[g('weight').a,g('weight').b],p:[g('prot').a,g('prot').b]}});
+ ok(r.wo.join()==='2,1'&&r.wmin.join()==='50,10','тренировки: '+JSON.stringify(r));ok(r.eat.join()==='2000,2400'&&r.p.join()==='120,80','еда: '+JSON.stringify(r));ok(r.w.join()==='81,82','вес: '+JSON.stringify(r));
+ ok(await pg.isVisible('#cmp .pqg'),'плитки не видны');ok((await pg.innerText('#cmp')).includes('−1 кг'),'разница веса не в кг');
+ await pg.click('#cmp [data-cp=c]');await pg.fill('#cmp [data-cr=a0]',await ev(pg,()=>dAgo(5)));ok(await ev(pg,()=>CMP.a[0]===dAgo(5)),'свои даты не применились');
+ await pg.click('#cmpBack');await ev(pg,()=>openTrends());ok(await pg.isVisible('#cmpGo'),'нет входа из сводки о здоровье')});
+await test('Удобство 5.35: виджет получает цифры дня, вода и действия с виджета доходят до приложения',async pg=>{
+ const r=await ev(pg,async()=>{const sent=[];let pend=[{d:dAgo(1),ml:250},{d:today(),ml:500},{d:'bad',ml:99999}];window.nfwPlug=()=>({set:async x=>{sent.push(x)},take:async()=>{const p=pend;pend=[];return{pend:p,action:'weight'}}});
+  await new Promise(z=>setTimeout(z,1500));await nfwTake();await new Promise(z=>setTimeout(z,1300));return{today:foodSum(today()).water,y:foodSum(dAgo(1)).water,sent:sent.pop(),sheet:!!document.getElementById('qwV')}});
+ ok(r.today===500&&r.y===250,'вода с виджета: '+JSON.stringify(r));ok(r.sheet,'действие «Вес» не открылось');ok(r.sent&&r.sent.date&&r.sent.water===500&&'steps' in r.sent&&r.sent.step===250,'данные виджета: '+JSON.stringify(r.sent))});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
