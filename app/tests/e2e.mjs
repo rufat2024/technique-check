@@ -1619,16 +1619,16 @@ await test('Питание 5.34: штрихкод находит продукт 
  await ev(pg,()=>{closeSheet();fxCode('2000000000001','rec')});await pg.waitForSelector('#reBc');await pg.fill('#reN','Батончик тест');await pg.fill('#reK','400');await pg.click('#reOk');await pg.waitForSelector('#recA');
  ok(await ev(pg,()=>(refGet('Батончик тест')||{}).bc==='2000000000001'),'код не сохранился у своей позиции')});
 
-await test('Удобство 5.35: кнопка «+», вода одним нажатием, вес и самочувствие в два, недавняя еда',async pg=>{
+await test('Удобство 5.35: кнопка «+», вода одним нажатием, вес и самочувствие в два, недавняя еда',async pg=>{const tap=async q=>{await pg.waitForSelector(q,{timeout:8000}).catch(()=>{throw new Error('нет элемента '+q)});await pg.$eval(q,e=>e.click())};
  await ev(pg,()=>{show('sum');const f=foodState();refState().push({id:'ov1',n:'Овсянка тест',k:120,p:4,g:100});f.days[dAgo(1)]={items:[{id:'a1',t:'08:00',n:'Овсянка тест',kcal:300,p:10,u:'g',a:250,g:250}],water:0};save()});
- ok(await pg.isVisible('#qaFab'),'нет кнопки «+»');await pg.click('#qaFab');ok(await pg.isVisible('#sheet [data-qa=water]'),'окно не открылось');
+ ok(await pg.isVisible('#qaFab'),'нет кнопки «+»');{const top=await ev(pg,()=>{const r=$('qaFab').getBoundingClientRect(),e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return e&&(e.closest('#qaFab')?'':e.outerHTML.slice(0,120))});ok(!top,'кнопку «+» закрывает: '+top)}await tap('#qaFab');ok(await pg.isVisible('#sheet [data-qa=water]'),'окно не открылось');
  ok((await pg.innerText('#sheet .qarc')).includes('Овсянка тест'),'нет недавней еды');
- await pg.click('[data-qa=water]');await pg.click('[data-qa=water]');ok(await ev(pg,()=>qaWaterNow())===500,'вода не 500');ok(await pg.isVisible('#qaWl'),'окно закрылось после воды');
- await pg.click('#qaWm');ok(await ev(pg,()=>qaWaterNow())===250,'отмена воды не сработала');
- await pg.click('[data-qa=mood]');await pg.click('#sheet [data-mood=happy]');ok(await ev(pg,()=>lifeState().mood.some(x=>x.m==='happy'&&x.d===today())),'самочувствие не записалось');
+ await tap('[data-qa=water]');await tap('[data-qa=water]');ok(await ev(pg,()=>qaWaterNow())===500,'вода не 500');ok(await pg.isVisible('#qaWl'),'окно закрылось после воды');
+ await tap('#qaWm');ok(await ev(pg,()=>qaWaterNow())===250,'отмена воды не сработала');
+ await tap('[data-qa=mood]');await tap('#sheet [data-mood=happy]');ok(await ev(pg,()=>lifeState().mood.some(x=>x.m==='happy'&&x.d===today())),'самочувствие не записалось');
  await ev(pg,()=>{S.meas=[{date:dAgo(3),weight:90}];save();qaAction('weight')});ok(+(await pg.inputValue('#qwV'))===90,'прошлый вес не подставлен');
- await pg.click('[data-qw="-0.1"]');await pg.click('[data-qw="-1"]');await pg.click('#qwOk');ok(await ev(pg,()=>(S.meas.find(m=>m.date===today())||{}).weight)===88.9,'вес не 88,9');
- await ev(pg,()=>qaOpen());await pg.click('[data-qar="0"]');await pg.waitForSelector('#recA');ok(+(await pg.inputValue('#recA'))===250,'недавнее: количество не перенеслось')});
+ await tap('[data-qw="-0.1"]');await tap('[data-qw="-1"]');await tap('#qwOk');ok(await ev(pg,()=>(S.meas.find(m=>m.date===today())||{}).weight)===88.9,'вес не 88,9');
+ await ev(pg,()=>qaOpen());await tap('[data-qar="0"]');await pg.waitForSelector('#recA');ok(+(await pg.inputValue('#recA'))===250,'недавнее: количество не перенеслось')});
 await test('Удобство 5.35: сравнение двух периодов',async pg=>{
  const r=await ev(pg,()=>{S.hist=[{date:dAgo(2),title:'A',dur:1800,ex:[]},{date:dAgo(3),title:'B',dur:1200,ex:[]},{date:dAgo(9),title:'C',dur:600,ex:[]}];S.meas=[{date:dAgo(10),weight:82},{date:dAgo(1),weight:81}];
   const f=foodState();f.days[dAgo(1)]={items:[{id:'x',t:'09:00',n:'Еда',kcal:2000,p:120}],water:0};f.days[dAgo(8)]={items:[{id:'y',t:'09:00',n:'Еда',kcal:2400,p:80}],water:0};save();openCmp('w');
