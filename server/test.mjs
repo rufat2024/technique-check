@@ -6,7 +6,11 @@ const DB={prepare(sql){return{a:[],bind(...a){this.a=a;return this},
  async first(){const a=this.a;if(/FROM state/.test(sql)){const r=T.state.get(a[0]);return r||null}
   if(/FROM users WHERE sub/.test(sql))return T.users.get(a[0])||null;if(/FROM users WHERE mcp/.test(sql))return[...T.users.values()].find(u=>u.mcp===a[0])||null;
   if(/FROM sessions/.test(sql))return T.sessions.get(a[0])||null;throw new Error('sql? '+sql)},
- async run(){const a=this.a;if(/INSERT INTO state/.test(sql))T.state.set(a[0],{json:a[1],updated:a[2]});else if(/DELETE FROM state/.test(sql))T.state.delete(a[0]);
+ async run(){const a=this.a;if(/state/.test(sql)&&T.delay)await new Promise(r=>setTimeout(r,T.delay));
+  /* условная запись как в SQL: проверка версии и запись без паузы между ними */
+  if(/UPDATE state SET json/.test(sql)){const r=T.state.get(a[2]);if(r&&r.updated===a[3]){T.state.set(a[2],{json:a[0],updated:a[1]});return{meta:{changes:1}}}return{meta:{changes:0}}}
+  if(/INSERT INTO state.*DO NOTHING/.test(sql)){if(T.state.has(a[0]))return{meta:{changes:0}};T.state.set(a[0],{json:a[1],updated:a[2]});return{meta:{changes:1}}}
+  if(/INSERT INTO state/.test(sql)){T.state.set(a[0],{json:a[1],updated:a[2]});return{meta:{changes:1}}}else if(/DELETE FROM state/.test(sql))T.state.delete(a[0]);
   else if(/INSERT INTO users/.test(sql))T.users.set(a[0],{sub:a[0],email:a[1],name:a[2],mcp:a[3]});else if(/UPDATE users SET email/.test(sql))Object.assign(T.users.get(a[2]),{email:a[0],name:a[1]});
   else if(/UPDATE users SET mcp/.test(sql))T.users.get(a[1]).mcp=a[0];else if(/DELETE FROM users/.test(sql))T.users.delete(a[0]);
   else if(/INSERT INTO sessions/.test(sql))T.sessions.set(a[0],{sub:a[1]});else if(/DELETE FROM sessions WHERE hash/.test(sql))T.sessions.delete(a[0]);
@@ -21,7 +25,7 @@ const tk=k=>k+'x'.repeat(120);
 const call=async(path,{method='GET',token,body}={})=>{const r=await worker.fetch(new Request('https://x'+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined}),env);return{status:r.status,body:await r.json().catch(()=>null)}};
 const mcp=(tok,name,args)=>call('/mcp/'+tok,{method:'POST',body:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args||{}}}});
 const st=(name,extra)=>({v:2,profile:{name,age:30,height:170,goal:'keep',freq:3,equip:['none']},cx:[],week:{},hist:[],meas:[{date:'2026-12-01',weight:70}],custom:[],...extra});
-let n=0;const t=async(name,f)=>{try{await f();n++;console.log('✓',name)}catch(e){console.log('✗',name,'\n   ',e.message);process.exitCode=1}};
+const clone=o=>JSON.parse(JSON.stringify(o));let n=0,tot=0;const t=async(name,f)=>{tot++;try{await f();n++;console.log('✓',name)}catch(e){console.log('✗',name,'\n   ',e.message);process.exitCode=1}};
 
 await t('без токена и с чужим токеном доступа нет',async()=>{assert.equal((await call('/api/state')).status,401);assert.equal((await call('/api/state',{token:'nope'})).status,401);assert.equal((await mcp('a'.repeat(40),'get_overview')).status,401)});
 await t('вход Google: чужое приложение, просроченный и поддельный токены отклоняются',async()=>{for(const k of ['foreign','old','fake'])assert.equal((await call('/api/auth/google',{method:'POST',body:{idToken:tk(k)}})).status,401,k);assert.equal(T.users.size,0)});
@@ -97,7 +101,23 @@ await t('загрузка старой истории: import_health_history и 
  const fi=JSON.parse((await mcp(A.mcp,'save_food_item',{name:'Манты домашние',kcal_100:210,protein_100:9,fat_100:10,carbs_100:20,portion_g:300,kind:'dish',favorite:true})).body.result.content[0].text);assert.ok(fi.created);await mcp(A.mcp,'save_food_item',{name:'манты домашние',kcal_100:220});
  const fr=JSON.parse((await mcp(A.mcp,'get_food_reference',{})).body.result.content[0].text);assert.equal(fr.my_items.length,1);assert.equal(fr.my_items[0].kcal_100,220);assert.equal(fr.favorites[0].portion_g,300);
  s5.share={edit:false};await call('/api/state',{method:'PUT',token:A.token,body:{state:s5,force:true}});assert.ok((await mcp(A.mcp,'log_workout',{date:'2025-07-04',minutes:10})).body.result.isError)});
+await t('одновременная запись: один из двух получает 409, после слияния обе правки на месте',async()=>{
+ const s0=st('Аня',{notes:{}});assert.equal((await call('/api/state',{method:'PUT',token:A.token,body:{state:s0,force:true}})).status,200);
+ for(let k=0;k<10;k++){const g=(await call('/api/state',{token:A.token})).body;const p1=clone(g.state),p2=clone(g.state);p1.notes={...p1.notes,['a'+k]:'A'};p2.notes={...p2.notes,['b'+k]:'B'};
+  T.delay=10;const [r1,r2]=await Promise.all([call('/api/state',{method:'PUT',token:A.token,body:{state:p1,base:g.updated}}),call('/api/state',{method:'PUT',token:A.token,body:{state:p2,base:g.updated}})]);T.delay=0;
+  const st2=[r1.status,r2.status].sort().join(',');assert.equal(st2,'200,409','пара '+k+': '+st2);
+  const lost=r1.status===409?{r:r1,p:p1}:{r:r2,p:p2};assert.ok(lost.r.body.state&&lost.r.body.updated,'409 без свежей копии');
+  const m=lost.r.body.state;m.notes={...m.notes,...lost.p.notes};assert.equal((await call('/api/state',{method:'PUT',token:A.token,body:{state:m,base:lost.r.body.updated}})).status,200)}
+ const fin=(await call('/api/state',{token:A.token})).body.state.notes;for(let k=0;k<10;k++)assert.ok(fin['a'+k]&&fin['b'+k],'потерялась правка '+k)});
+await t('запись ИИ и телефона одновременно: телефон со старой версией получает 409, запись ИИ не теряется',async()=>{
+ const s0=st('Аня',{share:{}});await call('/api/state',{method:'PUT',token:A.token,body:{state:s0,force:true}});const g=(await call('/api/state',{token:A.token})).body;
+ T.delay=10;const [w,p]=await Promise.all([mcp(A.mcp,'add_measurement',{date:'2026-12-20',weight:69}),call('/api/state',{method:'PUT',token:A.token,body:{state:{...g.state,notes:{x:'1'}},base:g.updated}})]);T.delay=0;
+ assert.ok(!w.body.result.isError,JSON.stringify(w.body));const fin=(await call('/api/state',{token:A.token})).body.state;
+ if(p.status===200){assert.ok(fin.meas.some(m=>m.date==='2026-12-20'&&m.weight===69),'ИИ перезаписал телефон, но замера нет')}else{assert.equal(p.status,409);assert.ok(fin.meas.some(m=>m.date==='2026-12-20'&&m.weight===69))}
+ const m=fin.meas.find(x=>x.date==='2026-12-20');assert.ok(m.mt>0,'у замера от ИИ нет отметки правки')});
+await t('встроенный платный ИИ выключен и ничего не пишет в ai_log',async()=>{const e2={...env,ANTHROPIC_API_KEY:'sk-test'};const r=await worker.fetch(new Request('https://x/api/ai',{method:'POST',headers:{Authorization:'Bearer '+A.token,'Content-Type':'application/json'},body:JSON.stringify({mode:'ask',question:'личное'})}),e2);
+ assert.equal(r.status,501);assert.equal((await r.json()).error,'disabled')});
 await t('смена MCP-адреса, выход, удаление аккаунта',async()=>{const r=(await call('/api/mcp/rotate',{method:'POST',token:A.token})).body;assert.equal((await mcp(A.mcp,'get_overview')).status,401);assert.equal((await mcp(r.mcp,'get_overview')).status,200);
  assert.equal((await call('/api/auth/logout',{method:'POST',token:B.token})).status,200);assert.equal((await call('/api/state',{token:B.token})).status,401);
  assert.equal((await call('/api/account',{method:'DELETE',token:A.token})).status,200);assert.equal((await call('/api/state',{token:A.token})).status,401);assert.ok(!T.state.has('u:111')&&!T.users.has('111'));assert.ok(T.state.has('u:222')&&T.state.has('main'))});
-console.log(n+' из 10');
+console.log(n+' из '+tot);

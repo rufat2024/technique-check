@@ -34,7 +34,7 @@ function demoDefaults(){
   settings:{sound:true,vibro:true,voice:false,rest:90,theme:'light',accent:'#bf8068',skin:'sandS',awake:true,duck:'duck',camSet:false,camDelay:5,rate:true,quickSet:true,remind:{on:false,time:'18:00'},goalWeight:null}}}
 let S=load();
 const BOOT_EMPTY=!localStorage.getItem(KEY);
-function hydrate(s){const d=defaults();for(const k in d)if(s[k]==null)s[k]=d[k];s.flags.ach=s.flags.ach||[];fixSettings(s,d);return s}
+function hydrate(s){const d=defaults();for(const k in d)if(s[k]==null)s[k]=d[k];s.flags.ach=s.flags.ach||[];fixSettings(s,d);try{rvTrack(s,'base')}catch(e){}return s}
 function load(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
  if(!s){s=defaults();try{const o=JSON.parse(localStorage.getItem('podhod-v1'));if(o){migrate(o,s);s.onb=true}}catch(e){}}else if(s.onb==null)s.onb=true;
  return hydrate(s)}
@@ -48,10 +48,20 @@ function migrate(o,s){
  (o.body||[]).forEach(b=>s.meas.push({date:b.date,weight:b.kg}));
 }
 /* запись: IndexedDB основное, localStorage быстрая копия. Если localStorage переполнен, остаётся только IndexedDB (метка podhod-idb) */
-let storeUp=false;
-function persist(){const j=JSON.stringify(S);let ls=true;try{localStorage.setItem(KEY,j);if(storeUp)localStorage.removeItem('podhod-idb')}catch(e){ls=false;if(DBS.ok){try{localStorage.removeItem(KEY);localStorage.setItem('podhod-idb','1')}catch(x){}}}
- if(storeUp)DBS.save(j);return ls||(storeUp&&DBS.ok)}
-function save(){S.updated=Date.now();S.dirty=true;if(!persist())toast('Не удалось сохранить');checkAch();schedulePush()}
+/* 5.21: старая быстрая копия удаляется только после того, как IndexedDB подтвердила запись; если не записалось никуда, видна плашка «Не сохранено» */
+let storeUp=false,saveBad=false;
+function persist(){const j=JSON.stringify(S);let ls=true;try{localStorage.setItem(KEY,j)}catch(e){ls=false}
+ if(ls&&storeUp)try{localStorage.removeItem('podhod-idb')}catch(e){}
+ if(storeUp&&DBS.ok)DBS.save(j).then(ok=>{if(ok&&!ls){try{localStorage.removeItem(KEY);localStorage.setItem('podhod-idb','1')}catch(x){}}saveMark(ok||ls)});
+ else saveMark(ls);
+ return ls||(storeUp&&DBS.ok)}
+/* плашка «Не сохранено»: держится, пока запись не пройдёт */
+function saveMark(ok){if(ok===!saveBad)return;saveBad=!ok;let b=document.getElementById('saveErr');
+ if(saveBad){if(!b){b=document.createElement('div');b.id='saveErr';b.setAttribute('role','alert');b.innerHTML='<b>Не сохранено</b><span class="sp"></span><button class="pill" id="seRe">Повторить</button><button class="pill" id="seEx">Экспорт</button>';document.body.appendChild(b);
+   b.querySelector('#seRe').onclick=()=>persist();b.querySelector('#seEx').onclick=()=>{const e=document.getElementById('exp');if(e)e.click()}}
+  try{if(typeof dbgLog==='function')dbgLog('хранение','запись не прошла ни в localStorage, ни в IndexedDB')}catch(e){}}
+ else if(b)b.remove()}
+function save(){S.updated=Date.now();S.dirty=true;S.rev=(S.rev||0)+1;try{rvTrack(S,'save')}catch(e){}if(!persist())toast('Не удалось сохранить');checkAch();schedulePush()}
 
 /* ---------- упражнения ---------- */
 if(typeof IMG!=='undefined')LIB.forEach(e=>{if(IMG[e.id])e.img=IMG[e.id]});
@@ -562,7 +572,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- const MEC={body:'#35c26b',photo:'#ec6ead',hist:'#f5a623',inv:'#5b6cf0',cloud:'#3a9be8'};$('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${MEC[k]};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile sgc" data-meg="stg" style="--c:#8b93a1;display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">NookFit 5.20</div>`;
+ const MEC={body:'#35c26b',photo:'#ec6ead',hist:'#f5a623',inv:'#5b6cf0',cloud:'#3a9be8'};$('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${MEC[k]};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile sgc" data-meg="stg" style="--c:#8b93a1;display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">NookFit 5.21</div>`;
  if(g)window.scrollTo(0,0)}
 $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
 $('meBack').onclick=()=>{/* раздел открыли с другой вкладки: стрелка возвращает туда же */const f=window.ME_FROM;window.ME_FROM='';if(f&&f!=='me'){meGrp='';show(f)}else meOpen('')};
@@ -687,9 +697,16 @@ function chart(pts,color,unit,goal){if(pts.length<2)return`<div class="mut sm" s
  <text x="${P}" y="${H-6}" class="ax">${dshort(pts[0].d)}</text><text x="${W-P}" y="${H-6}" class="ax" text-anchor="end">${dshort(L.d)}</text></svg>`}
 $('exp').onclick=()=>{const blob=new Blob([JSON.stringify(S)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nookfit-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();toast('Копия сохранена в «Загрузки»')};
 $('imp').onclick=()=>$('impFile').click();
+/* политика внутри приложения: в окне, чтобы «Назад» не уводил со страницы */
+document.addEventListener('click',e=>{if(e.target.closest('#ppLink'))sheet('<iframe src="privacypolicy.html" title="Конфиденциальность" style="width:100%;height:70vh;border:0;border-radius:12px;background:#0e1013"></iframe><button class="btn sec" data-close style="margin-top:10px">Закрыть</button>')});
+/* статус копий: «Копия · сегодня 14:30» или «Копий нет» */
+function bkWhen(t){if(!(t>0))return'';const d=new Date(t);const td=ds(d)===today()?'сегодня':ds(d)===ds(new Date(Date.now()-864e5))?'вчера':dshort(ds(d));return td+' '+hm(t)}
+function bkStatus(){const a=$('bkPhone'),b=$('bkCloud');let t=0;try{t=+localStorage.getItem('nf-snap-at')||0}catch(e){}
+ if(a)a.textContent=t?'Копия · '+bkWhen(t):'Копий нет';if(b)b.textContent=!syncOn()?'Не подключено':S.dirty?'Есть несохранённое':S.sync.at?'Копия · '+bkWhen(S.sync.at):'Подключено'}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){try{DBS.flush()}catch(e){}if(S.dirty&&syncOn()&&!syncBusy)push()}});
 /* авто-копии по дням */
 $('snapBtn').onclick=async()=>{const L=await DBS.snaps();if(!L.length){toast('Авто-копий пока нет: первая появится сегодня');return}
- sheet(`<h2>Авто-копии</h2><div class="mut sm">Приложение само сохраняет копию данных каждый день и хранит неделю. Выбери день, на который вернуться.</div><div class="list" style="margin-top:8px">${L.map(x=>`<div class="row" data-snap="${x.k}" style="cursor:pointer"><div class="sp"><b>${dshort(x.d)}</b><div class="mut xs">тренировок ${x.hist} · замеров ${x.meas} · комплексов ${x.cx}</div></div><span class="pill acc">Вернуть</span></div>`).join('')}</div><button class="btn sec" data-close style="margin-top:12px">Отмена</button>`,el=>el.addEventListener('click',async e=>{const r=e.target.closest('[data-snap]');if(!r)return;closeSheet();
+ sheet(`<h2>Авто-копии</h2><div class="mut sm">Приложение само сохраняет копию за каждый день, когда ты что-то записывал, и хранит последние 7. Выбери день, на который вернуться.</div><div class="list" style="margin-top:8px">${L.map(x=>`<div class="row" data-snap="${x.k}" style="cursor:pointer"><div class="sp"><b>${dshort(x.d)}</b><div class="mut xs">тренировок ${x.hist} · замеров ${x.meas} · дней питания ${x.food} · комплексов ${x.cx}</div></div><span class="pill acc">Вернуть</span></div>`).join('')}</div><button class="btn sec" data-close style="margin-top:12px">Отмена</button>`,el=>el.addEventListener('click',async e=>{const r=e.target.closest('[data-snap]');if(!r)return;closeSheet();
   if(!(await ask('Вернуть данные на '+dshort(r.dataset.snap.slice(5))+'? Всё, что записано позже, пропадёт с этого телефона.','Вернуть')))return;
   try{const d=JSON.parse(await DBS.get(r.dataset.snap));const keep=S.sync;S=hydrate(d);S.sync=keep;S.active=null;S.onb=true;save();applyTheme();render();toast('Данные возвращены')}catch(x){toast('Не получилось прочитать копию')}}))};
 $('impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.hist)throw 0;if(await ask('Заменить текущие данные загруженной копией?','Заменить')){if(d.plan&&!d.cx){const n=defaults();migrate(d,n);S=n}else S=Object.assign(defaults(),d);S.onb=true;fixSettings(S);S.active=null;save();applyTheme();$('onb').classList.remove('on');render();toast('Загружено')}}catch(x){toast('Это не файл копии NookFit')}e.target.value=''};
@@ -970,7 +987,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow"><div class="sp">Health Connect<div class="mut xs">сон, пульс, шаги, калории и вес из других приложений здоровья на телефоне</div></div><button class="btn s ${typeof hcState==='function'&&hcState().on?'sec':''}" data-dev="hc">${typeof hcState==='function'&&hcState().on?'Открыть':'Подключить'}</button></div>
   ${typeof hcStatus==='function'?hcStatus():''}
   <div class="mut xs" style="margin-top:8px">Подходит, если устройство напрямую не подключается: его приложение пишет данные в Health Connect, а мы их читаем. Только чтение.</div></div>
- <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">NookFit 5.20</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0), three.js (MIT License, © 2010–2024 three.js authors). 3D-фигура построена на базовой модели MakeHuman (CC0).</div></details></div></div>`;
+ <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">NookFit 5.21</div><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0), three.js (MIT License, © 2010–2024 three.js authors). 3D-фигура построена на базовой модели MakeHuman (CC0).</div></details></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go]');if(!b)return;const d=b.dataset;
@@ -1058,7 +1075,7 @@ async function googleLogout(){try{await api('/api/auth/logout',{method:'POST'})}
 const apiUrl=p=>S.sync.url.replace(/\/+$/,'')+p;
 async function api(path,opt={}){const r=await fetch(apiUrl(path),{...opt,headers:{'Authorization':'Bearer '+S.sync.token,'Content-Type':'application/json',...(opt.headers||{})}});
  let b=null;try{b=await r.json()}catch(e){}return{status:r.status,body:b}}
-function forServer(){const o=clone(S);delete o.sync;delete o.active;delete o.dirty;delete o.photos;
+function forServer(){const o=clone(S);delete o.sync;delete o.active;delete o.dirty;delete o.photos;delete o._rv;delete o.rev;
  if(S.share.photos&&typeof PH!=='undefined'&&PH.list.length)o.photos=PH.list.slice(-12).map(p=>({id:p.id,date:p.date,pose:p.pose,data:p.small||p.data}));return o}
 /* личные разделы и отладка: ИИ получает их только по этим галочкам; [ключ, название, пояснение, раздел должен быть включён, включено по умолчанию] */
 const SHARE_X=[['habits','Привычки','полезные и вредные привычки по дням за 30 дней','',1],['mood','Самочувствие','записи настроения и заметки; ИИ может добавлять','mood',0],['cycle','Цикл','периоды, симптомы, отметки по дням; ИИ может дописать историю месячных','cycle',0],['intimW','Близость','записи раздела; ИИ может добавлять по твоей просьбе','intim',0],['dbg','Журнал отладки','события и ошибки приложения, если ты отправил журнал в облако','',1]];
@@ -1080,56 +1097,78 @@ function shareRows(){shMig();const tg=(on,attr,lbl)=>`<button class="tg tgs ${on
  return`<div class="row shcol"><span class="sp"></span><span>Читать</span><span>Менять</span></div>`+SHARE_G.map(([g,K],gi)=>{const L=K.filter(shVis);if(!L.length)return'';const W=L.filter(shCanW);
   return`<div class="row shg"><b class="sp">${g}</b>${tg(L.every(shR),`data-shg="${gi}" data-m="r"`,g+': читать')}${W.length?tg(W.every(shW),`data-shg="${gi}" data-m="w"`,g+': менять'):'<span class="tgs0"></span>'}</div>`+
   L.map(k=>{const [n,d]=name(k);return`<div class="srow"><div class="sp">${n}${d?`<div class="mut xs">${d}</div>`:''}</div>${tg(shR(k),`data-share="${k}"`,n+': читать')}${shCanW(k)?tg(shW(k),`data-sharew="${k}"`,n+': менять'):'<span class="tgs0"></span>'}</div>`}).join('')}).join('')+(()=>{const used=new Set(SHARE_G.flatMap(q=>q[1]).concat('edit'));return Object.keys(SHARE).filter(k=>!used.has(k)).map(k=>`<div class="srow"><div class="sp">${SHARE[k][0]}</div>${tg(shR(k),`data-share="${k}"`,SHARE[k][0])}<span class="tgs0"></span></div>`).join('')})()}
-const SHARE={hist:['Тренировки и история','упражнения, подходы, веса, пульс на тренировке'],plan:['Комплексы и расписание','твой план на неделю'],meas:['Замеры и вес','вес, % жира, обхваты'],profile:['Профиль','возраст, рост, пол, цель'],inv:['Инвентарь и ограничения','оборудование, доступные веса, что беречь'],steps:['Шаги и расстояние','по дням за 2 недели'],sleep:['Сон','длительность и фазы по ночам'],hr:['Пульс','средний, мин., макс., в покое'],spo2:['Кислород в крови',''],food:['Питание','дневник еды: калории, белок, вода'],med:['Травмы и болезни','чувствительные данные; включи, чтобы ИИ учитывал их в плане'],photos:['Фото прогресса','последние 12, уменьшенные; без галочки фото не покидают телефон'],edit:['Разрешить ИИ менять данные','создавать комплексы, менять расписание, записывать замеры']};
+const SHARE={hist:['Тренировки и история','упражнения, подходы, веса, пульс на тренировке'],plan:['Комплексы и расписание','твой план на неделю'],meas:['Замеры и вес','вес, % жира, обхваты'],profile:['Профиль','возраст, рост, пол, цель'],inv:['Инвентарь и ограничения','оборудование, доступные веса, что беречь'],steps:['Шаги и расстояние','по дням за 2 недели'],sleep:['Сон','длительность и фазы по ночам'],hr:['Пульс','средний, мин., макс., в покое'],spo2:['Кислород в крови',''],food:['Питание','дневник еды: калории, белок, вода'],med:['Травмы и болезни','чувствительные данные; включи, чтобы ИИ учитывал их в плане'],photos:['Фото прогресса','последние 12, уменьшенные: с галочкой хранятся в аккаунте и видны ИИ; выключи, и они удалятся из аккаунта при следующей синхронизации'],edit:['Разрешить ИИ менять данные','создавать комплексы, менять расписание, записывать замеры']};
 function keyH(h){return h.ts?String(h.ts):h.date+'|'+h.title}
 /* цикл: настройки с телефона, периоды объединяются (ИИ по подключению может дописать историю), удалённые помнятся в gone */
 function cyMerge(sc,lc){if(!lc)return sc||{};if(!sc)return lc;const c=clone(lc),gone=[...new Set((lc.gone||[]).concat(sc.gone||[]))],P=(lc.periods||[]).slice(),near=(a,b)=>Math.abs((new Date(a)-new Date(b))/864e5)<10;
  (sc.periods||[]).forEach(p=>{if(p&&p.s&&!P.some(q=>near(q.s,p.s)))P.push(p)});c.periods=P.filter(p=>!gone.includes(p.s)).sort((a,b)=>a.s<b.s?-1:1);if(gone.length)c.gone=gone.slice(-200);c.days=Object.assign({},sc.days||{},lc.days||{});return c}
-function merge(server,local){const m=clone(server);
- const hs=new Map();(server.hist||[]).forEach(h=>hs.set(keyH(h),h));(local.hist||[]).forEach(h=>{if(!hs.has(keyH(h)))hs.set(keyH(h),h)});
- m.hist=[...hs.values()].sort((a,b)=>(a.ts||Date.parse(a.date))-(b.ts||Date.parse(b.date)));
- const ms=new Map();(server.meas||[]).forEach(x=>ms.set(x.date,{...x}));(local.meas||[]).forEach(x=>ms.set(x.date,{...(ms.get(x.date)||{}),...x}));
- m.meas=[...ms.values()].sort((a,b)=>a.date<b.date?-1:1);
+/* слияние при конфликте: тренировки, еда, замеры и заметки по ключу и отметке правки (rv.js), удалённое не возвращается.
+   since: время прошлой удачной синхронизации; conf: сюда попадают записи, изменённые на обоих телефонах */
+function merge(server,local,since,conf){const m=clone(server);server=clone(server);local=clone(local);const tomb=rvTombs(server.tomb,local.tomb);m.tomb=tomb;
+ m.hist=rvMergeHist(server.hist,local.hist,tomb,since,conf);
+ m.meas=rvMergeMeas(server.meas,local.meas,tomb,since,conf);
  m.fav=[...new Set((server.fav||[]).concat(local.fav||[]))];
  /* питание: дни и записи объединяются, ничего не теряется */
- {const sf=server.food||{},lf=local.food||{};const days={};for(const src of [sf.days||{},lf.days||{}])for(const d in src){const x=src[d],y=days[d]||(days[d]={items:[],water:0});const ids=new Set(y.items.map(i=>i.id));(x.items||[]).forEach(i=>{if(!ids.has(i.id))y.items.push(i)});y.water=Math.max(y.water||0,x.water||0);if(x.wl){const del=new Set((y.wlx||[]).concat(x.wlx||[])),W=new Map();(y.wl||[]).concat(x.wl).forEach(q=>{if(!del.has(q.id))W.set(q.id,q)});y.wl=[...W.values()].sort((a,b)=>(a.t||'')<(b.t||'')?-1:1);if(del.size)y.wlx=[...del].slice(-300);(y._w0=y._w0||[]).push(+x.w0||0)}}
+ {const sf=server.food||{},lf=local.food||{};const days={},FI=rvMergeFood(sf.days,lf.days,tomb,since,conf);for(const d in FI)(days[d]=days[d]||{items:[],water:0}).items=FI[d];for(const src of [sf.days||{},lf.days||{}])for(const d in src){const x=src[d],y=days[d]||(days[d]={items:[],water:0});y.water=Math.max(y.water||0,x.water||0);if(x.wl){const del=new Set((y.wlx||[]).concat(x.wlx||[])),W=new Map();(y.wl||[]).concat(x.wl).forEach(q=>{if(!del.has(q.id))W.set(q.id,q)});y.wl=[...W.values()].sort((a,b)=>(a.t||'')<(b.t||'')?-1:1);if(del.size)y.wlx=[...del].slice(-300);(y._w0=y._w0||[]).push(+x.w0||0)}}
   /* вода записями: старое количество без времени берём меньшее (его можно только уменьшить), итог = оно + записи */
   for(const d in days){const y=days[d];if(y.wl){y.w0=Math.min(...(y._w0||[0]));y.water=Math.round(y.w0+y.wl.reduce((s,q)=>s+(+q.ml||0),0))}delete y._w0}
   const sn=new Map(),rk={wait:1,done:2,del:3};for(const q of (sf.snaps||[]).concat(lf.snaps||[])){const o=sn.get(q.id);if(!o||(rk[q.st]||0)>(rk[o.st]||0))sn.set(q.id,q)}
   if(sf.days||lf.days||sn.size||lf.star||sf.star||lf.meals||sf.meals)m.food={days,goals:Object.keys(lf.goals||{}).length?lf.goals:(sf.goals||{}),fav:(lf.fav&&lf.fav.length?lf.fav:sf.fav)||[],star:lf.star||sf.star||[],meals:lf.meals||sf.meals||[],snaps:[...sn.values()]}}
  const cs=new Map();(local.custom||[]).forEach(e=>cs.set(e.id,e));(server.custom||[]).forEach(e=>cs.set(e.id,e));m.custom=[...cs.values()];
  {const sl=server.life||{},ll=local.life||{};if(server.life||local.life){const un=(a,b)=>{const M=new Map();(a||[]).concat(b||[]).forEach(x=>M.set(x.id,x));return[...M.values()].sort((p,q)=>((p.d||'')+(p.t||''))<((q.d||'')+(q.t||''))?-1:1)};m.life={mood:un(sl.mood,ll.mood),intim:un(sl.intim,ll.intim),cycle:cyMerge(sl.cycle,ll.cycle)}}}
- m.notes={...(local.notes||{}),...(server.notes||{})};
+ {const N=rvMergeNotes(server,local,tomb);m.notes=N.notes;m.nmt=N.nmt}
  if(server.woFix||local.woFix)m.woFix={...(server.woFix||{}),...(local.woFix||{})};
  /* журнал отладки: берём более свежий, иначе при слиянии только что отправленный терялся */
  if(local.dbgLog&&(local.dbgLog.ts||0)>((server.dbgLog||{}).ts||0))m.dbgLog=local.dbgLog;
  m.flags={...(local.flags||{}),...(server.flags||{})};
  if((local.health&&local.health.last||0)>(server.health&&server.health.last||0))m.health=local.health;
  return m}
-function adopt(st,updated){const keep={sync:S.sync,active:S.active};S=Object.assign(defaults(),st,keep);S.onb=true;fixSettings(S);S.sync.base=updated;S.updated=updated;S.dirty=false;
+function adopt(st,updated){const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:S.rev};S=Object.assign(defaults(),st,keep);S.onb=true;fixSettings(S);try{rvTrack(S,'base')}catch(e){}S.sync.base=updated;S.updated=updated;S.dirty=false;
  try{persist()}catch(e){}}
-let pushT=null,syncBusy=false,syncMsg='';
+let pushT=null,syncBusy=false,syncMsg='',pushAgain=false,syncConf=[];
 function schedulePush(){if(!syncOn())return;clearTimeout(pushT);pushT=setTimeout(()=>push(),2500)}
-async function push(force){if(!syncOn()||syncBusy)return;syncBusy=true;
+const hm=t=>new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+/* очередь отправки (5.21): у каждой правки номер S.rev. Сервер подтверждает именно отправленный номер;
+   если за время отправки появилась новая правка, она уходит сразу следом. Запись на сервере условная (base), при 409 слияние и повтор */
+async function push(force,tries){if(!syncOn())return;if(syncBusy){pushAgain=true;return}syncBusy=true;pushAgain=false;const rev=S.rev||0;tries=tries||0;let again=false;
  try{const r=await api('/api/state',{method:'PUT',body:JSON.stringify({state:forServer(),base:S.sync.base||0,force:!!force})});
-  if(r.status===409&&r.body&&r.body.state){const m=merge(r.body.state,forServer());const keep={sync:S.sync,active:S.active};S=Object.assign(defaults(),m,keep);S.onb=true;fixSettings(S);S.sync.base=r.body.updated;syncBusy=false;return push(true)}
-  if(r.status===200){S.sync.base=r.body.updated;S.dirty=false;persist();syncMsg='Синхронизировано '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
+  if(r.status===409&&r.body&&r.body.state){const m=merge(r.body.state,forServer(),S.sync.at||0,syncConf);const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:(S.rev||0)+1};S=Object.assign(defaults(),m,keep);S.onb=true;fixSettings(S);try{rvTrack(S,'base')}catch(e){}S.sync.base=r.body.updated;S.dirty=true;persist();
+   if(tries<4)again=true;else{syncMsg='Облако занято, повторю позже';clearTimeout(pushT);pushT=setTimeout(()=>{if(S.dirty)push()},20000)}}
+  else if(r.status===200){S.sync.base=r.body.updated;S.sync.at=Date.now();
+   if((S.rev||0)===rev){S.dirty=false;syncMsg='Синхронизировано '+hm(Date.now())}else{S.dirty=true;pushAgain=true;syncMsg='Сохраняю…'}persist()}
   else syncMsg=r.status===401?(S.sync.google?'Нужно войти заново':'Неверный токен'):'Ошибка сервера '+r.status+(r.body&&r.body.message?': '+String(r.body.message).slice(0,80):'')}
- catch(e){syncMsg='Нет связи с сервером';try{if(typeof dbgLog==='function')dbgLog('сервер','push не вышел: '+String(e&&e.message||e).slice(0,120)+(navigator.onLine===false?' (телефон без сети)':''))}catch(x){}clearTimeout(pushT);pushT=setTimeout(()=>{if(S.dirty&&!document.hidden)push()},45000)}finally{syncBusy=false}updSync()}
+ catch(e){syncMsg='Нет связи с сервером';try{if(typeof dbgLog==='function')dbgLog('сервер','push не вышел: '+String(e&&e.message||e).slice(0,120)+(navigator.onLine===false?' (телефон без сети)':''))}catch(x){}clearTimeout(pushT);pushT=setTimeout(()=>{if(S.dirty&&!document.hidden)push()},45000)}
+ finally{syncBusy=false}
+ updSync();
+ if(again){render();return push(false,tries+1)}
+ if(pushAgain&&S.dirty){pushAgain=false;return push()}
+ if(syncConf.length)confSheet()}
+/* одна и та же запись изменена на двух телефонах: выбрать, какую оставить (по умолчанию осталась более свежая) */
+function confDesc(t,x){if(!x)return'удалено';if(t==='h')return Math.round((x.dur||0)/60)+' мин · '+(x.ex||[]).reduce((q,e)=>q+((e.sets||[]).length),0)+' подх.'+(x.kcal?' · '+x.kcal+' ккал':'');if(t==='f')return(x.n||'Еда')+' · '+(x.kcal||0)+' ккал';if(t==='m')return Object.entries(x).filter(([k])=>!['date','mt','src'].includes(k)).map(([k,v])=>k+' '+v).join(', ');return''}
+function confSheet(){if(!syncConf.length||document.getElementById('sheet')&&document.getElementById('sheet').classList.contains('on'))return;const c=syncConf.shift();const T={h:'Тренировка',f:'Запись еды',m:'Замер'}[c.t]||'Запись';const nm=c.t==='h'?(c.mine.title||'')+' · '+dshort(c.mine.date):c.t==='m'?dshort(c.k):'';
+ const btn=(w,lbl,x)=>`<button class="btn ${c.win===w?'':'sec'}" data-cf="${w}" style="margin-top:10px;text-align:left"><b>${lbl}</b> · ${x&&x.mt?hm(x.mt):''}<div class="xs">${esc(confDesc(c.t,x))}</div></button>`;
+ sheet(`<h2>${T} изменена на двух телефонах</h2><div class="mut sm">${esc(nm)} Выбери, какую оставить.</div>${btn('mine','Моя',c.mine)}${btn('cloud','Облако',c.cloud)}`,el=>el.addEventListener('click',e=>{const b=e.target.closest('[data-cf]');if(!b)return;closeSheet();
+  if(b.dataset.cf!==c.win){const x=clone(b.dataset.cf==='mine'?c.mine:c.cloud);x.mt=Date.now();
+   if(c.t==='h'){const i=S.hist.findIndex(h=>rvIdH(h)===c.k);if(i>=0)S.hist[i]=x}
+   else if(c.t==='m'){const i=S.meas.findIndex(m=>m.date===c.k);if(i>=0)S.meas[i]=x}
+   else if(c.t==='f'){const D=(S.food&&S.food.days)||{};for(const d in D){const i=(D[d].items||[]).findIndex(q=>q.id===c.k);if(i>=0)D[d].items[i]=x}}
+   save();render();toast('Оставлено: '+(b.dataset.cf==='mine'?'моя':'облако'))}
+  setTimeout(confSheet,300)}))}
 async function pull(){if(!syncOn())return;
  try{const r=await api('/api/state');if(r.status!==200){syncMsg=r.status===401?'Неверный токен':'Ошибка сервера '+r.status;updSync();return}
   const {state,updated}=r.body;
   if(!state){await push(true);return}
-  if(updated>(S.sync.base||0)){if(S.dirty){const m=merge(state,forServer());adopt(m,updated);S.dirty=true;await push(true)}else adopt(state,updated);render();
+  if(syncBusy){pushAgain=true;return}
+  if(updated>(S.sync.base||0)){if(S.dirty){const m=merge(state,forServer(),S.sync.at||0,syncConf);adopt(m,updated);S.dirty=true;S.rev=(S.rev||0)+1;await push()}else{adopt(state,updated);S.sync.at=Date.now()}render();
    if(S.coachNote&&S.coachNote.ts>(S.flags.noteSeen||0)){S.flags.noteSeen=S.coachNote.ts;persist();toast('✦ Новое сообщение от тренера')}}
   else if(S.dirty)await push();
   syncMsg=syncMsg||'Синхронизировано'}catch(e){syncMsg='Нет связи с сервером';try{if(typeof dbgLog==='function')dbgLog('сервер','pull не вышел: '+String(e&&e.message||e).slice(0,120)+(navigator.onLine===false?' (телефон без сети)':''))}catch(x){}}updSync()}
-function updSync(){const e=$('syncStatus');if(e)e.textContent=syncMsg||(syncOn()?'Подключено':'Не подключено')}
+function updSync(){const e=$('syncStatus');if(e)e.textContent=syncMsg||(syncOn()?'Подключено':'Не подключено');try{bkStatus()}catch(x){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
 
-function renderCloud(){const on=syncOn();const box=$('cloudBox');if(!box)return;
+function renderCloud(){const on=syncOn();try{bkStatus()}catch(e){}const box=$('cloudBox');if(!box)return;
  box.innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Облако и ИИ</h2><span class="pill ${on?'acc':''}" id="syncStatus">${esc(syncMsg||(on?'Подключено':'Не подключено'))}</span></div>
- <div class="mut sm" style="margin-top:6px">Аккаунт хранит копию твоих данных, переносит их на новый телефон и даёт твоему ИИ доступ к тренировкам по MCP: анализ и план делаешь в чате с ИИ.</div>
+ <div class="mut sm" style="margin-top:6px">Аккаунт хранит на сервере копию всех твоих данных (кроме фото прогресса без галочки) и переносит их на новый телефон. Отдельно ты решаешь, что из этого видит твой ИИ по MCP. <button class="won" id="ppLink" style="color:var(--acc);text-decoration:underline">Конфиденциальность</button></div>
  ${S.sync.google?`<div class="row" style="margin-top:12px"><div style="width:40px;height:40px;border-radius:20px;background:var(--acc);color:#111;display:grid;place-items:center;font-weight:800">${esc(((S.sync.user&&(S.sync.user.name||S.sync.user.email))||'?')[0].toUpperCase())}</div><div class="sp"><b>${esc((S.sync.user&&S.sync.user.name)||'Аккаунт Google')}</b><div class="mut xs" id="accMail">${esc((S.sync.user&&S.sync.user.email)||'')}</div></div></div>
   <div class="grid2" style="margin-top:12px"><button class="btn" id="cNow">Синхр. сейчас</button><button class="btn sec" id="gOut">Выйти</button></div>`
  :`${on?'':`<button class="btn" id="gIn" style="margin-top:12px">Войти через Google</button>`}
@@ -1137,7 +1176,7 @@ function renderCloud(){const on=syncOn();const box=$('cloudBox');if(!box)return;
   <label class="f">Адрес сервера</label><input id="cUrl" placeholder="https://podhod.….workers.dev" value="${esc(S.sync.url)}" autocapitalize="off" autocorrect="off">
   <label class="f">Секретный токен</label><input id="cTok" type="password" value="${esc(S.sync.token)}" autocapitalize="off" autocorrect="off">
   <div class="grid2" style="margin-top:12px"><button class="btn sec" id="cSave">${on?'Сохранить':'Подключить'}</button><button class="btn sec" id="cNow" ${on?'':'disabled'}>Синхр. сейчас</button></div>${on?'<button class="btn out" id="gIn" style="margin-top:10px">Перейти на вход через Google</button>':''}</details>`}
- ${on?`<h3 style="margin-top:16px">Доступ ИИ</h3><div class="mut xs">Выключенное твой ИИ по MCP не получит и не поменяет. Сами эти доступы ИИ не меняет никогда. Резервная копия на твоём сервере остаётся полной.</div>${shareRows()}`:''}
+ ${on?`<h3 style="margin-top:16px">Доступ ИИ</h3><div class="mut xs">Выключенное твой ИИ по MCP не получит и не поменяет. Сами эти доступы ИИ не меняет никогда. Копия в аккаунте при этом остаётся полной: убрать данные с сервера можно только удалением аккаунта.</div>${shareRows()}`:''}
  ${on?`<div class="tip" style="word-break:break-all">Адрес MCP для твоего ИИ-ассистента (в его настройках: добавить свой коннектор или MCP-сервер):<br><b>${esc(mcpUrl())}</b></div><button class="btn sec s" id="cCopy" style="margin-top:8px">Скопировать адрес MCP</button>${S.sync.google?`<div class="mut xs" style="margin-top:8px">Адрес MCP работает как пароль к твоим данным: не публикуй его. Если он куда-то утёк, смени.</div><div class="grid2" style="margin-top:8px"><button class="btn sec s" id="cRot">Сменить адрес MCP</button><button class="btn sec s" id="cDel" style="color:#ef5350">Удалить аккаунт</button></div>`:''}`:''}`;
  if($('gIn'))$('gIn').onclick=async()=>{if(await googleLogin())renderCloud()};
  if($('gOut'))$('gOut').onclick=async()=>{if(await ask('Выйти из аккаунта? Данные на телефоне останутся, синхронизация остановится.','Выйти'))googleLogout()};

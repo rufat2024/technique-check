@@ -105,6 +105,10 @@ public class FloatPlugin extends Plugin {
                 box = new LinearLayout(getContext()); box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER); box.setPadding(dp(14), dp(10), dp(14), dp(10));
                 vEx = tv(14, true); vT = tv(12, false); vBig = tv(30, true); vSub = tv(11, false);
                 box.addView(vEx); box.addView(vT); box.addView(vBig); box.addView(vSub);
+                /* доступность: обычное нажатие (и TalkBack) открывает тренировку, перетаскивание пальцем остаётся */
+                box.setContentDescription("Тренировка");
+                box.setClickable(true);
+                box.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { open(); } });
                 box.setOnTouchListener(new View.OnTouchListener() {
                     float x0, y0; int lx, ly; boolean moved;
                     public boolean onTouch(View v, MotionEvent e) {
@@ -115,7 +119,7 @@ public class FloatPlugin extends Plugin {
                                 if (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6)) moved = true;
                                 if (moved) { lp.x = lx + (int) dx; lp.y = ly + (int) dy; px = lp.x; py = lp.y; try { wm().updateViewLayout(box, lp); } catch (Exception ex) { } }
                                 return true;
-                            case MotionEvent.ACTION_UP: if (!moved) open(); return true;
+                            case MotionEvent.ACTION_UP: if (!moved) v.performClick(); return true;
                         }
                         return false;
                     }

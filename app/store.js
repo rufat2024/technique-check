@@ -1,6 +1,6 @@
 /* ===== Надёжное хранение =====
    Основное хранилище: IndexedDB (нет лимита 5 МБ, не блокирует экран). localStorage остаётся быстрой копией для старта.
-   Плюс авто-копии по дням за последнюю неделю, из которых можно восстановиться. */
+   Плюс авто-копии по дням (последние 7 дней, когда что-то записывалось), из которых можно восстановиться. */
 const DBS={db:null,ok:false,busy:false,next:null,snapT:0,KEEP:7,
  open(){return new Promise(res=>{try{const r=indexedDB.open('podhod',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');
    r.onsuccess=()=>{this.db=r.result;this.ok=true;res(true)};r.onerror=()=>res(false);r.onblocked=()=>res(false)}catch(e){res(false)}})},
@@ -10,15 +10,22 @@ const DBS={db:null,ok:false,busy:false,next:null,snapT:0,KEEP:7,
  put(k,v){return this.tx('readwrite',s=>s.put(v,k))},
  del(k){return this.tx('readwrite',s=>s.delete(k))},
  keys(){return this.tx('readonly',s=>s.getAllKeys()).then(k=>k||[])},
- /* запись состояния: без очереди из сотни записей, пишется всегда самое свежее */
- async save(json){if(!this.ok)return false;if(this.busy){this.next=json;return true}this.busy=true;let ok=await this.put('state',json);
+ /* запись состояния: без очереди из сотни записей, пишется всегда самое свежее.
+    Ответ приходит только после завершения транзакции; кто встал в очередь, получает результат той записи, что его накрыла */
+ waiters:[],last:null,
+ async save(json){if(!this.ok)return false;this.last=json;if(this.busy){this.next=json;return new Promise(r=>this.waiters.push(r))}this.busy=true;const ok=!!(await this.put('state',json));
   const now=Date.now();if(ok&&now-this.snapT>3e5){this.snapT=now;await this.snap(json)}
-  this.busy=false;if(this.next){const n=this.next;this.next=null;return this.save(n)}return!!ok},
+  this.busy=false;if(this.next){const n=this.next,w=this.waiters;this.next=null;this.waiters=[];this.save(n).then(r=>w.forEach(f=>f(r)))}return ok},
+ /* при сворачивании: копия дня с самыми последними изменениями, без ожидания 5 минут */
+ async flush(){if(this.ok&&this.last){this.snapT=Date.now();await this.snap(this.last)}},
  day(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},
  /* авто-копия дня: последнее состояние за день; пустое состояние копию не затирает */
- async snap(json){try{const s=JSON.parse(json);if(!((s.hist||[]).length||(s.meas||[]).length||(s.cx||[]).length))return;await this.put('snap:'+this.day(),json);
+ has(s){const n=x=>Array.isArray(x)?x.length:x&&typeof x==='object'?Object.keys(x).length:0;const L=s.life||{};
+  return!!(n(s.hist)||n(s.meas)||n(s.cx)||n(s.custom)||n(s.notes)||Object.values((s.food&&s.food.days)||{}).some(d=>d&&(n(d.items)||d.water>0))||n(s.food&&s.food.my)||n(L.mood)||n(L.intim)||n(L.cycle&&L.cycle.periods)||n(s.habits&&s.habits.days)||n(s.himp&&s.himp.days))},
+ /* авто-копия дня: последнее состояние за день по любым записям пользователя (тренировки, еда, замеры, личное); пустое состояние копию не затирает */
+ async snap(json){try{const s=JSON.parse(json);if(!this.has(s))return;const ok=await this.put('snap:'+this.day(),json);if(ok)try{localStorage.setItem('nf-snap-at',String(Date.now()))}catch(e){}
    const ks=(await this.keys()).filter(k=>String(k).startsWith('snap:')).sort();while(ks.length>this.KEEP)await this.del(ks.shift())}catch(e){}},
  async snaps(){const ks=(await this.keys()).filter(k=>String(k).startsWith('snap:')).sort().reverse();const out=[];
-  for(const k of ks){try{const s=JSON.parse(await this.get(k));out.push({k,d:k.slice(5),hist:(s.hist||[]).length,meas:(s.meas||[]).length,cx:(s.cx||[]).length,kb:Math.round((await this.get(k)).length/1024)})}catch(e){}}return out},
+  for(const k of ks){try{const s=JSON.parse(await this.get(k));out.push({k,d:k.slice(5),hist:(s.hist||[]).length,meas:(s.meas||[]).length,cx:(s.cx||[]).length,food:Object.values((s.food&&s.food.days)||{}).filter(d=>d&&(d.items||[]).length).length,kb:Math.round((await this.get(k)).length/1024)})}catch(e){}}return out},
  async wipe(){for(const k of await this.keys())await this.del(k)}};
 DBS.ready=DBS.open().then(ok=>{try{if(ok&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}return ok});

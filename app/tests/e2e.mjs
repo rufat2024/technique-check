@@ -742,6 +742,20 @@ await test('Пульс в фоне: служба запускается, зам�
   });
   ok(r.n1 === 2 && r.n2 === 0 && r.own === 2, 'замеры: ' + JSON.stringify(r)); ok(r.run1 && r.mac === 'AA:BB' && !r.run2, 'служба: ' + JSON.stringify(r)); ok(r.row, 'нет строки в настройках');
 });
+
+await test('Пульс в фоне: пакеты удаляются из файла только после сохранения, сбой до подтверждения не теряет замеры',async pg=>{
+ const r=await ev(pg,async()=>{const now=Math.floor(Date.now()/1000);const st={running:true,connected:true,bpm:0,at:0,err:''};let file=[];for(let i=0;i<7;i++)file.push([now-6000+i*60,60+i]);let acks=0,fail=true;
+  window.Capacitor=window.Capacitor||{};Capacitor.Plugins=Capacitor.Plugins||{};
+  Capacitor.Plugins.HrBg={start:async()=>{},stop:async()=>{},status:async()=>st,take:async o=>{const a=file.slice(0,3);return{samples:a,upto:a.length,more:file.length>3}},ack:async o=>{if(fail){fail=false;throw new Error('процесс остановлен')}acks++;file=file.slice(o.upto)}};
+  S.settings.hrDevice='AA:BB';S.settings.hrBg=true;hcState().own=[];
+  await hbgSync();const left=file.length;await hbgSync();return{left,own:hrOwn().length,file:file.length,acks}});
+ ok(r.left===7,'файл почищен до подтверждения: '+JSON.stringify(r));ok(r.own===7&&r.file===0&&r.acks===3,'пакеты: '+JSON.stringify(r))});
+
+await test('Конфиденциальность: политика NookFit открывается из «Облако и ИИ» и честно описывает фото',async pg=>{
+ await ev(pg,()=>{show('me');try{meOpen('all')}catch(e){}renderCloud()});await pg.click('#ppLink');await pg.waitForTimeout(500);
+ const f=pg.frameLocator('#sheet iframe');const t=await f.locator('body').innerText();ok(t.includes('NookFit')&&!t.includes('Подход'),'старое имя в политике');
+ ok(/Фото прогресса/.test(t)&&/галочк/.test(t)&&/Доступ ИИ/.test(t),'нет разделения аккаунта и доступа ИИ');
+ ok(await ev(pg,()=>{S.share.photos=false;return!forServer().photos}),'фото уходят без галочки')});
 await test('Подсказки «Сейчас» на Тренировках реагируют на нажатие', async pg => {
   await ev(pg, () => { S.hist = []; show('home') });
   const n = await pg.locator('#v-home .now [data-tip]').count(); ok(n >= 1, 'нет строк подсказок');
@@ -1277,6 +1291,74 @@ await test('Мастер настройки: можно закрыть без п
  const bx=await pg.locator('#met .mbs').boundingBox();await pg.mouse.move(bx.x+10,bx.y+50);await pg.mouse.down();await pg.mouse.move(bx.x+bx.width*.5,bx.y+50,{steps:6});await pg.mouse.move(bx.x+bx.width-6,bx.y+50,{steps:6});
  ok((await pg.innerText('#mtSel')).replace(/\s/g,'').includes('7000'),'палец по столбикам не показывает значение: '+await pg.innerText('#mtSel'));await pg.mouse.up();
  ok(await pg.locator('#met .mb').count()===7,'после ведения пальцем экран не должен переключаться на день')});
+
+/* ===== 5.21: сохранность данных (отчёт по 5.20, пункты 01–06) ===== */
+await test('Синхронизация: правка во время отправки не теряется, «Синхронизировано» только после её подтверждения',async pg=>{
+ const srv={state:null,updated:0,puts:[],delay:[1500,0,0,0,0,0]};let k=0;
+ await pg.route('https://podhod.rufat2005.workers.dev/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,st=200)=>rt.fulfill({status:st,contentType:'application/json',body:JSON.stringify(o)});
+  if(u.pathname==='/api/state'&&rq.method()==='PUT'){const b=rq.postDataJSON();const d=srv.delay[k++]||0;if(d)await new Promise(r=>setTimeout(r,d));
+   if(!b.force&&(b.base||0)!==srv.updated)return J({error:'conflict',state:srv.state,updated:srv.updated},409);srv.state=b.state;srv.updated++;srv.puts.push(b.state.notes&&b.state.notes.squat);return J({updated:srv.updated})}
+  if(u.pathname==='/api/state')return J({state:srv.state,updated:srv.updated});return J({ok:true})});
+ await ev(pg,()=>{S.sync={url:SERVER,token:'t'.repeat(20),base:0};S.notes.squat='A';save()});
+ const r=await ev(pg,async()=>{const p=push();await new Promise(r=>setTimeout(r,100));S.notes.squat='B';save();push();await p;for(let i=0;i<60&&(syncBusy||S.dirty);i++)await new Promise(r=>setTimeout(r,100));return{dirty:S.dirty,msg:syncMsg}});
+ ok(srv.state.notes.squat==='B','на сервер ушла не последняя правка: '+srv.puts.join(','));ok(!r.dirty&&/Синхронизировано/.test(r.msg),'статус до подтверждения B: '+JSON.stringify(r));
+ /* сервер получил более свежую версию с другого телефона (новый замер): заметка остаётся B */
+ srv.state=JSON.parse(JSON.stringify(srv.state));srv.state.meas=(srv.state.meas||[]).concat({date:'2026-12-19',weight:80,mt:Date.now()});srv.updated+=5;
+ await ev(pg,()=>pull());ok(await ev(pg,()=>S.notes.squat)==='B','после загрузки заметка вернулась на A');ok(await ev(pg,()=>S.meas.some(m=>m.date==='2026-12-19')),'замер с другого телефона не пришёл');
+ /* очередь переживает перезапуск: несохранённое помечено и после перезагрузки уходит */
+ await ev(pg,()=>{S.notes.squat='C';S.rev=(S.rev||0)+1;S.dirty=true;persist()});await pg.reload();await pg.waitForTimeout(400);
+ /* при старте приложение само сверяется с облаком и досылает несохранённое */
+ await ev(pg,async()=>{for(let i=0;i<40&&(syncBusy||S.dirty);i++)await new Promise(r=>setTimeout(r,100))});ok(await ev(pg,()=>S.notes.squat)==='C','после перезапуска правка пропала');ok(srv.state.notes.squat==='C','после перезапуска правка не ушла: '+srv.state.notes.squat)});
+
+await test('Синхронизация: конфликт версий решается слиянием и повтором, без перезаписи',async pg=>{
+ const srv={state:{v:2,hist:[],meas:[],notes:{bench:'облако'},nmt:{bench:Date.now()-5000},cx:[]},updated:7,force:0};
+ await pg.route('https://podhod.rufat2005.workers.dev/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,st=200)=>rt.fulfill({status:st,contentType:'application/json',body:JSON.stringify(o)});
+  if(u.pathname==='/api/state'&&rq.method()==='PUT'){const b=rq.postDataJSON();if(b.force)srv.force++;if(!b.force&&(b.base||0)!==srv.updated)return J({error:'conflict',state:srv.state,updated:srv.updated},409);srv.state=b.state;srv.updated++;return J({updated:srv.updated})}
+  if(u.pathname==='/api/state')return J({state:srv.state,updated:srv.updated});return J({ok:true})});
+ await ev(pg,async()=>{S.sync={url:SERVER,token:'t'.repeat(20),base:3};S.notes.squat='моё';save();await push();for(let i=0;i<40&&(syncBusy||S.dirty);i++)await new Promise(r=>setTimeout(r,100))});
+ ok(srv.force===0,'после 409 запись ушла с force');ok(srv.state.notes.squat==='моё'&&srv.state.notes.bench==='облако','слияние потеряло правку: '+JSON.stringify(srv.state.notes));
+ ok(!('_rv' in srv.state)&&!('rev' in srv.state),'служебные поля ушли на сервер')});
+
+await test('Слияние еды: правка, удаление и перенос записи не возвращают старое и не удваивают',async pg=>{
+ const r=await ev(pg,()=>{const d1='2026-12-10',d2='2026-12-11';const srv={food:{days:{[d1]:{items:[{id:'x',n:'Плов',kcal:200,mt:1000}],water:0}}},hist:[],meas:[]};
+  const day=(m,d)=>(((m.food.days[d]||{}).items)||[]).map(i=>i.kcal);
+  /* правка порции */
+  const a=merge(srv,{food:{days:{[d1]:{items:[{id:'x',n:'Плов',kcal:250,mt:2000}],water:0}}},hist:[],meas:[]});
+  /* удаление: через настоящее сохранение, чтобы проверить отметку удаления */
+  S.food=S.food||{};S.food.days={[d1]:{items:[{id:'x',n:'Плов',kcal:200,mt:1000}],water:0}};rvTrack(S,'base');S.food.days[d1].items=[];save();const tomb=!!S.tomb['f:x'];
+  const b=merge(srv,forServer());const b2=merge(b,forServer());
+  /* перенос на следующий день */
+  const c=merge(srv,{food:{days:{[d1]:{items:[],water:0},[d2]:{items:[{id:'x',n:'Плов',kcal:200,mt:2000}],water:0}}},hist:[],meas:[]});
+  const c2=merge(c,{food:{days:{[d1]:{items:[],water:0},[d2]:{items:[{id:'x',n:'Плов',kcal:200,mt:2000}],water:0}}},hist:[],meas:[]});
+  /* повторное слияние без изменений ничего не меняет */
+  const e=merge(srv,srv);
+  return{edit:day(a,d1),tomb,del:day(b,d1).concat(day(b2,d1)),mv:[day(c,d1),day(c,d2),day(c2,d1),day(c2,d2)],same:day(e,d1)}});
+ ok(r.edit.join()==='250','правка порции откатилась: '+r.edit);ok(r.tomb,'удаление не запомнилось');ok(r.del.length===0,'удалённое блюдо вернулось: '+r.del);
+ ok(JSON.stringify(r.mv)==='[[],[200],[],[200]]','перенос удвоил запись: '+JSON.stringify(r.mv));ok(r.same.join()==='200','слияние без изменений: '+r.same)});
+
+await test('Слияние тренировок: правка длительности, удаление и выбор «Моя» или «Облако»',async pg=>{
+ const r=await ev(pg,()=>{const h={id:'h1',ts:1,date:'2026-12-10',title:'Силовая',dur:600,ex:[],mt:1000};const srv={hist:[h],meas:[]};
+  const a=merge(srv,{hist:[{...h,dur:900,mt:2000}],meas:[]}).hist.map(x=>x.dur);
+  S.hist=[{...h}];rvTrack(S,'base');S.hist=[];save();const b=merge(srv,forServer());const b2=merge(b,forServer());
+  const conf=[];const c=merge({hist:[{...h,dur:700,mt:1800}],meas:[]},{hist:[{...h,dur:900,mt:2000}],meas:[]},1500,conf);
+  return{a,del:b.hist.length+b2.hist.length,c:c.hist[0].dur,conf:conf.map(x=>[x.t,x.win,x.mine.dur,x.cloud.dur])}});
+ ok(r.a.join()==='900','правка длительности откатилась: '+r.a);ok(r.del===0,'удалённая тренировка вернулась');
+ ok(r.c===900&&JSON.stringify(r.conf)==='[["h","mine",900,700]]','конфликт не найден: '+JSON.stringify(r));
+ /* окно выбора: «Облако» возвращает 700 */
+ await ev(pg,()=>{S.hist=[{id:'h1',ts:1,date:'2026-12-10',title:'Силовая',dur:900,ex:[],mt:2000}];syncConf.push({t:'h',k:'h1',mine:S.hist[0],cloud:{...S.hist[0],dur:700,mt:1800},win:'mine'});confSheet()});
+ ok((await pg.innerText('#sheet')).includes('на двух телефонах'),'нет окна выбора');await pg.click('#sheet [data-cf=cloud]');ok(await ev(pg,()=>S.hist[0].dur)===700,'выбор «Облако» не применился')});
+
+await test('Хранение: если запись не прошла никуда, видна плашка «Не сохранено», старая копия цела',async pg=>{
+ await pg.waitForTimeout(300);
+ const r=await ev(pg,async()=>{const before=localStorage.getItem(KEY);const ls=Storage.prototype.setItem,put=DBS.put;Storage.prototype.setItem=function(){throw new Error('QuotaExceeded')};DBS.put=()=>Promise.resolve(false);
+  S.notes.squat='C';save();await new Promise(r=>setTimeout(r,300));const vis=!!document.getElementById('saveErr');const kept=localStorage.getItem(KEY)===before;
+  Storage.prototype.setItem=ls;DBS.put=put;document.getElementById('seRe').click();await new Promise(r=>setTimeout(r,300));return{vis,kept,gone:!document.getElementById('saveErr'),saved:JSON.parse(localStorage.getItem(KEY)).notes.squat}});
+ ok(r.vis,'плашки «Не сохранено» нет');ok(r.kept,'старая быстрая копия удалена до подтверждения');ok(r.gone&&r.saved==='C','«Повторить» не сохранил: '+JSON.stringify(r))});
+
+await test('Авто-копия: делается и при ведении только питания, статус копии виден',async pg=>{await pg.waitForTimeout(300);
+ const r=await ev(pg,async()=>{await DBS.wipe();try{localStorage.removeItem('nf-snap-at')}catch(e){}const st={hist:[],meas:[],cx:[],food:{days:{'2026-12-10':{items:[{id:'a',n:'Каша',kcal:300}],water:0}}}};
+  await DBS.snap(JSON.stringify(st));const one=(await DBS.snaps()).length;await DBS.snap(JSON.stringify({hist:[],meas:[],cx:[]}));show('me');try{meOpen('all')}catch(e){}bkStatus();return{one,txt:document.getElementById('bkPhone').textContent,cnt:(await DBS.snaps())[0].food}});
+ ok(r.one===1,'нет копии при одном питании');ok(/Копия · сегодня \d\d:\d\d/.test(r.txt),'статус копии: '+r.txt);ok(r.cnt===1,'в списке копий нет дней питания')});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

@@ -9,9 +9,7 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
 
 /** Управление фоновой записью пульса с браслета. */
 @CapacitorPlugin(name = "HrBg")
@@ -46,28 +44,37 @@ public class HrBgPlugin extends Plugin {
         call.resolve(r);
     }
 
-    /** Отдаёт накопленные замеры [[сек, уд], ...] и очищает файл. */
+    /**
+     * Отдаёт пакет накопленных замеров [[сек, уд], ...] и номер «upto». Файл не очищается:
+     * приложение вызывает ack({upto}) после того, как сохранило замеры. Если оно упадёт раньше, те же замеры придут снова
+     * (повторы по минуте приложение отбрасывает).
+     */
     @PluginMethod
     public void take(PluginCall call) {
         JSArray out = new JSArray();
+        HrBgFile.Batch b;
         synchronized (HrBgService.LOCK) {
-            try {
-                File f = new File(getContext().getFilesDir(), HrBgService.FILE);
-                if (f.exists()) {
-                    BufferedReader br = new BufferedReader(new FileReader(f));
-                    String line;
-                    while ((line = br.readLine()) != null) {
-                        String[] p = line.split(",");
-                        if (p.length != 2) continue;
-                        try { JSArray row = new JSArray(); row.put(Long.parseLong(p[0])); row.put(Integer.parseInt(p[1])); out.put(row); } catch (NumberFormatException e) { /* битая строка */ }
-                    }
-                    br.close();
-                    f.delete();
-                }
-            } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); return; }
+            try { b = HrBgFile.read(new File(getContext().getFilesDir(), HrBgService.FILE), call.getInt("max", 5000)); }
+            catch (Exception e) { call.reject(String.valueOf(e.getMessage())); return; }
         }
+        try { for (long[] x : b.rows) { JSArray row = new JSArray(); row.put(x[0]); row.put((int) x[1]); out.put(row); } } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); return; }
         JSObject r = new JSObject();
         r.put("samples", out);
+        r.put("upto", b.upto);
+        r.put("more", b.more);
+        r.put("full", HrBgService.full);
         call.resolve(r);
+    }
+
+    /** Приложение сохранило пакет: убрать его из файла (дописанное после выдачи остаётся). */
+    @PluginMethod
+    public void ack(PluginCall call) {
+        Long upto = call.getLong("upto");
+        if (upto == null) { call.reject("нет upto"); return; }
+        synchronized (HrBgService.LOCK) {
+            try { HrBgFile.drop(new File(getContext().getFilesDir(), HrBgService.FILE), upto); HrBgService.full = false; }
+            catch (Exception e) { call.reject(String.valueOf(e.getMessage())); return; }
+        }
+        call.resolve();
     }
 }

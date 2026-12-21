@@ -64,8 +64,12 @@ const hbgOn=()=>!!S.settings.hrBg&&!!S.settings.hrDevice;
 const HBGS={st:null,last:0};
 async function hbgSync(){const P=HBG();if(!P)return 0;try{
   if(hbgOn()){const st=await P.status();if(!st.running)await P.start({deviceId:S.settings.hrDevice})}else{const st=await P.status();if(st.running)await P.stop()}
-  const r=await P.take();const A=(r&&r.samples)||[];let n=0;if(A.length){const o=hrOwn();const have=new Set(o.map(x=>Math.floor(x[0]/60)));A.forEach(x=>{const s=+x[0],v=+x[1];if(!(s>0)||!(v>=25&&v<=240))return;const k=Math.floor(s/60);if(have.has(k))return;have.add(k);hrOwnAdd(s*1000,v);n++});
-   hcState().own=hrOwn().sort((a,b)=>a[0]-b[0]);save();hrdLog('фон: забрал замеров '+n+' из '+A.length);if(n)hrOwnApply(true)}
+  /* 5.21: пакетами с подтверждением. Служба удаляет замеры из файла только после ack, то есть после того, как они сохранены здесь */
+  let n=0,tot=0;for(let pass=0;pass<20;pass++){const r=await P.take({max:5000});const A=(r&&r.samples)||[];if(r&&r.full&&pass===0){hrdLog('фон: память службы заполнена, забираю');}
+   if(A.length){const o=hrOwn();const have=new Set(o.map(x=>Math.floor(x[0]/60)));A.forEach(x=>{const s=+x[0],v=+x[1];if(!(s>0)||!(v>=25&&v<=240))return;const k=Math.floor(s/60);if(have.has(k))return;have.add(k);hrOwnAdd(s*1000,v);n++});
+    hcState().own=hrOwn().sort((a,b)=>a[0]-b[0]);tot+=A.length;save();if(saveBad)break}
+   if(r&&r.upto>0&&P.ack)await P.ack({upto:r.upto});if(!(r&&r.more))break}
+  if(tot){hrdLog('фон: забрал замеров '+n+' из '+tot);if(n)hrOwnApply(true)}
   HBGS.st=await P.status();HBGS.last=Date.now();if(HBGS.st.err)hrdLog('фон: '+HBGS.st.err);return n}catch(e){hrdLog('фон не вышел: '+String(e&&e.message||e).slice(0,100));return 0}}
 function hbgText(){const s=HBGS.st;if(!HBG())return'работает в приложении на телефоне';if(!hbgOn())return'служба держит связь с браслетом и пишет пульс раз в минуту, даже когда приложение свёрнуто. В шторке будет постоянное уведомление.';
  if(!s||!s.running)return'запускаю…';if(s.err)return'не получается: '+s.err;return s.connected?('на связи'+(s.bpm&&Date.now()-s.at<3*6e4?', сейчас '+s.bpm+' уд/мин':', жду значения: включи передачу пульса на браслете')):'жду браслет рядом'}

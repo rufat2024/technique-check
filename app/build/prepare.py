@@ -12,6 +12,7 @@ chk = out / 'check'; chk.mkdir(exist_ok=True)
 for n in ['vision_bundle.js', 'pose_lite.task', 'pose_full.task']:
     shutil.copy(root / n, chk / n)
 shutil.copytree(root / 'wasm', chk / 'wasm', dirs_exist_ok=True)
+shutil.copy(root / 'LICENSE-mediapipe', chk / 'LICENSE-mediapipe')  # лицензия MediaPipe внутри APK
 html = (root / 'index.html').read_text(encoding='utf-8')
 back = ('<header><a href="../index.html" aria-label="Назад" style="flex:none;display:grid;place-items:center;'
         'width:40px;height:40px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--ink);font:700 22px system-ui;'

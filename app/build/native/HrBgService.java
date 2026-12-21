@@ -40,6 +40,7 @@ public class HrBgService extends Service {
     static volatile int lastBpm = 0;
     static volatile long lastAt = 0;
     static volatile String lastErr = "";
+    static volatile boolean full = false; /* файл замеров заполнен, ждём, пока приложение заберёт */
     private BluetoothGatt gatt;
     private long lastSaved = 0;
     static volatile int rearm = 0;
@@ -157,10 +158,11 @@ public class HrBgService extends Service {
         synchronized (LOCK) {
             try {
                 File f = new File(getFilesDir(), FILE);
-                if (f.length() > 400000) return; /* около 20 суток замеров: дальше ждём, пока приложение заберёт */
-                FileOutputStream o = new FileOutputStream(f, true);
-                o.write((sec + "," + bpm + "\n").getBytes());
-                o.close();
+                /* около 20 суток замеров: дальше не пишем, но сообщаем об этом, а не молчим */
+                if (!HrBgFile.append(f, sec, bpm)) {
+                    if (!full) { full = true; lastErr = "память пульса заполнена: открой NookFit, чтобы забрать замеры"; show("Пульс с браслета: открой NookFit, память заполнена"); }
+                    return;
+                }
             } catch (Exception e) { lastErr = "запись: " + e.getMessage(); }
         }
     }

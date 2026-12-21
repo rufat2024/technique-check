@@ -21,16 +21,30 @@ function safeEq(a, b) {
 }
 
 /* ---------- хранилище ---------- */
+/* Запись условная: строка меняется, только если её версия (updated) всё ещё та, что прочитали.
+   Иначе ConflictError: два телефона или телефон и ИИ не перетрут друг друга молча. */
+class ConflictError extends Error { constructor() { super('conflict'); this.conflict = true; } }
+const BASE = new WeakMap();
 async function loadState(env) {
   const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind(env.SID || 'main').first();
-  return row ? { state: JSON.parse(row.json), updated: row.updated } : { state: null, updated: 0 };
+  if (!row) return { state: null, updated: 0 };
+  const state = JSON.parse(row.json); if (state && typeof state === 'object') BASE.set(state, row.updated);
+  return { state, updated: row.updated };
 }
-async function saveState(env, state) {
-  const updated = Date.now(); state.updated = updated;
-  await env.DB.prepare('INSERT INTO state (id, json, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated = excluded.updated')
-    .bind(env.SID || 'main', JSON.stringify(state), updated).run();
-  return updated;
+/* base: версия, поверх которой пишем (0 = строки ещё нет); null = записать без проверки (только явный выбор пользователя) */
+async function writeState(env, state, base) {
+  const id = env.SID || 'main'; const updated = Math.max(Date.now(), (base || 0) + 1); state.updated = updated; const j = JSON.stringify(state);
+  if (base == null) {
+    await env.DB.prepare('INSERT INTO state (id, json, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated = excluded.updated').bind(id, j, updated).run();
+    BASE.set(state, updated); return updated;
+  }
+  const r = base ? await env.DB.prepare('UPDATE state SET json = ?, updated = ? WHERE id = ? AND updated = ?').bind(j, updated, id, base).run()
+    : await env.DB.prepare('INSERT INTO state (id, json, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING').bind(id, j, updated).run();
+  if (!(r && r.meta && r.meta.changes === 1)) throw new ConflictError();
+  BASE.set(state, updated); return updated;
 }
+/* запись из MCP: поверх той версии, которую инструмент прочитал */
+async function saveState(env, state) { return writeState(env, state, BASE.has(state) ? BASE.get(state) : 0); }
 /* миниатюры фото еды (150 px): отдельная строка, чтобы не раздувать основное состояние */
 async function loadTh(env) { const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind((env.SID || 'main') + ':th').first(); try { return row ? JSON.parse(row.json) || {} : {}; } catch (e) { return {}; } }
 async function saveTh(env, th) { const K = Object.keys(th); if (K.length > 250) K.sort((a, b) => (th[a].ts || 0) - (th[b].ts || 0)).slice(0, K.length - 250).forEach(k => delete th[k]);
@@ -222,7 +236,7 @@ async function callTool(env, name, a = {}) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a.date || ''))) throw new Error('Нужна дата YYYY-MM-DD.'); const min = Number(a.minutes); if (!(min > 0 && min < 1440)) throw new Error('Нужна длительность minutes.');
       const t0 = a.start && !isNaN(Date.parse(a.start)) ? Date.parse(a.start) : Date.parse(a.date + 'T12:00:00Z'); s.hist = s.hist || []; let ts = t0; while (s.hist.some(h => h.ts === ts)) ts++;
       const ex = (Array.isArray(a.exercises) ? a.exercises : []).map(e => { const E = EXMAP[e.id] || (s.custom || []).find(q => q.id === e.id) || (/^x_[a-z0-9_]+$/.test(String(e.id)) ? { k: 'reps' } : null); if (!E) throw new Error('Нет упражнения с id ' + e.id + ': смотри list_exercises.'); const sets = (Array.isArray(e.sets) ? e.sets : []).map(x => ({ reps: Number(x.reps) || 0, w: Number(x.weight) || 0, done: true })); return { id: e.id, kind: E.k || 'reps', sets: sets.length ? sets : [{ reps: 0, w: 0, done: true }], full: true }; });
-      const rec = { date: a.date, ts, title: String(a.title || 'Тренировка').slice(0, 60), dur: Math.round(min * 60), ex, src: 'ai' }; if (Number(a.kcal) > 0) { rec.kcal = Math.round(Number(a.kcal)); rec.kcalMan = 1; } if (Number(a.hr_avg) > 0) rec.hrAvg = Math.round(Number(a.hr_avg)); if (Number(a.hr_max) > 0) rec.hrMax = Math.round(Number(a.hr_max)); if (Number(a.km) > 0) rec.km = Number(a.km);
+      const rec = { date: a.date, ts, title: String(a.title || 'Тренировка').slice(0, 60), dur: Math.round(min * 60), ex, src: 'ai', mt: Date.now() }; if (Number(a.kcal) > 0) { rec.kcal = Math.round(Number(a.kcal)); rec.kcalMan = 1; } if (Number(a.hr_avg) > 0) rec.hrAvg = Math.round(Number(a.hr_avg)); if (Number(a.hr_max) > 0) rec.hrMax = Math.round(Number(a.hr_max)); if (Number(a.km) > 0) rec.km = Number(a.km);
       s.hist.push(rec); s.hist.sort((p, q) => (p.ts || Date.parse(p.date)) - (q.ts || Date.parse(q.date))); await saveState(env, s); return { ok: true, saved: { date: rec.date, title: rec.title, minutes: min, exercises: ex.length } };
     }
     case 'log_habit': {
@@ -251,6 +265,7 @@ async function callTool(env, name, a = {}) {
     case 'add_measurement': {
       const date = a.date || new Date().toISOString().slice(0, 10); let m = s.meas.find(x => x.date === date); if (!m) { m = { date }; s.meas.push(m); }
       for (const k of ['weight', 'fat', 'chest', 'waist', 'hips', 'arm', 'neck', 'shoulders', 'forearm', 'thigh', 'calf']) if (a[k] != null) m[k] = Number(a[k]);
+      m.mt = Date.now(); /* отметка правки: при слиянии с телефоном побеждает более свежая */
       s.meas.sort((x, y) => x.date < y.date ? -1 : 1); await saveState(env, s); return { ok: true, measurement: m };
     }
     case 'update_profile': {
@@ -275,7 +290,7 @@ async function callTool(env, name, a = {}) {
       const date = (snap && snap.d) || a.date || new Date().toISOString().slice(0, 10); const x = f.days[date] = f.days[date] || { items: [], water: 0 };
       if (snap) { snap.st = 'done'; delete snap.data; snap.done = Date.now(); snap.kcal = (snap.kcal || 0) + Math.max(0, Math.round(Number(a.kcal) || 0)); snap.n = (snap.n || 0) + (a.kcal != null || a.name ? 1 : 0); if (a.note) snap.note = String(a.note).slice(0, 300); }
       if (a.water_ml) { const ml = Math.round(Number(a.water_ml)); if (!x.wl) { x.wl = []; x.w0 = Math.max(0, x.water || 0); } if (ml > 0) x.wl.push({ id: 'wai' + Date.now().toString(36), t: /^\d{1,2}:\d{2}$/.test(String(a.time || '')) ? String(a.time).padStart(5, '0') : '', ml, src: 'ai' }); else x.w0 = Math.max(0, (x.w0 || 0) + ml); x.water = Math.max(0, Math.round(x.w0 + x.wl.reduce((q, w) => q + (+w.ml || 0), 0))); }
-      if (a.kcal != null || a.name) { const it = { id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: /^\d{1,2}:\d{2}$/.test(String(a.time || '')) ? String(a.time).padStart(5, '0') : '', n: String(a.name || 'Еда').slice(0, 60), kcal: Math.max(0, Math.round(Number(a.kcal) || 0)), p: Math.max(0, Math.round(Number(a.protein_g) || 0)) };
+      if (a.kcal != null || a.name) { const it = { id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: /^\d{1,2}:\d{2}$/.test(String(a.time || '')) ? String(a.time).padStart(5, '0') : '', n: String(a.name || 'Еда').slice(0, 60), kcal: Math.max(0, Math.round(Number(a.kcal) || 0)), p: Math.max(0, Math.round(Number(a.protein_g) || 0)), mt: Date.now() };
         if (a.fat_g != null) it.f = Math.max(0, Math.round(Number(a.fat_g) || 0)); if (a.carbs_g != null) it.c = Math.max(0, Math.round(Number(a.carbs_g) || 0)); if (a.grams) it.g = Math.max(0, Math.round(Number(a.grams) || 0)); if (snap) it.ph = snap.id; x.items.push(it); }
       await saveState(env, s); return { ok: true, date, kcal: Math.round(x.items.reduce((q, i) => q + (+i.kcal || 0), 0)), water_ml: x.water }; }
     case 'get_mood': { if (!(s.share && s.share.mood)) throw new Error('Неизвестный инструмент: ' + name);
@@ -347,7 +362,7 @@ async function mcp(req, env) {
         case 'ping': return ok({});
         case 'tools/list': { let extra = []; try { const s0 = await needState(env); const q = s0.share || {}; if (q.intimW) extra.push(TOOL_INTIM_R, TOOL_INTIM); if (q.mood) extra.push(TOOL_MOOD_R, TOOL_MOOD_W); if (q.cycle) extra.push(TOOL_CYCLE_R, TOOL_CYCLE_W); if (Object.keys(SET_BLK).some(b => q[b])) extra.push(TOOL_SET_R); if (Object.keys(SET_BLK).some(b => q['w_' + b]) || q.w_profile || q.w_food) extra.push(TOOL_SET_W); } catch (e) {} return ok({ tools: TOOLS.concat(extra) }); }
         case 'tools/call': {
-          try { const r = await callTool(env, m.params.name, m.params.arguments || {}); return ok({ content: r && r.__content ? r.__content : [{ type: 'text', text: JSON.stringify(r, null, 1) }] }); }
+          try { let r; for (let i = 0; ; i++) { try { r = await callTool(env, m.params.name, m.params.arguments || {}); break; } catch (e) { if (!e.conflict || i >= 4) throw e; } } return ok({ content: r && r.__content ? r.__content : [{ type: 'text', text: JSON.stringify(r, null, 1) }] }); }
           catch (e) { return ok({ content: [{ type: 'text', text: 'Ошибка: ' + e.message }], isError: true }); }
         }
         default: return { jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'Method not found: ' + m.method } };
@@ -370,6 +385,8 @@ const PLAN_SCHEMA = {
   },
 };
 async function ai(req, env) {
+  /* Платный API не используется (решение владельца 15.12): маршрут выключен, пока на сервере явно не задано AI_ROUTE=on */
+  if (env.AI_ROUTE !== 'on') return json({ error: 'disabled', message: 'Встроенный ИИ выключен. Подключи свой ИИ по MCP в разделе «Облако и ИИ».' }, 501);
   if (!env.ANTHROPIC_API_KEY) return json({ error: 'no_key', message: 'На сервере не задан ключ Anthropic API (секрет ANTHROPIC_API_KEY).' }, 501);
   const body = await req.json().catch(() => ({})); const mode = ['analyze', 'plan', 'ask'].includes(body.mode) ? body.mode : 'analyze';
   const s = await needState(env);
@@ -404,7 +421,7 @@ ${lib}`;
     try { const p = JSON.parse(text); p.complexes.forEach(c => { c.items = c.items.filter(i => EXMAP[i.ex]); c.days = c.days.filter(d => d >= 0 && d <= 6); }); out.plan = p; out.text = p.summary; }
     catch { return json({ error: 'parse', message: 'ИИ вернул план в неверном формате, попробуй ещё раз.' }, 502); }
   }
-  await env.DB.prepare('INSERT INTO ai_log (ts, mode, question, answer) VALUES (?, ?, ?, ?)').bind(Date.now(), mode, body.question || null, out.text).run();
+  /* вопросы и ответы больше не записываются в ai_log: это личный текст без привязки к аккаунту, удалить его по аккаунту нельзя */
   return json(out);
 }
 
@@ -472,9 +489,10 @@ export default {
       }
       if (url.pathname === '/api/state' && req.method === 'GET') return json(await loadState(env));
       if (url.pathname === '/api/state' && req.method === 'PUT') {
-        const b = await req.json(); const cur = await loadState(env);
-        if (cur.updated && b.base != null && b.base < cur.updated && !b.force) return json({ error: 'conflict', ...cur }, 409);
-        const updated = await saveState(env, b.state); return json({ updated });
+        const b = await req.json(); if (!b || !b.state || typeof b.state !== 'object') return json({ error: 'bad_state' }, 400);
+        /* force: пользователь сам выбрал «заменить в аккаунте»; иначе запись только поверх той версии, что видел телефон */
+        try { const updated = await writeState(env, b.state, b.force ? null : (+b.base || 0)); return json({ updated }); }
+        catch (e) { if (!e.conflict) throw e; return json({ error: 'conflict', ...(await loadState(env)) }, 409); }
       }
       if (url.pathname === '/api/thumbs' && req.method === 'GET') { const th = await loadTh(env); const keys = (url.searchParams.get('keys') || '').split(',').filter(Boolean).slice(0, 60); const out = {}; keys.forEach(k => { if (th[k]) out[k] = th[k].d; }); return json({ th: out, count: Object.keys(th).length }); }
       if (url.pathname === '/api/thumbs' && req.method === 'PUT') { const b = await req.json(); const th = await loadTh(env); let n = 0;
