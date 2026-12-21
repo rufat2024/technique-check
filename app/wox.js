@@ -29,7 +29,7 @@ function shortSheet(c){if(S.active){toast('Сначала закончи тек�
     if(S.active){S.active.short={from,to:r.est};S.active.ex.forEach(e=>{const o=c.items.find(i=>i.ex===e.id);if(o&&e.kind!=='cardio')e.target=o.reps});save()}}})};
  draw()}
 {const f=window.renderHome;if(typeof f==='function')window.renderHome=function(){const r=f.apply(this,arguments);
- try{document.querySelectorAll('#v-home [data-act="start"][data-cx]').forEach(b=>{const nx=b.nextElementSibling;if(nx&&nx.dataset&&nx.dataset.short!=null)return;const c=S.cx.find(x=>x.id===b.dataset.cx);if(!c||woxEst(c.items)<=15)return;
+ try{document.querySelectorAll('#v-home [data-act="start"][data-cx]').forEach(b=>{const nx=b.nextElementSibling;if(nx&&nx.dataset&&nx.dataset.short!=null)return;/* повтор уже сделанного: без «Мало времени», только через подтверждение */if(b.dataset.again!=null)return;const c=S.cx.find(x=>x.id===b.dataset.cx);if(!c||woxEst(c.items)<=15)return;
   b.insertAdjacentHTML('afterend',`<button class="btn sec s" data-short="${c.id}" style="margin-top:8px">⏱ Мало времени?</button>`)})}catch(e){}return r}}
 
 /* ---------- подсказка на следующий раз: хранится в заметках под ключом next:<id>, синхронизируется как заметки ---------- */

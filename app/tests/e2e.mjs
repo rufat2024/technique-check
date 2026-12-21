@@ -351,7 +351,7 @@ await test('Мелочи: время 24 ч, фильтры переносятс�
  ok(await pg.locator('#stg [data-th]').count()===3&&!(await pg.locator('[data-skin-k],[data-acc]').count()),'режимов оформления не три или остались старые темы');
  await pg.click('#stg [data-th=dark]');ok(await ev(pg,()=>document.documentElement.dataset.theme==='dark'&&document.documentElement.dataset.skin==='airD'&&getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()==='#0f1115'),'тёмная не применилась');
  await pg.emulateMedia({colorScheme:'dark'});await pg.click('#stg [data-th=auto]');ok(await ev(pg,()=>document.documentElement.dataset.theme==='dark'),'«как в телефоне» не взяло тёмную');await pg.emulateMedia({colorScheme:'light'});await pg.waitForTimeout(150);ok(await ev(pg,()=>document.documentElement.dataset.theme==='light'&&document.documentElement.dataset.skin==='air'),'«как в телефоне» не переключилось на светлую');
- await pg.click('#stg [data-th=light]');await ev(pg,()=>{S.settings.skin='oceanS';S.settings.accent='#7da3c4';applyTheme()});ok(await ev(pg,()=>S.settings.skin==='air'&&S.settings.accent==='#5b6cf0'),'старая тема не перешла на новую');await ev(pg,()=>closeFull('stg'));
+ await pg.click('#stg [data-th=light]');await ev(pg,()=>{S.settings.skin='oceanS';S.settings.accent='#7da3c4';applyTheme()});ok(await ev(pg,()=>S.settings.skin==='air'&&S.settings.accent==='#4f5fe8'),'старая тема не перешла на новую');await ev(pg,()=>closeFull('stg'));
  await pg.click('nav [data-v=home]');await pg.click('#v-home .trTabs [data-v=lib]');await ev(pg,()=>{LF.t=['strength','core'];LF.eq=['bar'];LF.mine=true;renderLib()});
  const w=await ev(pg,()=>{const c=document.querySelector('#libBox .chips');return c.scrollWidth<=c.clientWidth+1});ok(w,'фильтры не помещаются');
  await ev(pg,()=>{LF.eq=['kb'];LF.t=['cardio'];renderLib()});ok(await pg.isVisible('#libBox .libl [data-clr]'),'нет кнопки сброса при пустом результате');
@@ -1305,7 +1305,7 @@ await test('Сводка лентой, шкалы, «О показателе», 
  await pg.click('nav [data-v=home]');ok(await pg.locator('#quickBox .qs').count()===5,'нет быстрого старта');ok((await pg.innerText('#histBox')).includes('Грудь'),'нет истории на «Тренировках»');
  await pg.click('#homeLoad');ok(await pg.isVisible('#met.on'),'нагрузка не открылась');await pg.click('#mtBack');
  await pg.click('#qsBike');await pg.waitForTimeout(300);ok(await ev(pg,()=>!!S.active&&S.active.title==='Кардио'),'быстрое кардио не началось');
- ok(await ev(pg,()=>THEME_ACC.light==='#5b6cf0'&&!!THEME_ACC.dark),'нет светлой и тёмной темы')});
+ ok(await ev(pg,()=>THEME_ACC.light==='#4f5fe8'&&!!THEME_ACC.dark),'нет светлой и тёмной темы')});
 
 await test('Сон: график фаз по времени ночи и регулярность',async pg=>{
  await ev(pg,()=>{const mk=(i)=>{const e=new Date(dAgo(i)+'T07:00:00').getTime(),s=e-8*36e5+i*6e5;const st=(a,b,k)=>({startDate:new Date(s+a*6e4).toISOString(),endDate:new Date(s+b*6e4).toISOString(),stage:k,durationMinutes:b-a});
@@ -1511,6 +1511,54 @@ await test('Итоги месяца и года: открываются из и�
  await pg.click('#rtOpen');ok(await pg.isVisible('#rtBody'),'итоги не открылись');const t=await pg.textContent('#rtBody');ok(t.includes('Регулярность')&&t.includes('40 → 45'),'нет регулярности или прогресса: '+t.slice(0,200));
  await pg.click('#sheetIn [data-rtk="py"]');ok((await pg.textContent('#rtBody')).includes('тренировок нет'),'пустой прошлый год');
  await pg.click('#sheetIn [data-rtk="y"]');await pg.click('#rtImg');ok(await ev(pg,()=>{const i=document.getElementById('rtPrev');return!!i&&i.src.startsWith('data:image/png')}),'нет картинки')});
+/* ===== 5.27: находки внешних QA-отчётов, в обычном режиме вкладок ===== */
+async function tabs(pg){await ev(pg,()=>{window.STG_ALL=false;window.T_NOASK=false;show('home')})}
+await test('Сделанный комплекс: главное «Итоги», повтор только с подтверждением, отмена ничего не создаёт',async pg=>{await tabs(pg);
+ await ev(pg,()=>{const c=S.cx.find(x=>x.id==='c1');S.week[dow()]='c1';S.active=null;S.hist.push({date:today(),ts:Date.now(),cx:'c1',title:c.name,dur:2700,ex:[]});save();selDay=dow();renderHome()});
+ const t=await pg.innerText('#nextBox');ok(/Уже сделано/.test(t)&&/факт 45 мин/.test(t),'нет плана и факта: '+t.slice(0,200));
+ ok(await pg.locator('#nextBox [data-hv]').count()===1,'нет кнопки итогов');const b=pg.locator('#nextBox [data-act=start]');ok((await b.innerText()).includes('Повторить')&&(await b.getAttribute('class')).includes('sec'),'повтор выглядит как главный старт');
+ const n0=await ev(pg,()=>S.hist.length);await b.click();await pg.waitForSelector('#askN');await pg.click('#askN');await pg.waitForTimeout(150);
+ ok(await ev(pg,n=>!S.active&&S.hist.length===n,n0),'отмена создала тренировку или изменила историю');
+ await ev(pg,()=>{startCx('c1')});await pg.waitForSelector('#askY');await pg.click('#askY');await pg.waitForTimeout(200);ok(await ev(pg,()=>!!S.active&&S.active.cx==='c1'),'подтверждённый повтор не начался')});
+
+await test('План другого дня: подписан датой, «Выполнить сегодня» пишет сегодняшним числом, план остаётся',async pg=>{await tabs(pg);
+ const d=await ev(pg,()=>{const d=(dow()+3)%7;S.week[d]='c1';S.active=null;S.hist=S.hist.filter(h=>h.date!==weekDates()[d]);save();selDay=d;renderHome();return d});
+ const t=await pg.innerText('#nextBox');ok(/Выполнить сегодня/.test(t)&&/сегодняшним числом/.test(t),'нет пояснения про дату: '+t.slice(0,300));ok(!/Начать тренировку/.test(t),'остался обычный старт');
+ await pg.click('#nextBox [data-act=start]');await pg.waitForTimeout(300);if(await pg.locator('#lgN:visible').count())await pg.click('#lgN');await pg.waitForTimeout(150);
+ ok(await ev(pg,d=>S.active&&S.active.date===today()&&S.week[d]==='c1',d),'тренировка не сегодняшним числом или план пропал')});
+
+await test('Подсказки после тренировки: факт и восстановление, без «День начат» и «задаёт тон»',async pg=>{await tabs(pg);
+ const r=await ev(pg,()=>{S.active=null;S.hist.push({date:today(),ts:Date.now(),cx:'c1',title:'Т',dur:2700,ex:[{id:'squat',sets:[{reps:12,w:20,done:true}]}]});save();const N=dayNow('hl'),H=dayNow('home');
+  return{head:N.head,tip:H.all.find(x=>x.go==='rec'),tone:coachTips().some(t=>/задаёт тон/.test(t))}});
+ ok(/Тренировка сделана/.test(r.head),'заголовок: '+r.head);ok(r.tip&&/Тренировка завершена · 45 мин/.test(r.tip.t),'нет факта с переходом к восстановлению');ok(!r.tone,'совет «первая задаёт тон» после тренировки');
+ await ev(pg,()=>nowGo('rec'));ok(await pg.isVisible('#v-rec'),'кнопка не открыла восстановление')});
+
+await test('Фильтр упражнений называет выбор: «Грудь ×», крестик снимает только его',async pg=>{await tabs(pg);
+ await pg.click('nav [data-v=home]');await pg.click('#v-home .trTabs [data-v=lib]');await pg.click('#libBox [data-flt=eq]');await pg.click('#sheet [data-o=db]');await pg.click('#sheet [data-close]');
+ await pg.click('#libBox [data-flt=m]');await pg.click('#sheet [data-o=chest]');await pg.click('#sheet [data-o=lats]');await pg.click('#sheet [data-close]');
+ const t=await pg.innerText('#libBox [data-flt=m]');ok(/Грудь \+1/.test(t)&&!/Мышцы/.test(t),'подпись фильтра: '+t);
+ await pg.click('#libBox [data-flt=m] [data-fx]');ok((await pg.innerText('#libBox [data-flt=m]')).trim()==='Мышцы','фильтр мышц не снят');ok(/Гантели/.test(await pg.innerText('#libBox [data-flt=eq]')),'снятие мышц сбросило оборудование')});
+
+await test('Вода: 1,25 л везде одинаково, «Мало воды» не повторяется советом',async pg=>{await tabs(pg);
+ const r=await ev(pg,()=>{const f=foodState();f.days[today()]={items:[],water:1250};save();const A=sumAttn();const N=dayNow('hl');const aI=new Set(A.map(a=>a.i));
+  return{l:litr(1250),l2:litr(1300),dup:A.some(a=>a.i==='💧')&&N.all.filter(x=>!aI.has(x.i)).some(x=>x.i==='💧')}});
+ ok(r.l==='1,25'&&r.l2==='1,3','литры: '+r.l+' / '+r.l2);ok(!r.dup,'вода и в важном, и в советах')});
+
+/* мастер первого запуска: чистый профиль без демо */
+async function onbClean(pg){await pg.goto(BASE.replace('?demo=1',''));await pg.evaluate(async()=>{localStorage.clear();await DBS.wipe()});await pg.reload();await pg.waitForTimeout(500);await pg.click('#obNext')}
+async function onbProf(pg,goal,w){await pg.fill('[data-ob=name]','Тест');await pg.click('#obSex [data-v=m]');await pg.fill('[data-ob=age]','32');await pg.fill('[data-ob=height]','178');await pg.fill('[data-ob=weight]',w);await pg.click(`#obGoal [data-v=${goal}]`);await pg.click('#obNext')}
+await test('Анкета: отклонённая цель не сохраняется и не считается достигнутой',async pg=>{await onbClean(pg);await onbProf(pg,'muscle','78');
+ await pg.click('#obSkip');await pg.click('#obSkip');await pg.click('#obSkip');await pg.fill('[data-ob=goalW]','65');await pg.click('#obNext');
+ ok(await pg.isVisible('[data-er=goalW]'),'нет ошибки у поля цели');ok(await ev(pg,()=>!S.settings.goalWeight),'отклонённая цель сохранилась');
+ await pg.reload();await pg.waitForTimeout(500);ok(await ev(pg,()=>!S.settings.goalWeight&&!goalReached(78)),'после перезапуска цель засчитана')});
+await test('Анкета: «Пропустить шаг» не сохраняет выбранное на шаге',async pg=>{await onbClean(pg);await onbProf(pg,'lose','90');
+ await pg.click('#obEq [data-v=db]');await pg.click('#obSkip');await pg.click('#obMed [data-v=knee]');await pg.click('#obSkip');await pg.click('#obNext');
+ await pg.reload();await pg.waitForTimeout(500);const r=await ev(pg,()=>({eq:S.profile.equip,lim:S.med.limits||[]}));ok(!r.eq.includes('db')&&!r.lim.includes('knee'),'пропущенное попало в профиль: '+JSON.stringify(r))});
+await test('Анкета: неполный профиль ничего не пишет, все ошибки сразу у полей',async pg=>{await onbClean(pg);
+ await pg.fill('[data-ob=age]','32');await pg.fill('[data-ob=height]','178');await pg.fill('[data-ob=weight]','78');await pg.click('#obNext');
+ ok(await pg.locator('.oberr').count()===2&&await pg.isVisible('[data-er=sex]')&&await pg.isVisible('[data-er=goal]'),'ошибки не у полей пола и цели');
+ ok(await pg.locator('label[for=ob-age]').count()===1,'подпись не связана с полем');await pg.click('#obBack');
+ await pg.reload();await pg.waitForTimeout(500);ok(await ev(pg,()=>!S.profile.age&&!S.profile.height&&!S.meas.length),'неполная анкета записала данные')});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

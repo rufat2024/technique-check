@@ -9,7 +9,7 @@ function habDay(d){const h=habState(),good=[],bad=[],m=h.days[d]||{};const fx=(S
  if(m.smoke)bad.push({k:'smoke',why:'отмечено вручную'});
  if(its.some(i=>i.t&&(i.t>='23:30'||i.t<'04:00')&&(+i.kcal||0)>=100))bad.push({k:'late',why:'после 23:30'});
  try{if(its.length){const s=foodSum(d),g=foodGoals();if(s.kcal>g.kcal*1.15)bad.push({k:'over',why:s.kcal+' из '+g.kcal+' ккал'});if(its.length>=2)good.push({k:'diary',why:its.length+' записей'});if(s.p>=g.p*.9)good.push({k:'prot',why:s.p+' г'});}
-  const s=foodSum(d),g=foodGoals();if(s.water>=g.water)good.push({k:'water',why:(s.water/1000).toFixed(1).replace('.',',')+' л'})}catch(e){}
+  const s=foodSum(d),g=foodGoals();if(s.water>=g.water)good.push({k:'water',why:litr(s.water)+' л'})}catch(e){}
  const done=doneOn(d);if(done.length)good.push({k:'wo',why:done.length>1?done.length+' тренировки':'сделана'});else if(d<today()&&S.week&&S.week[dow(d)]&&S.cx.some(c=>c.id===S.week[dow(d)]))bad.push({k:'skip',why:'была в плане'});
  try{const H=hcState();const st=(H.steps||[]).find(x=>x.d===d)||((H.arc||{}).st||{})[d];const sv=st&&st.v!=null?st.v:st;if(sv&&sv>=hlGoals().steps)good.push({k:'steps',why:Math.round(sv).toLocaleString('ru-RU')});
   const n=(H.sleep||[]).find(x=>x.d===d);const sm=n?n.min:((H.arc||{}).sl||{})[d];if(sm){if(sm>=420)good.push({k:'sleep',why:Math.floor(sm/60)+' ч '+(sm%60)+' мин'});else if(sm<360)bad.push({k:'nosleep',why:Math.floor(sm/60)+' ч '+(sm%60)+' мин'})}}catch(e){}
