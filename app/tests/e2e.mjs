@@ -1408,5 +1408,35 @@ await test('Восстановление мышц: прогноз в часах'
  const r=await ev(pg,()=>{S.hist=[{date:today(),ts:Date.now()-2*36e5,title:'т',dur:1800,ex:[{id:'squat',sets:[1,2,3,4,5].map(()=>({reps:12,w:40,rpe:9}))}]}];save();show('rec');renderRec();const b=document.querySelector('#recList [data-mu=quads] em');return{t:b&&b.textContent,eta:recEta().quads}});
  ok(r.eta>1&&r.eta<=121,'прогноз '+r.eta);ok(/^свежая (через|сегодня|завтра|послезавтра|в|во|не)/.test(r.t||''),'подпись: '+r.t)});
 
+/* ===== 5.28 ===== */
+await test('Мало времени: тренировка сжимается под 20 мин, план не меняется',async pg=>{
+ const r=await ev(pg,()=>{const c={id:'tb',name:'Длинная',items:[{ex:'squat',sets:5,reps:10,w:40,rest:120},{ex:'bench',sets:4,reps:10,w:30,rest:90},{ex:'row',sets:4,reps:10,w:20,rest:90},{ex:'curl',sets:3,reps:12,w:10,rest:60}]};S.cx.push(c);const before=JSON.stringify(c.items);
+  const from=woxEst(c.items),r20=shortItems(c.items,20),r15=shortItems(c.items,15);return{from,est:r20.est,over:r20.over,first:r20.items[0].ex,n20:r20.items.length,e15:r15.est,o15:r15.over,same:JSON.stringify(c.items)===before,desc:woxDesc(c.items,r20.items)}});
+ ok(r.from>30,'исходная оценка '+r.from);ok(r.est<=20&&!r.over,'не уложилось в 20: '+r.est);ok(r.first==='squat','главное упражнение потеряно');ok(r.same,'исходный комплекс изменился');ok(r.desc.length>0,'нет описания изменений');
+ ok(r.o15?r.e15>15:r.e15<=15,'15 мин: '+r.e15+' over='+r.o15);
+ await ev(pg,()=>{S.week[dow()]='tb';selDay=dow();S.active=null;renderHome()});ok(await pg.isVisible('#v-home [data-short="tb"]'),'нет кнопки «Мало времени?»');
+ await pg.click('#v-home [data-short="tb"]');ok(await pg.isVisible('#shGo'),'нет окна выбора времени');await pg.click('#sheetIn [data-shm="20"]');await pg.click('#shGo');await pg.waitForTimeout(300);if(await pg.isVisible('#lgN'))await pg.click('#lgN');
+ const a=await ev(pg,()=>({act:!!S.active,short:S.active&&S.active.short,n:S.active&&S.active.ex.length,cx:S.cx.find(x=>x.id==='tb').items.length,tgt:S.active&&S.active.ex[0].target}));
+ ok(a.act&&a.short&&a.short.to<=20,'короткая тренировка не началась '+JSON.stringify(a));ok(a.cx===4,'комплекс изменился');ok(a.tgt===10,'цель упражнения изменилась')});
+
+await test('Подсказка на следующий раз: из итогов в следующую тренировку того же упражнения',async pg=>{
+ await ev(pg,()=>{S.hist=[{date:dAgo(2),ts:Date.now()-2*864e5,title:'т',dur:1800,ex:[{id:'squat',kind:'reps',sets:[{reps:10,w:40}]},{id:'bench',kind:'reps',sets:[{reps:10,w:30}]}]}];S.notes={squat:'постоянная'};save();histView(0)});
+ ok(await pg.isVisible('#nxCard'),'нет блока «На следующий раз»');await pg.click('#nxCard [data-nxed="squat"]');await pg.fill('#nxCard [data-nxr="squat"] input','скамья на делении 3');await pg.click('#nxCard [data-nxok]');
+ const st=await ev(pg,()=>({n:S.notes['next:squat'],p:S.notes.squat}));ok(st.n==='скамья на делении 3'&&st.p==='постоянная','сохранено неверно '+JSON.stringify(st));
+ await ev(pg,()=>{closeSheet();startItems('т',[{ex:'bench',sets:2,reps:10,w:30,rest:60},{ex:'squat',sets:2,reps:10,w:40,rest:60}],null)});await pg.waitForTimeout(200);if(await pg.isVisible('#lgN'))await pg.click('#lgN');
+ ok(!(await pg.isVisible('#woNext')),'подсказка приседа видна в жиме');await ev(pg,()=>{S.active.cur=1;renderWo()});ok((await pg.textContent('#woNext')).includes('скамья на делении 3'),'подсказки нет в приседе');
+ await ev(pg,()=>location.reload());await pg.waitForTimeout(600);await ev(pg,()=>{window.T_NOASK=true;S.active&&(S.active.cur=1);typeof renderWo==='function'&&renderWo()});
+ ok(await pg.isVisible('#woNext'),'после перезапуска подсказки нет');await pg.click('#woNext [data-nxdel]');ok(await ev(pg,()=>!('next:squat' in S.notes)&&S.notes.squat==='постоянная'),'подсказка не убралась или задета заметка')});
+
+await test('Неделя в сводке: с понедельника и за 7 дней подписаны отдельно, остаток не меньше нуля',async pg=>{
+ const r=await ev(pg,()=>{S.profile.freq=3;const res=[];for(const k of [0,1,2,3,4]){S.hist=[];for(let i=0;i<k;i++)S.hist.push({date:today(),ts:Date.now()-i*1000,title:'т'+i,dur:600,ex:[{id:'squat',kind:'reps',sets:[{reps:10,w:20}]}]});const h=sumWeekHtml();res.push(h)}return res});
+ ok(r.every(h=>h.includes('с пн · ')&&h.includes('последние 7 дней')),'нет раздельных подписей');ok(!r.some(h=>/до цели -/.test(h)),'отрицательный остаток')});
+
+await test('Итоги месяца и года: открываются из истории, пустой период и картинка',async pg=>{
+ await ev(pg,()=>{const y=today().slice(0,4);S.hist=[{date:y+'-01-10',ts:Date.parse(y+'-01-10T10:00'),title:'а',dur:2400,ex:[{id:'squat',kind:'reps',sets:[{reps:10,w:40},{reps:10,w:40}]}]},{date:today(),ts:Date.now(),title:'б',dur:1800,ex:[{id:'squat',kind:'reps',sets:[{reps:10,w:45}]},{id:'bench',kind:'reps',sets:[{reps:8,w:30}]}]}];save();show('me');meOpen('hist');renderMe()});
+ await pg.click('#rtOpen');ok(await pg.isVisible('#rtBody'),'итоги не открылись');const t=await pg.textContent('#rtBody');ok(t.includes('Регулярность')&&t.includes('40 → 45'),'нет регулярности или прогресса: '+t.slice(0,200));
+ await pg.click('#sheetIn [data-rtk="py"]');ok((await pg.textContent('#rtBody')).includes('тренировок нет'),'пустой прошлый год');
+ await pg.click('#sheetIn [data-rtk="y"]');await pg.click('#rtImg');ok(await ev(pg,()=>{const i=document.getElementById('rtPrev');return!!i&&i.src.startsWith('data:image/png')}),'нет картинки')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
