@@ -368,9 +368,9 @@ $('demo').addEventListener('click',e=>{if(e.target.id==='demo')closeDemo()});
 $('dSlow').onclick=()=>{demoSpeed=demoSpeed===1?.5:1;$('dSlow').textContent=demoSpeed===1?'Медленнее':'Обычная скорость'};
 /* режим «подход из тренировки» и пауза перед анализом (настройки приложения «Подход») */
 let SETM=null,cdSec=0,cdEnd=0,goodReps=0;try{SETM=JSON.parse(localStorage.getItem('podhod-set'));cdSec=+localStorage.getItem('podhod-chk-delay')||0}catch(e){}
-window.__chk={setReps:v=>{reps=v},state:()=>({ex:ex.id,cd:cdSec,view:VW.v,reps}),frame:(L,WL,W,H)=>analyse(L,W||720,H||1280,WL),log:()=>logItems,tempo:(a,b,id)=>{const e0=ex;if(id)ex=EX.find(x=>x.id===id);const r=tempoJudge(a,b);ex=e0;return r}};
+window.__chk={setReps:v=>{reps=v},warn:(t,ago)=>{started=true;running=true;if(ago!=null)warnSince=Date.now()-ago;showWarn(t)},state:()=>({ex:ex.id,cd:cdSec,view:VW.v,reps}),frame:(L,WL,W,H)=>analyse(L,W||720,H||1280,WL),log:()=>logItems,tempo:(a,b,id)=>{const e0=ex;if(id)ex=EX.find(x=>x.id===id);const r=tempoJudge(a,b);ex=e0;return r}};
 const QP=new URLSearchParams(location.search),EMBED=QP.get('embed')==='1';
-if(EMBED){SETM=null;document.documentElement.classList.add('embed');ex=EX.find(e=>e.id===QP.get('ex'))||EX.find(e=>e.auto)||ex;autoName=QP.get('name')||'';cdSec=+QP.get('delay')||0;renderChips();$('empty').innerHTML=QP.get('auto')==='1'?'<div>Запускаю камеру…<br>Встань в кадр целиком, боком к телефону.</div>':'<div>Запускаю камеру…<br>Встань в кадр целиком, боком к телефону, и нажми «Старт».</div>';let started=false;
+if(EMBED){SETM=null;document.documentElement.classList.add('embed');ex=EX.find(e=>e.id===QP.get('ex'))||EX.find(e=>e.auto)||ex;autoName=QP.get('name')||'';cdSec=+QP.get('delay')||0;renderChips();$('empty').innerHTML=QP.get('auto')==='1'?'<div>Запускаю камеру…<br>Встань в кадр целиком, боком к телефону.</div>':'<div>Запускаю камеру…<br>Встань в кадр целиком, боком к телефону, и нажми «Старт».</div>';var started=false;
  const b=document.createElement('button');b.id='eStart';b.textContent='▶ Старт';$('stage').appendChild(b);
  const post=t=>{try{parent.postMessage({src:'podhod-chk',t,reps:started?reps:0,good:started?logItems.filter(x=>x.lvl==='g').length:0,last:started&&logItems.length?(logItems[logItems.length-1].o.filter(x=>x[0]!=='g').map(x=>x[1])[0]||''):'',cam:src==='cam',started},'*')}catch(e){}};
  b.onclick=()=>{if(started)return;started=true;resetReps();b.style.display='none';if(cdSec>0){cdEnd=performance.now()+cdSec*1000;say('Приготовься')}post('start')};
@@ -380,7 +380,7 @@ if(EMBED){SETM=null;document.documentElement.classList.add('embed');ex=EX.find(e
  if(QP.get('auto')==='1'){const au=setInterval(()=>{if(started){clearInterval(au);return}if(src==='cam'){b.click();clearInterval(au)}},200)}
  /* до старта: кнопка показывает, видит ли камера нужные точки; подсказка, куда поставить телефон */
  let seenAt=0,saidAt=0;setInterval(()=>{if(started||src!=='cam')return;const ok=okStreak>4;if(ok)seenAt=Date.now();const lost=Date.now()-seenAt>2500;b.classList.toggle('nosee',lost);b.textContent=lost?'▶ Старт · тебя не видно':'▶ Старт';
-  if(lost){const el=$('warn');const how=String(ex.how||'').split('. ')[0];if(how&&!el._l){el._l=1;dbgEv('до старта не видно человека')}if(Date.now()-saidAt>12000&&Date.now()-t0e>4000){saidAt=Date.now();say('Камера тебя не видит. Отодвинь телефон дальше')}}},500);const t0e=Date.now()}
+  if(lost){const el=$('warn');const how=String(ex.how||'').split('. ')[0];if(how&&!el._l){el._l=1;dbgEv('до старта не видно человека')}if(Date.now()-saidAt>12000&&Date.now()-t0e>4000){saidAt=Date.now();sayLost('Камера тебя не видит. Отодвинь телефон дальше')}}},500);const t0e=Date.now()}
 if(SETM){cdSec=SETM.delay||0;const b=document.createElement('button');b.id='bDone';b.className='main';b.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:50;padding:16px;font-size:17px;border-radius:14px;background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700';
  const upd=()=>{b.textContent=`✓ Подход ${SETM.n} сделан · ${reps} из ${SETM.target} повт.`};setInterval(upd,300);document.body.appendChild(b);document.body.style.paddingBottom='84px';
  b.onclick=()=>{try{localStorage.setItem('podhod-set-result',JSON.stringify({i:SETM.i,j:SETM.j,reps,good:logItems.filter(x=>x.lvl==='g').length,ts:Date.now()}));localStorage.removeItem('podhod-set')}catch(e){}stop();if(history.length>1)history.back();else location.href=location.pathname.includes('/check/')?'../index.html':'app/index.html'}}
@@ -467,8 +467,13 @@ function loop(){
 
 /* предупреждения на экран не выводим (просьба: «пускай в отладку записывается и хватит»): только журнал */
 let warnLast='';
+/* «не вижу» голосом изредка: тело не в кадре дольше 4 с, не чаще раза в 20 с. Во встроенном режиме говорит приложение */
+let warnSince=0,lostSaid=0;
+function sayLost(t){if(EMBED){try{parent.postMessage({src:'podhod-chk',say:t},'*')}catch(e){}}else say(t);dbgEv('голос: '+t)}
 function showWarn(t){
  warnFrames=t?warnFrames+1:0;
+ {const now=Date.now();if(!t)warnSince=0;else if(!warnSince)warnSince=now;
+  if(t&&(EMBED?started:running)&&performance.now()>cdEnd&&now-warnSince>4000&&now-lostSaid>20000){lostSaid=now;sayLost(/^Человек/.test(t)?'Не вижу тебя. Встань в кадр целиком':'Не вижу тебя целиком. Отодвинь телефон дальше')}}
  if(t&&warnFrames>8&&t!==warnLast){warnLast=t;dbgEv('предупреждение: '+t)}else if(!t&&warnLast){warnLast='';dbgEv('предупреждение снято')}
 }
 

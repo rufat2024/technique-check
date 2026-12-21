@@ -46,7 +46,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-cur]');if(
  const cw=closeWorkout;closeWorkout=function(){clearInterval(WOP.t);return cw.apply(this,arguments)}}
 
 /* после перезагрузки страницы тренировка была нарисована старым видом (до загрузки этого файла): перерисовываем */
-window.addEventListener('load',()=>setTimeout(()=>{try{if(S.active&&$('wo').classList.contains('on')){renderWo();const r=S.active.rest;if(r&&r.end&&!$('rest').classList.contains('on')){const left=Math.round((r.end-Date.now())/1000),tot=r.total;startRest(Math.max(1,left),r.next);rest.total=tot||rest.total}}}catch(e){}},60));
+window.addEventListener('load',()=>setTimeout(()=>{try{if(S.active&&$('wo').classList.contains('on')){renderWo();restoreRest()}}catch(e){}},60));
 /* замена упражнения прямо в тренировке: выбираешь другое из списка, несделанные подходы переходят к нему */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-wsw]');if(!b||!S.active)return;const di=+b.dataset.wsw,old=S.active.ex[di];if(!old)return;
  openPicker(async ids=>{const id=ids[0];{const lm=typeof invLimit==='function'?invLimit(EX(id)):[];if(lm.length&&!(await ask('«'+esc(EX(id).n)+'» отмечено ⚠ при твоих ограничениях. Всё равно взять?','Взять')))return}const i=newItem(id),k=kindOf(EX(id)),dn=old.sets.filter(q=>q.done);

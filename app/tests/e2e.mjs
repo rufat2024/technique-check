@@ -957,6 +957,18 @@ await test('Старт подхода одним нажатием; во врем
  await pg.click('#woGo');await pg.waitForTimeout(200);ok((await pg.getAttribute('#srFr','src')).includes('auto=1'),'камера не в режиме автостарта');ok(!(await pg.innerText('#srTip')).includes('нажми «Старт»'),'подсказка всё ещё просит нажать «Старт»');
  await ev(pg,()=>{srCancel();startRest(60)});await pg.waitForTimeout(200);ok(await pg.isVisible('#rest.on')&&!(await pg.isVisible('#woGo')),'во время отдыха видна кнопка «Начать подход»');
  await ev(pg,()=>stopRest());await pg.waitForTimeout(200);ok(await pg.isVisible('#woGo'),'после отдыха кнопка не вернулась');await ev(pg,()=>{S.active=null;closeFull('wo')})});
+await test('«Назад» во время отдыха не отменяет отдых; камера просит голосом встать в кадр',async pg=>{
+ await ev(pg,async()=>{S.settings.camSet=false;await startItems('Тест',[{ex:'curl',sets:3,reps:10,w:10,rest:60}],null)});await pg.waitForTimeout(300);
+ await ev(pg,()=>startRest(60));await pg.waitForTimeout(200);ok(await ev(pg,()=>backKey()),'«Назад» не обработан');await pg.waitForTimeout(200);
+ ok(!(await pg.isVisible('#wo.on'))&&await ev(pg,()=>!!(S.active&&S.active.rest)),'«Назад» отменил отдых');
+ await ev(pg,()=>{S.active.rest.end=Date.now()+40000;openWorkout()});await pg.waitForTimeout(300);ok(await pg.isVisible('#rest.on'),'отдых не вернулся при открытии тренировки');
+ const left=await ev(pg,()=>Math.round((rest.end-Date.now())/1000));ok(left>35&&left<=40,'отдых вернулся не с тем временем: '+left);
+ await ev(pg,()=>{stopRest();S.active=null;closeFull('wo')});
+ /* проверка техники во встроенном режиме: тела нет в кадре дольше 4 с, просьба уходит приложению */
+ const said=await ev(pg,async()=>{const L=[];const h=e=>{if(e.data&&e.data.say)L.push(e.data.say)};window.addEventListener('message',h);const f=document.createElement('iframe');f.src='../index.html?embed=1&ex=squat';document.body.appendChild(f);
+  await new Promise(r=>f.onload=r);const C=f.contentWindow.__chk;C.warn('Человек не найден.');C.warn('Человек не найден.');C.warn('Человек не найден.',5000);C.warn('Человек не найден.');C.warn('Человек не найден.',5000);
+  await new Promise(r=>setTimeout(r,300));window.removeEventListener('message',h);f.remove();return L});
+ ok(said.length===1&&/Не вижу/.test(said[0]),'камера не попросила встать в кадр: '+JSON.stringify(said))});
 await test('Замечания тестировщика: окна поверх, границы чисел, колени, кардио, «Назад»',async pg=>{
  /* окно выбора упражнения открывается поверх тренировки */
  await ev(pg,()=>{startItems('Т',[{ex:'bench',sets:2,reps:12,w:17,rest:60,step:1}],null)});await pg.waitForTimeout(250);await pg.click('#woAdd2');await pg.waitForTimeout(200);
