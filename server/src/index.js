@@ -4,6 +4,7 @@
    и стандартные fetch/crypto, поэтому код переносится на свой сервер без переписывания логики. */
 import Anthropic from '@anthropic-ai/sdk';
 import { LIB, MUS, EQUIP } from './data.js';
+import { recordVersion, listVersions, getVersion, logAiEdit, listAiEdits, getAiEdit, markUndone, undoChanges, wipeHist } from './hist.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -24,27 +25,31 @@ function safeEq(a, b) {
 /* Запись условная: строка меняется, только если её версия (updated) всё ещё та, что прочитали.
    Иначе ConflictError: два телефона или телефон и ИИ не перетрут друг друга молча. */
 class ConflictError extends Error { constructor() { super('conflict'); this.conflict = true; } }
-const BASE = new WeakMap();
+const BASE = new WeakMap(), ORIG = new WeakMap(); /* ORIG: текст состояния, каким его прочитали (для журнала правок ИИ) */
 async function loadState(env) {
   const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind(env.SID || 'main').first();
   if (!row) return { state: null, updated: 0 };
-  const state = JSON.parse(row.json); if (state && typeof state === 'object') BASE.set(state, row.updated);
+  const state = JSON.parse(row.json); if (state && typeof state === 'object') { BASE.set(state, row.updated); ORIG.set(state, row.json); }
   return { state, updated: row.updated };
 }
 /* base: версия, поверх которой пишем (0 = строки ещё нет); null = записать без проверки (только явный выбор пользователя) */
-async function writeState(env, state, base) {
+async function writeState(env, state, base, src) {
   const id = env.SID || 'main'; const updated = Math.max(Date.now(), (base || 0) + 1); state.updated = updated; const j = JSON.stringify(state);
   if (base == null) {
     await env.DB.prepare('INSERT INTO state (id, json, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated = excluded.updated').bind(id, j, updated).run();
-    BASE.set(state, updated); return updated;
+    BASE.set(state, updated); await recordVersion(env, id, j, state, updated, src || 'app'); return updated;
   }
   const r = base ? await env.DB.prepare('UPDATE state SET json = ?, updated = ? WHERE id = ? AND updated = ?').bind(j, updated, id, base).run()
     : await env.DB.prepare('INSERT INTO state (id, json, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING').bind(id, j, updated).run();
   if (!(r && r.meta && r.meta.changes === 1)) throw new ConflictError();
-  BASE.set(state, updated); return updated;
+  BASE.set(state, updated); await recordVersion(env, id, j, state, updated, src || 'app'); return updated;
 }
-/* запись из MCP: поверх той версии, которую инструмент прочитал */
-async function saveState(env, state) { return writeState(env, state, BASE.has(state) ? BASE.get(state) : 0); }
+/* запись из MCP: поверх той версии, которую инструмент прочитал; каждая правка ИИ попадает в журнал с отменой (5.32) */
+async function saveState(env, state) {
+  let before = null; try { before = ORIG.has(state) ? JSON.parse(ORIG.get(state)) : null; } catch (e) {}
+  const u = await writeState(env, state, BASE.has(state) ? BASE.get(state) : 0, 'ai:' + (env.TOOL || ''));
+  await logAiEdit(env, env.SID || 'main', env.TOOL || '', before, state); ORIG.set(state, JSON.stringify(state)); return u;
+}
 /* миниатюры фото еды (150 px): отдельная строка, чтобы не раздувать основное состояние */
 async function loadTh(env) { const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind((env.SID || 'main') + ':th').first(); let th = {}; try { th = row ? JSON.parse(row.json) || {} : {}; } catch (e) {} BASE.set(th, row ? row.updated : 0); return th; }
 /* миниатюры тоже пишутся условно (по версии строки), иначе два телефона одновременно затирали фото друг друга */
@@ -366,7 +371,7 @@ async function mcp(req, env) {
         case 'ping': return ok({});
         case 'tools/list': { let extra = []; try { const s0 = await needState(env); const q = s0.share || {}; if (q.intimW) extra.push(TOOL_INTIM_R, TOOL_INTIM); if (q.mood) extra.push(TOOL_MOOD_R, TOOL_MOOD_W); if (q.cycle) extra.push(TOOL_CYCLE_R, TOOL_CYCLE_W); if (Object.keys(SET_BLK).some(b => q[b])) extra.push(TOOL_SET_R); if (Object.keys(SET_BLK).some(b => q['w_' + b]) || q.w_profile || q.w_food) extra.push(TOOL_SET_W); } catch (e) {} return ok({ tools: TOOLS.concat(extra) }); }
         case 'tools/call': {
-          try { let r; for (let i = 0; ; i++) { try { r = await callTool(env, m.params.name, m.params.arguments || {}); break; } catch (e) { if (!e.conflict || i >= 4) throw e; } } return ok({ content: r && r.__content ? r.__content : [{ type: 'text', text: JSON.stringify(r, null, 1) }] }); }
+          try { env.TOOL = String(m.params.name || ''); let r; for (let i = 0; ; i++) { try { r = await callTool(env, m.params.name, m.params.arguments || {}); break; } catch (e) { if (!e.conflict || i >= 4) throw e; } } return ok({ content: r && r.__content ? r.__content : [{ type: 'text', text: JSON.stringify(r, null, 1) }] }); }
           catch (e) { return ok({ content: [{ type: 'text', text: 'Ошибка: ' + e.message }], isError: true }); }
         }
         default: return { jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'Method not found: ' + m.method } };
@@ -489,9 +494,19 @@ export default {
       if (url.pathname === '/api/mcp/rotate' && req.method === 'POST' && who.sub) { const mcpTok = rnd(40); await top.DB.prepare('UPDATE users SET mcp = ? WHERE sub = ?').bind(mcpTok, who.sub).run(); return json({ mcp: mcpTok }); }
       /* удаление аккаунта со всеми данными: обязательное право пользователя */
       if (url.pathname === '/api/account' && req.method === 'DELETE' && who.sub) {
-        await top.DB.prepare('DELETE FROM state WHERE id = ?').bind(who.sid).run(); await top.DB.prepare('DELETE FROM state WHERE id = ?').bind(who.sid + ':th').run(); await top.DB.prepare('DELETE FROM sessions WHERE sub = ?').bind(who.sub).run(); await top.DB.prepare('DELETE FROM users WHERE sub = ?').bind(who.sub).run(); return json({ ok: true });
+        await top.DB.prepare('DELETE FROM state WHERE id = ?').bind(who.sid).run(); await top.DB.prepare('DELETE FROM state WHERE id = ?').bind(who.sid + ':th').run(); await top.DB.prepare('DELETE FROM sessions WHERE sub = ?').bind(who.sub).run(); await top.DB.prepare('DELETE FROM users WHERE sub = ?').bind(who.sub).run(); await wipeHist(top, who.sid); return json({ ok: true });
       }
       if (url.pathname === '/api/state' && req.method === 'GET') return json(await loadState(env));
+      /* 5.32: копии в облаке и правки ИИ */
+      if (url.pathname === '/api/versions' && req.method === 'GET') return json({ versions: await listVersions(top, who.sid) });
+      { const mv = url.pathname.match(/^\/api\/versions\/(\d+)$/); if (mv && req.method === 'GET') { const st = await getVersion(top, who.sid, +mv[1]); return st ? json({ state: st, updated: +mv[1] }) : json({ error: 'not_found' }, 404); } }
+      if (url.pathname === '/api/ai-edits' && req.method === 'GET') return json({ edits: await listAiEdits(top, who.sid) });
+      { const mu = url.pathname.match(/^\/api\/ai-edits\/(\d+)\/undo$/); if (mu && req.method === 'POST') {
+        const ed = await getAiEdit(top, who.sid, +mu[1]); if (!ed) return json({ error: 'not_found' }, 404); if (ed.undone) return json({ ok: true, already: true });
+        for (let i = 0; ; i++) { const { state } = await loadState(env); if (!state) return json({ error: 'no_state' }, 409);
+          const res = undoChanges(state, ed.changes, Date.now());
+          try { const updated = await writeState(env, state, BASE.get(state), 'undo'); await markUndone(top, who.sid, ed.id); return json({ ok: true, ...res, updated }); }
+          catch (e) { if (!e.conflict || i >= 4) throw e; } } } }
       if (url.pathname === '/api/state' && req.method === 'PUT') {
         const b = await req.json(); if (!b || !b.state || typeof b.state !== 'object') return json({ error: 'bad_state' }, 400);
         /* force: пользователь сам выбрал «заменить в аккаунте»; иначе запись только поверх той версии, что видел телефон */

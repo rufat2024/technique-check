@@ -1411,6 +1411,7 @@ await test('Восстановление мышц: прогноз в часах'
 
 /* ===== 5.29: разбор кода 5.26 ===== */
 const SRVR=async(pg,srv)=>pg.route('https://podhod.rufat2005.workers.dev/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,st=200)=>rt.fulfill({status:st,contentType:'application/json',body:JSON.stringify(o)});
+ if(srv.extra){const x=srv.extra(u,rq);if(x)return J(x.o,x.st||200)}
  if(u.pathname==='/api/state'&&rq.method()==='PUT'){const b=rq.postDataJSON();srv.puts.push(b);if(srv.fail){srv.fail--;return J({error:'server'},500)}if(!b.force&&(b.base||0)!==srv.updated)return J({error:'conflict',state:srv.state,updated:srv.updated},409);srv.state=b.state;srv.updated++;return J({updated:srv.updated})}
  if(u.pathname==='/api/state')return J({state:srv.state,updated:srv.updated});if(u.pathname==='/api/thumbs'&&rq.method()==='PUT'){srv.th=(srv.th||0)+1;if(srv.thHold){const h=srv.thHold;srv.thHold=null;await h()}return J({ok:true,keys:Object.keys(rq.postDataJSON().set||{})})}return J({ok:true})});
 const idle=pg=>ev(pg,async()=>{for(let i=0;i<60&&syncBusy;i++)await new Promise(r=>setTimeout(r,100))});
@@ -1559,6 +1560,30 @@ await test('Анкета: неполный профиль ничего не пи
  ok(await pg.locator('.oberr').count()===2&&await pg.isVisible('[data-er=sex]')&&await pg.isVisible('[data-er=goal]'),'ошибки не у полей пола и цели');
  ok(await pg.locator('label[for=ob-age]').count()===1,'подпись не связана с полем');await pg.click('#obBack');
  await pg.reload();await pg.waitForTimeout(500);ok(await ev(pg,()=>!S.profile.age&&!S.profile.height&&!S.meas.length),'неполная анкета записала данные')});
+
+await test('Корзина 5.33: удалённая тренировка видна в корзине и возвращается, корзины сливаются',async pg=>{
+ await ev(pg,()=>{S.hist=[{id:'k1',ts:Date.now()-864e5,date:dAgo(1),title:'Удалю',dur:1200,ex:[]}];S.trash=[];save();S.hist=[];save()});
+ await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));await pg.click('#trashBtn');ok(await pg.isVisible('#sheetIn [data-trr="h:k1"]'),'тренировки нет в корзине');ok((await pg.textContent('#sheetIn')).includes('Удалю'),'нет описания');
+ await pg.click('#sheetIn [data-trr="h:k1"]');const r=await ev(pg,()=>({h:S.hist.map(h=>h.id),tomb:!!(S.tomb||{})['h:k1'],mt:(S.hist[0]||{}).mt,tr:S.trash.length}));
+ ok(r.h.join()==='k1'&&!r.tomb&&r.mt>Date.now()-60000&&r.tr===0,'не вернулась '+JSON.stringify(r));
+ const m=await ev(pg,()=>{const loc=clone(S);loc.trash=[{id:'h:z',at:Date.now(),v:{id:'z'}}];const srv=clone(S);srv.trash=[{id:'h:y',at:Date.now()-1000,v:{id:'y'}},{id:'h:old',at:Date.now()-40*864e5,v:{}}];return mergeAll(srv,loc,0).trash.map(x=>x.id).join()});
+ ok(m==='h:z,h:y','корзина не сливается: '+m)});
+
+await test('Копии в облаке и правки ИИ 5.33: список, возврат копии, отмена правки',async pg=>{
+ const old={v:2,hist:[{id:'o1',ts:1,date:'2026-12-01',title:'Старая',dur:600,ex:[]}],meas:[],cx:[]};let undo=0;
+ const srv={state:{v:2,hist:[],meas:[],cx:[]},updated:5,puts:[],extra:(u,rq)=>{
+  if(u.pathname==='/api/versions')return{o:{versions:[{updated:5,src:'ai:log_workout',info:{hist:0}},{updated:3,src:'app',info:{hist:1,meas:0,food:0}}]}};
+  if(u.pathname==='/api/versions/3')return{o:{state:old,updated:3}};
+  if(u.pathname==='/api/ai-edits')return{o:{edits:[{id:7,ts:Date.now(),tool:'update_profile',count:1,undone:undo,lines:['профиль: возраст 30 → 41']}]}};
+  if(u.pathname==='/api/ai-edits/7/undo'){undo=1;return{o:{ok:true,done:1,skipped:0}}}}};await SRVR(pg,srv);
+ await ev(pg,()=>{S.sync={url:SERVER,token:'t'.repeat(20),base:5};S.hist=[{id:'n1',ts:2,date:'2026-12-02',title:'Новая',dur:600,ex:[]}];save();clearTimeout(pushT);renderCloud()});await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));
+ ok(await pg.isVisible('#aiEdBtn'),'нет кнопки «Правки ИИ»');await pg.click('#aiEdBtn');await pg.waitForTimeout(300);
+ ok((await pg.textContent('#sheetIn')).includes('возраст 30 → 41'),'нет описания правки');await pg.click('#sheetIn [data-aiu="7"]');await pg.waitForTimeout(500);
+ ok(await pg.isVisible('#sheetIn >> text=отменено'),'правка не отмечена отменённой');await ev(pg,()=>closeSheet());await idle(pg);
+ await pg.click('#cvBtn');await pg.waitForTimeout(300);const t=await pg.textContent('#sheetIn');ok(t.includes('ИИ: записал тренировку')&&t.includes('Телефон'),'нет списка копий: '+t.slice(0,200));
+ await pg.click('#sheetIn [data-cv="3"]');await pg.click('#askY');await pg.waitForTimeout(500);await idle(pg);
+ const r=await ev(pg,()=>({h:S.hist.map(h=>h.id).join(),tomb:!!S.tomb['h:n1'],mt:S.hist[0].mt>Date.now()-60000,tok:S.sync.token.length}));
+ ok(r.h==='o1'&&r.tomb&&r.mt&&r.tok===20,'копия не вернулась '+JSON.stringify(r));const last=srv.puts[srv.puts.length-1];ok(last&&last.state.hist.length===1&&last.state.hist[0].id==='o1','на сервер не ушло')});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

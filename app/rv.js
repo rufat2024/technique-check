@@ -34,9 +34,9 @@ function rvTrack(s,mode){const now=Date.now(),H=s._rv&&typeof s._rv==='object'?s
  rvList(s).forEach(([t,k,o,x])=>{const id=t+':'+k,h=rvHash(x);seen[id]=1;
   if(H[id]===undefined){H[id]=h;if(sv&&!rvMt(s,t,k,o))rvSetMt(s,t,k,o,now)}
   else if(H[id]!==h){H[id]=h;if(sv)rvSetMt(s,t,k,o,now)}});
- for(const id in H)if(!seen[id]){if(sv)s.tomb[id]=now;delete H[id];if(s.fmt)delete s.fmt[id]}
+ const dead=[];for(const id in H)if(!seen[id]){if(sv){s.tomb[id]=now;dead.push(id)}delete H[id];if(s.fmt)delete s.fmt[id]}
  if(s.nmt)for(const k in s.nmt)if(!(s.notes&&k in s.notes))delete s.nmt[k];
- const old=now-RV_KEEP_DAYS*864e5;for(const id in s.tomb)if(!(s.tomb[id]>old))delete s.tomb[id]}
+ const old=now-RV_KEEP_DAYS*864e5;for(const id in s.tomb)if(!(s.tomb[id]>old))delete s.tomb[id];return dead}
 /* слияние отметок удаления: берётся более поздняя */
 function rvTombs(a,b){const t=Object.assign({},a||{});for(const k in (b||{}))if(!(t[k]>=b[k]))t[k]=b[k];return t}
 const rvDead=(tomb,t,k,mt)=>tomb[t+':'+k]!=null&&tomb[t+':'+k]>=(mt||0);

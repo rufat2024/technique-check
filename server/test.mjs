@@ -1,12 +1,19 @@
 // Тесты сервера без Cloudflare: node server/test.mjs. База и Google подменяются.
 import assert from 'node:assert';
 import worker from './src/index.js';
-const T={state:new Map(),users:new Map(),sessions:new Map()};
+const T={state:new Map(),users:new Map(),sessions:new Map(),hist:[],edits:[],eid:0};
 const DB={prepare(sql){return{a:[],bind(...a){this.a=a;return this},
- async first(){const a=this.a;if(/FROM state/.test(sql)){const r=T.state.get(a[0]);return r||null}
+ async all(){const a=this.a;/* копии и правки ИИ (5.32) */
+  if(/FROM state_hist/.test(sql))return{results:T.hist.filter(r=>r.sid===a[0]).sort((x,y)=>y.updated-x.updated)};
+  if(/FROM ai_edits/.test(sql))return{results:T.edits.filter(r=>r.sid===a[0]).sort((x,y)=>y.ts-x.ts||y.id-x.id)};throw new Error('sql? '+sql)},
+ async first(){const a=this.a;if(/FROM state_hist/.test(sql))return T.hist.find(r=>r.sid===a[0]&&r.updated===a[1])||null;if(/FROM ai_edits/.test(sql))return T.edits.find(r=>r.sid===a[0]&&r.id===a[1])||null;
+  if(/FROM state/.test(sql)){const r=T.state.get(a[0]);return r||null}
   if(/FROM users WHERE sub/.test(sql))return T.users.get(a[0])||null;if(/FROM users WHERE mcp/.test(sql))return[...T.users.values()].find(u=>u.mcp===a[0])||null;
   if(/FROM sessions/.test(sql))return T.sessions.get(a[0])||null;throw new Error('sql? '+sql)},
- async run(){const a=this.a;if(/state/.test(sql)&&T.delay)await new Promise(r=>setTimeout(r,T.delay));
+ async run(){const a=this.a;
+  if(/state_hist/.test(sql)){if(/^INSERT/.test(sql))T.hist.push({sid:a[0],updated:a[1],src:a[2],bucket:a[3],info:a[4],json:a[5]});else if(/bucket/.test(sql))T.hist=T.hist.filter(r=>!(r.sid===a[0]&&r.src==='app'&&r.bucket===a[1]));else if(/updated = \?/.test(sql))T.hist=T.hist.filter(r=>!(r.sid===a[0]&&r.updated===a[1]));else T.hist=T.hist.filter(r=>r.sid!==a[0]);return{meta:{changes:1}}}
+  if(/ai_edits/.test(sql)){if(/^INSERT/.test(sql))T.edits.push({id:++T.eid,sid:a[0],ts:a[1],tool:a[2],changes:a[3],undone:0});else if(/^UPDATE/.test(sql)){const e=T.edits.find(r=>r.sid===a[0]&&r.id===a[1]);if(e)e.undone=1}else if(/ts </.test(sql))T.edits=T.edits.filter(r=>!(r.sid===a[0]&&r.ts<a[1]));else T.edits=T.edits.filter(r=>r.sid!==a[0]);return{meta:{changes:1}}}
+  if(/state/.test(sql)&&T.delay)await new Promise(r=>setTimeout(r,T.delay));
   /* условная запись как в SQL: проверка версии и запись без паузы между ними */
   if(/UPDATE state SET json/.test(sql)){const r=T.state.get(a[2]);if(r&&r.updated===a[3]){T.state.set(a[2],{json:a[0],updated:a[1]});return{meta:{changes:1}}}return{meta:{changes:0}}}
   if(/INSERT INTO state.*DO NOTHING/.test(sql)){if(T.state.has(a[0]))return{meta:{changes:0}};T.state.set(a[0],{json:a[1],updated:a[2]});return{meta:{changes:1}}}
@@ -124,7 +131,31 @@ await t('миниатюры: две одновременные записи с �
  T.delay=10;const [a,b]=await Promise.all([call('/api/thumbs',{method:'PUT',token:B.token,body:{set:{x1:'data:image/jpeg;base64,AAAA'}}}),call('/api/thumbs',{method:'PUT',token:B.token,body:{set:{y1:'data:image/jpeg;base64,BBBB',bad:'javascript:1'}}})]);T.delay=0;
  assert.equal(a.status,200);assert.equal(b.status,200);assert.deepEqual(b.body.keys,['y1']);
  const g=await call('/api/thumbs?keys=x1,y1',{token:B.token});assert.deepEqual(Object.keys(g.body.th).sort(),['x1','y1'])});
+await t('копии в облаке: версии пишутся, с телефона не чаще одной на 10 минут, старую можно получить',async()=>{const s0=st('Б',{notes:{a:'1'}});
+ const g0=(await call('/api/state',{token:B.token})).body;await call('/api/state',{method:'PUT',token:B.token,body:{state:s0,base:g0.updated}});
+ const g1=(await call('/api/state',{token:B.token})).body;await call('/api/state',{method:'PUT',token:B.token,body:{state:{...s0,notes:{a:'2'}},base:g1.updated}});
+ const v=(await call('/api/versions',{token:B.token})).body.versions;assert.ok(v.length>=1);const apps=v.filter(x=>x.src==='app');
+ const b10=new Set(apps.map(x=>Math.floor(x.updated/6e5)));assert.equal(b10.size,apps.length,'две версии телефона в одном 10-минутном окне');
+ const one=(await call('/api/versions/'+v[0].updated,{token:B.token})).body;assert.equal(one.state.notes.a,'2');
+ assert.equal((await call('/api/versions/'+v[0].updated,{token:A.token})).status,404,'чужая версия видна')});
+await t('правки ИИ: журнал «было → стало» и отмена, которая не трогает поменявшееся потом',async()=>{
+ const g=(await call('/api/state',{token:B.token})).body;const s=g.state;s.share={edit:true,w_hist:true,w_meas:true,w_profile:true,w_food:true,food:true};s.profile.age=30;s.hist=[];s.meas=[{date:'2026-12-01',weight:70}];s.food={days:{}};
+ await call('/api/state',{method:'PUT',token:B.token,body:{state:s,base:g.updated}});
+ const t0=Date.now();await mcp(B.mcp,'log_workout',{date:'2026-12-10',title:'Силовая',minutes:40});await mcp(B.mcp,'update_profile',{age:41});await mcp(B.mcp,'add_measurement',{date:'2026-12-01',weight:69});await mcp(B.mcp,'log_food',{date:'2026-12-10',name:'Плов',kcal:400,water_ml:300});
+ const E=(await call('/api/ai-edits',{token:B.token})).body.edits.filter(e=>e.ts>=t0);assert.equal(E.length,4);const byT=Object.fromEntries(E.map(e=>[e.tool,e]));
+ assert.ok(byT.update_profile.lines.some(l=>/возраст 30 → 41/.test(l)),JSON.stringify(byT.update_profile.lines));assert.ok(byT.log_workout.lines.some(l=>/^\+ тренировка 2026-12-10/.test(l)));
+ /* телефон после ИИ поменял возраст сам: отмена профиля его не трогает */
+ const g2=(await call('/api/state',{token:B.token})).body;g2.state.profile.age=50;await call('/api/state',{method:'PUT',token:B.token,body:{state:g2.state,base:g2.updated}});
+ let u=(await call('/api/ai-edits/'+byT.update_profile.id+'/undo',{method:'POST',token:B.token})).body;assert.equal(u.skipped,1);
+ u=(await call('/api/ai-edits/'+byT.log_workout.id+'/undo',{method:'POST',token:B.token})).body;assert.equal(u.done,1);
+ u=(await call('/api/ai-edits/'+byT.add_measurement.id+'/undo',{method:'POST',token:B.token})).body;assert.equal(u.done,1);
+ u=(await call('/api/ai-edits/'+byT.log_food.id+'/undo',{method:'POST',token:B.token})).body;assert.ok(u.done>=2);
+ const f=(await call('/api/state',{token:B.token})).body.state;assert.equal(f.profile.age,50);assert.equal(f.hist.length,0);assert.equal(f.meas[0].weight,70);assert.ok(f.meas[0].mt>0);
+ assert.equal(f.food.days['2026-12-10'].items.length,0);assert.equal(f.food.days['2026-12-10'].water,0);assert.ok(Object.keys(f.tomb).some(k=>k.startsWith('h:'))&&Object.keys(f.tomb).some(k=>k.startsWith('f:')));
+ assert.ok((f.food.days['2026-12-10'].wlx||[]).length===1,'убранная вода не отмечена');
+ const E2=(await call('/api/ai-edits',{token:B.token})).body.edits;assert.ok(E2.find(e=>e.id===byT.log_workout.id).undone);
+ assert.ok((await call('/api/versions',{token:B.token})).body.versions.some(v=>v.src==='ai:log_workout'))});
 await t('смена MCP-адреса, выход, удаление аккаунта',async()=>{const r=(await call('/api/mcp/rotate',{method:'POST',token:A.token})).body;assert.equal((await mcp(A.mcp,'get_overview')).status,401);assert.equal((await mcp(r.mcp,'get_overview')).status,200);
  assert.equal((await call('/api/auth/logout',{method:'POST',token:B.token})).status,200);assert.equal((await call('/api/state',{token:B.token})).status,401);
- assert.equal((await call('/api/account',{method:'DELETE',token:A.token})).status,200);assert.equal((await call('/api/state',{token:A.token})).status,401);assert.ok(!T.state.has('u:111')&&!T.users.has('111'));assert.ok(T.state.has('u:222')&&T.state.has('main'))});
+ assert.equal((await call('/api/account',{method:'DELETE',token:A.token})).status,200);assert.equal((await call('/api/state',{token:A.token})).status,401);assert.ok(!T.state.has('u:111')&&!T.users.has('111'));assert.ok(!T.hist.some(r=>r.sid==='u:111')&&!T.edits.some(r=>r.sid==='u:111'),'копии и правки ИИ не удалены');assert.ok(T.state.has('u:222')&&T.state.has('main'))});
 console.log(n+' из '+tot);
