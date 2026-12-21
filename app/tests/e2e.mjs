@@ -527,7 +527,7 @@ await test('Карточка тренировки: картинки и мышц�
 await test('Гифка упражнения и значки цикла',async pg=>{
  await ev(pg,()=>openEx('bench'));ok(await pg.isVisible('#exAnim img.exani')&&await pg.locator('#exMode [data-md=v].on').count()===1,'гифка не показана первой');
  ok(await ev(pg,async()=>(await fetch('img/an/bench.webp')).ok&&(await fetch('img/cy/cramp.webp')).ok&&(await fetch('img/cy/sick.webp')).ok),'нет файлов');
- ok(await pg.locator('#exMode [data-md=a],#exMode [data-md=p]').count()===0&&await pg.locator('#exMode [data-md=g]').count()===1,'схема и фото не убраны');await ev(pg,()=>openEx('plank'));ok(await pg.locator('#exMode [data-md=a]').count()===1&&await pg.locator('#exAnim svg').count()===1,'у упражнения без картинки нет схемы');
+ ok(await pg.locator('#exMode [data-md=a],#exMode [data-md=p]').count()===0&&await pg.locator('#exMode [data-md=g]').count()===0,'схема, фото или картинка не убраны');await ev(pg,()=>openEx('plank'));ok(await pg.locator('#exMode [data-md=a]').count()===1&&await pg.locator('#exAnim svg').count()===1,'у упражнения без картинки нет схемы');
  await ev(pg,()=>{closeFull('exd');lifeMods().cycle=true;openLife('cycle');cyDaySheet(today(),1)});ok(await pg.locator('#sheetIn .cysy img').count()===10&&await pg.locator('#sheetIn .seg img.cyi').count()===8,'нет значков симптомов');
  await ev(pg,()=>{closeSheet();openLife('mood')});ok(await pg.locator('#life img.cyi').count()>5,'нет лиц самочувствия');
 });
