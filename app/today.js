@@ -3,8 +3,8 @@
 
 /* готовность сегодня и из чего она сложилась */
 function q3Ready(){let R=null;try{R=healthReport()}catch(e){}if(!R||!R.ready)return null;const why=[];
- try{const h=hcState();const sl=(h.sleep||[]).filter(n=>n.d>=dAgo(1));const n=sl[sl.length-1];if(n&&n.min)why.push('сон '+fmH(n.min));
-  const hr=h.hr||[];const L=hr[hr.length-1];const rN=restHr(L);const rB=hr.length>=3?avgOf(hr.slice(0,-1).map(restHr).filter(Boolean)):null;
+ try{const h=hcState();const n=nightsLast(2).pop();if(n&&n.min)why.push('сон '+fmH(n.min));
+  const hr=h.hr||[];const L=hr[hr.length-1];const rN=restHr(L);const rB=restBase();
   if(rN&&L.d>=dAgo(1))why.push('пульс покоя '+rN+(rB?', обычно '+Math.round(rB):''))}catch(e){}
  return{v:R.ready.v,t:R.ready.t,why:why.join(' · ')}}
 

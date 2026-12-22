@@ -72,7 +72,7 @@ const CMP_M=[
  ['water','💧','Вода','#3a9be8',1,d=>foodSum(d).water,v=>litr(v)+' л','в день'],
  ['weight','⚖','Вес','#3bb273',0,d=>{const m=S.meas.find(q=>q.date===d&&q.weight);return m?m.weight:0},v=>num(v.toFixed(1))+' кг','в среднем'],
  ['mood','😊','Самочувствие','#f5a623',1,d=>{const L=(typeof lifeState==='function'?lifeState().mood:[]).filter(x=>x.d===d&&MOODS[x.m]);return L.length?L.reduce((s,x)=>s+MOODS[x.m][2],0)/L.length:0},v=>num(v.toFixed(1))+' из 5','в среднем']];
-function cmpWo(r){const L=S.hist.filter(h=>h.date>=r[0]&&h.date<=r[1]);let ton=0,min=0;L.forEach(h=>{try{ton+=recVol(h).v}catch(e){}min+=(h.dur||0)/60});return{n:L.length,ton:Math.round(ton),min:Math.round(min)}}
+function cmpWo(r){const L=S.hist.filter(h=>h.date>=r[0]&&h.date<=r[1]&&!woFrag(h));let ton=0,min=0;L.forEach(h=>{try{ton+=recVol(h).v}catch(e){}min+=(h.dur||0)/60});return{n:L.length,ton:Math.round(ton),min:Math.round(min)}}
 function cmpCalc(){const[A,B]=cmpRanges(),dA=cmpDays(A),dB=cmpDays(B);try{hcArc()}catch(e){}const out=[];
  const goal=S.profile.goal;
  for(const[k,ic,n,c,good,f,fm,u]of CMP_M){const va=[],vb=[];dA.forEach(d=>{let v=0;try{v=+f(d)||0}catch(e){}if(v>0)va.push(v)});dB.forEach(d=>{let v=0;try{v=+f(d)||0}catch(e){}if(v>0)vb.push(v)});if(!va.length&&!vb.length)continue;

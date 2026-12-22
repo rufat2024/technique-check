@@ -126,7 +126,7 @@ function anWeek(ws){const we=dShift(ws,6),to=we>today()?today():we,D=anDays(ws,t
  if(A.n>=fr)good.push(`Цель по тренировкам: ${A.n} из ${fr}`);else if(R.done||A.n+(6-dow(to))<fr){bad.push(`Тренировок ${A.n} из ${fr}`);next.push('Запланируй тренировки на конкретные дни, хотя бы короткие по 20 минут («Мало времени?» на Главной).')}
  R.prs.slice(0,2).forEach(p=>good.push(`Рекорд: ${EX(p.id).n}, ${p.t}`));
  if(R.sl.n>=3){if(R.sl.v>=420)good.push(`Сон в среднем ${fmH(R.sl.v)}`);else if(R.sl.v<390){bad.push(`Сон в среднем ${fmH(R.sl.v)}: меньше 6,5 ч`);next.push('Ложись на 30 минут раньше: сон влияет и на силу, и на аппетит.')}}
- if(R.st.n>=3&&R.st.v>=8000)good.push(`Шагов в среднем ${Math.round(R.st.v).toLocaleString('ru-RU')}`);
+ if(R.st.n>=3&&R.st.v>=hlGoals().steps)good.push(`Шагов в среднем ${Math.round(R.st.v).toLocaleString('ru-RU')}`);
  if(wd!=null&&Math.abs(wd)>=.2){const tw=goal==='lose'?wd<0:goal==='muscle'?wd>0:null;(tw===false?bad:good).push(`Вес ${anSign(wd,num(+Math.abs(wd).toFixed(1))+' кг')} за неделю`)}
  if(R.kc.n>=3){if(goal==='lose'&&R.kc.v>g.kcal*1.1){bad.push(`Калорий в среднем ${nk(R.kc.v)} при норме ${nk(g.kcal)}`);next.push('Смотри, что съедается сверх нормы: «Что съесть» в «Питании» подскажет под остаток.')}
   if(g.p&&R.pr.v<g.p*.8){bad.push(`Белка ${Math.round(R.pr.v)} г при норме ${g.p} г`);next.push('Добавь белка: творог, яйца, курица или рыба в каждый приём.')}else if(g.p&&R.pr.v>=g.p*.9)good.push(`Белок по норме: ${Math.round(R.pr.v)} г`)}
