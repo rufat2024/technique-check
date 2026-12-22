@@ -119,7 +119,7 @@ function overview(s) {
   const ws = (s.meas || []).filter(m => m.weight);
   return {
     profile: s.profile, current_weight: ws.length ? ws[ws.length - 1].weight : null, first_weight: ws.length ? ws[0].weight : null,
-    total_workouts: (s.hist || []).length, coach_note: s.coachNote || null,
+    /* как в приложении: обрывки короче 3 минут не тренировка */ total_workouts: (s.hist || []).filter(h => !(h.dur > 0 && h.dur < 180)).length, coach_note: s.coachNote || null,
     ...complexesView(s), recovery_percent: recovery(s), last_14_days: histView(s, 14),
   };
 }
@@ -217,7 +217,7 @@ async function callTool(env, name, a = {}) {
       return { __content: content }; }
     case 'get_health': { const h = v.health; const s = v;
       if (!h.last && !(s.meas || []).length) return { hidden_by_user: hidden, note: 'Данных пока нет: в приложении нужно подключить Health Connect (Аккаунт → Здоровье) и нажать «Обновить».' };
-      return { hidden_by_user: hidden, updated: h.last ? new Date(h.last).toISOString() : null, steps_by_day: (h.steps || []).map(x => ({ date: x.d, steps: x.v, km: x.km })),
+      return { hidden_by_user: hidden, updated: (h.read || h.last) ? new Date(h.read || h.last).toISOString() : null, no_access: h.noAcc ? 'У приложения нет доступа к Health Connect: шаги, сон и вес не обновляются, числа могут быть старыми' : undefined, steps_by_day: (h.steps || []).map(x => ({ date: x.d, steps: x.v, km: x.km })),
         heart_rate_note: 'resting = null значит, что браслет передал пульс только за короткие отрезки (обычно тренировки) и пульса покоя в данных нет; avg/min/max тогда относятся к этим отрезкам, а не ко всему дню.',
         heart_rate_by_day: (h.hr || []).map(x => ({ date: x.d, avg: x.avg, min: x.min, max: x.max, resting: restOut(x), zone_minutes: x.zmin ? { rest: x.zmin[0], fat_burn: x.zmin[1], cardio: x.zmin[2], hard: x.zmin[3], max: x.zmin[4] } : undefined, zones_percent: x.zones ? { rest: x.zones[0], fat_burn: x.zones[1], cardio: x.zones[2], hard: x.zones[3], max: x.zones[4] } : undefined })),
         calories_by_day: (h.kcal || []).map(x => ({ date: x.d, active: x.act, total: x.total })), band_workouts: (h.wo || []).map(x => ({ type: x.t, start: x.s, minutes: x.min, kcal: x.kcal, km: x.km })),

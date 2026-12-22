@@ -436,7 +436,7 @@ await test('Сон: дубли из двух источников не скла�
  ok(r.n===1&&r.dup.min===442&&r.dup.deep===107&&r.dup.light===335,'дубли сложились: '+JSON.stringify(r.dup));ok(r.nap===442+70,'дневной сон потерялся: '+r.nap);ok(r.over<=420,'сон длиннее ночи: '+r.over)});
 
 await test('Вкладка «Здоровье»: кольца, цели, сводка, все карточки открываются',async pg=>{
- await pg.click('nav [data-v=hl]');ok(await pg.locator('#healthBox .hlr svg circle').count()===6,'нет колец');ok(await pg.locator('#healthBox .hcd').count()>=7,'мало карточек');
+ await pg.click('nav [data-v=hl]');ok(await pg.locator('#healthBox .hlr svg [data-ring]').count()===3,'нет колец');ok(await pg.locator('#healthBox .hcd').count()>=7,'мало карточек');
  await pg.click('#healthBox .hl3 [data-hc=kcal]');ok((await pg.innerText('#met')).includes('Основной обмен'),'калории не открылись');await pg.click('#mtBack');
  await pg.click('#healthBox [data-hx=steps]');ok(await pg.isVisible('#met.on'),'шаги не открылись');await pg.click('#mtBack');
  await pg.click('#healthBox [data-hx=min]');ok((await pg.innerText('#met')).includes('Активность'),'минуты не открылись');await pg.click('#mtBack');
@@ -728,6 +728,37 @@ await test('Сторонние данные: загрузка истории с 
   await ev(pg, () => hcHistSheet()); await pg.click('#sheetIn [data-hhq="180"]'); await pg.click('#hhGo');
   await pg.waitForFunction(() => document.getElementById('hhRes').textContent.includes('Готово'));
 });
+/* 5.47: снимки Rufat 22.12 — «Сводка» 0 шагов, экран «Шаги» 138: Health Connect отказал, свежие записи затёрлись пустотой */
+const hcDeny=pg=>ev(pg,()=>{window.Capacitor=window.Capacitor||{};Capacitor.Plugins=Capacitor.Plugins||{};const no=async()=>{throw new Error('SecurityException: Caller requires android.permission.health.READ')};
+ Capacitor.Plugins.Health={isAvailable:async()=>({available:true}),checkAuthorization:async()=>({readAuthorized:[],readDenied:HC_READ.slice()}),requestAuthorization:async()=>({readAuthorized:[],readDenied:HC_READ.slice()}),readSamples:no,queryAggregated:no,queryWorkouts:no,openHealthConnectSettings:async()=>{window.T_SET=1}}});
+await test('Нет доступа к Health Connect: шаги, сон, калории и пульс не стираются, об отказе сказано',async pg=>{
+ await hcDeny(pg);const r=await ev(pg,async()=>{const td=today(),T=dAgo(0)+'T07:00:00';S.hist=[];S.health={on:true,last:Date.now()-36e5,steps:[{d:dAgo(1),v:4000,km:2.5},{d:td,v:1380,km:.9}],sleep:[{d:td,min:441,deep:80,light:261,rem:100,awake:10,staged:true,start:new Date(dAgo(1)+'T23:00').toISOString(),end:new Date(T).toISOString()}],
+   hr:[{d:td,avg:70,min:50,max:120,rest:52,cover:12,last:80,lastT:new Date(T).toISOString()}],kcal:[{d:td,act:300}],spo2:97,wo:[],own:[[Math.round(Date.parse(T)/1000),66]],hh:{[td]:{ha:Array(24).fill(70),hn:Array(24).fill(60),hx:Array(24).fill(80)}}};
+  await hcSync(false,true);const h=S.health;return{st:h.steps.map(x=>x.v+'/'+x.km).join(),sl:h.sleep.length&&h.sleep[0].deep,hr:h.hr.find(x=>x.d===td).cover,kc:h.kcal.length,ox:h.spo2,hh:h.hh[td].ha[3],no:h.noAcc,read:h.read||0,msg:hcMsg}});
+ ok(r.st==='4000/2.5,1380/0.9','шаги затёрты: '+r.st);ok(r.sl===80,'сон затёрт');ok(r.hr===12,'пульс дня заменён обрывком: '+r.hr);ok(r.kc===1&&r.ox===97,'калории или кислород затёрты');ok(r.hh===70,'часы пульса затёрты: '+r.hh);ok(r.no===true&&!r.read&&/Нет доступа/.test(r.msg),'отказ не замечен: '+JSON.stringify(r));
+ await ev(pg,()=>show('sum'));const a=pg.locator('#sumPage [data-sm="now:acc"]');ok(await a.count()>=1,'на Сводке нет предупреждения');await a.first().click();await pg.click('#hcOpenSet');ok(await ev(pg,()=>window.T_SET===1),'настройки Health Connect не открылись');
+ await ev(pg,()=>openMet('steps','d'));ok(await pg.isVisible('#mtNoAcc'),'на экране «Шаги» нет предупреждения')});
+await test('После возврата доступа предупреждение уходит, числа обновляются',async pg=>{
+ const r=await ev(pg,async()=>{window.Capacitor=window.Capacitor||{};Capacitor.Plugins=Capacitor.Plugins||{};const n=()=>new Date().toISOString();Capacitor.Plugins.Health={checkAuthorization:async()=>({readAuthorized:HC_READ.slice(),readDenied:[]}),readSamples:async()=>({samples:[]}),queryAggregated:async o=>({samples:o.bucket==='day'&&o.dataType==='steps'?[{startDate:n(),value:2919}]:[]}),queryWorkouts:async()=>({workouts:[]})};
+  S.health={on:true,noAcc:true,last:Date.now(),steps:[],hr:[],sleep:[],arc:{st:{[today()]:138}}};await hcSync(false,true);show('sum');return{n:hlToday().steps,m:metVal('steps',today()).v,no:S.health.noAcc,read:S.health.read>0,w:document.querySelectorAll('#sumPage [data-sm="now:acc"]').length}});
+ ok(r.n===2919&&r.m===2919&&!r.no&&r.read&&!r.w,JSON.stringify(r))});
+await test('Одно число на всех экранах: шаги, сон, калории, средние, тренировки, вес до цели',async pg=>{
+ await ev(pg,()=>{const td=today();S.active=null;S.settings.hgoals={kcal:500,steps:6000,min:30};S.profile.goal='lose';S.settings.goalWeight=90;S.meas=[];[100.7,98.5,98.7,98.8,98.6].forEach((w,i)=>S.meas.push({date:dAgo(5-i-(i>3?1:0)),weight:w}));
+  S.hist=[{id:'a',date:td,ts:Date.now(),title:'Вело',dur:3600,kcal:639,kcalMan:1,ex:[{id:'bike',kind:'cardio',sets:[{reps:60}]}]},{id:'b',date:td,ts:Date.now()-9e6,title:'Обрывок',dur:70,kcal:6,kcalMan:1,ex:[{id:'bench',kind:'reps',sets:[{reps:12,w:20}]}]}];
+  /* как на снимках: свежих записей нет, в архиве есть; вчера и позавчера пусто */
+  S.health={on:true,last:Date.now(),steps:[],hr:[],sleep:[],wo:[],arc:{st:{[td]:138,[dAgo(3)]:6200,[dAgo(5)]:6200},km:{[td]:.1},sl:{[td]:441}}};save()});
+ const txt=s=>pg.locator(s).first().innerText();const d=s=>s.replace(/[^0-9]/g,'');
+ await ev(pg,()=>{SMT='day';show('sum')});const a=d((await txt('#sumPage [data-hx=steps] b'))),sl=await txt('#sumPage [data-sm="met:sleep"] b'),kc=d(await txt('#sumPage [data-blk=day] .sp [data-hc=kcal] b'));
+ await ev(pg,()=>show('hl'));const b=d(await txt('#healthBox [data-hx=steps] b')),av1=d(await txt('#healthBox .hcd[data-hc=steps] .hcv'));
+ await ev(pg,()=>openMet('steps','d'));const c=d(await txt('#mtBig')),km=await pg.locator('#met .msr',{hasText:'Расстояние'}).innerText(),kk=d(await pg.locator('#met .msr',{hasText:'Ккал за шаги'}).locator('b').innerText());
+ await ev(pg,()=>openMet('steps','w'));const av2=d(await txt('#mtBig'));await ev(pg,()=>openMet('sleep','d'));const sl2=await txt('#mtBig');await ev(pg,()=>openMet('kcal','d'));const act=await txt('#mtAct');
+ ok(a==='138'&&b==='138'&&c==='138',`шаги: Сводка ${a}, Здоровье ${b}, экран ${c}`);ok(/0,1 км/.test(km)&&+kk>0,'расстояние или ккал за шаги: '+km+' '+kk);ok(sl===sl2&&/7 ч/.test(sl),`сон: ${sl} и ${sl2}`);ok(d(act)===kc,`активные калории: ${kc} и ${act}`);
+ const r=await ev(pg,()=>{const av=stepsAvg(stepsLast(7));const w=document.createElement('div');w.innerHTML=sumWeekHtml();const g=glCalc();openMet('kcal','w');const kw=document.getElementById('mtBig').innerText;openBody('weight');const bd=[...document.querySelectorAll('#bdChg .tl')].map(x=>x.innerText).find(x=>/до цели/.test(x));
+  return{av,week:w.innerText.replace(/[^0-9а-яё ]/gi,''),avT:healthReport().cards.find(c=>c.k==='steps').tips[0],kw,wk:w.querySelector('.fat:nth-child(2) b').innerText,bd,left:num(Math.abs(g.left).toFixed(1)),cmp:cmpWo([dAgo(6),today()]).n,tot:woTotal(),ret:retro({from:today(),to:today(),mode:'m'}).n}});
+ ok(av1===av2&&+av1===r.av&&d(r.avT).startsWith(av1),`средние шаги: ${av1} ${av2} ${r.av} ${r.avT}`);ok(/До цели 6\s?000/.test(r.avT.replace(/\u00a0/g,' ')),'совет считает чужую цель: '+r.avT);ok(d(r.kw)===d(r.wk),`расход за неделю: ${r.kw} и ${r.wk}`);ok(r.bd&&r.bd.includes(r.left+' кг'),`до цели: ${r.bd} и ${r.left}`);ok(r.cmp===1&&r.tot===1&&r.ret===1,'обрывок посчитан тренировкой: '+JSON.stringify([r.cmp,r.tot,r.ret]))});
+await test('Кольца: при нуле кольцо пустое, старый сон подписан датой',async pg=>{
+ const r=await ev(pg,()=>{const e=document.createElement('div');e.innerHTML=hlRings({kcal:10,steps:0,min:0},{kcal:500,steps:8000,min:30});S.health={on:true,last:Date.now(),steps:[],hr:[],sleep:[],arc:{st:{},sl:{[dAgo(3)]:400}}};SMT='day';show('sum');return{n:[...e.querySelectorAll('[data-ring]')].map(g=>g.querySelectorAll('circle').length).join(),t:document.querySelector('#sumPage [data-sm="met:sleep"] span').innerText,d:dshort(dAgo(3))}});
+ ok(r.n==='2,1,1','дуги: '+r.n);ok(r.t.includes(r.d),'сон без даты: '+r.t)});
 await test('Близость: дни в календаре различаются по виду и числу раз', async pg => {
   const r = await ev(pg, () => {
     S.settings.mods = Object.assign(S.settings.mods || {}, { intim: true }); const L = lifeState().intim; const m = today().slice(0, 8);

@@ -11,8 +11,8 @@ function habDay(d){const h=habState(),good=[],bad=[],m=h.days[d]||{};const fx=(S
  try{if(its.length){const s=foodSum(d),g=foodGoals();if(s.kcal>g.kcal*1.15)bad.push({k:'over',why:s.kcal+' из '+g.kcal+' ккал'});if(its.length>=2)good.push({k:'diary',why:its.length+' записей'});if(s.p>=g.p*.9)good.push({k:'prot',why:s.p+' г'});}
   const s=foodSum(d),g=foodGoals();if(s.water>=g.water)good.push({k:'water',why:litr(s.water)+' л'})}catch(e){}
  const done=doneOn(d);if(done.length)good.push({k:'wo',why:done.length>1?done.length+' тренировки':'сделана'});else if(d<today()&&S.week&&S.week[dow(d)]&&S.cx.some(c=>c.id===S.week[dow(d)]))bad.push({k:'skip',why:'была в плане'});
- try{const H=hcState();const st=(H.steps||[]).find(x=>x.d===d)||((H.arc||{}).st||{})[d];const sv=st&&st.v!=null?st.v:st;if(sv&&sv>=hlGoals().steps)good.push({k:'steps',why:Math.round(sv).toLocaleString('ru-RU')});
-  const n=(H.sleep||[]).find(x=>x.d===d);const sm=n?n.min:((H.arc||{}).sl||{})[d];if(sm){if(sm>=420)good.push({k:'sleep',why:Math.floor(sm/60)+' ч '+(sm%60)+' мин'});else if(sm<360)bad.push({k:'nosleep',why:Math.floor(sm/60)+' ч '+(sm%60)+' мин'})}}catch(e){}
+ try{const sv=stepsDay(d).v;if(sv&&sv>=hlGoals().steps)good.push({k:'steps',why:Math.round(sv).toLocaleString('ru-RU')});
+  const n=nightDay(d);const sm=n?n.min:0;if(sm){if(sm>=420)good.push({k:'sleep',why:Math.floor(sm/60)+' ч '+(sm%60)+' мин'});else if(sm<360)bad.push({k:'nosleep',why:Math.floor(sm/60)+' ч '+(sm%60)+' мин'})}}catch(e){}
  if(S.meas.some(x=>x.date===d&&x.weight))good.push({k:'weigh',why:''});
  h.custom.forEach(c=>{if(m[c.id])(c.bad?bad:good).push({k:c.id,c,why:'отмечено'})});
  const pts=good.length-bad.reduce((s,b)=>s+((HB_BAD[b.k]||[])[3]||1),0);return{d,good,bad,pts}}

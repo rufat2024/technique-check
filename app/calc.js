@@ -42,6 +42,20 @@ const NORM_W={ok:'в норме',over:'перебор',low:'мало',open:'де
 const kcalGain=()=>S.profile.goal==='muscle';
 /* сколько дней в норме: считаем только законченные дни с записями */
 function normDays(L,goal,o){const F=L.filter(q=>q.v>0&&normState(q.v,goal,Object.assign({},o,{d:q.d}))!=='open');return{ok:F.filter(q=>normState(q.v,goal,Object.assign({},o,{d:q.d}))==='ok').length,n:F.length}}
+/* 5.47: шаги и сон за день из одного места. Свежие записи с телефона, а если их нет — архив по дням.
+   Раньше «Сводка» и кольца брали только свежие (0), а экран «Шаги» — архив (138) */
+function stepsDay(d){const h=hcState(),x=h.steps.find(q=>q.d===d),a=h.arc||{},v=x&&x.v>0?x.v:+(a.st||{})[d]||0;return{d,v,km:(x&&x.km)||+(a.km||{})[d]||0}}
+/* последние n дней по порядку, пропуски = 0 */
+function stepsLast(n,off){const out=[];for(let i=n-1;i>=0;i--)out.push(stepsDay(dAgo(i+(off||0))));return out}
+/* среднее везде одинаково: по дням, где есть данные, вместе с сегодняшним */
+function stepsAvg(L){const a=L.filter(x=>x.v>0);return a.length?Math.round(a.reduce((s,x)=>s+x.v,0)/a.length):0}
+/* ночь: с фазами, если они есть, иначе только длительность из архива */
+function nightDay(d){const h=hcState(),n=h.sleep.find(q=>q.d===d);if(n)return n;const m=+((h.arc||{}).sl||{})[d]||0;return m?{d,min:m,arc:true}:null}
+function nightsLast(n){const out=[];for(let i=n-1;i>=0;i--){const x=nightDay(dAgo(i));if(x)out.push(x)}return out}
+/* обычный пульс покоя: среднее за 7 дней без последнего дня; одно число для готовности и подсказок */
+function restBase(){const L=hcState().hr.filter(x=>x.d>=dAgo(6));if(L.length<3)return null;return avgOf(L.slice(0,-1).map(restHr).filter(Boolean))}
+/* нет доступа к данным здоровья ни по одному пункту: числа на экранах старые, об этом надо сказать */
+const hcNoAcc=()=>{const h=hcState();return!!(h.on&&h.noAcc)};
 const woTotal=()=>S.hist.filter(h=>!woFrag(h)).length;
 /* состав тела везде из одной записи: последней, где есть и вес, и жир (как в «Оценке тела») */
 function compLast(){const ms=S.meas.filter(m=>m.weight&&m.fat!=null);if(!ms.length||typeof bodyComp!=='function')return null;const m=ms[ms.length-1];return{m,c:bodyComp(m.weight,m.fat,S.profile)}}
