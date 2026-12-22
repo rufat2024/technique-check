@@ -54,6 +54,12 @@ jobs:
           sed -i -E 's#(android:name="[^"]*MainActivity")#\1 android:supportsPictureInPicture="true"#' android/app/src/main/AndroidManifest.xml
           grep -n "supportsPictureInPicture" android/app/src/main/AndroidManifest.xml
           npx cap sync android
+          # размер APK (разбор 5.37): приложение сканирует штрихкоды только сканером Google (BS.scan, модуль из Play services),
+          # встроенная модель ML Kit (libbarhopper_v3.so, ~20 МБ на 4 архитектуры) не используется — в APK её не кладём
+          cat >> android/app/build.gradle <<'GRADLE'
+          android { packaging { jniLibs { excludes += ['**/libbarhopper_v3.so'] } } }
+          GRADLE
+          tail -3 android/app/build.gradle
           grep -n "CAMERA\|VIBRATE" android/app/src/main/AndroidManifest.xml
           # версия как в приложении (versionName) и растущий номер сборки (versionCode), иначе Google Play не примет обновление
           VN=$(grep -o 'NookFit [0-9][0-9.]*</div>' ../app/app.js | head -1 | grep -o '[0-9][0-9.]*')
@@ -73,6 +79,8 @@ jobs:
           [ "$ok" = 1 ] || { echo "Сборка или тесты Android не прошли"; exit 1; }
           test -f app/build/outputs/apk/debug/app-debug.apk
           cp app/build/outputs/apk/debug/app-debug.apk ../../podhod.apk
+          if unzip -l ../../podhod.apk | grep -q libbarhopper; then echo "libbarhopper попал в APK"; exit 1; fi
+          ls -la ../../podhod.apk
       # Сборка для Google Play (AAB), подписанная ключом загрузки. Выполняется, только когда в секретах репозитория есть ключ:
       # UPLOAD_KEYSTORE_B64 (файл .jks в base64), UPLOAD_KEYSTORE_PASS, UPLOAD_KEY_ALIAS, UPLOAD_KEY_PASS
       - name: Build release AAB (Google Play)
