@@ -153,7 +153,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='5.51';
+const APP_VER='5.55';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -270,7 +270,7 @@ function dayNow(scope){const td=today(),st=streaks(),goal=S.profile.freq||3,done
  coachTips().forEach(t=>tr.push({i:'•',t,to:/^Готовность/.test(t)?'now:trends':/недел|потренировался/.test(t)?'me:hist':/восстанавлива/.test(t)?'go:rec':c&&!done?'now:today':'go:rec'}));const an=achNext();if(an)tr.push({i:'🏆',t:an,b:'Достижения',go:'hist'});
  /* здоровье */
  try{const h=hcState();const n=nightsLast(2).pop();if(n){const hh=n.min/60;hl.push({i:'🌙',t:hh<6?`Сон ${fmH(n.min)}: мало. Сегодня нагрузку лучше полегче и лечь пораньше.`:hh<7?`Сон ${fmH(n.min)}: чуть меньше нормы. Постарайся лечь на полчаса раньше.`:`Сон ${fmH(n.min)}: выспался, сил на день хватит.`})}
-  const t=hlToday(),g=hlGoals();/* без доступа число за день неполное: советовать по нему нельзя */if(hcNoAcc())hl.push({i:'⌚',t:'Нет доступа к данным здоровья. Шаги, сон и вес не обновляются.',b:'Открыть доступ',go:'acc'});else if(h.on||t.steps){const left=g.steps-t.steps;hl.push(left>0?{i:'👟',p:t.steps/g.steps,t:`Шаги: ${t.steps.toLocaleString('ru-RU')} из ${g.steps.toLocaleString('ru-RU')}. До цели около ${Math.max(5,Math.round(left/100/5)*5)} минут ходьбы.`}:{i:'👟',t:`Цель по шагам выполнена: ${t.steps.toLocaleString('ru-RU')}. Отлично!`})}
+  const t=hlToday(),g=hlGoals();/* без доступа число за день неполное: советовать по нему нельзя */if(hcNoAcc())hl.push({i:'⌚',t:'Нет доступа: '+(srcOn()||{n:''}).n+'. Данные здоровья не обновляются.',b:'Открыть',go:'acc'});else if(h.on||t.steps){const left=g.steps-t.steps;hl.push(left>0?{i:'👟',p:t.steps/g.steps,t:`Шаги: ${t.steps.toLocaleString('ru-RU')} из ${g.steps.toLocaleString('ru-RU')}. До цели около ${Math.max(5,Math.round(left/100/5)*5)} минут ходьбы.`}:{i:'👟',t:`Цель по шагам выполнена: ${t.steps.toLocaleString('ru-RU')}. Отлично!`})}
   const hd=(h.hr||[]).slice(-1)[0];const base=restBase();if(hd&&restHr(hd)&&base){if(restHr(hd)-base>=7)hl.push({i:'❤',t:`Пульс покоя на ${Math.round(restHr(hd)-base)} выше обычного: так бывает при недосыпе или начале простуды. Не перегружайся.`})}
   /* совет про браслет показываем только в первые три дня, дальше не навязываем */
   if(!h.on){const T=S.settings.hcTipD=S.settings.hcTipD||[];if(!T.includes(today())&&T.length<3)T.push(today());if(T.includes(today()))hl.push({i:'⌚',t:'Есть браслет или часы? Подключи: сон, пульс и шаги появятся сами.',b:'Подключить',go:'hc'})}}catch(e){}
@@ -307,8 +307,8 @@ function nowCard(scope){const N=dayNow(scope);const top=N.tips.slice(0,scope==='
 function tipFlash(el){if(!el)return;el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('tflash');void el.offsetWidth;el.classList.add('tflash');setTimeout(()=>el.classList.remove('tflash'),1300)}
 function nowGo(go){if(!go)return;closeSheet();if(go==='today'){show('home');setTimeout(()=>tipFlash($('nextBox')),60)}else if(go==='trends'){if(typeof openTrends==='function')openTrends();else show('hl')}else if(go==='resume'){show('home');const b=document.querySelector('#nextBox [data-act=resume]');if(b)b.click()}
  else if(go==='plan')planWizard();
- else if(go==='hist'){window.ME_FROM=view;meGrp='hist';show('me')}else if(go==='hc'){show('hl');if(HC()&&!hcState().on)hcConnect();else{const e=$('hcOn');if(e)e.scrollIntoView({block:'center'})}}
- else if(go==='acc'){if(HC())hcConnect();else{show('hl');toast('Это работает в приложении на телефоне')}}
+ else if(go==='hist'){window.ME_FROM=view;meGrp='hist';show('me')}else if(go==='hc')openSrc()
+ else if(go==='acc')openSrc((srcOn()||{}).id)
  else if(go==='rec')show('rec');else if(go==='food')openFood();else if(go==='meas')addMeas()}
 function nowSheet(scope){const N=dayNow(scope);const n=S.coachNote;const note=n&&n.text?`<div class="coach"><div class="hd">✦ ОТ ТВОЕГО ИИ · ${new Date(n.ts).toLocaleDateString('ru-RU')}</div><div style="margin:6px 0 2px;font-size:14px;white-space:pre-wrap">${md(n.text)}</div></div>`:'';
  sheet(`<div class="sban" style="margin:0 0 10px;padding:14px 16px"><div class="sm" style="opacity:.85;position:relative">Советы на сегодня</div><b style="display:block;font-size:18px;margin-top:2px">${esc(N.head)}</b></div>${note}<div>${N.all.filter((x,i,a)=>a.findIndex(y=>String(y.t).slice(0,24)===String(x.t).slice(0,24))===i).map(tipRow).join('')}</div>${syncOn()?`<div class="coach" style="margin-top:10px"><div class="hd">✦ СПРОСИ СВОЙ ИИ</div>${aiAsks()}</div>`:`<div class="mut xs" style="margin-top:8px">${coachHint()}</div>`}
@@ -736,8 +736,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 $('snapBtn').onclick=async()=>{const L=await DBS.snaps();if(!L.length){toast('Авто-копий пока нет: первая появится сегодня');return}
  sheet(`<h2>Авто-копии</h2><div class="mut sm">Приложение само сохраняет копию за каждый день, когда ты что-то записывал, и хранит последние 7. Выбери день, на который вернуться.</div><div class="list" style="margin-top:8px">${L.map(x=>`<div class="row" data-snap="${x.k}" style="cursor:pointer"><div class="sp"><b>${dshort(x.d)}</b><div class="mut xs">тренировок ${x.hist} · замеров ${x.meas} · дней питания ${x.food} · комплексов ${x.cx}</div></div><span class="pill acc">Вернуть</span></div>`).join('')}</div><button class="btn sec" data-close style="margin-top:12px">Отмена</button>`,el=>el.addEventListener('click',async e=>{const r=e.target.closest('[data-snap]');if(!r)return;closeSheet();
   if(!(await ask('Вернуть данные на '+dshort(r.dataset.snap.slice(5))+'? Всё, что записано позже, пропадёт с этого телефона.','Вернуть')))return;
-  try{const d=JSON.parse(await DBS.get(r.dataset.snap));const keep=S.sync;S=hydrate(d);S.sync=keep;S.active=null;S.onb=true;save();applyTheme();render();toast('Данные возвращены')}catch(x){toast('Не получилось прочитать копию')}}))};
-$('impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.hist)throw 0;if(await ask('Заменить текущие данные загруженной копией?','Заменить')){if(d.plan&&!d.cx){const n=defaults();migrate(d,n);S=n}else S=Object.assign(defaults(),d);S.onb=true;fixSettings(S);S.active=null;save();applyTheme();$('onb').classList.remove('on');render();toast('Загружено')}}catch(x){toast('Это не файл копии NookFit')}e.target.value=''};
+  try{const d=JSON.parse(await DBS.get(r.dataset.snap));const keep=S.sync,h0=S.health;S=hydrate(d);S.sync=keep;srcKeep(h0);S.active=null;S.onb=true;save();applyTheme();render();toast('Данные возвращены')}catch(x){toast('Не получилось прочитать копию')}}))};
+$('impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.hist)throw 0;if(await ask('Заменить текущие данные загруженной копией?','Заменить')){const h0=S.health;if(d.plan&&!d.cx){const n=defaults();migrate(d,n);S=n}else S=Object.assign(defaults(),d);srcKeep(h0);S.onb=true;fixSettings(S);S.active=null;save();applyTheme();$('onb').classList.remove('on');render();toast('Загружено')}}catch(x){toast('Это не файл копии NookFit')}e.target.value=''};
 
 /* достижения: уведомление о новых */
 function checkAch(){try{const st=streaks();const x=Object.assign({bestStreak:st.best},totals());const got=ACH.filter(a=>a.f(S,x)).map(a=>a.id);const nw=got.filter(id=>!S.flags.ach.includes(id));
@@ -1012,21 +1012,19 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow" data-go="goalw" style="cursor:pointer"><div class="sp">Целевой вес</div><b>${s.goalWeight?num(s.goalWeight)+' кг':'не задан'}</b><span class="mut">›</span></div></div>
  ${typeof foodSetCard==='function'?foodSetCard():''}
  <div class="card" id="devCard"><h3>Мои устройства</h3>
-  ${devList().length?devRows():'<div class="mut sm" style="margin-top:8px">Добавь своё оборудование: весы, браслет, часы, датчик пульса, тренажёр. Любой марки.</div>'}
-  <button class="btn out" id="devAdd" style="margin-top:10px">+ Подключить устройство</button>
+  ${devList().length?devRows():'<div class="emp"><span>⌚</span><b>Устройств пока нет</b></div>'}
+  <button class="btn out" id="devAdd" style="margin-top:10px">+ Добавить</button>
   <div class="mut xs" style="margin-top:8px">Данные с твоего устройства всегда важнее сторонних: если показатель есть и там, и там, берём с устройства.</div></div>
  ${typeof lifeSetCard==='function'?lifeSetCard():''}
  ${typeof vcCard==='function'?vcCard():''}
  ${typeof dbgCard==='function'?dbgCard():''}
  <div class="card" id="srcCard"><h3>Сторонние данные</h3>
-  <div class="srow"><div class="sp">Health Connect<div class="mut xs">сон, пульс, шаги, калории и вес из других приложений здоровья на телефоне</div></div><button class="btn s ${typeof hcState==='function'&&hcState().on?'sec':''}" data-dev="hc">${typeof hcState==='function'&&hcState().on?'Открыть':'Подключить'}</button></div>
-  ${typeof hcStatus==='function'?hcStatus():''}
-  <div class="mut xs" style="margin-top:8px">Подходит, если устройство напрямую не подключается: его приложение пишет данные в Health Connect, а мы их читаем. Только чтение.</div></div>
+  ${srcCard()}</div>
  <div class="card"><h3>О приложении</h3><div class="mut sm" style="margin-top:8px">NookFit ${APP_VER}</div><div class="mut xs" style="margin-top:4px">Тренировки дома, питание и здоровье в одном месте. Данные хранятся на твоём телефоне и в твоём облаке NookFit.</div><button class="lnk" data-pp style="margin-top:8px">Политика конфиденциальности</button><details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Лицензии открытых компонентов</summary><div class="mut xs" style="margin-top:6px">В приложении используются открытые компоненты, их лицензии требуют сохранять это уведомление: react-body-highlighter (MIT License, © 2020 GV79), MediaPipe (Apache License 2.0), three.js (MIT License, © 2010–2024 three.js authors). 3D-фигура построена на базовой модели MakeHuman (CC0).</div></details></div></div>`;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go],[data-dev]');if(!b)return;const d=b.dataset;
- if(b.id==='devAdd'){devEdit();return}if(d.devdel){if(await ask('Убрать устройство из списка? Уже полученные данные останутся.','Убрать')){const x=devList().find(q=>q.id===d.devdel);S.devices=devList().filter(q=>q.id!==d.devdel);if(x&&x.type==='hr'&&!S.devices.some(q=>q.type==='hr')){s.hrDevice='';s.hrName='';if(typeof hrDisconnect==='function')hrDisconnect()}save();renderSet()}return}if(d.devedit){devEdit(d.devedit);return}
+ if(b.id==='devAdd'){devEdit();return}if(d.devdel){if(await ask('Убрать устройство из списка? Уже полученные данные останутся.','Убрать')){const x=devList().find(q=>q.id===d.devdel);const mine=x&&(x.type==='hr'||x.type==='band')&&dvMine(x);S.devices=devList().filter(q=>q.id!==d.devdel);if(mine){s.hrDevice='';s.hrName='';if(typeof hrDisconnect==='function')hrDisconnect()}save();renderSet()}return}if(d.devedit){devEdit(d.devedit);return}
  if(d.tg){if(d.tg==='remind'){s.remind.on=!s.remind.on;save();const ok=await setupRemind();if(s.remind.on&&!ok)toast(window.Capacitor?'Разреши уведомления для NookFit в настройках телефона':'Напоминания работают в приложении на телефоне')}
   else{if(d.tg==='camVoice'&&s.camVoice==null)s.camVoice=true;s[d.tg]=!s[d.tg];save();if(d.tg==='voice'&&s.voice)say('Голосовые подсказки включены');if(d.tg==='sound'&&s.sound)beep(1,880);if(d.tg==='vibro'&&s.vibro)buzz(80)}
   renderSet();return}
@@ -1034,9 +1032,6 @@ $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.
  else if(d.th){s.mode=d.th;save();applyTheme();renderSet()}
  else if(d.fnt!=null){s.font=d.fnt;save();applyTheme();renderSet();toast(d.fnt?'Шрифт: '+d.fnt:'Шрифт: системный')}
  else if(d.dev==='hcSync'){if(typeof HC==='function'&&HC()){toast('Обновляю…');await hcSync(true);renderSet()}else toast('Работает в приложении на телефоне')}
- else if(d.dev==='hcDiag'){hcDiagSheet()}
- else if(d.dev==='hcAcc'||(d.dev==='hc'&&hcNoAcc())){await hcConnect();renderSet()}
- else if(d.dev==='hc'){closeFull('stg');show('hl');if(typeof HC==='function'&&HC()&&!hcState().on)hcConnect()}
  else if(d.dev==='hr'){if(typeof hrConnect==='function')Promise.resolve(hrConnect(true)).then(()=>{if($('stg').classList.contains('on'))renderSet()})}
  else if(d.dev==='hrDel'){s.hrDevice='';s.hrName='';save();if(typeof hrDisconnect==='function')hrDisconnect();renderSet()}
  else if(d.dev==='scale'){if(typeof scaleStart==='function')scaleStart()}
@@ -1046,7 +1041,7 @@ $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.
 $('meSet').onclick=openSettings;
 /* настройки свёрнуты по разделам: на экране только названия, раздел раскрывается нажатием */
 const STG_IC={'Тренировка':['🏋','#5b6cf0'],'Камера':['📷','#3a9be8'],'Напоминания':['📅','#f5a623'],'Внешний вид':['🎨','#9d7bff'],'Профиль и цели':['🎯','#ec6ead'],'Мои устройства':['⌚','#35c26b'],'Личные разделы':['❤','#ef5d7a'],'Голосовое управление':['🎙','#3a9be8'],'Отладка':['🔧','#8b93a1'],'О приложении':['💡','#f5a623'],'Облако и ИИ':['☁','#3a9be8'],'Питание':['🥗','#35c26b'],'Здоровье':['❤','#ef5d7a'],'Сторонние данные':['📊','#35c26b']};
-const STG_OPEN={},STG_HINT={'Питание':'список «Часто ем»','Тренировка':'отдых, звук, голос, вибрация, отметка подходов','Камера':'проверка техники при старте подхода','Напоминания':'тренировки, еда, вода, вес, самочувствие','Внешний вид':'тема и цвета','Профиль и цели':'имя, рост, цель, целевой вес, мастер настройки','Мои устройства':'браслет, пульсометр, весы','Личные разделы':'самочувствие, цикл, близость','Отладка':'журнал событий для разбора любых проблем','Сторонние данные':'сон, пульс, шаги из других приложений здоровья','Голосовое управление':'«готово», «дальше» и другие команды в тренировке','О приложении':'версия и лицензии'};
+const STG_OPEN={},STG_HINT={'Питание':'список «Часто ем»','Тренировка':'отдых, звук, голос, вибрация, отметка подходов','Камера':'проверка техники при старте подхода','Напоминания':'тренировки, еда, вода, вес, самочувствие','Внешний вид':'тема и цвета','Профиль и цели':'имя, рост, цель, целевой вес, мастер настройки','Мои устройства':'браслеты, часы, весы, датчики','Личные разделы':'самочувствие, цикл, близость','Отладка':'журнал событий для разбора любых проблем','Сторонние данные':'сон, пульс, шаги из других приложений здоровья','Голосовое управление':'«готово», «дальше» и другие команды в тренировке','О приложении':'версия и лицензии'};
 function stgFold(){document.querySelectorAll('#stg .wrap>.card').forEach(c=>{const h=c.querySelector('h3');if(!h||c.tagName==='DETAILS')return;const k=h.textContent;const d=document.createElement('details');d.className='card fold';if(c.id)d.id=c.id;d.open=!!(STG_OPEN[k]||window.STG_ALL);
  const s=document.createElement('summary');const ic=STG_IC[k]||['⚙','#8b93a1'];d.classList.add('sgc');d.style.setProperty('--c',ic[1]);s.innerHTML=`<span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px;flex:none">${ic[0]}</span><span class="sp"><b>${esc(k)}</b><span class="mut xs" style="display:block">${STG_HINT[k]||''}</span></span><span class="mut ch">›</span>`;d.appendChild(s);h.remove();while(c.firstChild)d.appendChild(c.firstChild);d.addEventListener('toggle',()=>{STG_OPEN[k]=d.open});c.replaceWith(d)})}
 const STG_GRP=[['Тренировка',['Тренировка','Камера','Голосовое управление']],['Приложение',['Напоминания','Внешний вид','Профиль и цели','Питание','Личные разделы','О приложении']],['Устройства',['Мои устройства']],['Дополнительно',['Сторонние данные','Облако и ИИ','Отладка']]];
@@ -1073,7 +1068,7 @@ function openCheck(id,name){if(typeof hrKeep==='function')hrKeep();try{if(localS
 /* кнопка «Назад» на Android */
 /* одно правило и для кнопки телефона, и для «Назад» в браузере: сначала закрыть окно, потом вернуться на главную вкладку */
 function backKey(){
-  if($('sheet').classList.contains('on')){closeSheet();return true}
+  if($('sheet').classList.contains('on')){/* в пошаговом окне «Назад» ведёт на шаг раньше */const sb=$('sheetIn').querySelector('[data-sback]');if(sb)sb.click();else closeSheet();return true}
   /* «Назад» во время отдыха не отменяет отдых: таймер идёт дальше и вернётся при открытии тренировки */
   if($('rest').classList.contains('on')){if(S.active&&S.active.rest&&$('wo').classList.contains('on')){clearInterval(rest.t);$('rest').classList.remove('on');closeWorkout()}else stopRest();return true}
   if($('bk').classList.contains('on')){$('bkClose').click();return true}
@@ -1099,10 +1094,10 @@ const mcpUrl=()=>apiUrl('/mcp/'+(S.sync.mcp||S.sync.token));
 async function googleIdToken(){if(window.__gid)return window.__gid();const P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.SocialLogin;if(!P)throw new Error('Вход через Google работает в приложении на телефоне');
  await P.initialize({google:{webClientId:GOOGLE_CLIENT_ID,skipAuthOnlyAuthorizationAfterSignIn:true}});const r=await P.login({provider:'google',options:{}});const id=r&&r.result&&r.result.idToken;if(!id)throw new Error('Google не вернул подтверждение входа');return id}
 const localEmpty=()=>!S.hist.length&&!S.meas.length&&!S.cx.length;
-/* 5.51: вход на чистом телефоне. Разделы при первом показе сами создают настройки по умолчанию, и раньше они получали свежую отметку
+/* 5.55: вход на чистом телефоне. Разделы при первом показе сами создают настройки по умолчанию, и раньше они получали свежую отметку
    правки и при слиянии побеждали настройки аккаунта (пропадали «Цикл», «Близость», тема, напоминания). Пока своих записей нет,
    состояние аккаунта принимается целиком. Метка лежит в S.sync, чтобы пережить вход без связи и перезапуск */
-const phoneEmpty=()=>localEmpty()&&!DBS.has(S);
+const phoneEmpty=()=>localEmpty()&&!DBS.has(S)&&!(S.devices&&S.devices.length);
 const syncTake=()=>S.sync.take==='server'||(S.sync.take==='fresh'&&phoneEmpty());
 /* настройки, какими их создаёт само приложение */
 function stockSettings(){const cur=S;try{S=hydrate(defaults());const k=S.settings;k.mode='auto';k.hgoals={};lifeMods();cycSet();remState();return clone(k)}finally{S=cur}}
@@ -1169,6 +1164,8 @@ function merge(server,local,since,conf){const m=clone(server);server=clone(serve
   for(const d in days){const y=days[d];if(y.wl){y.w0=Math.min(...(y._w0||[0]));y.water=Math.round(y.w0+y.wl.reduce((s,q)=>s+(+q.ml||0),0))}delete y._w0}
   const sn=new Map(),rk={wait:1,done:2,del:3};for(const q of (sf.snaps||[]).concat(lf.snaps||[])){const o=sn.get(q.id);if(!o||(rk[q.st]||0)>(rk[o.st]||0))sn.set(q.id,q)}
   if(sf.days||lf.days||sn.size||lf.star||sf.star||lf.meals||sf.meals)m.food={days,goals:Object.keys(lf.goals||{}).length?lf.goals:(sf.goals||{}),fav:(lf.fav&&lf.fav.length?lf.fav:sf.fav)||[],star:rvMergeObjs('fs',(sf.star||[]).filter(x=>!(x&&x.ai&&(lf.aiSeen||[]).includes(x.id)&&!(lf.star||[]).some(q=>q&&q.id===x.id)))/* добавленное ИИ и уже убранное здесь не возвращаем */,lf.star,o=>o.n&&(o.t||'')+'|'+rvLow(o.n),tomb,since,null),meals:rvMergeObjs('fm',sf.meals,lf.meals,o=>o.id,tomb,since,null),snaps:[...sn.values()]}}
+ /* устройства, добавленные на разных телефонах, складываются (раньше оставался только список с сервера) */
+ if(Array.isArray(server.devices)||Array.isArray(local.devices))m.devices=rvMergeObjs('dv',server.devices,local.devices,o=>o.id,tomb,since,null);
  m.custom=rvMergeObjs('x',server.custom,local.custom,o=>o.id,tomb,since,conf);
  {const sl=server.life||{},ll=local.life||{};if(server.life||local.life){const un=(a,b,t)=>{return rvMergeObjs(t,a,b,o=>o.id,tomb,since,null).sort((p,q)=>((p.d||'')+(p.t||''))<((q.d||'')+(q.t||''))?-1:1)};m.life={mood:un(sl.mood,ll.mood,'lm'),intim:un(sl.intim,ll.intim,'li'),cycle:cyMerge(sl.cycle,ll.cycle)}}}
  {const N=rvMergeNotes(server,local,tomb);m.notes=N.notes;m.nmt=N.nmt}
@@ -1181,7 +1178,7 @@ function merge(server,local,since,conf){const m=clone(server);server=clone(serve
  if((local.health&&local.health.last||0)>(server.health&&server.health.last||0))m.health=local.health;
  return m}
 /* dirty: принятое состояние ещё не отправлено (слияние с правками телефона) — признак и новый номер правки пишутся сразу, до записи на диск (отчёт 5.26, п. 1) */
-function adopt(st,updated,dirty){const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:S.rev};S=Object.assign(defaults(),st,keep);S.onb=true;fixSettings(S);try{rvTrack(S,'base')}catch(e){}S.sync.base=updated;S.updated=updated;
+function adopt(st,updated,dirty){const h0=S.health,keep={sync:S.sync,active:S.active,_rv:S._rv,rev:S.rev};S=Object.assign(defaults(),st,keep);srcKeep(h0);S.onb=true;fixSettings(S);try{rvTrack(S,'base')}catch(e){}S.sync.base=updated;S.updated=updated;
  if(dirty){S.dirty=true;S.rev=(S.rev||0)+1}else{S.dirty=false;S.sync.at=Date.now()}
  try{persist()}catch(e){}}
 /* Пока открыта форма или редактор комплекса, состояние из облака не подменяется: форма держит ссылки на записи, и правка ушла бы
@@ -1197,7 +1194,7 @@ const hm=t=>new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-dig
 async function push(force,tries){if(!syncOn())return;if(!force&&syncTake())return pull();if(syncBusy){pushAgain=true;return}syncBusy=true;pushAgain=false;const rev=S.rev||0;tries=tries||0;let again=false;
  try{const r=await api('/api/state',{method:'PUT',body:JSON.stringify({state:forServer(),base:S.sync.base||0,force:!!force})});
   if(r.status===409&&syncHold()){pullWait=true;syncMsg='Обновлю облако, когда закроешь окно'}
-  else if(r.status===409&&r.body&&r.body.state){const m=mergeAll(r.body.state,forServer(),S.sync.at||0,syncConf);const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:(S.rev||0)+1};S=Object.assign(defaults(),m,keep);S.onb=true;fixSettings(S);try{rvTrack(S,'base')}catch(e){}S.sync.base=r.body.updated;S.dirty=true;persist();
+  else if(r.status===409&&r.body&&r.body.state){const m=mergeAll(r.body.state,forServer(),S.sync.at||0,syncConf);const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:(S.rev||0)+1},h0=S.health;S=Object.assign(defaults(),m,keep);srcKeep(h0);S.onb=true;fixSettings(S);try{rvTrack(S,'base')}catch(e){}S.sync.base=r.body.updated;S.dirty=true;persist();
    if(tries<4)again=true;else{syncMsg='Облако занято, повторю позже';clearTimeout(pushT);pushT=setTimeout(()=>{if(S.dirty)push()},20000)}}
   else if(r.status===200){S.sync.base=r.body.updated;S.sync.at=Date.now();
    if((S.rev||0)===rev){S.dirty=false;syncMsg='Синхронизировано '+hm(Date.now())}else{S.dirty=true;pushAgain=true;syncMsg='Сохраняю…'}persist()}

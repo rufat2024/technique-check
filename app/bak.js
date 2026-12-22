@@ -22,7 +22,7 @@ function trashSheet(){const T=S.tomb||{},L=(S.trash||[]).filter(q=>q.at>Date.now
 const AI_TOOL={log_workout:'записал тренировку',log_food:'записал еду',add_measurement:'записал замер',update_profile:'изменил профиль',save_complex:'изменил комплекс',delete_complex:'удалил комплекс',set_schedule:'изменил расписание',
  save_food_item:'изменил справочник еды',update_shopping_list:'изменил список покупок',set_food_photo:'поставил фото блюду',log_habit:'отметил привычку',import_health_history:'загрузил старую историю',log_mood:'записал самочувствие',log_cycle_periods:'записал цикл',log_intimacy:'записал близость',set_app_settings:'изменил настройки',set_coach_note:'оставил сообщение'};
 const srcName=s=>s==='app'?'Телефон':s==='undo'?'Отмена правки ИИ':/^ai:/.test(s)?'ИИ: '+(AI_TOOL[s.slice(3)]||s.slice(3)):s||'';
-/* 5.51: из копии только настройки и избранная еда. Записи не трогаются, избранное дополняется тем, чего сейчас нет;
+/* 5.55: из копии только настройки и избранная еда. Записи не трогаются, избранное дополняется тем, чего сейчас нет;
    настройки этого телефона (браслет, камера, окно) остаются своими */
 function restoreSettings(st){const now=Date.now(),from=st.settings||{};S.fmt=S.fmt||{};S.tomb=S.tomb||{};
  for(const k in from)if(!RV_SET_LOCAL.includes(k)&&JSON.stringify(S.settings[k])!==JSON.stringify(from[k])){S.settings[k]=clone(from[k]);S.fmt['s:'+k]=now;delete S.tomb['s:'+k]}
@@ -38,7 +38,7 @@ async function cloudVersions(){if(!syncOn()){toast('Сначала войди в
    if(what==='set'){let g;try{g=await api('/api/versions/'+b.dataset.cv)}catch(x){toast('Нет связи с сервером');return}if(g.status!==200||!g.body||!g.body.state){toast('Копия не нашлась');return}restoreSettings(g.body.state);await push();toast('Настройки возвращены');return}
    if(!(await ask('Вернуть данные на '+bkWhen(+b.dataset.cv)+'? Всё записанное позже уйдёт в историю копий, его можно будет вернуть так же.','Вернуть')))return;
    let g;try{g=await api('/api/versions/'+b.dataset.cv)}catch(x){toast('Нет связи с сервером');return}if(g.status!==200||!g.body||!g.body.state){toast('Копия не нашлась');return}
-   const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:S.rev,tomb:S.tomb};S=Object.assign(defaults(),g.body.state,{sync:keep.sync,active:keep.active,_rv:keep._rv,rev:keep.rev});S.tomb=Object.assign({},g.body.state.tomb||{},keep.tomb||{});S.onb=true;fixSettings(S);
+   const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:S.rev,tomb:S.tomb},h0=S.health;S=Object.assign(defaults(),g.body.state,{sync:keep.sync,active:keep.active,_rv:keep._rv,rev:keep.rev});S.tomb=Object.assign({},g.body.state.tomb||{},keep.tomb||{});srcKeep(h0);S.onb=true;fixSettings(S);
    {const now=Date.now();rvList(S).forEach(([t,k,o])=>{const id=t+':'+k;delete S.tomb[id];rvSetMt(S,t,k,o,now)})}
    /* сохранение отметит удалённое и изменённое свежими отметками: другие телефоны примут возврат */
    save();applyTheme();render();await push();toast('Данные возвращены')}))}
