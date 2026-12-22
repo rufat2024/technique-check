@@ -1729,6 +1729,12 @@ await test('Ключ 5.41: фото прогресса возвращаются 
   adopt(Object.assign({},st),Date.now()+1);await new Promise(ok=>setTimeout(ok,400));
   return{n1,ids:PH.list.map(p=>p.id),inS:(S.photos||[]).map(p=>p.id)}});
  ok(r.n1===2,'не вернулись из облака: '+JSON.stringify(r));ok(r.ids.join()==='pb','удалённое вернулось: '+JSON.stringify(r))});
+await test('5.43: «потянуть вниз» и обратно вверх не оставляет кружок обновления висеть',async pg=>{
+ const r=await ev(pg,async()=>{const t=(type,y)=>{const o={identifier:1,target:document.body,clientX:100,clientY:y};const T=new Touch(o);
+   document.dispatchEvent(new TouchEvent(type,{touches:type==='touchend'?[]:[T],changedTouches:[T],bubbles:true}))};
+  window.scrollTo(0,0);t('touchstart',100);t('touchmove',200);const pulled=$('ptr').style.transform;t('touchmove',60);t('touchend',60);
+  return{pulled,after:$('ptr').style.transform}});
+ ok(/translateY\(-?\d/.test(r.pulled)&&!r.pulled.includes('-80px'),'не оттянулся: '+JSON.stringify(r));ok(r.after.includes('-80px'),'кружок остался: '+JSON.stringify(r))});
 await test('Числа 5.39: вес по медиане, обрывки не считаются, одна шкала нормы',async pg=>{
  const r=await ev(pg,()=>{const d=n=>dShift(today(),-n);S.profile.goal='lose';
   S.meas=[{date:d(19),weight:97.4},{date:d(7),weight:99.3},{date:d(6),weight:100.7},{date:d(5),weight:98.5},{date:d(4),weight:98.7},{date:d(1),weight:98.8},{date:d(0),weight:98.6}];
