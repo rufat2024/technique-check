@@ -55,7 +55,7 @@ const RT_MON=['янв','фев','мар','апр','май','июн','июл','а
 function rtPeriods(){const t=today(),y=+t.slice(0,4),mo=+t.slice(5,7);const pm=mo===1?[y-1,12]:[y,mo-1];const p2=n=>String(n).padStart(2,'0');const end=(yy,mm)=>ds(new Date(yy,mm,0,12));
  return[{k:'m',t:'Этот месяц',name:RT_MONF[mo-1]+' '+y,from:`${y}-${p2(mo)}-01`,to:end(y,mo),mode:'m'},{k:'pm',t:'Прошлый месяц',name:RT_MONF[pm[1]-1]+' '+pm[0],from:`${pm[0]}-${p2(pm[1])}-01`,to:end(pm[0],pm[1]),mode:'m'},
   {k:'y',t:'Этот год',name:String(y),from:`${y}-01-01`,to:`${y}-12-31`,mode:'y'},{k:'py',t:'Прошлый год',name:String(y-1),from:`${y-1}-01-01`,to:`${y-1}-12-31`,mode:'y'}]}
-function retro(p){const H=S.hist.filter(h=>h&&h.date>=p.from&&h.date<=p.to&&!h.part);const days=new Set(H.map(h=>h.date));let min=0,vol=0,sets=0,kc=0;
+function retro(p){const H=S.hist.filter(h=>h&&h.date>=p.from&&h.date<=p.to&&!h.part&&!woFrag(h));const days=new Set(H.map(h=>h.date));let min=0,vol=0,sets=0,kc=0;
  H.forEach(h=>{min+=(h.dur||0)/60;const V=recVol(h);vol+=V.v;sets+=V.n;kc+=histKcal(h)||0});
  const weeks=new Set(H.map(h=>weekStart(h.date))).size;
  let bars;if(p.mode==='y'){bars=RT_MON.map((l,i)=>({l,v:H.filter(h=>+h.date.slice(5,7)===i+1).length}))}
