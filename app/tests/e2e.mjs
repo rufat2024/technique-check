@@ -1668,5 +1668,29 @@ await test('Аналитика 5.36: недельный отчёт и блок �
  await pg.click('#anSum [data-ana=stall]');ok(await pg.isVisible('#ana'),'анализ не открылся');await pg.click('#ana [data-ant=week]');await pg.click('#ana [data-anw="-1"]');
  ok((await pg.locator('#ana .pqt').count())>=6,'мало плиток недели');await pg.click('#anBack');ok(!(await pg.isVisible('#ana')),'не закрылся')});
 
+/* 5.37 «Цель»: вес 98 → 96 за 6 недель, цель 85; программа из двух своих комплексов, начата 7 недель назад */
+const glSeed=pg=>ev(pg,()=>{S.profile.goal='lose';S.settings.goalWeight=85;delete S.settings.wplan;delete S.settings.rot;S.meas=[];for(let i=42;i>=0;i-=3)S.meas.push({date:dAgo(i),weight:+(98-(42-i)/21).toFixed(1)});
+ S.cx=[{id:'cA',name:'День А',items:[{ex:'bbsquat',sets:4,reps:10,w:40,rest:90},{ex:'bbbench',sets:4,reps:10,w:30,rest:90}]},{id:'cB',name:'День Б',items:[{ex:'deadlift',sets:3,reps:10,w:40,rest:90}]}];
+ S.week={0:'cA',1:null,2:'cB',3:null,4:'cA',5:null,6:null};S.planFrom=dAgo(49);S.hist=[];save()});
+await test('Цель 5.37: прогноз по темпу, план и вехи, калории под темп',async pg=>{await glSeed(pg);
+ const r=await ev(pg,()=>{const R=glCalc();return{wk:R.T&&R.T.wk,eta:R.eta,toward:R.toward,td:today()}});ok(r.toward&&r.wk<-.25&&r.wk>-.4&&r.eta>r.td,'прогноз: '+JSON.stringify(r));
+ await ev(pg,()=>openGoal());ok((await pg.innerText('#gol')).includes('Прогноз'),'нет плиток');await pg.click('#gol [data-glp=mid]');
+ const p=await ev(pg,()=>({P:S.settings.wplan,R:(R=>({weeks:R.weeks,M:R.M.length,end:R.planEnd}))(glCalc())}));ok(p.P&&p.P.pace==='mid'&&Math.abs(p.P.rate-.72)<.03&&p.R.M===p.R.weeks&&p.R.weeks>=15,'план: '+JSON.stringify(p));
+ const t=await pg.innerText('#gol');ok(t.includes('Вехи по неделям')&&t.includes('Калории под этот темп'),'нет вех или калорий: '+t.slice(0,400));
+ const k=await pg.getAttribute('#gol [data-gl=kcal]','data-k');if(k){await pg.click('#gol [data-gl=kcal]');ok(await ev(pg,k=>foodState().goals.kcal===+k,k),'норма не поставилась')}
+ /* через неделю: веха с весом */
+ await ev(pg,()=>{S.settings.wplan.from=dAgo(8);S.meas=S.meas.filter(m=>m.date<dAgo(5));S.meas.push({date:dAgo(1),weight:+(S.settings.wplan.w0-.9).toFixed(1)});save();renderGoal()});ok(await ev(pg,()=>glCalc().M[0].ok===true),'первая веха не засчитана');await pg.click('#glBack');
+ await pg.click('nav [data-v=sum]');ok(await pg.isVisible('#anSum [data-glgo]'),'нет строки цели на «Сводке»')});
+await test('Цель 5.37: смена программы через 6 недель только по кнопке, старое в корзину',async pg=>{await glSeed(pg);
+ const st=await ev(pg,()=>rotState());ok(st.due&&st.wk===7,'не предлагает: '+JSON.stringify(st));
+ await pg.click('nav [data-v=home]');await pg.click('#v-home .trTabs [data-v=home]').catch(()=>{});ok(await pg.isVisible('#rotCard'),'нет карточки на «Тренировках»');
+ ok(await ev(pg,()=>S.week[0]==='cA'),'поменялось без кнопки');
+ await pg.click('#rotCard [data-rot=see]');await pg.waitForSelector('#rotOk');const before=await ev(pg,()=>ROT.L[0].rows[0].cur.ex);await pg.click('#sheetIn [data-rsw="0:0"]');const after=await ev(pg,()=>ROT.L[0].rows[0].cur.ex);ok(before!==after,'⇄ не сменил');
+ await pg.click('#sheetIn [data-rkp="0:1"]');ok(await ev(pg,()=>ROT.L[0].rows[1].keep),'↺ не оставил');
+ await pg.click('#rotOk');await pg.waitForTimeout(300);
+ const r=await ev(pg,()=>{const a=S.cx.find(c=>c.id===S.week[0]);return{same:S.week[0]===S.week[4],newA:a&&a.id!=='cA',ex:a&&a.items.map(i=>i.ex),sets:a&&a.items[0].sets,old:S.cx.some(c=>c.id==='cA'),trash:(S.trash||[]).some(q=>q.id==='c:cA'),rot:S.settings.rot,due:rotState().due}});
+ ok(r.same&&r.newA&&r.ex[0]!=='bbsquat'&&r.ex[1]==='bbbench'&&r.sets===4,'новая программа: '+JSON.stringify(r));ok(!r.old&&r.trash,'старое не в корзине: '+JSON.stringify(r));ok(r.rot.n===1&&!r.due,'счётчик: '+JSON.stringify(r));
+ ok(!(await pg.isVisible('#rotCard')),'карточка осталась')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
