@@ -62,7 +62,7 @@ jobs:
           tail -3 android/app/build.gradle
           grep -n "CAMERA\|VIBRATE" android/app/src/main/AndroidManifest.xml
           # версия как в приложении (versionName) и растущий номер сборки (versionCode), иначе Google Play не примет обновление
-          VN=$(grep -o 'NookFit [0-9][0-9.]*</div>' ../app/app.js | head -1 | grep -o '[0-9][0-9.]*')
+          VN=$(grep -o "^const APP_VER='[0-9.]*'" ../app/app.js | grep -o '[0-9][0-9.]*')
           test -n "$VN"
           sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"$VN\"/" android/app/build.gradle
           grep -n "versionCode\|versionName" android/app/build.gradle

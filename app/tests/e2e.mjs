@@ -1740,6 +1740,10 @@ await test('5.43: «потянуть вниз» и обратно вверх н�
 /* отчёт Астры по 5.44: облако обновилось, пока открыта форма. Сервер в памяти, с проверкой base как у настоящего */
 const FAKE_SRV=`window.fakeSrv=(edit)=>{save();saveFlush();S.sync={url:'http://x',token:'d',base:1};S.dirty=false;const r=clone(forServer());edit(r);window.SRV={s:r,u:2};
  api=async(u,o)=>{if(o&&o.method==='PUT'){const b=JSON.parse(o.body);if(b.base!==SRV.u)return{status:409,body:{state:clone(SRV.s),updated:SRV.u}};SRV={s:b.state,u:SRV.u+1};return{status:200,body:{updated:SRV.u}}}return{status:200,body:{state:clone(SRV.s),updated:SRV.u}}}}`;
+await test('Номер версии один и тот же в «Ещё» и в «О приложении»',async pg=>{
+ const r=await ev(pg,()=>{show('me');const a=$('v-me').textContent.match(/NookFit [\d.]+/g)||[];return{v:APP_VER,a}});
+ ok(/^\d+\.\d+$/.test(r.v)&&r.a.length&&r.a.every(x=>x==='NookFit '+r.v),JSON.stringify(r));
+ ok(!/NookFit \d+\.\d+<\/div>/.test(fs.readFileSync(path.join(ROOT,'app/app.js'),'utf8')),'номер вписан в разметку мимо APP_VER')});
 await test('Отчёт 5.44, R1: облако при открытой тренировке не сдвигает правку на соседнюю запись',async pg=>{
  for(const a of ['save','del']){await ev(pg,async([F,a])=>{(0,eval)(F);S.hist=['A','B','C'].map((t,i)=>({id:a+t,title:t,date:dShift(today(),i-3),dur:600,ex:[{id:'curl',target:8,sets:[{w:8,reps:10}]}]}));
    fakeSrv(r=>{r.hist=[{id:a+'0',title:'0',date:dShift(today(),-9),dur:600,ex:[{id:'curl',target:8,sets:[{w:8,reps:10}]}]},...r.hist]});editHist(1);await pull()},[FAKE_SRV,a]);
