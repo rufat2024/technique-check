@@ -72,5 +72,6 @@ function daLink(d){const nat=!!BLE();
   el.onclick=e=>{const f=e.target.closest('[data-dvid]');if(!f)return;const x=DV.found[f.dataset.dvid];if(x)dvScanStop().then(()=>dvHr(Object.assign({},x,{kind:'hr',dev:d.id})))};
   if(nat){el.querySelector('#dvScan').onclick=dvScan;dvScan()}})}
 /* источник сторонних данных выбирается на соседнем экране */
-function daSrc(){if(typeof srcPick==='function')return srcPick(dvAfter);if(typeof HC==='function'&&HC())hcConnect().then(dvAfter);else toast('Работает в приложении на телефоне')}
+function daSrc(){const on=typeof srcOn==='function'?srcOn():hcState().on;if(on&&!hcNoAcc()){if($('onb').classList.contains('on')||typeof openSrc!=='function')toast('Уже подключено');else openSrc();return}
+ if(typeof srcPick==='function')return srcPick(dvAfter);if(typeof HC==='function'&&HC())hcConnect().then(dvAfter);else toast('Работает в приложении на телефоне')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-dvlink],[data-dvsrc],[data-dvw]');if(!b)return;e.stopPropagation();if(b.dataset.dvlink){const d=devList().find(q=>q.id===b.dataset.dvlink);if(d)daLink(d)}else if(b.dataset.dvw!=null){closeFull('stg');nowGo('meas')}else daSrc()},true);
