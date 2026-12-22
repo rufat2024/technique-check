@@ -153,7 +153,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='5.55';
+const APP_VER='5.56';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -932,7 +932,7 @@ function tickBike(){const el=(Date.now()-bike.start)/1000;let acc=0,i=0;for(;i<b
  if(i>=bike.phases.length){/* план выполнен: сигнал один раз, дальше считаем сверх плана до кнопки «Завершить» */
   if(!bike.over){bike.over=true;beep(4,988);buzz([400,150,400]);say('План выполнен. Можно завершать');toast('План выполнен. Нажми «Завершить», когда закончишь')}
   $('bkPhase').textContent='Сверх плана';$('bkPhase').style.color='#c8f04a';$('bkLeft').textContent='+'+fmt(Math.floor(el-acc));$('bkArc').style.stroke='#c8f04a';$('bkArc').style.strokeDashoffset=0;$('bkLbl').textContent='сверх плана';$('bkNext').textContent=(S.active&&S.active.ex[bike.item]&&S.active.ex[bike.item].id!=='bike'?'Продолжай':'Крути дальше')+' или нажми «Завершить»';$('bkTotal').textContent='всего '+fmt(Math.floor(el-(bike.skip||0)));return}
- const ph=bike.phases[i];if(i!==bike.idx){if(bike.idx>=0){beep(ph.c==='#ef4444'?3:2,ph.c==='#ef4444'?1046:784);buzz([250,100,250])}if(bike.idx>=0||i===0)say(ph.n.replace(/\s*\d+\/\d+/,'')+'. '+ph.h);bike.idx=i}
+ const ph=bike.phases[i];if(i!==bike.idx){if(bike.idx>=0){beep(ph.c==='#ef4444'?3:2,ph.c==='#ef4444'?1046:784);buzz([250,100,250])}/* подсказки по пульсу выключены: про темп голос молчит, сигналы этапов остаются (Rufat, 22.12) */if((bike.idx>=0||i===0)&&CO().hr)say(ph.n.replace(/\s*\d+\/\d+/,'')+'. '+ph.h);bike.idx=i}
  const left=acc+ph.s-el,TT=bike.phases.reduce((a,x)=>a+x.s,0),tl=TT-el;/* у кардио одно время: время тренировки; этап показан строкой сверху */$('bkPhase').textContent=ph.n;$('bkPhase').style.color=ph.c;$('bkLeft').textContent=fmt(Math.ceil(tl));$('bkArc').style.stroke=ph.c;$('bkArc').style.strokeDashoffset=615.8*(1-tl/TT);
  const nx=bike.phases[i+1];$('bkNext').textContent=ph.h+(nx?' · дальше: '+nx.n.toLowerCase():'');
  $('bkLbl').textContent='до конца';$('bkTotal').textContent=bike.phases.length>1?`Этап ${i+1} из ${bike.phases.length} · ещё ${fmt(Math.ceil(left))}`:''}

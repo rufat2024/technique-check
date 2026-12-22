@@ -961,6 +961,17 @@ await test('Велотренажёр: старт дня с кардио откр
  await pg.click('#bkPlan [data-bkwm="0"]');ok(await ev(pg,()=>!bike.phases.some(x=>x.n==='Разминка')&&bike.phases.reduce((a,x)=>a+x.s,0)===1800),'разминка не убралась');ok(!(await pg.innerText('#bkPlan .bkst3')).includes('Разминка'),'разминка осталась в плане');
  await pg.click('#bkPlan [data-bkwm="3"]');ok(await ev(pg,()=>bike.phases[0].n==='Разминка'&&bike.phases[0].s===180),'разминка 3 мин не встала');await pg.click('#bkPlan [data-bkwm="5"]');await pg.click('#bkGo');await pg.waitForTimeout(500);ok((await pg.innerText('#bkLbl')).includes('до конца'),'нет подписи времени тренировки');ok((await pg.innerText('#bkTotal')).includes('Этап 1 из '),'нет общего остатка: '+await pg.innerText('#bkTotal'));
  await ev(pg,()=>{finishBike();document.getElementById('bk').classList.remove('on');S.active=null;closeFull('wo')})});
+await test('Кардио: подсказки по пульсу выключены — голос молчит про темп, сигналы остаются; кнопки внизу не висят над текстом',async pg=>{
+ await ev(pg,()=>{window.SAID=[];window.BEEPS=0;const s0=say;say=function(t){SAID.push(t);return s0(t)};const b0=beep;beep=function(){BEEPS++;return b0.apply(this,arguments)};document.documentElement.style.setProperty('--sab','48px');
+  S.active=null;S.settings.voice=true;S.settings.bikeWarm=false;S.settings.coach={hr:true};S.settings.bikeModes={bike:'int'};return startItems('Вело',[{ex:'bike',sets:1,reps:30,w:0,rest:0}],null)});await pg.waitForTimeout(400);
+ const jump=k=>ev(pg,k=>{SAID.length=0;BEEPS=0;bike.start=Date.now()-bike.phases.slice(0,k).reduce((a,x)=>a+x.s,0)*1000-500;tickBike();return{said:SAID.slice(),beeps:BEEPS}},k);
+ await pg.click('#bkGo');let r=await jump(1);ok(r.said.some(t=>/^Спокойно/.test(t)),'с подсказками этап не назван: '+JSON.stringify(r));
+ await ev(pg,()=>{coachSheet()});await pg.click('.sheet [data-co=hr]');await ev(pg,()=>{closeSheet();HR.bpm=190;HR.at=Date.now();for(let i=0;i<5;i++)HR.log.push([Date.now(),190]);COS.last=0;COS.at=0});
+ for(const k of [2,3,4]){r=await jump(k);ok(!r.said.length&&r.beeps>0,'подсказки выключены, этап '+k+': '+JSON.stringify(r))}
+ r=await jump(11);ok(r.said.join()==='Половина времени позади','время не должно зависеть от пульса: '+JSON.stringify(r));
+ r=await jump(99);ok(r.said.some(t=>/^План выполнен/.test(t))&&r.beeps>0,'конец плана: '+JSON.stringify(r));
+ const g=await ev(pg,()=>{const q=document.getElementById('bk');q.scrollTop=40;return{gap:innerHeight-document.querySelector('#bk .wobar').getBoundingClientRect().bottom,more:q.scrollHeight>q.clientHeight+40}});ok(g.more&&Math.abs(g.gap)<1,'под кнопками щель: '+JSON.stringify(g));
+ await ev(pg,()=>{finishBike();S.active=null;closeFull('wo')})});
 await test('Итог кардио: время по таймеру, пульс свёрнутого приложения из фоновых замеров, без «подходов»',async pg=>{
  const r=await ev(pg,async()=>{S.active=null;S.settings.rate=false;const now=Date.now(),t0=now-30*60000;await startItems('Вело',[{ex:'bike',sets:1,reps:30,w:0,rest:0}],null);S.active.start=now-62*60000;
   const e=S.active.ex[0];e.sets[0].done=true;e.sets[0].reps=30;e.sec=1800;e.t0=t0;document.getElementById('bk').classList.remove('on');
