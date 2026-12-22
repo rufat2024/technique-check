@@ -39,8 +39,8 @@ document.addEventListener('click',e=>{let b;
 
 /* раздел настроек открывается отдельным окном: остальные плитки прячутся, «назад» возвращает к плиткам */
 function stgWinApply(){const w=document.querySelector('#stg .wrap');if(!w||window.STG_ALL)return;const k=Object.keys(STG_OPEN).filter(q=>STG_OPEN[q]).pop();let cur=null;w.querySelectorAll(':scope>details.fold').forEach(d=>{const b=d.querySelector('summary b');const is=!!k&&b&&b.textContent===k&&!cur;d.classList.toggle('cur',is);if(is){cur=d;if(!d.open)d.open=true}else if(d.open)d.open=false});
- w.classList.toggle('one',!!cur);const h=document.querySelector('#stg .topbar h2');if(h)h.textContent=cur?k:'Настройки'}
-function stgWinClose(){const was=Object.keys(STG_OPEN).some(k=>STG_OPEN[k]);Object.keys(STG_OPEN).forEach(k=>delete STG_OPEN[k]);return was}
+ w.classList.toggle('one',!!cur);const h=document.querySelector('#stg .topbar h2');if(h)h.textContent=cur?(k==='Сторонние данные'&&srcTitle()||k):'Настройки'}
+function stgWinClose(){const was=Object.keys(STG_OPEN).some(k=>STG_OPEN[k]);Object.keys(STG_OPEN).forEach(k=>delete STG_OPEN[k]);SRC_CUR='';return was}
 {const rs=renderSet;renderSet=function(){rs();stgWinApply()}}
 document.addEventListener('toggle',e=>{const d=e.target;if(window.STG_ALL||!d.matches||!d.matches('#stg .wrap>details.fold'))return;const b=d.querySelector('summary b');if(!b)return;const k=b.textContent;if(d.open&&!d.classList.contains('cur')){stgWinClose();STG_OPEN[k]=true;stgWinApply();$('stg').scrollTop=0;const w=document.querySelector('#stg .wrap');if(w)w.scrollTop=0}},true);
 document.addEventListener('click',e=>{if(!e.target.closest||!e.target.closest('#stBack'))return;const w=document.querySelector('#stg .wrap');if(w&&w.classList.contains('one')&&!window.STG_ALL){e.stopPropagation();e.preventDefault();stgWinClose();renderSet();$('stg').scrollTop=0}else stgWinClose()},true);
