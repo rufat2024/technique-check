@@ -97,9 +97,8 @@ function anWhy(x,from,days){const C=[],to=today(),pd=anDays(from,to);
  if(!C.length)C.push(days>=28?['🔄','Нужна смена','Сон, еда и частота в порядке. Сделай лёгкую неделю (−10%), потом поменяй диапазон: например 6–8 повторов вместо 12.']:['⏳','Подожди','Застой короче месяца бывает у всех. Ещё 1–2 недели, и станет ясно.']);
  return C}
 function anWeight(){const goal=S.profile.goal;if(goal!=='lose'&&goal!=='muscle')return null;const ws=S.meas.filter(m=>m.weight&&m.date>=dAgo(60));if(ws.length<3)return null;
- const avgIn=(a,b)=>{const L=ws.filter(m=>m.date>=a&&m.date<=b).map(m=>m.weight);return L.length?anAvg(L):null};
- const now=avgIn(dAgo(6),today()),then=avgIn(dAgo(34),dAgo(21));if(now==null||then==null)return null;const dw=now-then;
- if(goal==='lose'?dw<=-.4:dw>=.3)return{st:'up',dw,goal,why:[]};
+ const dw=wChange(21);if(dw==null)return null;const dir=wDir(dw,goal);
+ if(dir>0)return{st:'up',dw,goal,why:[]};
  const pd=anDays(dAgo(20),today()),fd=pd.map(d=>[d,anFood(d)]).filter(x=>x[1]),g=foodGoals(),C=[];
  if(fd.length<12)C.push(['📝','Еда записана не вся',`Записано ${fd.length} ${plur(fd.length,'день','дня','дней')} из 21. Без полного дневника не видно, где лишнее.`]);
  if(fd.length>=5){const k=anAvg(fd.map(x=>x[1].kcal));
@@ -109,16 +108,16 @@ function anWeight(){const goal=S.profile.goal;if(goal!=='lose'&&goal!=='muscle')
  if(goal==='lose'){const st=pd.map(anSteps).filter(v=>v>0),sb=anDays(dAgo(41),dAgo(21)).map(anSteps).filter(v=>v>0);if(st.length>=7&&sb.length>=7&&anAvg(st)<anAvg(sb)*.8)C.push(['👟','Меньше движения',`Шагов в среднем ${Math.round(anAvg(st)).toLocaleString('ru-RU')}, раньше было ${Math.round(anAvg(sb)).toLocaleString('ru-RU')}.`])}
  const sl=pd.map(anSleep).filter(v=>v>0);if(sl.length>=7&&anAvg(sl)<390)C.push(['🌙','Мало сна',`${fmH(anAvg(sl))} за ночь. Недосып усиливает аппетит и задерживает воду.`]);
  if(!C.length)C.push(['💧','Это может быть вода',goal==='lose'?'Еда и движение в порядке. Плато 2–3 недели бывает: вода и рост мышц прячут потерю жира. Смотри и на замер талии.':'Прибавь 150–200 ккал и следи за весом ещё 2 недели.']);
- return{st:'stall',dw,goal,why:C}}
+ return{st:dir<0?'back':'stall',dw,goal,why:C}}
 
 /* ===== Неделя ===== */
 function anPRs(a,b){const by=anSeries('0000'),out=[];Object.values(by).forEach(x=>{let best=0;x.L.forEach((p,i)=>{if(i&&p.v>best*1.005&&p.d>=a&&p.d<=b){const top=p.e.sets.slice().sort((q,r)=>(r.w||0)-(q.w||0)||(r.reps||0)-(q.reps||0))[0];out.push({id:x.id,t:x.bw?top.reps+' повт.':num(top.w)+' кг × '+top.reps})}best=Math.max(best,p.v)})});
  const seen=new Set();return out.reverse().filter(p=>!seen.has(p.id)&&seen.add(p.id))}
 function anWeek(ws){const we=dShift(ws,6),to=we>today()?today():we,D=anDays(ws,to),pa=dShift(ws,-7),PD=anDays(pa,dShift(ws,-1));
  const m=(days,f)=>{const L=days.map(f).filter(v=>v>0);return{v:anAvg(L),n:L.length}};
- const wo=(a,b)=>{const L=S.hist.filter(h=>h.date>=a&&h.date<=b&&!h.part);let ton=0,min=0;L.forEach(h=>{try{ton+=recVol(h).v}catch(e){}min+=(h.dur||0)/60});return{n:L.filter(h=>{try{return woCounts(h)}catch(e){return true}}).length,ton:Math.round(ton),min:Math.round(min)}};
+ const wo=(a,b)=>{const L=S.hist.filter(h=>h.date>=a&&h.date<=b&&!h.part&&!woFrag(h));let ton=0,min=0;L.forEach(h=>{try{ton+=recVol(h).v}catch(e){}min+=(h.dur||0)/60});return{n:woDaysIn(a,b),ton:Math.round(ton),min:Math.round(min)}};
  const A=wo(ws,to),B=wo(pa,dShift(ws,-1)),fr=+S.profile.freq||3,g=foodGoals();
- const wLast=(d)=>{const L=S.meas.filter(x=>x.weight&&x.date<=d);return L.length?L[L.length-1]:null};const w1=wLast(to),w0=wLast(dShift(ws,-1)),wd=w1&&w0&&w1.date>=ws?w1.weight-w0.weight:null;
+ const wd=wChange(7,to);
  const fA=D.map(anFood).filter(Boolean),fB=PD.map(anFood).filter(Boolean);const fm=(L,k)=>({v:anAvg(L.map(f=>f[k])),n:L.length});
  const R={ws,we,to,done:we<today(),A,B,fr,prs:anPRs(ws,to),sl:m(D,anSleep),slB:m(PD,anSleep),st:m(D,anSteps),stB:m(PD,anSteps),rh:m(D,anRest),rhB:m(PD,anRest),
   kc:fm(fA,'kcal'),kcB:fm(fB,'kcal'),pr:fm(fA,'p'),prB:fm(fB,'p'),md:m(D,anMood),mdB:m(PD,anMood),wd,g,fd:fA.length,nd:D.length};
@@ -149,7 +148,7 @@ function anWeekHtml(){const ws=AN.wk||anWeekDef(),R=anWeek(ws),cur=weekStart(tod
   R.st.n?anTile('👟','Шаги','#4caf50',Math.round(R.st.v).toLocaleString('ru-RU'),anDlt(R.st.v,R.stB.v,1,v=>pct(R.st.v,R.stB.v),R.stB.v*.03),'в среднем в день'):'',
   R.kc.n?anTile('🔥','Калории','#f5683c',Math.round(R.kc.v).toLocaleString('ru-RU'),anDlt(R.kc.v,R.kcB.v,goal==='lose'?-1:goal==='muscle'?1:0,v=>Math.round(v)+'',50),'норма '+nk(R.g.kcal)+' · '+R.kc.n+' дн.'):'',
   R.pr.n?anTile('🥩','Белок','#ec6ead',Math.round(R.pr.v)+' г',anDlt(R.pr.v,R.prB.v,1,v=>Math.round(v)+' г',5),'норма '+R.g.p+' г'):'',
-  R.wd!=null?anTile('⚖','Вес','#3bb273',anSign(R.wd,num(+Math.abs(R.wd).toFixed(1))+' кг'),'','за неделю'):'',
+  R.wd!=null?anTile('⚖','Вес','#3bb273',wSigned(R.wd),'','за 7 дней, по медиане взвешиваний'):'',
   R.rh.n?anTile('❤','Пульс покоя','#f0564f',Math.round(R.rh.v)+'',anDlt(R.rh.v,R.rhB.v,-1,v=>Math.round(v)+'',1.5),'уд/мин'):'',
   R.md.n?anTile('😊','Самочувствие','#f5a623',num(+R.md.v.toFixed(1))+' из 5',anDlt(R.md.v,R.mdB.v,1,v=>num(+v.toFixed(1)),.2),R.md.n+' '+plur(R.md.n,'отметка','отметки','отметок')):''].filter(Boolean);
  const li=(L,c,ic)=>L.map(x=>`<div class="row" style="gap:8px;align-items:flex-start;margin-top:6px"><span style="color:${c};font-weight:800;flex:none">${ic}</span><span class="sm">${esc(x)}</span></div>`).join('');
@@ -165,16 +164,16 @@ function anWeekDef(){const cur=weekStart(today());return dow()===6?cur:dShift(cu
 /* ===== экран «Анализ» ===== */
 function anLinksHtml(){const L=anLinks(),found=L.filter(x=>x.big);
  return`<div class="mut sm" style="margin:12px 2px 0">Что связано в твоих данных за 3 месяца. Это совпадения, а не доказательство: чем больше записей, тем точнее.</div>
- <div class="pqg" style="margin-top:10px">${L.map(x=>`<div class="pqt" style="--c:${x.c}" data-ank="${x.k}"><div class="pqh"><i>${x.ic}</i><span>${x.t}</span></div><div class="pqv"><b style="color:${x.good===true?'var(--ok)':x.good===false?'var(--warn)':'inherit'}">${x.ok?(x.big?x.fm(x.d):'≈'):'—'}</b></div><div class="sm" style="margin-top:4px;line-height:1.3">${esc(x.txt)}</div>${x.ok?`<div class="mut xs" style="margin-top:4px">${x.na} и ${x.nb} ${plur(x.nb,'случай','случая','случаев')}</div>`:''}</div>`).join('')}</div>
+ <div class="pqg" style="margin-top:10px">${L.map(x=>`<div class="pqt" style="--c:${x.c}" data-ank="${x.k}"><div class="pqh"><i>${x.ic}</i><span>${x.t}</span></div><div class="pqv"><b style="color:${x.good===true?'var(--ok)':x.good===false?'var(--warn)':'inherit'}">${x.ok?(x.big?x.fm(x.d):'≈'):'—'}</b></div><div class="sm" style="margin-top:4px;line-height:1.3">${esc(x.txt)}</div>${x.ok?`<div class="mut xs" style="margin-top:4px">сравнение: ${x.na} ${plur(x.na,'день','дня','дней')} против ${x.nb}</div>`:''}</div>`).join('')}</div>
  ${found.length?'':`<div class="mut xs" style="margin:10px 2px">Пока заметных связей нет. Записывай сон (браслет), еду и тренировки, и через пару недель они появятся.</div>`}`}
 function anStallHtml(){const L=anStalls(),W=anWeight(),bad=L.filter(s=>s.st==='stall'||s.st==='down');
  const chip={up:['растёт','#35c26b'],hold:['держится','#8b93a1'],stall:['стоит','#f5a623'],down:['падает','#f0564f']};
  const why=C=>C.map(([ic,t,s])=>`<div class="row" style="gap:10px;align-items:flex-start;margin-top:8px"><span style="font-size:18px;flex:none">${ic}</span><span class="sp"><b class="sm">${t}</b><div class="mut sm">${esc(s)}</div></span></div>`).join('');
- const wTxt=W?(W.st==='up'?`<b>${W.goal==='lose'?'Вес уходит':'Вес растёт'}</b><div class="mut sm">${anSign(W.dw,num(+Math.abs(W.dw).toFixed(1))+' кг')} за 3 недели. Так держать.</div>`:`<b>Вес стоит</b><div class="mut sm">${anSign(W.dw,num(+Math.abs(W.dw).toFixed(1))+' кг')} за 3 недели при цели «${W.goal==='lose'?'похудеть':'набрать'}». Возможные причины:</div>${why(W.why)}`):'';
- return`${W?`<div class="card sgc" style="--c:${W.st==='up'?'#35c26b':'#f5a623'};margin-top:12px"><div class="row"><span class="sgi">⚖</span><h3 class="sp">Вес тела</h3></div><div style="margin-top:6px">${wTxt}</div></div>`:''}
- ${bad.map(s=>`<div class="card sgc" style="--c:${chip[s.st][1]};margin-top:12px"><div class="row" style="gap:8px"><b class="sp">${esc(EX(s.id).n)}</b><span class="pill" style="background:color-mix(in srgb,${chip[s.st][1]} 16%,transparent);color:${chip[s.st][1]}">${chip[s.st][0]} ${s.wk} нед.</span></div>
+ const wTxt=W?(W.st==='up'?`<b>${W.goal==='lose'?'Вес уходит':'Вес растёт'}</b><div class="mut sm">${wSigned(W.dw)} за 3 недели. Так держать.</div>`:`<b>${W.st==='back'?(W.goal==='lose'?'Вес растёт':'Вес уходит'):'Вес стоит'}</b><div class="mut sm">${wSigned(W.dw)} за 3 недели (по медиане взвешиваний) при цели «${W.goal==='lose'?'похудеть':'набрать'}». Возможные причины:</div>${why(W.why)}`):'';
+ return`${W?`<div class="card sgc" style="--c:${W.st==='up'?'#35c26b':W.st==='back'?'#f0564f':'#f5a623'};margin-top:12px"><div class="row"><span class="sgi">⚖</span><h3 class="sp">Вес тела</h3></div><div style="margin-top:6px">${wTxt}</div></div>`:''}
+ ${bad.map(s=>`<div class="card sgc" style="--c:${chip[s.st][1]};margin-top:12px"><div class="row" style="gap:8px"><b class="sp">${esc(EX(s.id).n)}</b><span class="pill" style="background:${mixA(chip[s.st][1],16)};color:${chip[s.st][1]}">${chip[s.st][0]} ${s.wk} нед.</span></div>
   <div class="mut xs" style="margin-top:2px">Последний рекорд ${dshort(s.pr)}, после него ${s.since} ${plur(s.since,'тренировка','тренировки','тренировок')}</div>${anSpark(s.L)}<div class="sm" style="margin-top:8px;font-weight:700">Возможные причины</div>${why(s.why)}</div>`).join('')}
- ${L.length?`<div class="card" style="margin-top:12px"><h3>Все упражнения</h3>${L.map(s=>`<div class="row" style="margin-top:8px;gap:8px"><span class="sp sm">${esc(EX(s.id).n)}${s.bw?' <span class="mut xs">без веса</span>':''}</span><span class="pill" style="background:color-mix(in srgb,${chip[s.st][1]} 16%,transparent);color:${chip[s.st][1]}">${chip[s.st][0]}</span></div>`).join('')}</div>`
+ ${L.length?`<div class="card" style="margin-top:12px"><h3>Все упражнения</h3>${L.map(s=>`<div class="row" style="margin-top:8px;gap:8px"><span class="sp sm">${esc(EX(s.id).n)}${s.bw?' <span class="mut xs">без веса</span>':''}</span><span class="pill" style="background:${mixA(chip[s.st][1],16)};color:${chip[s.st][1]}">${chip[s.st][0]}</span></div>`).join('')}</div>`
  :`<div class="emp"><span>📈</span><b>Пока мало тренировок</b><div class="mut sm">Застой видно, когда упражнение сделано хотя бы 4 раза. Здесь появится, что растёт, что стоит и почему.</div></div>`}
  ${L.length&&!bad.length?`<div class="mut xs" style="margin:10px 2px">Застоя нет: каждое упражнение растёт или держится меньше двух недель.</div>`:''}`}
 /* маленький график силы упражнения: последние 10 тренировок */
@@ -204,7 +203,8 @@ function anSumHtml(){let R=null,L=[],S0=[];try{R=anWeek(anWeekDef())}catch(e){}t
  const top=L.sort((a,b)=>(b.good===true)-(a.good===true))[0];
  const cell=(tab,ic,c,v,n,dot)=>`<button data-ana="${tab}" style="--c:${c}">${dot?'<em class="andot"></em>':''}<i>${ic}</i><b>${v}</b><span>${n}</span></button>`;
  return`<div class="card sgc" id="anSum" data-blk="ana" data-bn="Анализ" style="--c:#8b6cf0"><div class="row"><span class="sgi">📊</span><h3 class="sp">Анализ</h3><button class="lnk" data-ana="week">Подробно ›</button></div>
- <div class="snm ansm">${cell('week','📅','#5b6cf0',R?R.A.n+' из '+R.fr:'—',R?(fresh?'итоги недели':'тренировок за неделю'):'неделя',fresh)}${cell('links','🔗','#7c6cf0',top?top.fm(top.d):L.length||'—',top?top.t.toLowerCase():'связи')}${cell('stall','📈',S0.length?'#f5a623':'#35c26b',S0.length?String(S0.length):'нет',S0.length?plur(S0.length,'упражнение стоит','упражнения стоят','упражнений стоят'):'застоя')}</div></div>`}
+ <div class="snm ansm">${cell('week','📅','#5b6cf0',R?R.A.n+' из '+R.fr:'—',R?(fresh?'итоги недели':'тренировок за неделю'):'неделя',fresh)}${cell('links','🔗','#7c6cf0',top?top.fm(top.d):L.length||'—',top?top.t.toLowerCase():'связи')}${(()=>{let W=null;try{W=anWeight()}catch(e){}const wb=W&&W.st!=='up',n=S0.length;/* вес тоже: «Застой: нет» на Сводке, а внутри «Вес стоит» — так было в 5.37 */
+  return cell('stall','📈',n||wb?'#f5a623':'#35c26b',n?String(n)+(wb?' + вес':''):wb?'вес':'нет',n?plur(n,'упражнение стоит','упражнения стоят','упражнений стоят'):wb?(W.st==='back'?'идёт против цели':'стоит 3 недели'):'застоя')})()}</div></div>`}
 {const f=window.renderSum;if(typeof f==='function')window.renderSum=function(){const r=f.apply(this,arguments);try{const box=$('sumPage');if(box&&!box.querySelector('#anSum')){
   /* после «Питания», перед подсказками: важное и сегодняшнее остаются наверху */
   const tp=box.querySelector('[data-blk=tips]'),f0=box.querySelector('[data-blk]');const at=tp||f0;if(at){at.insertAdjacentHTML('beforebegin',anSumHtml());

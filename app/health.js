@@ -89,7 +89,9 @@ async function hcSync(loud,force){const H=HC();const h=hcState();if(!H||!h.on||h
 
 /* ---------- анализ ---------- */
 const avgOf=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
-function restHr(x){return x?(x.rest||null):null}
+/* 5.39: пульс покоя не берём из дня, где браслет записал только тренировку или прогулку (минимум за день 75+ или «покой» 90+):
+   иначе 19.12 давал «покой 90», и «Пульс покоя» в Анализе выходил 70 при обычных 51–63 */
+function restHr(x){if(!x||!x.rest)return null;if(x.rest>=90||(x.min&&x.min>=75))return null;return x.rest}
 /* отрезки тренировок (свои и записанные браслетом): замеры в них не годятся для пульса покоя */
 function hrWoSpans(){const a=[];(S.hist||[]).forEach(h=>{if(h.ts&&h.dur)a.push([h.ts-h.dur*1000,h.ts])});((S.health&&S.health.wo)||[]).forEach(w=>{const t=Date.parse(w.s);if(t)a.push([t,t+(w.min||0)*6e4])});return a}
 /* старые записи сна: не длиннее времени от засыпания до подъёма */
@@ -199,9 +201,9 @@ function renderHealth(){const box=$('healthBox');if(!box)return;const h=hcState(
  html+=(c=C('sleep'))?card('data-hc="sleep"','🛏','#8b7cf6','Сон',c.v,dshort(c.night.d)+' · '+scoreWord(c.score),`<div class="qbar"><i style="left:${Math.max(3,Math.min(97,c.score))}%"></i></div>`):none('sleep','🛏','#8b7cf6','Сон','надень браслет на ночь');
  html+=(c=C('hr'))?card('data-hc="hr"','❤','#f0564f','Пульс',c.v+' <small style="font-size:13px;font-weight:600">уд/мин</small>',c.sub,hlMini(c.week.map(x=>restHr(x)||0),'#f0564f')):none('hr','❤','#f0564f','Пульс','носи браслет, чтобы получать данные');
  html+=h.spo2?card('data-hn="spo2"','O₂','#ef6a5b','Кислород в крови',h.spo2+'%',h.spo2>=95?'норма':'ниже нормы'):none('spo2','O₂','#ef6a5b','Кислород в крови','измерь на браслете');
- {const ws=S.meas.filter(m=>m.weight).slice(-12);const w=ws.length?ws[ws.length-1]:null;const f=lastM('fat');const bc=w&&f!=null&&typeof bodyComp==='function'?bodyComp(w.weight,f,S.profile):null;
-  html+=w?card('data-hc="body"','⚖','#35c26b','Вес',num(w.weight)+' кг',dshort(w.date)+(f!=null?' · жир '+Math.round(f)+'%':''),ws.length>1?hlMini(ws.map(x=>x.weight-Math.min(...ws.map(y=>y.weight))+1),'#35c26b'):''):card('data-body="weight" data-x="body"','⚖','#35c26b','Вес','<span class="mut" style="font-size:15px;font-weight:600">нет данных</span>','запиши вес или встань на весы');
-  if(bc)html+=card('data-body="score"','🧍','#19b5a5','Оценка тела',bc.score+' <small style="font-size:13px;font-weight:600">из 100</small>',bc.type,`<div class="qbar"><i style="left:${Math.max(3,Math.min(97,bc.score))}%"></i></div>`)}
+ {const ws=S.meas.filter(m=>m.weight).slice(-12);const w=ws.length?ws[ws.length-1]:null;const cl=compLast(),bc=cl&&cl.c;
+  html+=w?card('data-hc="body"','⚖','#35c26b','Вес',num(w.weight)+' кг',dshort(w.date)+(cl?' · жир '+num(cl.m.fat)+'%':''),ws.length>1?hlMini(ws.map(x=>x.weight-Math.min(...ws.map(y=>y.weight))+1),'#35c26b'):''):card('data-body="weight" data-x="body"','⚖','#35c26b','Вес','<span class="mut" style="font-size:15px;font-weight:600">нет данных</span>','запиши вес или встань на весы');
+  if(bc)html+=card('data-body="score"','🧍','#19b5a5','Оценка тела',bc.score+' <small style="font-size:13px;font-weight:600">из 100</small>',bc.type+' · '+dshort(cl.m.date),`<div class="qbar"><i style="left:${Math.max(3,Math.min(97,bc.score))}%"></i></div>`)}
  html+=(c=C('load'))?card('data-hc="load"','⚡','#8b7cf6','Кардиобаллы',c.v,c.sub,hlMini(c.week.map(x=>x.v),'#8b7cf6')):none('load','⚡','#8b7cf6','Кардиобаллы','нужен пульс с браслета или тренировки');
  if((c=C('steps')))html+=card('data-hc="steps"','👟','#58b947','Шаги за неделю',nf(Math.round(avgOf(c.week.map(x=>x.v)))),'в среднем за день',hlMini(c.week.map(x=>x.v),'#58b947'));
  if(typeof foodSum==='function'){const fs=foodSum(),fg=foodGoals();html+=card('id="homeFood"','🥗','#f2a33c','Питание',`${fs.kcal} из ${fg.kcal}`,`ккал · белок ${fs.p} г · вода ${litr(fs.water)} л`,`<div class="bar" style="margin-top:auto"><i style="width:${Math.min(100,fs.kcal/fg.kcal*100)}%;background:#f2a33c"></i></div>`)}

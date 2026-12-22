@@ -1,0 +1,61 @@
+/* NookFit 5.39: общие расчёты, чтобы одна и та же величина на всех экранах считалась одинаково (ручной проход в Nox, 22.12).
+   Раньше изменение веса считалось пятью способами (−2,1 / +1,3 / +0,8 / +0,7 / −1,7 кг на один и тот же день),
+   а тренировки недели считались то по дням, то по записям вместе с обрывками в 1–2 минуты. */
+
+/* медиана взвешиваний за дни [a..b]: одно случайное взвешивание (100,7 после застолья) не переворачивает вывод */
+function wMed(a,b){const L=S.meas.filter(m=>m.weight&&m.date>=a&&m.date<=b).map(m=>+m.weight).sort((x,y)=>x-y);if(!L.length)return null;const k=L.length>>1;return L.length%2?L[k]:(L[k-1]+L[k])/2}
+/* «вес сейчас» для сравнений: медиана за последние 7 дней, если взвешиваний нет — последнее */
+function wNow(d){d=d||today();const m=wMed(dShift(d,-6),d);if(m!=null)return m;const p=S.meas.filter(x=>x.weight&&x.date<=d);return p.length?+p[p.length-1].weight:null}
+/* изменение веса за days дней к дате to: медиана 7 дней до to против медианы 7 дней на days раньше.
+   null, если в одном из окон нет взвешиваний: лучше «—», чем число из случайных точек */
+function wChange(days,to){to=to||today();const now=wMed(dShift(to,-6),to);let then=wMed(dShift(to,-days-6),dShift(to,-days));
+ /* тогда взвешиваний не было: берём самое раннее в первой половине периода (иначе месяц с весами на 25-й день давал «нет данных») */
+ if(then==null){const L=S.meas.filter(m=>m.weight&&m.date>dShift(to,-days)&&m.date<=dShift(to,-Math.ceil(days/2)));L.sort((a,b)=>a.date<b.date?-1:1);if(L.length)then=+L[0].weight}
+ return now==null||then==null?null:Math.round((now-then)*10)/10}
+/* куда идёт вес относительно цели: 1 к цели, -1 против цели, 0 стоит или цель «держать» */
+function wDir(dw,goal){goal=goal||S.profile.goal;if(dw==null)return 0;if(goal==='lose')return dw<=-.3?1:dw>=.3?-1:0;if(goal==='muscle'||(typeof goalUp==='function'&&goalUp()))return dw>=.2?1:dw<=-.3?-1:0;return Math.abs(dw)>1.5?-1:0}
+const wSigned=dw=>(dw>0?'+':dw<0?'−':'')+num(Math.abs(dw).toFixed(1))+' кг';
+
+/* обрывок тренировки: начата и закрыта за пару минут (повторный старт, случайное нажатие). В истории остаётся,
+   но в счёт недели, серию, время и тоннаж не идёт. Записи без длительности (из ИИ, из архива) обрывками не считаются */
+const WO_MIN_SEC=180;
+function woFrag(h){return !!h&&(h.dur||0)>0&&h.dur<WO_MIN_SEC}
+/* дни с засчитанной тренировкой за [a..b]: «5 из 6» считается по дням, как в шапке и в серии */
+function woDaysIn(a,b){return new Set(S.hist.filter(h=>h.date>=a&&h.date<=b&&woCounts(h)).map(h=>h.date)).size}
+
+/* полупрозрачный цвет без color-mix(): он не работает в WebView Android до 111 (Nox, старые телефоны), и столбики графиков пропадали */
+function mixA(c,p){c=String(c||'').trim();if(c.startsWith('var(')){const v=getComputedStyle(document.documentElement).getPropertyValue(c.slice(4,-1).split(',')[0].trim()).trim();if(v)c=v}
+ let m=c.match(/^#([0-9a-f]{3})$/i);if(m)c='#'+m[1].split('').map(x=>x+x).join('');m=c.match(/^#([0-9a-f]{6})/i);
+ if(m){const n=parseInt(m[1],16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${(p/100).toFixed(2)})`}
+ m=c.match(/^rgba?\(([^)]+)\)/);if(m){const q=m[1].split(',').map(s=>s.trim());return`rgba(${q[0]},${q[1]},${q[2]},${(p/100).toFixed(2)})`}return c}
+
+/* одна шкала для дневных норм (калории, БЖУ, вода), одинаковая в Дневнике, на экранах показателей, в Анализе и в календаре.
+   ok: от 85% до 108% нормы (при наборе массы 92–115%); over: выше (только для того, что ограничиваем: калории, жиры, углеводы);
+   low: ниже, но только когда день закончен или уже вечер; open: сегодня ещё мало, вывода нет. */
+function normFinal(d){return !d||d<today()||new Date().getHours()>=20}
+function normState(v,goal,o){o=o||{};if(!(goal>0)||!(v>0))return'none';const gain=!!o.gain,hi=gain?1.15:1.08,lo=gain?.92:.85;
+ if(o.lim!==false&&v>goal*hi)return'over';if(v<goal*lo)return normFinal(o.d)?'low':'open';return'ok'}
+const NORM_C={ok:'#35c26b',over:'var(--warn)',low:'#f5c542',open:'var(--acc)',none:'rgba(128,128,128,.25)'};
+const NORM_W={ok:'в норме',over:'перебор',low:'мало',open:'день идёт',none:'нет записей'};
+const kcalGain=()=>S.profile.goal==='muscle';
+/* сколько дней в норме: считаем только законченные дни с записями */
+function normDays(L,goal,o){const F=L.filter(q=>q.v>0&&normState(q.v,goal,Object.assign({},o,{d:q.d}))!=='open');return{ok:F.filter(q=>normState(q.v,goal,Object.assign({},o,{d:q.d}))==='ok').length,n:F.length}}
+const woTotal=()=>S.hist.filter(h=>!woFrag(h)).length;
+/* состав тела везде из одной записи: последней, где есть и вес, и жир (как в «Оценке тела») */
+function compLast(){const ms=S.meas.filter(m=>m.weight&&m.fat!=null);if(!ms.length||typeof bodyComp!=='function')return null;const m=ms[ms.length-1];return{m,c:bodyComp(m.weight,m.fat,S.profile)}}
+/* строка состояния Android под тему (в тёмной теме была белой) */
+function sbSync(){try{const P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.StatusBar;if(!P)return;const dk=document.documentElement.dataset.theme==='dark';
+ P.setStyle({style:dk?'DARK':'LIGHT'}).catch(()=>{});const bg=getComputedStyle(document.body).backgroundColor||'';const m=bg.match(/\d+/g);
+ if(m&&P.setBackgroundColor)P.setBackgroundColor({color:'#'+m.slice(0,3).map(x=>(+x).toString(16).padStart(2,'0')).join('')}).catch(()=>{})}catch(e){}}
+if(typeof applyTheme==='function'){const _aT=applyTheme;applyTheme=function(){const r=_aT.apply(this,arguments);setTimeout(sbSync,0);return r}}
+setTimeout(sbSync,300);
+/* значок штрихкода: символ ▦ на Android выглядел как сетка, рисуем полоски */
+const BC_I='<svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-.12em" fill="currentColor" aria-hidden="true"><rect x="3" y="5" width="2" height="14"/><rect x="6.5" y="5" width="1" height="14"/><rect x="9" y="5" width="2.5" height="14"/><rect x="13" y="5" width="1" height="14"/><rect x="15.5" y="5" width="2" height="14"/><rect x="19" y="5" width="1" height="14"/><rect x="21" y="5" width="1" height="14"/></svg>';
+/* 5.39: обложки комплексов в 3D. Картинки кладутся в img/cover/<ключ>.webp; пока файла нет, остаётся прежнее фото упражнения */
+const CV_KEYS=['full','legs','chest','back','shoulders','arms','abs','hiit','cardio'];
+function cvKey(items,name){const n=String(name||'').toLowerCase();
+ if(/кардио|велотр|велик|бег|ходьб|интервал/.test(n))return'cardio';if(/кругов|жиросж|hiit/.test(n))return'hiit';if(/пресс|кор\b/.test(n))return'abs';
+ if(/ног|ягод|присед/.test(n))return'legs';if(/груд|жим/.test(n))return'chest';if(/спин|тяг/.test(n))return'back';if(/плеч/.test(n))return'shoulders';if(/рук|бицепс|трицепс/.test(n))return'arms';if(/всё тело|все тело|фулбади/.test(n))return'full';
+ const G={quads:'legs',hams:'legs',glutes:'legs',calves:'legs',chest:'chest',triceps:'arms',biceps:'arms',forearms:'arms',lats:'back',traps:'back',lowback:'back',shoulders:'shoulders',abs:'abs',obliques:'abs'},C={};
+ (items||[]).forEach(i=>{try{const E=EX(i.ex);if(kindOf(E)==='cardio'||E.t==='cardio'){C.cardio=(C.cardio||0)+1;return}const g=G[E.m[0]];if(g)C[g]=(C[g]||0)+1}catch(e){}});
+ const K=Object.keys(C).sort((a,b)=>C[b]-C[a]);if(!K.length)return'full';if(K.length>=3&&C[K[0]]<(items||[]).length*.6)return'full';return K[0]}

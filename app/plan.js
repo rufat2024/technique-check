@@ -39,7 +39,7 @@ function planSwap(items,k,lv){const E=EX(items[k].ex);if(kindOf(E)==='cardio')re
  const old=items[k];const it=newItem(n.id);if(kindOf(n)==='reps'&&kindOf(E)==='reps'){it.sets=old.sets;it.reps=old.reps;it.rest=old.rest}it.sw=seen.concat(E.id).slice(-12);items[k]=it;return n.id}
 function planWizard(){PW=PW||planDefaults();const a=PW;const days=a.days||PLAN_DAYS[a.freq];
  const seg=(id,opts,cur)=>`<div class="row wrapf" style="gap:6px" id="${id}">${Object.entries(opts).map(([v,n])=>`<button class="chip ${String(cur)===String(v)?'on':''}" data-v="${v}">${n}</button>`).join('')}</div>`;
- sheet(`<h2>🪄 План на неделю</h2><div class="mut sm">Ответь на вопросы, соберу комплексы под тебя. Потом всё можно поменять.</div>
+ sheet(`<h2>🗓 План на неделю</h2><div class="mut sm">Ответь на вопросы, соберу комплексы под тебя. Потом всё можно поменять.</div>
  <label class="f">Для чего тренируемся</label>${seg('pwG',GOALS,a.goal)}
  <label class="f">Сколько тренировок в неделю</label>${seg('pwF',{2:'2',3:'3',4:'4',5:'5',6:'6'},days.length)}
  <label class="f">В какие дни</label><div class="row wrapf" style="gap:6px" id="pwD">${DAYN.map((n,d)=>`<button class="chip ${days.includes(d)?'on':''}" data-d="${d}">${n}</button>`).join('')}</div>

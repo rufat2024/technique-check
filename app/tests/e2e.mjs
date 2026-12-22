@@ -229,7 +229,7 @@ await test('Состав тела: расчёт сходится с эталон
  const tx=await pg.innerText('#compBox');ok(tx.includes('С прошлого раза')&&tx.includes('За 60 дней')&&tx.includes('Плотное'),'нет сравнения: '+tx.slice(-300));
  await pg.click('#measBox [data-bodyopen]');ok(!(await pg.isVisible('#bdMenu')),'список показателей раскрыт сразу');await pg.click('#bdSel');await pg.click('#bdMenu [data-bk=muscle]');ok(!(await pg.isVisible('#bdMenu'))&&(await pg.innerText('#bdSel')).includes('Мышцы'),'выбор из списка не сработал');await pg.click('#met [data-bper=all]');ok(await pg.locator('#bdSc .bdp').count()===3,'нет графика мышц');
  const bx=await pg.locator('#bdSc').boundingBox();const big0=await pg.innerText('#bdBig');await pg.mouse.move(bx.x+bx.width*.9,bx.y+40);await pg.mouse.down();await pg.mouse.move(bx.x+bx.width*.5,bx.y+40,{steps:5});await pg.mouse.move(bx.x+8,bx.y+40,{steps:5});await pg.mouse.up();
- ok(await ev(pg,()=>BD.sel===S.meas[0].date),'график не двигается пальцем');ok((await pg.innerText('#bdBig'))!==big0,'значение не пересчиталось');await pg.click('#bdSel');await pg.click('#bdMenu [data-bk=weight]');ok((await pg.innerText('#bdInfo')).includes('Ты легче, чем')&&(await pg.innerText('#bdInfo')).includes('Идеальный вес')&&(await pg.innerText('#bdInfo')).includes('Последние изменения'),'нет блоков веса');
+ ok(await ev(pg,()=>BD.sel===S.meas[0].date),'график не двигается пальцем');ok((await pg.innerText('#bdBig'))!==big0,'значение не пересчиталось');await pg.click('#bdSel');await pg.click('#bdMenu [data-bk=weight]');ok((await pg.innerText('#bdInfo')).includes('Ты легче, чем')&&(await pg.innerText('#bdInfo')).includes('Вес при ИМТ 22')&&(await pg.innerText('#bdInfo')).includes('Последние изменения'),'нет блоков веса');
  ok(await pg.locator('#bdInfo #compBox details').count()===9,'нет состава тела на выбранную дату');await pg.click('#mtBack');
  await pg.click('nav [data-v=hl]');await pg.click('#healthBox [data-body=score]');ok(await pg.isVisible('#met #bdSc')&&await pg.isVisible('#v-hl'),'«Оценка тела» увела со «Здоровья»');await pg.click('#mtBack');ok(await pg.isVisible('#v-hl'),'назад не вернул на «Здоровье»')});
 
@@ -490,7 +490,7 @@ await test('Восстановление: фигура по телосложен
 await test('Питание: показатели нажимаются и открывают подробный экран',async pg=>{
  await ev(pg,()=>{S.food={days:{},goals:{},fav:[]};FD=today();[['Плов',650,22,28,75,350],['Куриная грудка',200,38,4,0,170]].forEach(a=>foodAdd({n:a[0],kcal:a[1],p:a[2],f:a[3],c:a[4],g:a[5]}));foodDay(dAgo(1)).items.push({id:'z',t:'12:00',n:'Обед',kcal:9000,p:90,f:80,c:300});save();show('eat')});
  ok(await pg.locator('#food [data-fnut]').count()===5,'строк показателей не 5');await pg.click('#food [data-fnut=kcal]');ok(await pg.isVisible('#fnut.on #fnBig'),'экран не открылся');
- ok((await pg.innerText('#fnBig')).replace(/\s/g,'')==='850'&&(await pg.innerText('#fnSt'))==='недостаточно','калории: '+await pg.innerText('#fnBig')+' '+await pg.innerText('#fnSt'));
+ ok((await pg.innerText('#fnBig')).replace(/\s/g,'')==='850'&&(await pg.innerText('#fnSt'))===(new Date().getHours()>=20?'недостаточно':'день идёт'),'калории: '+await pg.innerText('#fnBig')+' '+await pg.innerText('#fnSt'));
  const t=await pg.innerText('#fnut');ok(t.includes('Что съедено')&&t.includes('Плов')&&t.includes('дневная норма')&&t.includes('расход за день')&&t.includes('Из чего калории')&&t.includes('Подсказки'),'нет разделов');
  ok((await pg.innerText('#fnList [data-fni]:first-child')).includes('Плов'),'сортировка по вкладу');
  await pg.click('#fnut [data-fnk=p]');ok((await pg.innerText('#fnBig'))==='60'&&(await pg.innerText('#fnut')).includes('Чем добрать белок')&&(await pg.innerText('#fnList [data-fni]:first-child')).includes('Куриная'),'белок');
@@ -1721,6 +1721,16 @@ await test('Разбор 5.37: save() пишет на диск пачкой, а 
 await test('Разбор 5.37: color-mix заменяется преобладающим цветом в старых WebView',async pg=>{
  const f=await ev(pg,async()=>{const CS=CSS.supports;CSS.supports=()=>false;const t=await (await fetch('cmix.js')).text();(0,eval)(t);CSS.supports=CS;return[cmixFix('background:color-mix(in srgb,var(--c) 13%,var(--card))'),cmixFix('color-mix(in srgb,var(--c) 75%,var(--tx))')]});
  ok(f[0]==='background:var(--card)'&&f[1]==='var(--c)','замена: '+JSON.stringify(f))});
+await test('Числа 5.39: вес по медиане, обрывки не считаются, одна шкала нормы',async pg=>{
+ const r=await ev(pg,()=>{const d=n=>dShift(today(),-n);S.profile.goal='lose';
+  S.meas=[{date:d(19),weight:97.4},{date:d(7),weight:99.3},{date:d(6),weight:100.7},{date:d(5),weight:98.5},{date:d(4),weight:98.7},{date:d(1),weight:98.8},{date:d(0),weight:98.6}];
+  S.hist=[{date:d(1),dur:60,title:'обрывок',ex:[]},{date:d(1),dur:3000,title:'Грудь',ex:[]},{date:d(2),dur:3600,title:'Ноги',ex:[]}];save();
+  const ch=wChange(7);return{now:wNow(),ch,dir:wDir(ch),frag:woFrag(S.hist[0]),tot:woTotal(),days:woDaysIn(d(6),d(0)),
+   ok:normState(2340,2200,{d:d(1)}),over:normState(3571,2200,{d:d(1)}),low:normState(575,2200,{d:d(1)}),
+   nd:normDays([{d:d(2),v:2340},{d:d(1),v:1200},{d:d(3),v:3571}],2200).ok,rest:restHr({rest:90,min:83}),rest2:restHr({rest:56,min:50})}});
+ ok(r.now===98.7,'вес сейчас '+r.now);ok(r.ch===-0.6&&r.dir===1,'изменение веса по медиане: '+JSON.stringify(r));
+ ok(r.frag&&r.tot===2&&r.days===2,'обрывок посчитан: '+JSON.stringify(r));
+ ok(r.ok==='ok'&&r.over==='over'&&r.low==='low'&&r.nd===1,'шкала нормы: '+JSON.stringify(r));ok(r.rest===null&&r.rest2===56,'пульс покоя: '+JSON.stringify(r))});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

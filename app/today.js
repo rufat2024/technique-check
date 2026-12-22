@@ -10,16 +10,18 @@ function q3Ready(){let R=null;try{R=healthReport()}catch(e){}if(!R||!R.ready)ret
 
 /* прогресс за 4 недели: вес, рекорды в упражнениях, число тренировок */
 function q3Prog(){const from=dAgo(28),goal=S.profile.goal;
- const ws=S.meas.filter(m=>m.weight);let dw=null;
- if(ws.length>=2){const last=ws[ws.length-1];const base=[...ws].reverse().find(m=>m.date<=dAgo(21))||ws[0];if(base!==last&&base.date<last.date&&base.date>=dAgo(60))dw=+(last.weight-base.weight).toFixed(1)}
+ const ws=S.meas.filter(m=>m.weight);const dw=wChange(28);/* 5.39: как на остальных экранах (calc.js) */
  const best={},pr=new Set();
  S.hist.slice().sort((a,b)=>(a.ts||0)-(b.ts||0)||(a.date<b.date?-1:a.date>b.date?1:0)).forEach(h=>(h.ex||[]).forEach(e=>{if(kindOf(EX(e.id))!=='reps'||!e.sets||!e.sets.length)return;
   const v=Math.max(...e.sets.map(s=>(s.w||0)>0?s.w*(1+(s.reps||0)/30):(s.reps||0)/100));if(!(v>0))return;
   if(best[e.id]!=null&&v>best[e.id]*1.001&&h.date>=from)pr.add(e.id);best[e.id]=Math.max(best[e.id]||0,v)}));
  const n=new Set(S.hist.filter(h=>h.date>=from&&woCounts(h)).map(h=>h.date)).size;
- const wGood=dw!=null&&(goal==='lose'?dw<=-.3:goal==='muscle'?dw>=.2:Math.abs(dw)<=1);
- const parts=[];if(dw!=null)parts.push('вес '+(dw>0?'+':dw<0?'−':'')+num(Math.abs(dw))+' кг');if(pr.size)parts.push('рекорды в '+pr.size+' '+plur(pr.size,'упражнении','упражнениях','упражнениях'));parts.push(n+' '+plur(n,'тренировка','тренировки','тренировок'));
+ const wd=wDir(dw,goal),wGood=wd>0,wBad=wd<0;
+ const parts=[];if(dw!=null)parts.push('вес '+wSigned(dw));if(pr.size)parts.push('рекорды в '+pr.size+' '+plur(pr.size,'упражнении','упражнениях','упражнениях'));parts.push(n+' '+plur(n,'тренировка','тренировки','тренировок'));
  if(!S.hist.length&&ws.length<2)return{t:'Пока мало данных',sub:'После пары тренировок и взвешиваний здесь будет ответ',col:'#8b93a1'};
+ /* 5.39: набор веса при цели «похудеть» (и наоборот) не прячем за рекордами */
+ if(wBad&&pr.size)return{t:'Сила растёт, а вес против цели',sub:parts.join(' · ')+' за 4 недели',col:'#f5a623'};
+ if(wBad)return{t:goal==='lose'?'Вес растёт, а цель похудеть':'Вес идёт против цели',sub:parts.join(' · ')+' за 4 недели',col:'#f0564f'};
  if(pr.size||wGood)return{t:'Да, становишься лучше',sub:parts.join(' · ')+' за 4 недели',col:'#35c26b'};
  if(n>=4)return{t:'Держишь ритм',sub:parts.join(' · ')+' за 4 недели',col:'#f5a623'};
  return{t:'Пока без сдвигов',sub:parts.join(' · ')+' за 4 недели',col:'#f0564f'}}

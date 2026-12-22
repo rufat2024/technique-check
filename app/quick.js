@@ -13,7 +13,7 @@ function qaWaterNow(){return Math.round(foodSum(today()).water||0)}
 function qaTiles(){const m=typeof lifeMods==='function'?lifeMods():{};const T=[
  ['food','🍽','Еда','#f5683c'],['water','💧','Вода +'+QA_WATER,'#3a9be8'],['weight','⚖','Вес','#3bb273'],
  m.mood!==false?['mood','😊','Самочувствие','#f5a623']:null,['wo','🏋','Тренировка','#5b6cf0'],['cardio','🚴','Кардио','#ef6b5e'],
- ['habit','🌿','Привычки','#35c26b'],['scan','▦','Штрихкод','#8b6cf0'],['meas','📏','Замеры','#19b5a5'],
+ ['habit','🌿','Привычки','#35c26b'],['scan',BC_I,'Штрихкод','#8b6cf0'],['meas','📏','Замеры','#19b5a5'],
  m.cycle?['cycle','🌸','Цикл','#ec6ead']:null].filter(Boolean);return T}
 function qaHtml(){const R=qaRecent(),g=foodGoals(),w=qaWaterNow();
  return`<h2 style="margin-bottom:4px">Добавить</h2>
@@ -115,3 +115,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)nfwPush();e
 window.addEventListener('nfquick',()=>nfwTake());
 window.addEventListener('load',()=>{qaFab();setTimeout(()=>{nfwTake();nfwPush()},1200)});
 if(document.readyState==='complete')qaFab();
+
+/* 5.39: «+» прячется, пока листаешь вниз, и возвращается при прокрутке вверх или остановке (не закрывает кнопки и подписи справа) */
+(function(){let y0=0,tm=0;addEventListener('scroll',()=>{const b=$('qaFab');if(!b)return;const y=scrollY;if(y>y0+6&&y>80)b.classList.add('qahide');else if(y<y0-6)b.classList.remove('qahide');y0=y;clearTimeout(tm);tm=setTimeout(()=>b.classList.remove('qahide'),1200)},{passive:true})})();

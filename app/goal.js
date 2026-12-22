@@ -5,7 +5,8 @@
 const GL_PACE={lose:[['soft','Мягко',.5],['mid','Обычно',.75],['fast','Быстро',1]],muscle:[['soft','Мягко',.15],['mid','Обычно',.25],['fast','Быстро',.4]]};
 const glDir=()=>{try{return goalUp()?1:-1}catch(e){return S.profile.goal==='muscle'?1:-1}};
 /* средний вес за 7 дней до d: один утренний скачок не двигает прогноз */
-function glW(d){d=d||today();const L=S.meas.filter(m=>m.weight&&m.date<=d&&m.date>dShift(d,-7)).map(m=>m.weight);if(L.length)return L.reduce((s,x)=>s+x,0)/L.length;const p=S.meas.filter(m=>m.weight&&m.date<=d);return p.length?p[p.length-1].weight:null}
+/* 5.39: тот же «вес сейчас», что и на остальных экранах (calc.js) */
+function glW(d){return wNow(d)}
 /* темп по реальным взвешиваниям за 4 недели: наклон прямой, кг в неделю */
 function glTrend(){const W=S.meas.filter(m=>m.weight&&m.date>=dAgo(28)).map(m=>({x:anDiff(dAgo(28),m.date),y:+m.weight}));if(W.length<3||W[W.length-1].x-W[0].x<10)return null;
  const n=W.length,mx=W.reduce((a,q)=>a+q.x,0)/n,my=W.reduce((a,q)=>a+q.y,0)/n;let sxy=0,sxx=0;W.forEach(q=>{sxy+=(q.x-mx)*(q.y-my);sxx+=(q.x-mx)**2});return{wk:sxx?sxy/sxx*7:0,n}}
@@ -36,7 +37,7 @@ function glHtml(){const R=glCalc(),kgf=v=>num(+(+v).toFixed(1))+' кг';
  if(R.none==='keep')return`<div class="emp"><span>🎯</span><b>Цель «${esc(GOALS[S.profile.goal]||'')}»</b><div class="mut sm">План к весу нужен для целей «Похудеть» и «Набрать мышцы». Цель меняется в профиле.</div></div>`;
  const P=R.P,pace=GL_PACE[R.dir<0?'lose':'muscle'];
  const tile=(ic,n,c,v,sub)=>`<div class="pqt" style="--c:${c}"><div class="pqh"><i>${ic}</i><span>${n}</span></div><div class="pqv"><b>${v}</b></div><div class="mut xs">${sub||''}</div></div>`;
- const T=[tile('⚖','Сейчас','#3bb273',kgf(R.cw),'среднее за 7 дней'),tile('🎯','Цель','#5b6cf0',kgf(R.G),R.done?'взята!':'осталось '+kgf(Math.abs(R.left))),
+ const T=[tile('⚖','Сейчас','#3bb273',kgf(R.cw),'по взвешиваниям за 7 дней'),tile('🎯','Цель','#5b6cf0',kgf(R.G),R.done?'взята!':'осталось '+kgf(Math.abs(R.left))),
   R.T?tile('📉','Темп','#f5a623',(R.T.wk>0?'+':R.T.wk<0?'−':'')+num(+Math.abs(R.T.wk).toFixed(2))+' кг',`в неделю, ${R.T.n} ${plur(R.T.n,'взвешивание','взвешивания','взвешиваний')} за 4 нед.`):tile('📉','Темп','#f5a623','—','нужно 3 взвешивания за 10+ дней'),
   tile('📅','Прогноз','#ec6ead',R.done?'✓':R.eta?glDate(R.eta).replace(/ \d{4}.*/,''):'—',R.done?'цель достигнута':R.eta?'через '+R.etaW+' '+plur(R.etaW,'неделю','недели','недель')+' по твоему темпу':R.T?'вес идёт не к цели':'по реальному темпу')];
  let verdict='';if(!R.done&&P&&R.eta){verdict=R.late>0?`По нынешнему темпу цель на ${R.late} ${plur(R.late,'неделю','недели','недель')} позже плана (${glDate(R.planEnd)}).`:R.late<0?`Идёшь быстрее плана на ${-R.late} ${plur(-R.late,'неделю','недели','недель')}.`:'Идёшь точно по плану.'}
@@ -46,7 +47,7 @@ function glHtml(){const R=glCalc(),kgf=v=>num(+(+v).toFixed(1))+' кг';
  else if(!P){plan=`<div class="card sgc" style="--c:#5b6cf0;margin-top:12px"><h3>План к цели</h3><div class="mut sm">Выбери темп: появятся вехи на каждую неделю и калории под него.</div><div class="grid3" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px">${pace.map(([k,n,v])=>{const r=R.dir<0?R.cw*v/100:v;const w=Math.ceil(Math.abs(R.left)/r);return`<button class="glp" data-glp="${k}"><b>${n}</b><span>${num(+r.toFixed(2))} кг/нед</span><span class="mut xs">${w} ${plur(w,'неделя','недели','недель')}</span></button>`}).join('')}</div></div>`}
  else{const K=glKcal(P.rate),fg=foodGoals().kcal;const M=R.M,past=M.filter(m=>m.past&&m.ok!=null),hit=past.filter(m=>m.ok).length;
   const cur=M.findIndex(m=>!m.past);const show=M.filter((m,i)=>i>=Math.max(0,(cur<0?M.length:cur)-3)&&i<=(cur<0?M.length:cur)+2);if(M.length&&!show.includes(M[M.length-1]))show.push(M[M.length-1]);
-  plan=`<div class="card sgc" style="--c:#5b6cf0;margin-top:12px"><div class="row"><h3 class="sp">Вехи по неделям</h3>${past.length?(c=>`<span class="pill" style="background:color-mix(in srgb,${c} 15%,transparent);color:${c}">${hit} из ${past.length}</span>`)(hit/past.length>=.6?'var(--ok)':'var(--warn)'):''}</div>
+  plan=`<div class="card sgc" style="--c:#5b6cf0;margin-top:12px"><div class="row"><h3 class="sp">Вехи по неделям</h3>${past.length?(c=>`<span class="pill" style="background:${mixA(c,15)};color:${c}">${hit} из ${past.length}</span>`)(hit/past.length>=.6?'var(--ok)':'var(--warn)'):''}</div>
   <div class="mut xs" style="margin-top:2px">План с ${dshort(P.from)}: ${kgf(P.w0)} → ${kgf(R.G)}, ${num(+P.rate.toFixed(2))} кг в неделю, до ${glDate(R.planEnd)}</div>
   ${glChart(R)}
   <div style="margin-top:6px">${show.map((m,i)=>{const gap=i&&show[i-1].k<m.k-1?'<div class="mut xs" style="text-align:center">⋯</div>':'';const col=m.ok===true?'var(--ok)':m.ok===false?'var(--warn)':m.past?'var(--mut)':'var(--line)';
