@@ -153,7 +153,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='5.52';
+const APP_VER='5.54';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -307,8 +307,8 @@ function nowCard(scope){const N=dayNow(scope);const top=N.tips.slice(0,scope==='
 function tipFlash(el){if(!el)return;el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('tflash');void el.offsetWidth;el.classList.add('tflash');setTimeout(()=>el.classList.remove('tflash'),1300)}
 function nowGo(go){if(!go)return;closeSheet();if(go==='today'){show('home');setTimeout(()=>tipFlash($('nextBox')),60)}else if(go==='trends'){if(typeof openTrends==='function')openTrends();else show('hl')}else if(go==='resume'){show('home');const b=document.querySelector('#nextBox [data-act=resume]');if(b)b.click()}
  else if(go==='plan')planWizard();
- else if(go==='hist'){window.ME_FROM=view;meGrp='hist';show('me')}else if(go==='hc')srcPick()
- else if(go==='acc')openSrc()
+ else if(go==='hist'){window.ME_FROM=view;meGrp='hist';show('me')}else if(go==='hc')openSrc()
+ else if(go==='acc')openSrc((srcOn()||{}).id)
  else if(go==='rec')show('rec');else if(go==='food')openFood();else if(go==='meas')addMeas()}
 function nowSheet(scope){const N=dayNow(scope);const n=S.coachNote;const note=n&&n.text?`<div class="coach"><div class="hd">✦ ОТ ТВОЕГО ИИ · ${new Date(n.ts).toLocaleDateString('ru-RU')}</div><div style="margin:6px 0 2px;font-size:14px;white-space:pre-wrap">${md(n.text)}</div></div>`:'';
  sheet(`<div class="sban" style="margin:0 0 10px;padding:14px 16px"><div class="sm" style="opacity:.85;position:relative">Советы на сегодня</div><b style="display:block;font-size:18px;margin-top:2px">${esc(N.head)}</b></div>${note}<div>${N.all.filter((x,i,a)=>a.findIndex(y=>String(y.t).slice(0,24)===String(x.t).slice(0,24))===i).map(tipRow).join('')}</div>${syncOn()?`<div class="coach" style="margin-top:10px"><div class="hd">✦ СПРОСИ СВОЙ ИИ</div>${aiAsks()}</div>`:`<div class="mut xs" style="margin-top:8px">${coachHint()}</div>`}
@@ -1032,8 +1032,6 @@ $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.
  else if(d.th){s.mode=d.th;save();applyTheme();renderSet()}
  else if(d.fnt!=null){s.font=d.fnt;save();applyTheme();renderSet();toast(d.fnt?'Шрифт: '+d.fnt:'Шрифт: системный')}
  else if(d.dev==='hcSync'){if(typeof HC==='function'&&HC()){toast('Обновляю…');await hcSync(true);renderSet()}else toast('Работает в приложении на телефоне')}
- else if(d.dev==='hcAcc'){await hcConnect();renderSet()}
- else if(d.dev==='srcAdd')srcPick();
  else if(d.dev==='hr'){if(typeof hrConnect==='function')Promise.resolve(hrConnect(true)).then(()=>{if($('stg').classList.contains('on'))renderSet()})}
  else if(d.dev==='hrDel'){s.hrDevice='';s.hrName='';save();if(typeof hrDisconnect==='function')hrDisconnect();renderSet()}
  else if(d.dev==='scale'){if(typeof scaleStart==='function')scaleStart()}
