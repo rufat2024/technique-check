@@ -11,10 +11,13 @@ function artBanner(){const hr=new Date().getHours();let done=false,plan=false,an
 
 /* ===== Жест «потянуть вниз»: обновить данные устройств, сторонние данные и облако ===== */
 async function refreshAll(){const p=$('ptr');p.classList.add('spin');p.style.transition='transform .2s';p.style.transform='translateY(8px)';let did=[];const lim=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(()=>r('timeout'),ms))]);const hide=()=>{p.classList.remove('spin');p.style.transition='transform .2s';p.style.transform='translateY(-80px)'};const guard=setTimeout(hide,20000);
- try{if(typeof hcSync==='function'&&hcState().on){if(await lim(hcSync(),12000)!=='timeout')did.push('данные здоровья')}}catch(e){}
- try{if(typeof pull==='function'&&syncOn()){if(await lim(pull(),8000)!=='timeout')did.push('облако')}}catch(e){}
- clearTimeout(guard);hide();try{render()}catch(e){if(typeof dbgErr==='function')dbgErr('refresh render: '+(e&&e.message||e))}hide();toast(did.length?'Обновлено: '+did.join(', '):'Обновлено');return did}
-{let y0=null,dy=0,busy=false;const free=()=>!busy&&(document.scrollingElement||document.documentElement).scrollTop<=0&&!document.querySelector('.full.on,#sheet.on,#rest.on');const p=$('ptr');
+ /* разбор 5.37, NF01: «Обновлено» только для того, что правда обновилось; ошибки называются отдельно */
+ const bad=[];
+ try{if(typeof hcSync==='function'&&hcState().on){const t0=hcState().last||0;const r=await lim(hcSync(false,true),12000);if(r==='timeout')bad.push('данные здоровья (долго нет ответа)');else if((hcState().last||0)>t0)did.push('данные здоровья');else bad.push('данные здоровья'+(hcMsg&&hcMsg!=='Обновляю…'?' ('+hcMsg.replace(/^Не получилось прочитать данные: /,'')+')':''))}}catch(e){bad.push('данные здоровья')}
+ try{if(typeof pull==='function'&&syncOn()){const r=await lim(pull(),8000);if(r==='timeout')bad.push('облако (долго нет ответа)');else if(r===true&&!syncBad())did.push('облако');else bad.push('облако'+(syncMsg?' ('+syncMsg+')':''))}}catch(e){bad.push('облако')}
+ clearTimeout(guard);hide();try{render()}catch(e){if(typeof dbgErr==='function')dbgErr('refresh render: '+(e&&e.message||e))}hide();
+ toast((did.length?'Обновлено: '+did.join(', '):bad.length?'':'Обновлено')+(did.length&&bad.length?'. ':'')+(bad.length?'Не обновилось: '+bad.join(', '):''));return did}
+{let y0=null,dy=0,busy=false;const free=()=>!busy&&(document.scrollingElement||document.documentElement).scrollTop<=0&&!document.querySelector('.full.on:not(.emb),#sheet.on,#rest.on');const p=$('ptr');
  document.addEventListener('touchstart',e=>{y0=free()&&e.touches.length===1?e.touches[0].clientY:null;dy=0},{passive:true});
  document.addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy>8&&free()){p.style.transition='none';p.style.transform=`translateY(${Math.min(70,dy*.5)-60}px) rotate(${dy*2}deg)`}else if(dy<0)y0=null},{passive:true});
  document.addEventListener('touchcancel',()=>{y0=null;if(!busy){p.style.transition='transform .2s';p.style.transform='translateY(-80px)'}},{passive:true});

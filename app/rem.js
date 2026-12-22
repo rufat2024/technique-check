@@ -29,16 +29,18 @@ function remCard(){const r=remState();const tgb=(k,on)=>`<button class="tg ${on?
   <div class="srow ${r.weigh.on?'':'dim'}"><div class="sp">${sel('weigh.wd',r.weigh.wd,WD)}</div>${ti('weigh.time',r.weigh.time)}</div>
   <div class="srow"><div class="sp">🙂 Напоминать отметить самочувствие<div class="mut xs">каждый день</div></div>${tgb('mood',r.mood.on)}</div>
   <div class="srow ${r.mood.on?'':'dim'}"><div class="sp">Время</div>${ti('mood.time',r.mood.time)}</div></div>`}
-/* план уведомлений: 200+ еда (разовые на 7 дней), 300+ вода, 400 вес, 410 самочувствие */
+/* план уведомлений: 500+ еда (разовые на 14 дней, пересчёт при каждом открытии), 300+ вода, 400 вес, 410 самочувствие */
 function remPlan(now){now=now||new Date();const r=remState(),L=[];
- if(r.food.on){const sl=remSlots();for(let d=0;d<7;d++){const dt=new Date(now.getFullYear(),now.getMonth(),now.getDate()+d),ds=typeof dkey==='function'?dkey(dt):dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
-   sl.forEach(s=>{const at=new Date(dt.getTime()+(s.m+r.food.late)*60000);if(at<=now||remCovered(s,ds))return;L.push({id:200+d*10+s.i,title:s.n+' не записан 🍽',body:'Запиши, что ел, пока помнишь. Можно по фото.',schedule:{at,allowWhileIdle:true}})})}}
+ if(r.food.on){const sl=remSlots();for(let d=0;d<14;d++){const dt=new Date(now.getFullYear(),now.getMonth(),now.getDate()+d),ds=typeof dkey==='function'?dkey(dt):dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+   sl.forEach(s=>{const at=new Date(dt.getTime()+(s.m+r.food.late)*60000);if(at<=now||remCovered(s,ds))return;L.push({id:500+d*10+s.i,title:s.n+' не записан 🍽',body:'Запиши, что ел, пока помнишь. Можно по фото.',schedule:{at,allowWhileIdle:true}})})}}
  if(r.water.on){let a=remMin(r.water.from),b=remMin(r.water.to),i=0;if(b<a)b=a;for(let m=a;m<=b&&i<30;m+=Math.max(30,r.water.every),i++)L.push({id:300+i,title:'Стакан воды 💧',body:'Пара глотков, и дальше по делам.',schedule:{on:{hour:Math.floor(m/60),minute:m%60},allowWhileIdle:true}})}
  if(r.weigh.on){const m=remMin(r.weigh.time);L.push({id:400,title:'Время взвеситься ⚖️',body:'Лучше утром натощак, так цифры честнее.',schedule:{on:{weekday:+r.weigh.wd+1,hour:Math.floor(m/60),minute:m%60},allowWhileIdle:true}})}
  if(r.mood.on&&lifeMods().mood!==false){const m=remMin(r.mood.time);L.push({id:410,title:'Как прошёл день? 🙂',body:'Отметь самочувствие, это одна секунда.',schedule:{on:{hour:Math.floor(m/60),minute:m%60},allowWhileIdle:true}})}
  return L}
 {const base=setupRemind;setupRemind=async function(){const N=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications;const r0=await base.apply(this,arguments);if(!N)return false;
- try{const L=remPlan();const pend=await N.getPending();const old=(pend.notifications||[]).filter(n=>n.id>=200&&n.id<500);if(old.length)await N.cancel({notifications:old.map(n=>({id:n.id}))});
+ try{const L=remPlan();const pend=await N.getPending();const old=(pend.notifications||[]).filter(n=>n.id>=200&&n.id<700);if(old.length)await N.cancel({notifications:old.map(n=>({id:n.id}))});
   if(!L.length)return r0;let p=await N.checkPermissions();if(p.display!=='granted')p=await N.requestPermissions();if(p.display!=='granted')return false;await N.schedule({notifications:L});return true}catch(e){return false}};
  let q=0;const sv=save;save=function(){const x=sv.apply(this,arguments);const r=S.settings.rem;if(r&&r.food&&r.food.on&&window.Capacitor){clearTimeout(q);q=setTimeout(()=>setupRemind(),1500)}return x};
- const r=remState();if(r.food.on||r.water.on||r.weigh.on||r.mood.on)setTimeout(()=>setupRemind(),2500)}
+ const r=remState();if(r.food.on||r.water.on||r.weigh.on||r.mood.on)setTimeout(()=>setupRemind(),2500);
+ /* разбор 5.37, Б8: разовые напоминания о еде продлеваются, когда приложение открывают снова (не чаще раза в 3 часа) */
+ let lastRe=Date.now();document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||Date.now()-lastRe<3*36e5)return;const q=remState();if(!q.food.on||!window.Capacitor)return;lastRe=Date.now();setupRemind()})}

@@ -69,7 +69,7 @@ async function hbgSync0(P){try{
   /* 5.21: пакетами с подтверждением. Служба удаляет замеры из файла только после ack, то есть после того, как они сохранены здесь */
   let n=0,tot=0;for(let pass=0;pass<20;pass++){const r=await P.take({max:5000});const A=(r&&r.samples)||[];if(r&&r.full&&pass===0){hrdLog('фон: память службы заполнена, забираю');}
    if(A.length){const o=hrOwn();const have=new Set(o.map(x=>Math.floor(x[0]/60)));A.forEach(x=>{const s=+x[0],v=+x[1];if(!(s>0)||!(v>=25&&v<=240))return;const k=Math.floor(s/60);if(have.has(k))return;have.add(k);hrOwnAdd(s*1000,v);n++});
-    hcState().own=hrOwn().sort((a,b)=>a[0]-b[0]);tot+=A.length;save();/* ack только после того, как запись точно легла на диск (п. 5) */if(!(await lastSaved))break}
+    hcState().own=hrOwn().sort((a,b)=>a[0]-b[0]);tot+=A.length;save();if(typeof saveFlush==='function')saveFlush();/* ack только после того, как запись точно легла на диск (п. 5) */if(!(await lastSaved))break}
    if(r&&r.upto>0&&P.ack)await P.ack({upto:r.upto});if(!(r&&r.more))break}
   if(tot){hrdLog('фон: забрал замеров '+n+' из '+tot);if(n)hrOwnApply(true)}
   HBGS.st=await P.status();HBGS.last=Date.now();if(HBGS.st.err)hrdLog('фон: '+HBGS.st.err);return n}catch(e){hrdLog('фон не вышел: '+String(e&&e.message||e).slice(0,100));return 0}}

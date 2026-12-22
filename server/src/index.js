@@ -14,6 +14,15 @@ const CORS = {
 };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...CORS } });
 const DAYN = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+/* дата и время по часовому поясу пользователя: приложение пишет S.tz (например 'Asia/Tashkent'); без него UTC (разбор 5.37, Б1) */
+function tzOf(s) { const z = s && typeof s.tz === 'string' ? s.tz : ''; if (z) { try { new Intl.DateTimeFormat('en-CA', { timeZone: z }); return z; } catch (e) {} } return 'UTC'; }
+function tzParts(s, t) { const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: tzOf(s), hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(t)).forEach(x => { p[x.type] = x.value; }); return p; }
+/* ГГГГ-ММ-ДД у пользователя в момент t (по умолчанию сейчас) */
+function ymdIn(s, t) { const p = tzParts(s, t == null ? Date.now() : t); return `${p.year}-${p.month}-${p.day}`; }
+/* сдвиг пояса пользователя от UTC в минутах в момент t */
+function tzOffMin(s, t) { const p = tzParts(s, t); return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second) - Math.floor(t / 1000) * 1000) / 6e4); }
+/* время hh:mm в дату date у пользователя, в мс */
+function localTs(s, date, hh) { const g = Date.parse(date + 'T' + hh + ':00Z'); if (isNaN(g)) return NaN; return g - tzOffMin(s, g) * 6e4; }
 const EXMAP = Object.fromEntries(LIB.map(e => [e.id, e]));
 
 function safeEq(a, b) {
@@ -25,6 +34,9 @@ function safeEq(a, b) {
 /* Запись условная: строка меняется, только если её версия (updated) всё ещё та, что прочитали.
    Иначе ConflictError: два телефона или телефон и ИИ не перетрут друг друга молча. */
 class ConflictError extends Error { constructor() { super('conflict'); this.conflict = true; } }
+/* предел строки D1 — 2 МБ; оставляем запас и отвечаем понятной ошибкой, а не 500 (разбор 5.37, Б4) */
+const STATE_MAX = 1800000;
+class TooBigError extends Error { constructor(n) { super('Данных слишком много для облака: ' + (n / 1e6).toFixed(2) + ' МБ из ' + (STATE_MAX / 1e6).toFixed(1) + '.'); this.tooBig = true; this.size = n; } }
 const BASE = new WeakMap(), ORIG = new WeakMap(); /* ORIG: текст состояния, каким его прочитали (для журнала правок ИИ) */
 async function loadState(env) {
   const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind(env.SID || 'main').first();
@@ -34,7 +46,7 @@ async function loadState(env) {
 }
 /* base: версия, поверх которой пишем (0 = строки ещё нет); null = записать без проверки (только явный выбор пользователя) */
 async function writeState(env, state, base, src) {
-  const id = env.SID || 'main'; const updated = Math.max(Date.now(), (base || 0) + 1); state.updated = updated; const j = JSON.stringify(state);
+  const id = env.SID || 'main'; const updated = Math.max(Date.now(), (base || 0) + 1); state.updated = updated; const j = JSON.stringify(state); if (j.length > STATE_MAX) throw new TooBigError(j.length);
   if (base == null) {
     await env.DB.prepare('INSERT INTO state (id, json, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated = excluded.updated').bind(id, j, updated).run();
     BASE.set(state, updated); await recordVersion(env, id, j, state, updated, src || 'app'); return updated;
@@ -71,7 +83,7 @@ const exOf = (s, id) => EXMAP[id] || (s.custom || []).find(e => e.id === id) || 
 function recovery(s) {
   const now = Date.now(); const fat = {};
   (s.hist || []).forEach(h => {
-    const t = h.ts || new Date(h.date + 'T19:00').getTime(); const age = (now - t) / 36e5; if (age > 120 || age < 0) return;
+    const t = h.ts || localTs(s, h.date, '19:00'); const age = (now - t) / 36e5; if (age > 120 || age < 0) return;
     (h.ex || []).forEach(e => {
       const E = exOf(s, e.id); let load = e.sets.length; if (E.id === 'bike') load = Math.min(4, (e.sets[0] ? e.sets[0].reps : 0) / 12);
       const add = (m, k) => { if (!MUS[m]) return; if (s.recOv && s.recOv[m] && t <= s.recOv[m]) return; fat[m] = (fat[m] || 0) + Math.min(1, load * k / 8) * Math.max(0, 1 - age / MUS[m].h); };
@@ -91,8 +103,8 @@ function sleepOut(n) {
 /* пульс покоя: старые версии подставляли минимум по тренировке */
 function restOut(x) { const r = x.rest || null; if (!r) return null; if (x.cover == null && (r > 90 || r >= x.avg - 3)) return null; return r; }
 function histView(s, days) {
-  const from = Date.now() - days * 864e5;
-  return (s.hist || []).filter(h => new Date(h.date + 'T12:00').getTime() >= from).map(h => ({
+  const from = ymdIn(s, Date.now() - days * 864e5);
+  return (s.hist || []).filter(h => h.date >= from).map(h => ({
     date: h.date, day: DAYN[(new Date(h.date + 'T12:00').getDay() + 6) % 7], title: h.title, minutes: Math.round((h.dur || 0) / 60), heart_rate_avg: h.hrAvg, heart_rate_max: h.hrMax, kcal: h.kcal,
     exercises: (h.ex || []).map(e => ({ id: e.id, name: exOf(s, e.id).n, target: e.target, all_sets_clean: !!e.full, effort_1_10: e.rate, sets: e.sets.map(x => (x.w ? `${x.reps}×${x.w}кг` : `${x.reps}`) + (x.rpe ? ` (тяжесть ${x.rpe}/10)` : '')).join(', '), km: e.km })),
   }));
@@ -112,7 +124,7 @@ function overview(s) {
   };
 }
 function snapshotForAI(s) {
-  return { today: new Date().toISOString().slice(0, 10), ...overview(s), last_60_days: histView(s, 60), measurements: (s.meas || []).slice(-20) };
+  return { today: ymdIn(s), ...overview(s), last_60_days: histView(s, 60), measurements: (s.meas || []).slice(-20) };
 }
 
 /* ---------- изменения ---------- */
@@ -213,8 +225,9 @@ async function callTool(env, name, a = {}) {
         spo2: h.spo2 || null, weight_by_day: (s.meas || []).filter(m => m.weight || m.fat).slice(-60).map(m => ({ date: m.date, weight: m.weight, fat: m.fat })),
         workouts_heart_rate: (s.hist || []).filter(x => x.hrAvg).slice(-20).map(x => ({ date: x.date, title: x.title, avg: x.hrAvg, max: x.hrMax })) }; }
     case 'save_complex': {
-      const items = cleanItems(s, a.items); let c = a.id && s.cx.find(x => x.id === a.id);
-      if (c) { c.name = a.name || c.name; c.items = items; } else { c = { id: uid(), name: a.name, user: true, items }; s.cx.push(c); }
+      const items = cleanItems(s, a.items); s.cx = s.cx || []; const nm = typeof a.name === 'string' ? a.name.trim().slice(0, 60) : ''; let c = a.id && s.cx.find(x => x.id === a.id);
+      if (!nm && !c) throw new Error('name: нужно название комплекса (1–60 символов)');
+      if (c) { c.name = nm || c.name; c.items = items; } else { c = { id: uid(), name: nm, user: true, items }; s.cx.push(c); }
       await saveState(env, s); return { ok: true, id: c.id, name: c.name };
     }
     case 'delete_complex': {
@@ -250,13 +263,13 @@ async function callTool(env, name, a = {}) {
       await saveState(env, s); return { ok: true, name: nm, note: 'Фото принято. Оно появится у позиции после того, как приложение на телефоне синхронизируется.' }; }
     case 'log_workout': {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a.date || ''))) throw new Error('Нужна дата YYYY-MM-DD.'); const min = Number(a.minutes); if (!(min > 0 && min < 1440)) throw new Error('Нужна длительность minutes.');
-      const t0 = a.start && !isNaN(Date.parse(a.start)) ? Date.parse(a.start) : Date.parse(a.date + 'T12:00:00Z'); s.hist = s.hist || []; let ts = t0; while (s.hist.some(h => h.ts === ts)) ts++;
+      const t0 = a.start && !isNaN(Date.parse(a.start)) ? Date.parse(a.start) : localTs(s, a.date, '12:00'); s.hist = s.hist || []; let ts = t0; while (s.hist.some(h => h.ts === ts)) ts++;
       const ex = (Array.isArray(a.exercises) ? a.exercises : []).map(e => { const E = EXMAP[e.id] || (s.custom || []).find(q => q.id === e.id) || (/^x_[a-z0-9_]+$/.test(String(e.id)) ? { k: 'reps' } : null); if (!E) throw new Error('Нет упражнения с id ' + e.id + ': смотри list_exercises.'); const sets = (Array.isArray(e.sets) ? e.sets : []).map(x => ({ reps: Number(x.reps) || 0, w: Number(x.weight) || 0, done: true })); return { id: e.id, kind: E.k || 'reps', sets: sets.length ? sets : [{ reps: 0, w: 0, done: true }], full: true }; });
       const rec = { date: a.date, ts, title: String(a.title || 'Тренировка').slice(0, 60), dur: Math.round(min * 60), ex, src: 'ai', mt: Date.now() }; if (Number(a.kcal) > 0) { rec.kcal = Math.round(Number(a.kcal)); rec.kcalMan = 1; } if (Number(a.hr_avg) > 0) rec.hrAvg = Math.round(Number(a.hr_avg)); if (Number(a.hr_max) > 0) rec.hrMax = Math.round(Number(a.hr_max)); if (Number(a.km) > 0) rec.km = Number(a.km);
       s.hist.push(rec); s.hist.sort((p, q) => (p.ts || Date.parse(p.date)) - (q.ts || Date.parse(q.date))); await saveState(env, s); return { ok: true, saved: { date: rec.date, title: rec.title, minutes: min, exercises: ex.length } };
     }
     case 'log_habit': {
-      const date = a.date || new Date().toISOString().slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Дата в виде YYYY-MM-DD.'); const H = s.habits = s.habits || {}; H.days = H.days || {}; H.custom = H.custom || []; if (!H.since) H.since = date;
+      const date = a.date || ymdIn(s); if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Дата в виде YYYY-MM-DD.'); const H = s.habits = s.habits || {}; H.days = H.days || {}; H.custom = H.custom || []; if (!H.since) H.since = date;
       const k = String(a.habit || ''); if (!['alc', 'energy', 'smoke', 'sweet', 'fast'].includes(k) && !H.custom.some(c => c.id === k)) throw new Error('Неизвестная привычка. Можно: alc, energy, smoke, sweet, fast' + (H.custom.length ? ' или свои: ' + H.custom.map(c => c.id + ' (' + c.n + ')').join(', ') : '') + '.');
       const d = H.days[date] = H.days[date] || {}; if (a.on === false) { d[k] = 0; } else d[k] = 1; await saveState(env, s); return { ok: true, date, habit: k, on: a.on !== false };
     }
@@ -279,7 +292,7 @@ async function callTool(env, name, a = {}) {
       const L = Object.values(out).sort((p, q) => p.date < q.date ? -1 : 1); return { hidden_by_user: hidden, days: L.length, from: L[0] ? L[0].date : null, to: L.length ? L[L.length - 1].date : null, by_day: L, imported_workouts: sh.hist ? ((s.himp || {}).wo || []).filter(w => (!a.from || w.d >= a.from) && (!a.to || w.d <= a.to)).map(w => ({ date: w.d, start: w.s, type: w.t, minutes: w.min, kcal: w.kcal, km: w.km, hr_avg: w.ha, hr_max: w.hx })) : [] };
     }
     case 'add_measurement': {
-      const date = a.date || new Date().toISOString().slice(0, 10); let m = s.meas.find(x => x.date === date); if (!m) { m = { date }; s.meas.push(m); }
+      const date = a.date || ymdIn(s); let m = s.meas.find(x => x.date === date); if (!m) { m = { date }; s.meas.push(m); }
       for (const k of ['weight', 'fat', 'chest', 'waist', 'hips', 'arm', 'neck', 'shoulders', 'forearm', 'thigh', 'calf']) if (a[k] != null) m[k] = Number(a[k]);
       m.mt = Date.now(); /* отметка правки: при слиянии с телефоном побеждает более свежая */
       s.meas.sort((x, y) => x.date < y.date ? -1 : 1); await saveState(env, s); return { ok: true, measurement: m };
@@ -288,7 +301,7 @@ async function callTool(env, name, a = {}) {
       for (const k of ['goal', 'freq', 'age', 'height', 'equip']) if (a[k] != null) s.profile[k] = a[k];
       await saveState(env, s); return { ok: true, profile: s.profile };
     }
-    case 'get_nutrition': { need('food'); const f = s.food || {}; const from = new Date(Date.now() - (a.days || 14) * 864e5).toISOString().slice(0, 10);
+    case 'get_nutrition': { need('food'); const f = s.food || {}; const from = ymdIn(s, Date.now() - (a.days || 14) * 864e5);
       const days = Object.keys(f.days || {}).filter(d => d >= from).sort().map(d => { const x = f.days[d]; const it = x.items || [];
         return { date: d, kcal: Math.round(it.reduce((q, i) => q + (+i.kcal || 0), 0)), protein_g: Math.round(it.reduce((q, i) => q + (+i.p || 0), 0)), fat_g: Math.round(it.reduce((q, i) => q + (+i.f || 0), 0)), carbs_g: Math.round(it.reduce((q, i) => q + (+i.c || 0), 0)), water_ml: (x.water || 0) + Math.round(it.reduce((q, i) => q + (/^(чай|кофе|капучино|латте|эспрессо|американо|раф|какао|сок|компот|морс|кола|лимонад|квас|энергетик|смузи|молочный коктейль|кефир|молоко|айран|вода|изотоник|холодный чай)/i.test(String(i.n || '').trim()) ? (+i.g || 0) : 0), 0)), items: it.map(i => ({ time: i.t, name: i.n, kcal: i.kcal, protein_g: i.p || 0, fat_g: i.f, carbs_g: i.c, grams: i.g })) }; });
       return { goals_per_day: f.goals && (f.goals.kcal || f.goals.p || f.goals.water) ? { kcal: f.goals.kcal || null, protein_g: f.goals.p || null, fat_g: f.goals.f || null, carbs_g: f.goals.c || null, water_ml: f.goals.water || null, note: 'null = считает приложение из профиля' } : 'считает приложение из профиля', days, note: days.length ? undefined : 'Записей пока нет: дневник ведётся в приложении (Главная → Питание).' }; }
@@ -303,24 +316,24 @@ async function callTool(env, name, a = {}) {
       return { __content: content }; }
     case 'log_food': { need('food'); const f = s.food = s.food || {}; f.days = f.days || {}; let snap = null;
       if (a.photo_id) { snap = (f.snaps || []).find(q => q.id === a.photo_id); if (!snap || snap.st === 'del') throw new Error('Фото с таким photo_id нет: вызови get_food_photos.'); }
-      const date = (snap && snap.d) || a.date || new Date().toISOString().slice(0, 10); const x = f.days[date] = f.days[date] || { items: [], water: 0 };
+      const date = (snap && snap.d) || a.date || ymdIn(s); const x = f.days[date] = f.days[date] || { items: [], water: 0 };
       if (snap) { snap.st = 'done'; delete snap.data; snap.done = Date.now(); snap.kcal = (snap.kcal || 0) + Math.max(0, Math.round(Number(a.kcal) || 0)); snap.n = (snap.n || 0) + (a.kcal != null || a.name ? 1 : 0); if (a.note) snap.note = String(a.note).slice(0, 300); }
       if (a.water_ml) { const ml = Math.round(Number(a.water_ml)); if (!x.wl) { x.wl = []; x.w0 = Math.max(0, x.water || 0); } if (ml > 0) x.wl.push({ id: 'wai' + Date.now().toString(36), t: /^\d{1,2}:\d{2}$/.test(String(a.time || '')) ? String(a.time).padStart(5, '0') : '', ml, src: 'ai' }); else x.w0 = Math.max(0, (x.w0 || 0) + ml); x.water = Math.max(0, Math.round(x.w0 + x.wl.reduce((q, w) => q + (+w.ml || 0), 0))); }
       if (a.kcal != null || a.name) { const it = { id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: /^\d{1,2}:\d{2}$/.test(String(a.time || '')) ? String(a.time).padStart(5, '0') : '', n: String(a.name || 'Еда').slice(0, 60), kcal: Math.max(0, Math.round(Number(a.kcal) || 0)), p: Math.max(0, Math.round(Number(a.protein_g) || 0)), mt: Date.now() };
         if (a.fat_g != null) it.f = Math.max(0, Math.round(Number(a.fat_g) || 0)); if (a.carbs_g != null) it.c = Math.max(0, Math.round(Number(a.carbs_g) || 0)); if (a.grams) it.g = Math.max(0, Math.round(Number(a.grams) || 0)); if (snap) it.ph = snap.id; x.items.push(it); }
       await saveState(env, s); return { ok: true, date, kcal: Math.round(x.items.reduce((q, i) => q + (+i.kcal || 0), 0)), water_ml: x.water }; }
     case 'get_mood': { if (!(s.share && s.share.mood)) throw new Error('Неизвестный инструмент: ' + name);
-      const from = new Date(Date.now() - (a.days || 30) * 864e5).toISOString().slice(0, 10); const L = ((s.life || {}).mood || []).filter(x => x.d >= from);
+      const from = ymdIn(s, Date.now() - (a.days || 30) * 864e5); const L = ((s.life || {}).mood || []).filter(x => x.d >= from);
       return { count: L.length, entries: L.map(x => ({ date: x.d, time: x.t || undefined, mood: x.m, note: x.note || undefined })) }; }
     case 'log_mood': { if (!(s.share && s.share.mood)) throw new Error('Неизвестный инструмент: ' + name);
-      const m = Math.round(Number(a.mood)); if (!(m >= 1 && m <= 5)) throw new Error('mood должен быть от 1 до 5'); const d = /^\d{4}-\d{2}-\d{2}$/.test(String(a.date || '')) ? a.date : new Date().toISOString().slice(0, 10);
+      const m = Math.round(Number(a.mood)); if (!(m >= 1 && m <= 5)) throw new Error('mood должен быть от 1 до 5'); const d = /^\d{4}-\d{2}-\d{2}$/.test(String(a.date || '')) ? a.date : ymdIn(s);
       const L = s.life = s.life || {}; L.mood = L.mood || []; const t = /^\d{1,2}:\d{2}$/.test(String(a.time || '')) ? String(a.time).padStart(5, '0') : '';
       L.mood.push({ id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), d, t, m, note: a.note ? String(a.note).slice(0, 200) : '', src: 'ai', mt: Date.now() }); await saveState(env, s); return { ok: true, date: d, mood: m }; }
     case 'get_cycle': { if (!(s.share && s.share.cycle)) throw new Error('Неизвестный инструмент: ' + name);
       const c = (s.life || {}).cycle || {}; return { periods: (c.periods || []).map(p => ({ start: p.s, end: p.e || null })), days: c.days || {}, cycle_length_days: c.len || null, period_length_days: c.dur || null, note: 'Прогноз приблизительный: не медицинское заключение и не способ контрацепции.' }; }
     case 'log_cycle_periods': { if (!(s.share && s.share.cycle)) throw new Error('Неизвестный инструмент: ' + name);
       const L = s.life = s.life || {}; const c = L.cycle = L.cycle || {}; c.periods = c.periods || []; const D = x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) && !isNaN(new Date(x)); const dd = (a, b) => Math.abs((new Date(a) - new Date(b)) / 864e5);
-      const today = new Date().toISOString().slice(0, 10); let added = 0, updated = 0, removed = 0, skipped = 0;
+      const today = ymdIn(s); let added = 0, updated = 0, removed = 0, skipped = 0;
       for (const r of (Array.isArray(a.remove) ? a.remove.slice(0, 200) : [])) { if (!D(r)) continue; const n0 = c.periods.length; c.periods = c.periods.filter(p => p.s !== r); if (c.periods.length < n0) { removed++; c.gone = (c.gone || []).concat(r).slice(-200); } }
       for (const e of (Array.isArray(a.periods) ? a.periods.slice(0, 200) : [])) { const st = String(e && e.start || ''), en = e && e.end ? String(e.end) : null;
         if (!D(st) || st > today || (en && (!D(en) || en < st || dd(en, st) > 14))) { skipped++; continue; }
@@ -344,7 +357,7 @@ async function callTool(env, name, a = {}) {
         for (const [k, v] of fe) { const lim = { kcal: 6000, p: 400, f: 300, c: 800, water: 8000 }[k]; const x = Math.round(+v); if (!lim || !(x >= 0 && x <= lim)) { bad.push('food_goals.' + k + ': неверное значение'); continue; } G[k] = x; ch.push('food_goals.' + k); } }
       if (ch.length) await saveState(env, s); return { ok: !!ch.length, changed: ch, rejected: bad.length ? bad : undefined, note: 'Телефон подхватит изменения при следующей синхронизации.' }; }
     case 'get_intimacy': { if (!(s.share && s.share.intimW)) throw new Error('Неизвестный инструмент: ' + name);
-      const from = new Date(Date.now() - (a.days || 90) * 864e5).toISOString().slice(0, 10); const L = ((s.life || {}).intim || []).filter(x => x.d >= from);
+      const from = ymdIn(s, Date.now() - (a.days || 90) * 864e5); const L = ((s.life || {}).intim || []).filter(x => x.d >= from);
       return { count: L.length, entries: L.map(x => ({ date: x.d, time: x.t || undefined, type: x.type, my_count: x.n, partner_count: x.pn, feel: x.feel, duration_min: x.dur, note: x.note || undefined })) }; }
     case 'log_intimacy': { if (!(s.share && s.share.intimW)) throw new Error('Неизвестный инструмент: ' + name);
       const L = s.life = s.life || {}; L.intim = L.intim || []; const E = Array.isArray(a.entries) ? a.entries.slice(0, 500) : []; let added = 0, skipped = 0;
@@ -385,7 +398,8 @@ async function mcp(req, env) {
       }
     } catch (e) { return { jsonrpc: '2.0', id: m.id, error: { code: -32603, message: e.message } }; }
   };
-  if (Array.isArray(msg)) { const r = (await Promise.all(msg.map(one))).filter(Boolean); return r.length ? json(r) : new Response(null, { status: 202, headers: CORS }); }
+  /* пакет выполняется по очереди: вызовы пишут одно состояние и имя инструмента в env.TOOL (разбор 5.37, Б5) */
+  if (Array.isArray(msg)) { const r = []; for (const x of msg.slice(0, 50)) { const y = await one(x); if (y) r.push(y); } return r.length ? json(r) : new Response(null, { status: 202, headers: CORS }); }
   const r = await one(msg); return r ? json(r) : new Response(null, { status: 202, headers: CORS });
 }
 
@@ -468,11 +482,17 @@ async function authGoogle(req, env) {
   return json({ token, mcp: u.mcp, user: { email: g.email, name: g.name }, hasState: !!st.state, updated: st.updated });
 }
 /* кто пришёл: общий токен владельца (старое подключение) или сессия пользователя */
+const SESSION_TTL = 90 * 864e5;
 async function whoByToken(env, tok) {
   if (!tok) return null;
   if (env.PODHOD_TOKEN && safeEq(tok, env.PODHOD_TOKEN)) return { sid: 'main' };
-  const row = await env.DB.prepare('SELECT sub FROM sessions WHERE hash = ?').bind(await sha(tok)).first();
-  return row ? { sid: 'u:' + row.sub, sub: row.sub, hash: await sha(tok) } : null;
+  const h = await sha(tok); const row = await env.DB.prepare('SELECT sub, created FROM sessions WHERE hash = ?').bind(h).first();
+  if (!row) return null;
+  /* сессия живёт 90 дней с последнего использования; created сдвигается не чаще раза в сутки (разбор 5.37, Б3) */
+  const now = Date.now(), age = now - (+row.created || 0);
+  if (age > SESSION_TTL) { await env.DB.prepare('DELETE FROM sessions WHERE hash = ?').bind(h).run(); return null; }
+  if (age > 864e5) await env.DB.prepare('UPDATE sessions SET created = ? WHERE hash = ?').bind(now, h).run();
+  return { sid: 'u:' + row.sub, sub: row.sub, hash: h };
 }
 async function whoByMcp(env, tok) {
   if (env.PODHOD_TOKEN && safeEq(tok, env.PODHOD_TOKEN)) return { sid: 'main' };
@@ -518,7 +538,7 @@ export default {
         const b = await req.json(); if (!b || !b.state || typeof b.state !== 'object') return json({ error: 'bad_state' }, 400);
         /* force: пользователь сам выбрал «заменить в аккаунте»; иначе запись только поверх той версии, что видел телефон */
         try { const updated = await writeState(env, b.state, b.force ? null : (+b.base || 0)); return json({ updated }); }
-        catch (e) { if (!e.conflict) throw e; return json({ error: 'conflict', ...(await loadState(env)) }, 409); }
+        catch (e) { if (e.tooBig) return json({ error: 'too_big', size: e.size, max: STATE_MAX, message: e.message }, 413); if (!e.conflict) throw e; return json({ error: 'conflict', ...(await loadState(env)) }, 409); }
       }
       if (url.pathname === '/api/thumbs' && req.method === 'GET') { const th = await loadTh(env); const keys = (url.searchParams.get('keys') || '').split(',').filter(Boolean).slice(0, 60); const out = {}; keys.forEach(k => { if (th[k]) out[k] = th[k].d; }); return json({ th: out, count: Object.keys(th).length }); }
       if (url.pathname === '/api/thumbs' && req.method === 'PUT') { const b = await req.json();

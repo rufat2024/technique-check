@@ -20,7 +20,7 @@ const DB={prepare(sql){return{a:[],bind(...a){this.a=a;return this},
   if(/INSERT INTO state/.test(sql)){T.state.set(a[0],{json:a[1],updated:a[2]});return{meta:{changes:1}}}else if(/DELETE FROM state/.test(sql))T.state.delete(a[0]);
   else if(/INSERT INTO users/.test(sql))T.users.set(a[0],{sub:a[0],email:a[1],name:a[2],mcp:a[3]});else if(/UPDATE users SET email/.test(sql))Object.assign(T.users.get(a[2]),{email:a[0],name:a[1]});
   else if(/UPDATE users SET mcp/.test(sql))T.users.get(a[1]).mcp=a[0];else if(/DELETE FROM users/.test(sql))T.users.delete(a[0]);
-  else if(/INSERT INTO sessions/.test(sql))T.sessions.set(a[0],{sub:a[1]});else if(/DELETE FROM sessions WHERE hash/.test(sql))T.sessions.delete(a[0]);
+  else if(/INSERT INTO sessions/.test(sql))T.sessions.set(a[0],{sub:a[1],created:a[2]});else if(/UPDATE sessions SET created/.test(sql)){const x=T.sessions.get(a[1]);if(x)x.created=a[0]}else if(/DELETE FROM sessions WHERE hash/.test(sql))T.sessions.delete(a[0]);
   else if(/DELETE FROM sessions WHERE sub/.test(sql))for(const[k,v]of T.sessions)if(v.sub===a[0])T.sessions.delete(k);else throw new Error('sql? '+sql)}}}};
 const CID='test-client.apps.googleusercontent.com';const env={DB,PODHOD_TOKEN:'owner-token-owner-token-owner-12',GOOGLE_CLIENT_ID:CID};
 const G={good1:{aud:CID,iss:'https://accounts.google.com',exp:String(Date.now()/1000+600|0),sub:'111',email:'a@example.com',email_verified:'true',name:'Аня'},
@@ -157,6 +157,20 @@ await t('правки ИИ: журнал «было → стало» и отме
  assert.ok((f.food.days['2026-12-10'].wlx||[]).length===1,'убранная вода не отмечена');
  const E2=(await call('/api/ai-edits',{token:B.token})).body.edits;assert.ok(E2.find(e=>e.id===byT.log_workout.id).undone);
  assert.ok((await call('/api/versions',{token:B.token})).body.versions.some(v=>v.src==='ai:log_workout'))});
+await t('разбор 5.37: дата «сегодня» для ИИ по часовому поясу пользователя (S.tz)',async()=>{const g=(await call('/api/state',{token:B.token})).body;const s=g.state;s.tz='Pacific/Kiritimati';s.food={days:{}};s.share={...(s.share||{}),edit:true,food:true,w_food:true,meas:true,w_meas:true};
+ await call('/api/state',{method:'PUT',token:B.token,body:{state:s,base:g.updated}});
+ const want=new Intl.DateTimeFormat('en-CA',{timeZone:'Pacific/Kiritimati',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ await mcp(B.mcp,'log_food',{name:'Чай',kcal:5});await mcp(B.mcp,'add_measurement',{weight:80});
+ const f=(await call('/api/state',{token:B.token})).body.state;assert.ok(f.food.days[want]&&f.food.days[want].items.length===1,'еда не на сегодня пользователя: '+Object.keys(f.food.days));assert.ok(f.meas.some(m=>m.date===want&&m.weight===80),'замер не на сегодня пользователя')});
+await t('разбор 5.37: слишком большое состояние даёт 413 с понятной ошибкой, а не 500',async()=>{const g=(await call('/api/state',{token:B.token})).body;const r=await call('/api/state',{method:'PUT',token:B.token,body:{state:{...g.state,notes:{big:'x'.repeat(1900000)}},base:g.updated}});
+ assert.equal(r.status,413);assert.equal(r.body.error,'too_big');assert.ok(r.body.size>1800000)});
+await t('разбор 5.37: пакет MCP идёт по очереди, комплекс без названия не создаётся',async()=>{const g=(await call('/api/state',{token:B.token})).body;g.state.share={...(g.state.share||{}),plan:true,w_plan:true};await call('/api/state',{method:'PUT',token:B.token,body:{state:g.state,base:g.updated}});
+ const r=await call('/mcp/'+B.mcp,{method:'POST',body:[{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'save_complex',arguments:{name:'А',items:[{ex:'squat'}]}}},{jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'save_complex',arguments:{name:'Б',items:[{ex:'squat'}]}}},{jsonrpc:'2.0',id:3,method:'tools/call',params:{name:'save_complex',arguments:{items:[{ex:'squat'}]}}}]});
+ assert.deepEqual(r.body.map(x=>x.id),[1,2,3]);assert.ok(!r.body[0].result.isError&&!r.body[1].result.isError);assert.ok(r.body[2].result.isError);
+ const cx=(await call('/api/state',{token:B.token})).body.state.cx.map(c=>c.name);assert.ok(cx.includes('А')&&cx.includes('Б')&&!cx.some(n=>!n))});
+await t('разбор 5.37: сессия старше 90 дней не пускает, свежая продлевается',async()=>{const was=new Set(T.sessions.keys());const fresh=(await call('/api/auth/google',{method:'POST',body:{idToken:tk('good2')}})).body;
+ assert.equal((await call('/api/state',{token:fresh.token})).status,200);for(const[k,v]of T.sessions)if(!was.has(k))v.created=Date.now()-91*864e5;
+ assert.equal((await call('/api/state',{token:fresh.token})).status,401);assert.equal((await call('/api/state',{token:B.token})).status,200,'обычная сессия перестала работать')});
 await t('смена MCP-адреса, выход, удаление аккаунта',async()=>{const r=(await call('/api/mcp/rotate',{method:'POST',token:A.token})).body;assert.equal((await mcp(A.mcp,'get_overview')).status,401);assert.equal((await mcp(r.mcp,'get_overview')).status,200);
  assert.equal((await call('/api/auth/logout',{method:'POST',token:B.token})).status,200);assert.equal((await call('/api/state',{token:B.token})).status,401);
  assert.equal((await call('/api/account',{method:'DELETE',token:A.token})).status,200);assert.equal((await call('/api/state',{token:A.token})).status,401);assert.ok(!T.state.has('u:111')&&!T.users.has('111'));assert.ok(!T.hist.some(r=>r.sid==='u:111')&&!T.edits.some(r=>r.sid==='u:111'),'копии и правки ИИ не удалены');assert.ok(T.state.has('u:222')&&T.state.has('main'))});

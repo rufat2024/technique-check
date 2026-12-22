@@ -382,6 +382,10 @@ button.mchip{border:0;color:var(--tx);padding:6px 11px;font-size:12.5px}button.m
 .glm{gap:10px;padding:7px 0;border-top:1px solid var(--line)}.glm.now{background:color-mix(in srgb,var(--acc) 8%,transparent);border-radius:10px;padding:7px 6px}
 .gld{width:24px;height:24px;border-radius:12px;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:800;flex:none}
 .glln{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:color-mix(in srgb,#5b6cf0 9%,var(--card2));border-radius:14px;padding:10px 12px;margin-top:8px;color:var(--tx);font:inherit}.glln>span:first-child{font-size:18px}
+/* разбор 5.37: мелкие ссылки «… ›» и чипы мышц — область нажатия больше самой надписи (палец ≈ 44 px), вид не меняется */
+.lnk{position:relative}.lnk::after{content:'';position:absolute;left:-6px;right:-6px;top:-12px;bottom:-12px}
+.mchip[data-msh]{position:relative}.mchip[data-msh]::after{content:'';position:absolute;inset:-4px -3px}
+.exm{min-height:36px}
 </style>
 </head>
 <body>
@@ -523,6 +527,7 @@ button.mchip{border:0;color:var(--tx);padding:6px 11px;font-size:12.5px}button.m
 function satFix(){try{var r=document.documentElement;r.style.removeProperty('--sat');var p=document.createElement('div');p.style.cssText='position:fixed;top:0;left:0;width:1px;height:var(--sat);visibility:hidden';document.body.appendChild(p);var h=p.offsetHeight;p.remove();var C=window.Capacitor;var A=C&&C.getPlatform&&C.getPlatform()==='android';if(!h&&A)r.style.setProperty('--sat','38px');r.style.removeProperty('--sab');p=document.createElement('div');p.style.cssText='position:fixed;top:0;left:0;width:1px;height:var(--sab);visibility:hidden';document.body.appendChild(p);var hb=p.offsetHeight;p.remove();if(!hb&&A)r.style.setProperty('--sab','46px');return h}catch(e){}}
 satFix();[400,1500,4000].forEach(function(t){setTimeout(satFix,t)});addEventListener('resize',satFix);
 </script>
+<script src="cmix.js"></script>
 <script src="store.js"></script>
 <script src="data.js"></script>
 <script src="lib.js"></script>

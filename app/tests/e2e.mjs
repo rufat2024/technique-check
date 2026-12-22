@@ -526,8 +526,8 @@ await test('Напитки, время приёма, блюда в избран�
  await ev(pg,()=>foodEdit(-1,null));await pg.fill('#rcpQ','Манты');await pg.click('#rcpL [data-rcp="Манты"]');ok((await pg.innerText('#recStar'))==='★','звёздочка не показывает избранное');await pg.fill('#feT','13:40');await pg.click('#feOk');
  ok(await ev(pg,()=>{FST='d';renderFood();return foodDay(today()).items[1].t==='13:40'&&/Манты/.test(document.querySelector('#food [data-blk=star]').innerText)}),'блюдо не в «Блюдах» избранного');
  const r=await ev(pg,()=>{const R=remState();R.food.on=true;R.food.late=30;R.water.on=true;R.weigh.on=true;R.mood.on=true;const n=new Date();const at=new Date(n.getFullYear(),n.getMonth(),n.getDate(),6,0);const L=remPlan(at);
-  return{b:L.some(x=>x.id===200),l:L.some(x=>x.id===201),d:L.some(x=>x.id===202),tom:L.some(x=>x.id===210),w:L.filter(x=>x.id>=300&&x.id<400).length,wg:L.some(x=>x.id===400),m:L.some(x=>x.id===410),sl:remSlots().map(s=>s.n).join()}});
- ok(!r.b&&!r.l&&r.d&&r.tom,'записанные приёмы не пропущены: '+JSON.stringify(r));ok(r.w===7&&r.wg&&r.m&&r.sl==='Завтрак,Обед,Ужин','план воды/веса: '+JSON.stringify(r));
+  return{b:L.some(x=>x.id===500),l:L.some(x=>x.id===501),d:L.some(x=>x.id===502),tom:L.some(x=>x.id===510),far:L.some(x=>x.id===630),w:L.filter(x=>x.id>=300&&x.id<400).length,wg:L.some(x=>x.id===400),m:L.some(x=>x.id===410),sl:remSlots().map(s=>s.n).join()}});
+ ok(!r.b&&!r.l&&r.d&&r.tom&&r.far,'записанные приёмы не пропущены: '+JSON.stringify(r));ok(r.w===7&&r.wg&&r.m&&r.sl==='Завтрак,Обед,Ужин','план воды/веса: '+JSON.stringify(r));
  await ev(pg,()=>{window.STG_ALL=true;openSettings()});ok(await pg.isVisible('#stg.on #remCard'),'нет настроек напоминаний');
  await pg.click('#remCard [data-rtg=water]');ok(await ev(pg,()=>S.settings.rem.water.on===false),'переключатель воды');await pg.click('#remAdd');ok(await ev(pg,()=>S.settings.rem.food.t.length===4),'приём не добавился');
  await pg.click('#remCard [data-rdel="3"]');await pg.fill('#remCard [data-rset="ft.0"]','08:10');await pg.dispatchEvent('#remCard [data-rset="ft.0"]','change');ok(await ev(pg,()=>S.settings.rem.food.t.join()==='08:10,13:30,19:30'),'время приёма не меняется');
@@ -1691,6 +1691,36 @@ await test('Цель 5.37: смена программы через 6 недел
  const r=await ev(pg,()=>{const a=S.cx.find(c=>c.id===S.week[0]);const b=S.cx.find(c=>c.id===S.week[2]);return{rB:b&&b.items[0].reps,same:S.week[0]===S.week[4],newA:a&&a.id!=='cA',ex:a&&a.items.map(i=>i.ex),sets:a&&a.items[0].sets,old:S.cx.some(c=>c.id==='cA'),trash:(S.trash||[]).some(q=>q.id==='c:cA'),rot:S.settings.rot,due:rotState().due}});
  ok(r.same&&r.newA&&r.ex[0]!=='bbsquat'&&r.ex[1]==='bbbench'&&r.sets===4&&r.rB===6,'новая программа: '+JSON.stringify(r));ok(!r.old&&r.trash,'старое не в корзине: '+JSON.stringify(r));ok(r.rot.n===1&&!r.due,'счётчик: '+JSON.stringify(r));
  ok(!(await pg.isVisible('#rotCard')),'карточка осталась')});
+
+/* ===== разбор 5.37 (два отчёта о коде) ===== */
+await test('Разбор 5.37, NF01: при ошибке облака «потянуть вниз» не пишет «Обновлено: облако»',async pg=>{
+ const r=await ev(pg,async()=>{S.sync={...S.sync,url:'https://example.invalid',token:'t'};const f0=window.fetch;window.fetch=async()=>new Response('{"error":"x"}',{status:503,headers:{'Content-Type':'application/json'}});
+  await refreshAll();const t=document.getElementById('toast').textContent;window.fetch=f0;return{t,msg:syncMsg}});
+ ok(!/Обновлено: облако/.test(r.t)&&/Не обновилось: облако/.test(r.t),'тост: '+JSON.stringify(r))});
+await test('Разбор 5.37, NF02: справочник на скрытой вкладке «Питание» не перехватывает «Назад»',async pg=>{
+ const r=await ev(pg,()=>{FT='ref';show('eat');renderFood();const emb=document.getElementById('fref').classList.contains('emb');show('me');const b=backKey();return{emb,b,ft:FT,view,blk:!!document.querySelector('.full.on:not(.emb)')}});
+ ok(r.emb&&r.b&&r.ft==='ref'&&!r.blk,'возврат: '+JSON.stringify(r))});
+await test('Разбор 5.37, NF03: свайп закрывает карточку упражнения над тренировкой, но не саму тренировку',async pg=>{
+ await ev(pg,()=>startCx('c1'));const r=await ev(pg,()=>{const id=S.active.ex[0].id;openEx(id);const a=document.getElementById('exd').classList.contains('on');const s1=swipe(-1);const b=document.getElementById('exd').classList.contains('on');const s2=swipe(-1);return{a,s1,b,s2,wo:document.getElementById('wo').classList.contains('on')}});
+ ok(r.a&&r.s1&&!r.b&&!r.s2&&r.wo,'свайпы: '+JSON.stringify(r))});
+await test('Разбор 5.37, NF04: системная «Назад» из раздела настроек ведёт к списку настроек',async pg=>{
+ const r=await ev(pg,async()=>{window.STG_ALL=false;openSettings();const d=[...document.querySelectorAll('#stg .wrap>details.fold')].find(x=>(x.querySelector('summary b')||{}).textContent==='Тренировка');d.open=true;await new Promise(r=>setTimeout(r,80));
+  const one=document.querySelector('#stg .wrap').classList.contains('one');backKey();await new Promise(r=>setTimeout(r,50));const still=document.getElementById('stg').classList.contains('on'),one2=document.querySelector('#stg .wrap').classList.contains('one');
+  backKey();const closed=!document.getElementById('stg').classList.contains('on');openSettings();await new Promise(r=>setTimeout(r,50));return{one,still,one2,closed,reopen:document.querySelector('#stg .wrap').classList.contains('one')}});
+ ok(r.one&&r.still&&!r.one2&&r.closed&&!r.reopen,'настройки: '+JSON.stringify(r))});
+await test('Разбор 5.37, NF05: снятая звезда при фильтре «★» сразу убирает упражнение',async pg=>{
+ await ev(pg,()=>{S.fav=['squat','bench'];LF.fav=true;LF.q='';show('lib');renderLib()});
+ await pg.click('#libBox .libl [data-fav="squat"]');const r=await ev(pg,()=>({fav:S.fav,rows:[...document.querySelectorAll('#libBox .libl .exr')].map(e=>e.dataset.ex)}));
+ ok(!r.fav.includes('squat')&&!r.rows.includes('squat')&&r.rows.includes('bench'),'избранное: '+JSON.stringify(r))});
+await test('Разбор 5.37, Б2: часы тренировки после перерыва не прыгают при перерисовке',async pg=>{
+ const r=await ev(pg,async()=>{await startCx('c1');S.active.start=Date.now()-60*60000;S.active.idle=40*60000;S.active.last=Date.now();renderWo();const a=$('woClock').textContent;await new Promise(r=>setTimeout(r,1150));return{a,b:$('woClock').textContent}});
+ ok(r.a.startsWith('20:0')&&r.b.startsWith('20:0'),'часы: '+JSON.stringify(r))});
+await test('Разбор 5.37: save() пишет на диск пачкой, а перезагрузка ничего не теряет',async pg=>{
+ const r=await ev(pg,()=>{S.profile.name='Пачка';save();const now=JSON.parse(localStorage.getItem('podhod-v2')||'{}');const before=(now.profile||{}).name;saveFlush();const after=(JSON.parse(localStorage.getItem('podhod-v2')||'{}').profile||{}).name;S.profile.name='После';save();return{before,after}});
+ ok(r.after==='Пачка','после записи: '+JSON.stringify(r));await pg.reload();await pg.waitForTimeout(400);ok(await ev(pg,()=>S.profile.name)==='После','перезагрузка потеряла правку')});
+await test('Разбор 5.37: color-mix заменяется преобладающим цветом в старых WebView',async pg=>{
+ const f=await ev(pg,async()=>{const CS=CSS.supports;CSS.supports=()=>false;const t=await (await fetch('cmix.js')).text();(0,eval)(t);CSS.supports=CS;return[cmixFix('background:color-mix(in srgb,var(--c) 13%,var(--card))'),cmixFix('color-mix(in srgb,var(--c) 75%,var(--tx))')]});
+ ok(f[0]==='background:var(--card)'&&f[1]==='var(--c)','замена: '+JSON.stringify(f))});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

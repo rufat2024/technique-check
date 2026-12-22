@@ -6,7 +6,7 @@ function pipWant(){return!!(S.settings.pip&&S.active&&S.settings.pipKind!=='floa
 /* плавающее окно с прозрачностью: отдельный вид мини-окна, нужно разрешение «поверх других приложений» */
 const flPlug=()=>window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Float||null;
 function flState(){const a=S.active,on=!!(S.settings.pip&&S.settings.pipKind==='float'&&a);if(!on)return{on:false};const i=pipInfo(),hr=typeof HR!=='undefined'&&HR.bpm&&Date.now()-HR.at<20000?String(HR.bpm):'';
- let mode='text',ts=0;if(i.t==='Отдых'){mode='down';ts=rest.end}else if(i.sub==='время тренировки'){mode='up';ts=a.start}
+ let mode='text',ts=0;if(i.t==='Отдых'){mode='down';ts=rest.end}else if(i.sub==='время тренировки'){mode='up';ts=a.start+(typeof woIdle==='function'?woIdle(a):0)}/* без перерыва >20 мин, как в шапке (разбор 5.37, Б2) */
  const th=document.documentElement.dataset.theme,light=th?th==='light':!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
  return{on:true,ex:i.ex||'',t:i.t||'',big:i.big||'',sub:i.sub||'',hr,mode,ts,alpha:(S.settings.pipA||85)/100,light}}
 async function flSync(){const P=flPlug();if(!P)return;const s=flState(),k=JSON.stringify(s);if(k===PIP.fl)return;PIP.fl=k;try{await P.state(s)}catch(e){}}
@@ -36,7 +36,7 @@ function pipInfo(){const a=S.active;if(!a)return{t:'Тренировка зак�
  if($('bk').classList.contains('on')&&(bike.run||bike.paused))return{ex:EX(a.ex[bike.item]?a.ex[bike.item].id:'bike').n,t:tx('bkPhase'),big:tx('bkLeft'),sub:tx('bkTotal'),c:$('bkPhase').style.color||'#c8f04a'};
  if($('rest').classList.contains('on')&&rest.end>Date.now()){const nx=curSet();return{ex:nx?EX(a.ex[nx[0]].id).n:'',t:'Отдых',big:fmt(Math.ceil((rest.end-Date.now())/1000)),sub:nx?'дальше: '+EX(a.ex[nx[0]].id).n:'',c:'#7cc4ff'}}
  if(typeof SR!=='undefined'&&SR&&a.ex[SR.i]){const e=a.ex[SR.i];return{ex:EX(e.id).n,t:'Подход',big:tx('srT')||'идёт',sub:'подход '+(SR.j+1)+' из '+e.sets.length,c:'#c8f04a'}}
- const nx=curSet();return{ex:nx?EX(a.ex[nx[0]].id).n:'',t:nx?'Дальше':'Все подходы сделаны',big:fmt((Date.now()-a.start)/1000),sub:'время тренировки',c:'#fff'}}
+ const nx=curSet();return{ex:nx?EX(a.ex[nx[0]].id).n:'',t:nx?'Дальше':'Все подходы сделаны',big:fmt((Date.now()-a.start-(typeof woIdle==='function'?woIdle(a):0))/1000),sub:'время тренировки',c:'#fff'}}
 function pipDraw(){let o=$('pipv');if(!o){o=document.createElement('div');o.id='pipv';document.body.appendChild(o)}const i=pipInfo(),hr=typeof HR!=='undefined'&&HR.bpm&&Date.now()-HR.at<20000?HR.bpm:0;
  o.innerHTML=`${i.ex?`<div class="pve">${esc(i.ex)}</div>`:''}<div class="pvt"><i style="background:${i.c&&i.c!=='#fff'?i.c:'var(--acc)'}"></i>${esc(i.t||'')}</div><div class="pvr"><b class="pvb">${esc(i.big||'')}</b>${hr?`<span class="pvh">❤ ${hr}</span>`:''}</div><div class="pvs">${esc(i.sub||'')}</div>`}
 function pipMode(on){PIP.on=on;clearInterval(PIP.t);let o=$('pipv');if(on){pipDraw();$('pipv').classList.add('on');PIP.t=setInterval(pipDraw,400)}else if(o)o.classList.remove('on');try{if(typeof dbgLog==='function')dbgLog('экран',on?'мини-окно открыто':'мини-окно закрыто')}catch(e){}}
