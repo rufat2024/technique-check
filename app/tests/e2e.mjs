@@ -736,8 +736,27 @@ await test('Нет доступа к Health Connect: шаги, сон, кало�
    hr:[{d:td,avg:70,min:50,max:120,rest:52,cover:12,last:80,lastT:new Date(T).toISOString()}],kcal:[{d:td,act:300}],spo2:97,wo:[],own:[[Math.round(Date.parse(T)/1000),66]],hh:{[td]:{ha:Array(24).fill(70),hn:Array(24).fill(60),hx:Array(24).fill(80)}}};
   await hcSync(false,true);const h=S.health;return{st:h.steps.map(x=>x.v+'/'+x.km).join(),sl:h.sleep.length&&h.sleep[0].deep,hr:h.hr.find(x=>x.d===td).cover,kc:h.kcal.length,ox:h.spo2,hh:h.hh[td].ha[3],no:h.noAcc,read:h.read||0,msg:hcMsg}});
  ok(r.st==='4000/2.5,1380/0.9','шаги затёрты: '+r.st);ok(r.sl===80,'сон затёрт');ok(r.hr===12,'пульс дня заменён обрывком: '+r.hr);ok(r.kc===1&&r.ox===97,'калории или кислород затёрты');ok(r.hh===70,'часы пульса затёрты: '+r.hh);ok(r.no===true&&!r.read&&/Нет доступа/.test(r.msg),'отказ не замечен: '+JSON.stringify(r));
- await ev(pg,()=>show('sum'));const a=pg.locator('#sumPage [data-sm="now:acc"]');ok(await a.count()>=1,'на Сводке нет предупреждения');await a.first().click();await pg.click('#hcOpenSet');ok(await ev(pg,()=>window.T_SET===1),'настройки Health Connect не открылись');
+ await ev(pg,()=>show('sum'));const a=pg.locator('#sumPage [data-sm="now:acc"]');ok(await a.count()>=1,'на Сводке нет предупреждения');await a.first().click();await pg.waitForFunction(()=>window.T_SET===1);ok(await ev(pg,()=>window.T_SET===1),'настройки Health Connect не открылись');
  await ev(pg,()=>openMet('steps','d'));ok(await pg.isVisible('#mtNoAcc'),'на экране «Шаги» нет предупреждения')});
+/* 5.49: Rufat 22.12 — доступ нужен сразу с экрана «Сторонние данные», подсказка звала к кнопке, которой там нет */
+await test('«Сторонние данные»: «Дать доступ» открывает разрешения, после возврата экран обновляется сам',async pg=>{
+ await hcDeny(pg);await ev(pg,async()=>{window.T_ASK=0;window.T_OWN=0;const H=Capacitor.Plugins.Health,rq=H.requestAuthorization;H.requestAuthorization=async o=>{T_ASK++;return rq(o)};Capacitor.Plugins.HcPerm={open:async()=>{T_OWN++}};
+  S.health={on:true,steps:[],hr:[],sleep:[]};await hcSync(false,true);openSettings();STG_OPEN['Сторонние данные']=true;renderSet()});
+ const t=await pg.textContent('#srcCard');ok(/не видит: пульс, шаги, сон, активные калории, вес/.test(t)&&!/«Доступы»/.test(t),'подсказка: '+t);
+ const st=()=>ev(pg,()=>[T_ASK,T_OWN,window.T_SET||0].join());
+ await pg.click('#srcCard button[data-dev="hcAcc"]');await pg.waitForFunction(()=>T_OWN===1);ok(await st()==='1,1,0','кнопка: '+await st());
+ await pg.click('#srcCard [data-dev="hc"]');await pg.waitForFunction(()=>T_OWN===2);ok(await ev(pg,()=>$('stg').classList.contains('on')),'«Открыть» увёл с экрана');
+ await pg.locator('#hcSt [data-dev="hcAcc"]').nth(1).click();await pg.waitForFunction(()=>T_OWN===3);
+ /* нет экрана приложения (старый Android) — общий экран Health Connect */
+ await ev(pg,()=>{Capacitor.Plugins.HcPerm.open=async()=>{throw new Error('old')}});await pg.click('#srcCard button[data-dev="hcAcc"]');await pg.waitForFunction(()=>window.T_SET===1);
+ /* вернулись с выданным доступом */
+ await ev(pg,()=>{const n=()=>new Date().toISOString();Object.assign(Capacitor.Plugins.Health,{checkAuthorization:async()=>({readAuthorized:HC_READ.slice(),readDenied:[]}),readSamples:async()=>({samples:[]}),queryAggregated:async o=>({samples:o.bucket==='day'&&o.dataType==='steps'?[{startDate:n(),value:2919}]:[]}),queryWorkouts:async()=>({workouts:[]})});document.dispatchEvent(new Event('visibilitychange'))});
+ await pg.waitForFunction(()=>!document.querySelector('#hcNo'));ok(await ev(pg,()=>hlToday().steps===2919&&!document.querySelector('#srcCard [data-dev="hcAcc"]')),'после возврата не обновилось')});
+await test('Отказ в самом окне Android: настройки не выскакивают, предлагаем кнопкой; первое подключение после выдачи включается',async pg=>{
+ await hcDeny(pg);await ev(pg,()=>{window.T_OWN=0;Capacitor.Plugins.HcPerm={open:async()=>{T_OWN++}};S.health={steps:[],hr:[],sleep:[]};Capacitor.Plugins.Health.requestAuthorization=()=>new Promise(r=>setTimeout(()=>r({readAuthorized:[],readDenied:HC_READ.slice()}),1700));hcConnect()});
+ await pg.waitForSelector('#hcOpenSet');ok(await ev(pg,()=>T_OWN===0),'открылось само');await pg.click('#hcOpenSet');await pg.waitForFunction(()=>T_OWN===1);
+ await ev(pg,()=>{const e=async()=>({samples:[]});Object.assign(Capacitor.Plugins.Health,{checkAuthorization:async()=>({readAuthorized:HC_READ.slice(),readDenied:[]}),readSamples:e,queryAggregated:e,queryWorkouts:async()=>({workouts:[]})});document.dispatchEvent(new Event('visibilitychange'))});
+ await pg.waitForFunction(()=>S.health.on===true&&S.health.noAcc===false)});
 await test('После возврата доступа предупреждение уходит, числа обновляются',async pg=>{
  const r=await ev(pg,async()=>{window.Capacitor=window.Capacitor||{};Capacitor.Plugins=Capacitor.Plugins||{};const n=()=>new Date().toISOString();Capacitor.Plugins.Health={checkAuthorization:async()=>({readAuthorized:HC_READ.slice(),readDenied:[]}),readSamples:async()=>({samples:[]}),queryAggregated:async o=>({samples:o.bucket==='day'&&o.dataType==='steps'?[{startDate:n(),value:2919}]:[]}),queryWorkouts:async()=>({workouts:[]})};
   S.health={on:true,noAcc:true,last:Date.now(),steps:[],hr:[],sleep:[],arc:{st:{[today()]:138}}};await hcSync(false,true);show('sum');return{n:hlToday().steps,m:metVal('steps',today()).v,no:S.health.noAcc,read:S.health.read>0,w:document.querySelectorAll('#sumPage [data-sm="now:acc"]').length}});

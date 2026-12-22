@@ -14,10 +14,20 @@ const dAgo=n=>ds(new Date(Date.now()-n*864e5));
 const fmH=m=>m?Math.floor(m/60)+' ч '+String(Math.round(m%60)).padStart(2,'0')+' мин':'—';
 async function hcConnect(){const H=HC();if(!H){toast('Это работает в приложении на телефоне');return}
  try{const a=await H.isAvailable();if(!a.available){sheet(`<h2>Нужен Health Connect</h2><div class="mut">На Android 14 и новее он встроен (Настройки → Безопасность и конфиденциальность → Health Connect). На старых версиях установи «Health Connect» из Google Play и вернись сюда.</div><button class="btn" data-close style="margin-top:14px">Понятно</button>`);return}
-  const st=await H.requestAuthorization({read:HC_READ,write:[]});const h=hcState();
-  /* после двух отказов Android окно больше не показывает: ведём в настройки Health Connect */
-  if(!st.readAuthorized||!st.readAuthorized.length){sheet(`<h2>Доступ не выдан</h2><div class="mut">Открой Health Connect, выбери «Разрешения приложений» → NookFit и включи «Разрешить всё». Потом вернись и нажми «Обновить» в «Здоровье».</div><button class="btn" id="hcOpenSet" style="margin-top:14px">Открыть Health Connect</button><button class="btn sec" data-close style="margin-top:10px">Позже</button>`,el=>el.querySelector('#hcOpenSet').onclick=()=>{closeSheet();H.openHealthConnectSettings().catch(()=>toast('Не получилось открыть настройки'))});return}
+  const t0=Date.now(),st=await H.requestAuthorization({read:HC_READ,write:[]});const h=hcState(),got=(st.readAuthorized||[]).length,left=(st.readDenied||[]).length;
+  /* после двух отказов Android окно больше не показывает и сразу возвращает отказ: тогда сами открываем разрешения NookFit */
+  const noWin=left>0&&Date.now()-t0<1500;
+  if(!got){if(noWin){await hcOpenPerm();return}
+   sheet(`<h2>Доступ не выдан</h2><div class="mut">Без него шаги, сон, пульс и вес не обновляются. Открой доступ и включи всё для NookFit.</div><button class="btn" id="hcOpenSet" style="margin-top:14px">Открыть доступ</button><button class="btn sec" data-close style="margin-top:10px">Позже</button>`,el=>el.querySelector('#hcOpenSet').onclick=()=>{closeSheet();hcOpenPerm()});return}
+  if(noWin)await hcOpenPerm();
   h.on=true;save();await hcSync(true)}catch(e){toast('Health Connect: '+(e.message||'ошибка'))}}
+/* разрешения именно NookFit в Health Connect; где такого экрана нет — общий экран Health Connect. После возврата данные читаются сами */
+let hcWait=false;
+async function hcOpenPerm(){const H=HC();if(!H)return;hcWait=true;const P=Capacitor.Plugins.HcPerm;
+ try{await P.open()}catch(e){try{await H.openHealthConnectSettings()}catch(e2){hcWait=false;toast('Не получилось открыть настройки');return}}
+ toast('Включи всё для NookFit и вернись сюда')}
+async function hcReturn(){hcWait=false;const h=hcState();if(!h.on)try{const a=await HC().checkAuthorization({read:HC_READ,write:[]});if((a.readAuthorized||[]).length){h.on=true;save()}}catch(e){}
+ if(h.on)await hcSync(true)}
 /* разбор сырых записей: вынесено отдельно, чтобы проверять автотестами */
 function hcParseSleep(samples){
  /* 1) каждая запись -> отрезок сна с минутами по фазам */
@@ -93,7 +103,7 @@ async function hcSync(loud,force){const H=HC();const h=hcState();if(!H||!h.on||h
   /* h.last — когда считали, h.read — когда хоть что-то реально прочитали */
   h.noAcc=diag.auth?!(diag.auth.readAuthorized||[]).length&&(diag.auth.readDenied||[]).length>0:['weight','steps','sleep','heartRate'].every(bad);if(!h.noAcc)h.read=h.last;diag.took=Date.now()-diag.at;diag.hrDays=h.hr.slice(-3).map(x=>({d:x.d,avg:x.avg,rest:x.rest,calc:x.calc,cover:x.cover,last:x.last,lastT:x.lastT}));diag.nights=h.sleep.slice(-2).map(n=>({d:n.d,start:n.start,end:n.end,min:n.min}));diag.today={steps:(h.steps.find(x=>x.d===today())||{}).v,kcal:h.kcal.find(x=>x.d===today())||null,hr:h.hr.find(x=>x.d===today())||null};h.diag=diag;hcMsg=h.noAcc?'Нет доступа к Health Connect: данные не обновляются':'';save();
   if(loud)toast(h.noAcc?'Нет доступа к данным здоровья':added?`Из весов добавлено записей: ${added}`:'Данные обновлены');if(typeof render==='function')render()}
- catch(e){hcMsg='Не получилось прочитать данные: '+String(e.message||e).slice(0,80);h.diag=diag}finally{hcBusy=false;hcLastRun=Date.now();renderHealth()}}
+ catch(e){hcMsg='Не получилось прочитать данные: '+String(e.message||e).slice(0,80);h.diag=diag}finally{hcBusy=false;hcLastRun=Date.now();renderHealth();if($('stg').classList.contains('on')&&STG_OPEN['Сторонние данные'])renderSet()}}
 
 /* ---------- анализ ---------- */
 const avgOf=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
@@ -228,7 +238,7 @@ function renderHealth(){const box=$('healthBox');if(!box)return;const h=hcState(
  html+=`<div class="grid2" style="margin-top:10px"><button class="btn sec s" id="hlScale" style="width:100%">⚖ Взвеситься</button><button class="btn sec s" id="hlMeas" style="width:100%">+ Замер</button></div></div><div class="mut xs" style="text-align:center;margin:8px 0 16px">Это не медицинское заключение.</div>`;
  box.innerHTML=html;box.querySelectorAll('.hgrid>.hcd').forEach(el=>{const d=el.dataset;el.dataset.blk='c_'+(d.x||d.hc||d.hn||d.body||d.hgo||el.id);el.dataset.bn=el.querySelector('.hcn').textContent});const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
  on('hcOn',hcConnect);on('hcMore',hcConnect);on('hcNow',()=>hcSync(true));on('hcDiag',hcDiagSheet);
- on('hcSet',()=>{const H=HC();if(H)H.openHealthConnectSettings().catch(()=>{})});
+ on('hcSet',hcOpenPerm);
  on('hcOff',async()=>{if(await ask('Отключить браслет и весы? Уже полученные данные останутся.','Отключить')){hcState().on=false;save();renderHealth()}});
  on('hlScale',()=>{if(typeof scaleStart==='function')scaleStart()});on('hlMeas',()=>addMeas());on('hlGoalsB',hlGoalsSheet);
  on('hlSum',()=>{if(typeof openTrends==='function')return openTrends();const R2=healthReport();sheet(`<h2>📋 Сводка по здоровью</h2>${R2.ready?`<div class="rdy"><div class="rdn" style="color:${scoreCol(R2.ready.v)}">${R2.ready.v}</div><div><b>Готовность</b><div class="mut sm">${R2.ready.t}</div></div></div>`:''}
@@ -294,18 +304,20 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-hc]');if(!
  <h3 style="margin-top:14px">Что это значит и что делать</h3><ul style="margin:8px 0 0;padding-left:18px">${c.tips.map(t=>`<li style="margin:6px 0">${esc(t)}</li>`).join('')}</ul><button class="btn" data-close style="margin-top:14px">Понятно</button>`)});
 function hcDiagSheet(){const d=hcState().diag;if(!d){toast('Сначала нажми «Обновить»');return}const A=d.auth||{};
  const row=t=>{const x=d.types[t]||{n:0};const den=(A.readDenied||[]).includes(t);return`<div class="row"><span class="sp">${HC_NAMES[t]}</span><b style="color:${den||x.err?'var(--bad)':x.n?'var(--ok)':'var(--warn)'}">${den?'нет доступа':x.err?'ошибка':x.n?x.n+' зап.':(A.readAuthorized||[]).includes(t)?'доступ есть, записей нет':'пусто'}</b></div>${x.err?`<div class="mut xs">${esc(x.err)}</div>`:''}${d.types[t+'Agg']&&d.types[t+'Agg'].err?`<div class="mut xs">сводка: ${esc(d.types[t+'Agg'].err)}</div>`:''}${x.src&&x.src.length?`<div class="mut xs">источник: ${esc(x.src.join(', '))}</div>`:''}`};
- sheet(`<h2>Диагностика Health Connect</h2><div class="mut sm">Сколько записей NookFit смог прочитать при последнем обновлении. «Нет доступа»: открой «Доступы» и включи этот пункт для NookFit. «Доступ есть, записей нет»: источник (приложение браслета) не записал эти данные за 14 дней, открой его и потяни экран вниз для синхронизации.</div><div class="list" style="margin-top:8px">${HC_READ.map(t=>`<div>${row(t)}</div>`).join('')}</div>
- ${d.authErr?`<div class="mut xs">${esc(d.authErr)}</div>`:''}<div class="grid2" style="margin-top:14px"><button class="btn sec" id="dgCopy">Скопировать</button><button class="btn" data-close>Закрыть</button></div>`,el=>{
+ sheet(`<h2>Диагностика Health Connect</h2><div class="mut sm">Сколько записей NookFit смог прочитать при последнем обновлении. «Нет доступа»: нажми «Дать доступ» и включи этот пункт для NookFit. «Доступ есть, записей нет»: источник (приложение браслета) не записал эти данные за 14 дней, открой его и потяни экран вниз для синхронизации.</div><div class="list" style="margin-top:8px">${HC_READ.map(t=>`<div>${row(t)}</div>`).join('')}</div>
+ ${d.authErr?`<div class="mut xs">${esc(d.authErr)}</div>`:''}${(A.readDenied||[]).length?'<button class="btn" id="dgAcc" style="margin-top:14px">Дать доступ</button>':''}<div class="grid2" style="margin-top:14px"><button class="btn sec" id="dgCopy">Скопировать</button><button class="btn" data-close>Закрыть</button></div>`,el=>{
+  const ac=el.querySelector('#dgAcc');if(ac)ac.onclick=()=>{closeSheet();hcConnect()};
   el.querySelector('#dgCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(d));toast('Скопировано')}catch(e){toast('Не получилось скопировать')}}})}
 /* понятный статус сторонних данных: что пришло, когда и от кого */
 function hcAgo(t){if(!t)return'';const m=Math.round((Date.now()-(typeof t==='number'?t:Date.parse(t)))/6e4);return m<1?'только что':m<60?m+' мин назад':m<1440?Math.round(m/60)+' ч назад':Math.round(m/1440)+' дн назад'}
 function hcStatus(){const h=hcState();if(!h.on)return'';const d=h.diag;if(!d)return`<div class="mut sm" style="margin-top:8px">Данные ещё не читались. Нажми «Обновить».</div><button class="btn s" data-dev="hcSync" style="margin-top:8px">Обновить</button>`;const A=d.auth||{};
  const row=(t,name)=>{const x=d.types[t]||{n:0};const den=(A.readDenied||[]).includes(t);const st=den?'нет доступа':x.err?'ошибка чтения':x.n?(x.last?'последняя запись '+hcAgo(x.last):x.n+' дн. с данными'):'записей нет';const col=den||x.err?'var(--bad)':!x.n?'var(--warn)':x.last&&Date.now()-Date.parse(x.last)>6*36e5&&t==='heartRate'?'var(--warn)':'var(--ok)';
-  return`<div><div class="row"><span class="sp">${name}</span><b class="sm" style="color:${col}">${st}</b></div><div class="mut xs">${[x.day!=null?'за сутки записей: '+x.day:'',x.src&&x.src.length?'от: '+esc(x.src.join(', ')):''].filter(Boolean).join(' · ')}</div></div>`};
- const hr=d.types.heartRate||{};const tip=(A.readDenied||[]).includes('heartRate')?'Пульсу не дан доступ. Нажми «Доступы» и включи пульс.':!hr.n?'Пульса в общем хранилище здоровья нет. Открой приложение браслета, включи в нём передачу данных (пульс) в Health Connect и синхронизируй браслет.':hr.last&&Date.now()-Date.parse(hr.last)>6*36e5?'Приложение браслета давно не передавало пульс. Открой его и потяни экран вниз, потом нажми «Обновить» здесь. Многие приложения передают данные с задержкой и только когда их открывают.':'';
- return`<div class="mut xs" style="margin-top:10px">${h.noAcc?'Нет доступа, данные не обновляются':'Обновлено '+hcAgo(h.read||h.last||d.at)}</div><div class="list" id="hcSt" style="margin-top:6px">${row('heartRate','Пульс')}${row('steps','Шаги')}${row('sleep','Сон')}${row('calories','Активные калории')}${row('weight','Вес')}</div>${tip?`<div class="tip" style="margin-top:8px">${tip}</div>`:''}
- <div class="grid2" style="margin-top:10px"><button class="btn s" data-dev="hcSync">Обновить</button><button class="btn s sec" data-dev="hcDiag">Подробно</button></div>`}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&hcState().on&&(hcState().noAcc||Date.now()-(hcState().last||0)>15*6e4))hcSync()});
+  return`<div${den?' data-dev="hcAcc" role="button" style="cursor:pointer"':''}><div class="row"><span class="sp">${name}</span><b class="sm" style="color:${col}">${st}</b>${den?'<span class="mut">›</span>':''}</div><div class="mut xs">${den?'':[x.day!=null?'за сутки записей: '+x.day:'',x.src&&x.src.length?'от: '+esc(x.src.join(', ')):''].filter(Boolean).join(' · ')}</div></div>`};
+ const hr=d.types.heartRate||{};const no=[['heartRate','пульс'],['steps','шаги'],['sleep','сон'],['calories','активные калории'],['weight','вес']].filter(x=>(A.readDenied||[]).includes(x[0])).map(x=>x[1]);
+ const tip=no.includes('пульс')?'':!hr.n?'Пульса в общем хранилище здоровья нет. Открой приложение браслета, включи в нём передачу данных (пульс) в Health Connect и синхронизируй браслет.':hr.last&&Date.now()-Date.parse(hr.last)>6*36e5?'Приложение браслета давно не передавало пульс. Открой его и потяни экран вниз, потом нажми «Обновить» здесь. Многие приложения передают данные с задержкой и только когда их открывают.':'';
+ return`${no.length?`<div class="tip" id="hcNo" style="margin-top:8px">NookFit не видит: ${no.join(', ')}. Нажми «Дать доступ» и включи всё.</div><button class="btn" data-dev="hcAcc" style="margin-top:10px">Дать доступ</button>`:''}<div class="mut xs" style="margin-top:10px">${h.noAcc?'Нет доступа, данные не обновляются':'Обновлено '+hcAgo(h.read||h.last||d.at)}</div><div class="list" id="hcSt" style="margin-top:6px">${row('heartRate','Пульс')}${row('steps','Шаги')}${row('sleep','Сон')}${row('calories','Активные калории')}${row('weight','Вес')}</div>${tip?`<div class="tip" style="margin-top:8px">${tip}</div>`:''}
+ <div class="grid2" style="margin-top:10px"><button class="btn s ${no.length?'sec':''}" data-dev="hcSync">Обновить</button><button class="btn s sec" data-dev="hcDiag">Подробно</button></div>`}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;if(hcWait)hcReturn();else if(hcState().on&&(hcState().noAcc||Date.now()-(hcState().last||0)>15*6e4))hcSync()});
 if(hcState().on)setTimeout(()=>hcSync(),1500);
 
 /* ---------- загрузка истории с выбранной даты ---------- */
