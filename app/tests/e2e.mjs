@@ -293,7 +293,7 @@ await test('Новый пользователь: чистый старт и ма
  await pg.click('#obNext');await pg.click('#obNext');ok(await pg.isVisible('[data-ob=age]'),'пустой профиль пропустили без возраста и роста');
  await pg.fill('[data-ob=name]','Аня');await pg.click('#obSex [data-v=f]');await pg.fill('[data-ob=age]','29');await pg.fill('[data-ob=height]','166');await pg.fill('[data-ob=weight]','64.5');await pg.click('#obGoal [data-v=muscle]');await pg.click('#obNext');
  await pg.click('#obEq [data-v=db]');await pg.click('#obEq [data-v=bench]');await pg.click('#obNext');await pg.click('#obMed [data-v=knee]');await pg.click('#obNext');
- ok(await pg.isVisible('#obHc')&&await pg.isVisible('#obScale'),'нет шага устройств');await pg.click('#obSkip');await pg.fill('[data-ob=waist]','72');await pg.fill('[data-ob=goalW]','68');await pg.click('#obNext');
+ ok(await pg.isVisible('#obHc')&&await pg.isVisible('#obDev'),'нет шага устройств');await pg.click('#obSkip');await pg.fill('[data-ob=waist]','72');await pg.fill('[data-ob=goalW]','68');await pg.click('#obNext');
  await pg.click('#obFr [data-v="3"]');await pg.click('#obDu [data-v="30"]');await pg.click('#obNext');ok((await pg.innerText('#onb')).includes('План на неделю собран'),'план не собран: '+(await pg.innerText('#onb')).slice(0,200));await pg.click('#obNext');
  const r=await ev(pg,()=>({p:S.profile,w:curWeight(),waist:S.meas[0].waist,g:S.settings.goalWeight,med:S.med.limits,cx:S.cx.length,days:Object.values(S.week).filter(Boolean).length,onb:S.onb,bad:S.cx.flatMap(c=>c.items).filter(i=>!EX(i.ex).eq.every(x=>S.profile.equip.includes(x))||invLimit(EX(i.ex)).length).length,vis:document.getElementById('onb').classList.contains('on')}));
  ok(r.p.name==='Аня'&&r.p.sex==='f'&&r.p.age===29&&r.p.height===166&&r.p.goal==='muscle'&&r.w===64.5&&r.waist===72&&r.g===68&&r.med.join()==='knee'&&r.cx>=3&&r.days===3&&r.onb&&!r.bad&&!r.vis,'итог мастера: '+JSON.stringify(r));
@@ -669,6 +669,34 @@ await test('Устройства: найденные рядом в списке,
  await ev(pg,()=>{closeSheet();const h=hcState();h.on=true;h.last=Date.now();h.diag={at:Date.now(),auth:{readDenied:[]},types:{heartRate:{n:0},steps:{n:5},sleep:{n:3,last:new Date().toISOString()}}};renderSet()});
  const t=await pg.textContent('#hcSt');ok(t.includes('Пульс')&&t.includes('записей нет'),'нет статуса пульса');ok((await pg.textContent('#srcCard')).includes('передачу данных'),'нет подсказки, что делать с пульсом');
 });
+/* 5.53: Rufat 22.12 — «должна быть возможность добавления любого»: кнопка, тип, модель; устройств много, прежние не страдают */
+const oldDevs=()=>{S.settings.hrDevice='AA';S.settings.hrName='Smart Band 10';S.settings.scaleName='uac088';S.devices=[{id:'a',type:'band',brand:'',model:'Smart Band 10',bid:'AA'},{id:'c',type:'scale',brand:'',model:'uac088',bid:'CC'}];openSettings()};
+const fakeBle=()=>{window.__on=[];const L={};window.Capacitor={Plugins:{BluetoothLe:{initialize:async()=>{},isEnabled:async()=>({value:true}),stopLEScan:async()=>{},requestLEScan:async()=>{},addListener:async(n,f)=>{L[n]=f;return{remove:async()=>{}}},connect:async o=>{if(o.deviceId==='BAD')throw new Error('нет связи');__on.push(o.deviceId)},disconnect:async()=>{},startNotifications:async()=>{},stopNotifications:async()=>{},read:async()=>{throw new Error('нет')}}}};window.__ble=L};
+await test('Добавить устройство: пустой список, тип, марка, модель, «Назад» по шагам, поиск модели',async pg=>{
+ await ev(pg,()=>{S.devices=[];S.settings.hrDevice='';S.settings.scaleName='';hcState().on=false;openSettings()});const t=await pg.innerText('#devCard');ok(t.includes('Устройств пока нет')&&t.includes('Добавить')&&!/браслет/i.test(t.replace('браслеты, часы, весы, датчики','')),'в пустом списке не кнопка, а совет: '+t);
+ await pg.click('#devAdd');await pg.click('[data-dak=watch]');const B=await pg.locator('#daL [data-dabr] b').allInnerTexts();ok(B.length>8&&B.join()===[...B].sort((a,b)=>a.localeCompare(b)).join(),'марки не по алфавиту: '+B);
+ await pg.click('#daL [data-dabr=Samsung]');await pg.click('[data-dam="Galaxy Watch 6"]');ok((await pg.innerText('#sheetIn')).includes('не передаёт')&&!(await pg.locator('#daGo').count()),'нет честного предупреждения');
+ await ev(pg,()=>backKey());ok(await pg.isVisible('[data-dam="Galaxy Watch 7"]'),'«Назад» телефона не вернул к моделям');await ev(pg,()=>backKey());await ev(pg,()=>backKey());ok(await pg.isVisible('[data-dak=band]'),'«Назад» не вернул к типам');
+ await pg.click('[data-dak=hr]');await pg.fill('#daQ','polar h10');await pg.click('#daL [data-dam=H10]');ok(await pg.isVisible('#daGo'),'нет «Подключить»');await pg.click('#daAdd');
+ await pg.click('#devAdd');await pg.click('[data-dak=scale]');await pg.fill('#daQ','Абракадабра 7');await pg.click('[data-daown]');ok(await pg.inputValue('#daM')==='Абракадабра 7','название не перенеслось');await pg.click('#daN');await pg.click('#daAdd');
+ await pg.click('#devAdd');await pg.click('[data-dak=bike]');await pg.click('[data-dam="Беговая дорожка"]');await pg.click('#daAdd');
+ ok(await pg.locator('#devCard .dvc').count()===3,'не три карточки');await pg.click('#devCard .dvc:has-text("H10") [data-dvlink]');ok((await pg.innerText('#sheetIn')).includes('Polar H10'),'«Подключить» не открыло поиск')});
+await test('Добавить устройство: прежние браслет и весы остаются на месте и подключёнными',async pg=>{
+ await ev(pg,oldDevs);await ev(pg,fakeBle);const st=()=>ev(pg,()=>({hr:S.settings.hrDevice,n:S.settings.hrName,sc:S.settings.scaleName,ids:S.devices.map(x=>x.id+':'+(x.bid||'')).join()}));
+ const add=async()=>{await pg.click('#devAdd');await pg.click('[data-dak=hr]');await pg.click('#daL [data-dabr=Polar]');await pg.click('[data-dam=H10]')};
+ await add();await pg.click('#daAdd');let r=await st();ok(r.hr==='AA'&&r.n==='Smart Band 10'&&r.sc==='uac088'&&r.ids.startsWith('a:AA,c:CC,')&&r.ids.split(',').length===3,'добавление задело прежние: '+JSON.stringify(r));
+ /* новый датчик не подключился: пульс остаётся за прежним */
+ await add();await pg.click('#daGo');await pg.waitForTimeout(100);await ev(pg,()=>dvOnResult({device:{deviceId:'BAD',name:'Polar H10 1'},rssi:-50}));await pg.click('[data-dvid=BAD]');await pg.waitForTimeout(300);
+ ok((await pg.innerText('#dvHs')).includes('Не удалось'),'нет сообщения о неудаче');r=await st();ok(r.hr==='AA'&&r.n==='Smart Band 10','неудача отключила браслет: '+JSON.stringify(r));await pg.click('#dvX');
+ ok((await st()).ids.split(',').length===3,'появился дубль');
+ /* подключился, но пульса нет, окно закрыли: тоже прежний */
+ await pg.click('#devCard .dvc:has-text("H10") [data-dvtest]').catch(()=>{});await ev(pg,()=>dvHr({id:'OK2',name:'H10'}));await pg.waitForTimeout(200);await pg.click('#dvX');await pg.waitForTimeout(200);ok((await st()).hr==='AA','без пульса браслет не вернулся');
+ /* пульс пошёл: активным становится новый, браслет остаётся в списке с «Подключить» */
+ await ev(pg,()=>dvHr({id:'OK3',name:'Датчик 3'}));await pg.waitForTimeout(200);await ev(pg,()=>hrOnValue('0050'));await pg.waitForTimeout(900);await pg.click('#dvX');r=await st();ok(r.hr==='OK3'&&r.ids.startsWith('a:AA,c:CC'),'новый не стал активным: '+JSON.stringify(r));
+ ok(await pg.isVisible('#devCard .dvc[data-dvc=a] .dvbt.go[data-dvtest]'),'у браслета нет «Подключить»')});
+await test('Устройства с двух телефонов складываются, удалённое не возвращается',async pg=>{
+ const r=await ev(pg,()=>{const A={id:'a',type:'band',model:'Б',mt:5},C={id:'c',type:'scale',model:'В',mt:5},D={id:'d',type:'hr',model:'Д',mt:9};const g=(sv,lc,tomb)=>merge(Object.assign(defaults(),{devices:sv}),Object.assign(defaults(),{devices:lc,tomb:tomb||{}}),1,[]).devices.map(x=>x.id).join();return[g([A,C],[A,C,D]),g([A,C],[A],{'dv:c':20}),g([A,C],undefined)]});
+ ok(r.join('|')==='a,c,d|a|a,c','слияние устройств: '+r.join('|'))});
 await test('Взвешивание: результат ждёт «Сохранить», «Отмена» не записывает', async()=>{
  const pg=await fresh();const n0=await ev(pg,()=>S.meas.length);
  await ev(pg,()=>{SC.on=true;SC.best={kg:91.4,stable:true};return scaleFinish()});await pg.waitForTimeout(300);
@@ -1311,10 +1339,10 @@ await test('Сводка: важное наверху, блоки страниц
 
 await test('Мои устройства и долгие достижения: без марок, редкость считается',async pg=>{
  await ev(pg,()=>{openSettings()});ok(await pg.isVisible('#devCard'),'нет карточки устройств');ok(await pg.isVisible('#srcCard [data-dev=hc]'),'нет сторонних данных');
- await pg.click('#devAdd');ok(await pg.isVisible('#dvScan'),'нет поиска устройств');await pg.click('#dvMan');await pg.click('#sheetIn [data-dt=scale]');await pg.fill('#dvB','Марка');await pg.fill('#dvM','Модель 5');await pg.click('#dvOk');
- await pg.click('#devAdd');await pg.click('#dvMan');await pg.click('#sheetIn [data-dt=hr]');await pg.fill('#dvM','Датчик');await pg.click('#dvOk');
+ await pg.click('#devAdd');ok(await pg.isVisible('#dvSt')&&await pg.locator('#sheetIn [data-dak]').count()===6,'нет поиска или типов устройств');await pg.click('#sheetIn [data-dak=scale]');await pg.click('#daOwn');await pg.fill('#daB','Марка');await pg.fill('#daM','Модель 5');await pg.click('#daN');await pg.click('#daAdd');
+ await pg.click('#devAdd');await pg.click('#sheetIn [data-dak=hr]');await pg.click('#daOwn');await pg.fill('#daM','Датчик');await pg.click('#daN');await pg.click('#daAdd');
  let dv=await ev(pg,()=>S.devices.map(x=>x.type+':'+x.brand+':'+x.model).join('|'));ok(dv==='scale:Марка:Модель 5|hr::Датчик','устройства не сохранились: '+dv);
- ok((await pg.innerText('#devCard')).includes('Марка Модель 5')&&await pg.isVisible('#devCard [data-dev=scale]')&&await pg.isVisible('#devCard [data-dev=hr]'),'у устройств нет действий');
+ ok((await pg.innerText('#devCard')).includes('Марка Модель 5')&&await pg.isVisible('#devCard [data-dev=scale]')&&await pg.isVisible('#devCard [data-dvlink]'),'у устройств нет действий');
  await pg.click('#devCard [data-devdel]');await pg.click('#askY');ok((await ev(pg,()=>S.devices.length))===1,'устройство не убралось');
  const all=await ev(pg,()=>document.body.innerText+renderSet.toString()+renderHealth.toString()+(typeof hrHelp==='function'?hrHelp.toString():''));
  for(const w of ['Xiaomi','Mi Band','Mi Fitness','Zepp','Claude','Google Fit'])ok(!all.includes(w),'осталось упоминание: '+w);
