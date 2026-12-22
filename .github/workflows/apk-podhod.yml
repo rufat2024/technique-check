@@ -71,6 +71,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       # Подпись APK: секретный ключ из секретов репозитория NF_KEYSTORE_B64 (файл .p12 в base64) и NF_KEYSTORE_PASS.
       # Пока секретов нет, подписывается старым открытым ключом app/build/debug.keystore (ставится поверх старых версий).
+      # Отпечаток нового ключа SHA-1 C4:4E:A3:E9:DE:3C:C2:4B:1A:AB:62:37:F2:2E:14:D1:70:FA:D8:18 (его же добавить в Google Cloud для входа).
       - name: Build debug APK
         env:
           NF_KEYSTORE_B64: ${{ secrets.NF_KEYSTORE_B64 }}
