@@ -25,7 +25,7 @@ const RV_SET_LOCAL=['hrDevice','hrName','hrBg','hrDay','scaleName','camIn','camF
 const RV_FIELDS=[['p','profile'],['s','settings'],['sh','share'],['w','week']];
 const rvLow=t=>String(t||'').toLowerCase().replace(/ё/g,'е').trim();
 const RV_LISTS=[['c',s=>s.cx,o=>o.id],['dv',s=>Array.isArray(s.devices)?s.devices:[],o=>o.id],['x',s=>s.custom,o=>o.id],['lm',s=>s.life&&s.life.mood,o=>o.id],['li',s=>s.life&&s.life.intim,o=>o.id],
- ['fr',s=>s.food&&s.food.ref,o=>o.n&&rvLow(o.n)],['fs',s=>s.food&&s.food.star,o=>o.n&&(o.t||'')+'|'+rvLow(o.n)]];
+ ['fr',s=>s.food&&s.food.ref,o=>o.n&&rvLow(o.n)],['fs',s=>s.food&&s.food.star,o=>o.n&&(o.t||'')+'|'+rvLow(o.n)],['fm',s=>s.food&&s.food.meals,o=>o.id]];
 const RV_FMT=new Set(['p','s','sh','w','S','fv']);
 const rvMt=(s,t,k,o)=>t==='n'?((s.nmt&&s.nmt[k])||0):RV_FMT.has(t)?((s.fmt&&s.fmt[t+':'+k])||0):((o&&o.mt)||0);
 function rvSetMt(s,t,k,o,v){if(t==='n'){s.nmt=s.nmt||{};s.nmt[k]=v}else if(RV_FMT.has(t)){s.fmt=s.fmt||{};s.fmt[t+':'+k]=v}else o.mt=v}

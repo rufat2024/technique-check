@@ -1684,7 +1684,7 @@ await test('Копии в облаке и правки ИИ 5.33: список, 
  ok((await pg.textContent('#sheetIn')).includes('возраст 30 → 41'),'нет описания правки');await pg.click('#sheetIn [data-aiu="7"]');await pg.waitForTimeout(500);
  ok(await pg.isVisible('#sheetIn >> text=отменено'),'правка не отмечена отменённой');await ev(pg,()=>closeSheet());await idle(pg);
  await pg.click('#cvBtn');await pg.waitForTimeout(300);const t=await pg.textContent('#sheetIn');ok(t.includes('ИИ: записал тренировку')&&t.includes('Телефон'),'нет списка копий: '+t.slice(0,200));
- await pg.click('#sheetIn [data-cv="3"]');await pg.click('#askY');await pg.waitForTimeout(500);await idle(pg);
+ await pg.click('#sheetIn [data-cv="3"]');await pg.click('#sheetIn [data-rw=all]');await pg.click('#askY');await pg.waitForTimeout(500);await idle(pg);
  const r=await ev(pg,()=>({h:S.hist.map(h=>h.id).join(),tomb:!!S.tomb['h:n1'],mt:S.hist[0].mt>Date.now()-60000,tok:S.sync.token.length}));
  ok(r.h==='o1'&&r.tomb&&r.mt&&r.tok===20,'копия не вернулась '+JSON.stringify(r));const last=srv.puts[srv.puts.length-1];ok(last&&last.state.hist.length===1&&last.state.hist[0].id==='o1','на сервер не ушло')});
 
@@ -1896,6 +1896,36 @@ await test('Проход 5.44: анкета, частичная трениров
  ok(await ev(pg,()=>woPartDay(today())),'день не частичный');await pg.click('#sheet [data-close]');
  await ev(pg,()=>{foodState().star=[];foodState().fav=[];S.foodRef=[];recPick()});ok(!(await pg.innerText('#rcpL')).includes('такого нет'),'пустой поиск говорит «такого нет»');await pg.fill('#rcpQ','щщщщ');ok((await pg.innerText('#rcpL')).includes('такого нет'),'нет ответа на пустой результат');
  await ev(pg,()=>foodEdit(-1,{n:'Гречка варёная'}));const y=await pg.locator('#recLk>*').evaluateAll(b=>b.map(x=>Math.round(x.getBoundingClientRect().top)));ok(new Set(y).size===1,'оценки вкуса не в одну строку')});
+
+/* ===== 5.55: вход на чистом телефоне возвращает настройки ===== */
+const CLOUD551=pg=>ev(pg,()=>{const o=clone(defaults());o.onb=true;o.profile=Object.assign(o.profile,{name:'Т',age:36,height:181,sex:'m'});o.hist=[{id:'h1',ts:1,date:'2026-12-01',title:'A',dur:60,ex:[]}];o.cx=[{id:'c1',name:'A',items:[]}];
+ Object.assign(o.settings,{mods:{mood:true,cycle:true,intim:true,partner:true},mode:'dark',hgoals:{steps:9000},cyc:{wo:false,food:true,weight:true},rest:45,goalWeight:80,vibro:false,awake:false,duck:'off',vc:true,font:'Rubik',favN:7,rem:{water:{on:true,every:60,from:'10:00',to:'20:00'}},remind:{on:true,time:'07:00'}});
+ o.food={days:{},goals:{kcal:2100},fav:[],star:[{id:'s1',t:'p',n:'Творог',k:120}],meals:[{id:'m1',n:'Мой завтрак',items:[]}]};o.fmt={'s:mods':1000};return o});
+const LOGIN551=async(pg,srv)=>{await pg.route('https://podhod.rufat2005.workers.dev/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,s=200)=>rt.fulfill({status:s,contentType:'application/json',body:JSON.stringify(o)});
+  if(u.pathname==='/api/auth/google')return J({token:'sess1',mcp:'M'.repeat(40),user:{name:'Т',email:'user@example.com'},hasState:true,updated:srv.updated});
+  if(srv.down)return rt.abort();
+  if(u.pathname==='/api/state'&&rq.method()==='PUT'){const d=rq.postDataJSON();if(!d.force&&d.base!==srv.updated)return J({state:srv.state,updated:srv.updated},409);srv.state=d.state;srv.updated++;return J({updated:srv.updated})}
+  if(u.pathname==='/api/state')return J({state:srv.state,updated:srv.updated});
+  if(u.pathname==='/api/versions')return J({versions:[{updated:9,src:'app',info:{}},{updated:3,src:'app',info:{}}]});if(u.pathname==='/api/versions/3')return J({state:srv.old,updated:3});return J({})})};
+const CLEAN551=async pg=>{await pg.goto(BASE.replace('?demo=1',''));await pg.evaluate(async()=>{localStorage.clear();await DBS.wipe();S=defaults()});await pg.reload();await pg.waitForTimeout(900);await ev(pg,()=>{window.__gid=async()=>'good'})};
+const DIFF551=(pg,c)=>ev(pg,c=>{const o=[];for(const k in c.settings){if(['theme','accent','skin','hcTipD'].includes(k))continue;const a=c.settings[k],b=S.settings[k];const same=a&&typeof a==='object'&&!Array.isArray(a)?Object.keys(a).every(q=>JSON.stringify(a[q])===JSON.stringify((b||{})[q])):JSON.stringify(a)===JSON.stringify(b);if(!same)o.push(k+': '+JSON.stringify(b))}
+ const f=foodState();if(!f.star.some(x=>x.n==='Творог'))o.push('избранная еда');if(!f.meals.some(x=>x.id==='m1'))o.push('мои приёмы');if(f.goals.kcal!==2100)o.push('цели еды');if(document.documentElement.dataset.theme!=='dark')o.push('тема не применилась');return o},c);
+await test('Вход 5.55: чистый телефон получает все настройки аккаунта, и после перезапуска тоже',async pg=>{
+ const c=await CLOUD551(pg),srv={state:c,updated:5};await LOGIN551(pg,srv);await CLEAN551(pg);await pg.click('#obG');await pg.waitForTimeout(3600);
+ let d=await DIFF551(pg,c);ok(!d.length,'потеряно: '+d.join('; '));ok(await ev(pg,()=>lifeMods().cycle&&lifeMods().intim&&!S.sync.take),'разделы выключены');
+ await pg.reload();await pg.waitForTimeout(3600);d=await DIFF551(pg,c);ok(!d.length,'после перезапуска: '+d.join('; '));ok(srv.state.settings.mods.cycle&&srv.state.settings.mods.intim,'в облаке затёрто')});
+await test('Вход 5.55: связь пропала сразу после входа, настройки приходят потом',async pg=>{
+ const c=await CLOUD551(pg),srv={state:c,updated:5,down:1};await LOGIN551(pg,srv);await CLEAN551(pg);await pg.click('#obG');await pg.waitForTimeout(600);
+ await ev(pg,()=>{lifeMods();save()});await pg.waitForTimeout(500);srv.down=0;await pg.reload();await pg.waitForTimeout(3600);const d=await DIFF551(pg,c);ok(!d.length,'потеряно: '+d.join('; '))});
+await test('Вход 5.55: «Объединить» берёт настройки аккаунта, но своё изменённое на телефоне остаётся',async pg=>{
+ const c=await CLOUD551(pg),srv={state:c,updated:5};await LOGIN551(pg,srv);await CLEAN551(pg);
+ await ev(pg,()=>{S.onb=true;document.getElementById('onb').classList.remove('on');for(const v of ['sum','hl','eat','me','home'])show(v);S.meas=[{date:today(),weight:90}];S.settings.rest=120;save();saveFlush();foodState().star.push({id:'z',t:'p',n:'Рис',k:300});save();saveFlush();googleLogin()});
+ await pg.click('#sheetIn [data-h=merge]');await pg.waitForTimeout(3600);const d=await DIFF551(pg,c);ok(d.join()==='rest: 120','не так: '+d.join('; '));
+ ok(await ev(pg,()=>S.meas.length===1&&S.hist.length===1&&foodState().star.length===2),'записи не объединились')});
+await test('Копии 5.55: «Настройки» возвращает разделы и избранное, записи не трогает',async pg=>{
+ const c=await CLOUD551(pg),now=JSON.parse(JSON.stringify(c));now.settings.mods={mood:true};now.settings.mode='auto';now.food.star=[];now.food.meals=[];now.hist.push({id:'h2',ts:2,date:'2026-12-20',title:'Новая',dur:60,ex:[]});const srv={state:now,updated:9,old:c};await LOGIN551(pg,srv);await CLEAN551(pg);await pg.click('#obG');await pg.waitForTimeout(900);
+ ok(await ev(pg,()=>!lifeMods().cycle),'исходное состояние не то');await ev(pg,()=>cloudVersions());await pg.click('#sheetIn [data-cv="3"]');await pg.click('#sheetIn [data-rw=set]');await pg.waitForTimeout(900);
+ const d=await DIFF551(pg,c);ok(!d.length,'не вернулось: '+d.join('; '));ok(await ev(pg,()=>S.hist.length)===2,'записи изменились');ok(srv.state.settings.mods.cycle&&srv.state.food.meals.length===1,'в облако не ушло')});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
