@@ -92,7 +92,7 @@ function renderCmp(){const R=cmpCalc(),[A,B]=[R.A,R.B];const lab=r=>dshort(r[0])
  :`<div class="row sm" style="margin:10px 2px 0;gap:14px"><span><span class="pqdot" style="background:var(--acc)"></span><b>${lab(A)}</b></span><span class="mut">против</span><span><span class="pqdot" style="background:var(--mut)"></span>${lab(B)}</span></div>`}
  ${R.L.length?`<div class="row wrapf" style="gap:6px;margin:10px 2px">${better?`<span class="pill" style="background:rgba(34,197,94,.14);color:#15803d">${better} лучше</span>`:''}${worse?`<span class="pill" style="background:rgba(245,158,11,.16);color:#b45309">${worse} хуже</span>`:''}</div><div class="pqg">${R.L.map(cmpTile).join('')}</div>
  <div class="mut xs" style="margin:10px 2px">Большое число: период 1, «было»: период 2. Среднее считается по дням, где есть данные.</div>`
- :`<div class="emp"><span>📊</span><b>Пока нечего сравнить</b><div class="mut sm">Записывай еду, вес и тренировки или подключи браслет, и здесь появятся оба периода рядом.</div></div>`}</div>`}
+ :`<div class="emp"><span>📊</span><b>Пока нечего сравнить</b><div class="mut sm">Записывай еду, вес и тренировки или подключи устройство, и здесь появятся оба периода рядом.</div></div>`}</div>`}
 function cmpClick(e){let b;if(e.target.closest('#cmpBack'))return closeFull('cmp');if((b=e.target.closest('[data-cp]'))){CMP.p=b.dataset.cp;renderCmp()}}
 function cmpChange(e){const i=e.target.closest('[data-cr]');if(!i||!i.value)return;const[A,B]=cmpRanges();const a=[A[0],A[1]],b=[B[0],B[1]];const k=i.dataset.cr;(k[0]==='a'?a:b)[+k[1]]=i.value;
  for(const r of [a,b])if(r[0]>r[1])r.reverse();CMP.a=a;CMP.b=b;renderCmp()}

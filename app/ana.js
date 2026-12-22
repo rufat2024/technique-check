@@ -165,7 +165,7 @@ function anWeekDef(){const cur=weekStart(today());return dow()===6?cur:dShift(cu
 function anLinksHtml(){const L=anLinks(),found=L.filter(x=>x.big);
  return`<div class="mut sm" style="margin:12px 2px 0">Что связано в твоих данных за 3 месяца. Это совпадения, а не доказательство: чем больше записей, тем точнее.</div>
  <div class="pqg" style="margin-top:10px">${L.map(x=>`<div class="pqt" style="--c:${x.c}" data-ank="${x.k}"><div class="pqh"><i>${x.ic}</i><span>${x.t}</span></div><div class="pqv"><b style="color:${x.good===true?'var(--ok)':x.good===false?'var(--warn)':'inherit'}">${x.ok?(x.big?x.fm(x.d):'≈'):'—'}</b></div><div class="sm" style="margin-top:4px;line-height:1.3">${esc(x.txt)}</div>${x.ok?`<div class="mut xs" style="margin-top:4px">сравнение: ${x.na} ${plur(x.na,'день','дня','дней')} против ${x.nb}</div>`:''}</div>`).join('')}</div>
- ${found.length?'':`<div class="mut xs" style="margin:10px 2px">Пока заметных связей нет. Записывай сон (браслет), еду и тренировки, и через пару недель они появятся.</div>`}`}
+ ${found.length?'':`<div class="mut xs" style="margin:10px 2px">Пока заметных связей нет. Когда накопятся сон, еда и тренировки, через пару недель они появятся.</div>`}`}
 function anStallHtml(){const L=anStalls(),W=anWeight(),bad=L.filter(s=>s.st==='stall'||s.st==='down');
  const chip={up:['растёт','#35c26b'],hold:['держится','#8b93a1'],stall:['стоит','#f5a623'],down:['падает','#f0564f']};
  const why=C=>C.map(([ic,t,s])=>`<div class="row" style="gap:10px;align-items:flex-start;margin-top:8px"><span style="font-size:18px;flex:none">${ic}</span><span class="sp"><b class="sm">${t}</b><div class="mut sm">${esc(s)}</div></span></div>`).join('');

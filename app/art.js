@@ -1,7 +1,7 @@
 /* ===== Картинки: значки, шапка Сводки по состоянию, пустые экраны ===== */
 const ART_IC={'⌚':'band','☁':'cloud','⚖':'scale','⚙':'gear','⚡':'bolt','❤':'heart','🫀':'heart','🌙':'moon','🍞':'bread','🎯':'target','🏆':'trophy','🏋':'dumbbell','👟':'shoe','💡':'bulb','💧':'drop','💪':'biceps','📋':'clipboard','📍':'pin','📷':'camera','📸':'photo','🔥':'flame','🚴':'bike','🛌':'bed','🛏':'bed','🥑':'avocado','🥗':'salad','🥩':'steak','🪄':'wand','🍽':'plate','📅':'calendar','🗓':'calendar','⭐':'star','🏁':'flag','🧍':'body','✨':'ai','📊':'chart','🔧':'wrench','⏱':'stopwatch','🌿':'leaf','🍃':'leaf'};
 const ART_SP={'🍽':'plate','🏁':'workout','🌙':'sleep','⚖':'scale','📸':'photo','⌚':'devices','📋':'planner','✨':'robot'};
-const ART_SEL='.sgi,.tpi,.hci,.ai,.msr>i,.snm i,.qs>span';
+const ART_SEL='.cmpi,.sgi,.tpi,.hci,.ai,.msr>i,.snm i,.qs>span';
 function artPass(){document.querySelectorAll(ART_SEL).forEach(e=>{if(e.firstElementChild)return;const n=ART_IC[e.textContent.trim().replace(/️/g,'')];if(!n)return;e.classList.add('icx');e.innerHTML=`<img src="img/ic/${n}.webp" alt="" draggable="false">`});
  document.querySelectorAll('.emp>span').forEach(e=>{if(e.firstElementChild)return;const n=ART_SP[e.textContent.trim().replace(/️/g,'')];if(!n)return;e.innerHTML=`<img src="img/sp/${n}.webp" alt="" draggable="false" style="width:112px;height:112px;display:block;margin:0 auto">`});
  const sb=document.querySelector('#sumPage .sban');if(sb&&!sb.dataset.bn){const k=artBanner();sb.dataset.bn=k;sb.classList.add('sbx');sb.style.backgroundImage=`linear-gradient(90deg,rgba(84,78,210,.94) 0%,rgba(108,92,226,.8) 42%,rgba(132,104,236,.25) 72%,rgba(140,110,240,0) 100%),url(img/bn/${k}.webp)`}}

@@ -47,9 +47,19 @@ await test('Проверка техники: кнопка открывает к�
  ok(!pg.url().includes('/app/'),'не перешли на страницу проверки');ok(await ev(pg,()=>localStorage.getItem('fitai-ex'))==='row','не выбрано упражнение row')});
 
 await test('Проверка техники: на главной и во время тренировки',async pg=>{
- await ev(pg,()=>{selDay=0;renderHome()});ok(await pg.isVisible('[data-chkcx]'),'нет кнопки на главной');
- await pg.click('[data-chkcx]');ok(await pg.locator('#sheet [data-act=check]').count()>=2,'нет списка в шторке');await pg.click('#sheet [data-close]');
+ await ev(pg,()=>{selDay=0;renderHome()});ok(await pg.locator('#v-home [data-chkcx],#homeChk').count()===0&&await pg.isVisible('#qsChk'),'кнопка техники не одна');
+ await pg.click('#qsChk');ok(await pg.locator('#sheet .list [data-act=check]').count()>=2&&await pg.locator('#sheet .chip[data-act=check]').count()>=11,'нет упражнений дня или общего списка');await pg.click('#sheet [data-close]');
  await ev(pg,()=>startCx('c1'));ok(await pg.locator('#wo [data-act=check]').count()>=2,'нет кнопок «Техника» в тренировке')});
+
+await test('Остатки 5.59: один значок в строке, одиночный переключатель скрыт, ИМТ 22 одинаков, камера с 3D-анимацией',async pg=>{
+ await ev(pg,()=>{window.Capacitor=undefined;openSettings()});
+ const R=await ev(pg,()=>[...document.querySelectorAll('#remCard .srow,#lifeCard .srow')].map(r=>({n:r.querySelectorAll(':scope>.sgi').length,t:r.querySelector('.sp').innerText,sel:!!r.querySelector('.sp>select')})));
+ ok(R.length>10&&R.every(x=>x.n<=1&&!/^\p{Extended_Pictographic}/u.test(x.t)&&!(x.sel&&x.n)),'лишние значки: '+JSON.stringify(R));
+ await ev(pg,()=>{closeFull('stg');openEx('bench')});ok(!(await pg.isVisible('#exMode')),'переключатель из одной кнопки виден');await ev(pg,()=>closeFull('exd'));
+ await ev(pg,()=>{S.profile.height=181;S.meas=[{date:today(),weight:97,fat:28}];show('me');meOpen('body')});ok((await pg.textContent('#measBox [data-ck=ideal]')).includes('72,1'),'ИМТ 22');
+ await ev(pg,()=>openBody('weight'));ok((await pg.textContent('#met')).includes('72,1'),'ИМТ 22 на «Теле»');
+ await ev(pg,()=>openCheck('incline',EX('bench').n));await pg.waitForURL(/\/index\.html$/);await pg.waitForFunction(()=>{const m=document.getElementById('dimg');return m&&m.naturalWidth>0&&m.offsetHeight>0});
+ ok(await ev(pg,()=>document.getElementById('dimg').src.endsWith('/img/an/bench.webp')&&!document.getElementById('dcv').offsetHeight),'в камере не та анимация')});
 
 await test('Анимация: у базовых упражнений главная и двигается, фото переключается',async pg=>{
  const ids=await ev(pg,()=>LIB.map(e=>e.id));
@@ -317,9 +327,9 @@ await test('Вход через Google: первый вход переносит
  await pg.click('#obG');await pg.waitForTimeout(900);ok(await ev(pg,()=>S.onb&&S.meas.length===1&&S.cx.length===4&&!document.getElementById('onb').classList.contains('on')),'данные аккаунта не загрузились на новый телефон')});
 
 await test('Главная: сводка дня, плитки разделов, кнопка старта, пустой план у нового',async pg=>{
- ok(await pg.locator('#sumBox .sum button').count()===4,'нет сводки дня');ok(await pg.locator('#homeTiles .tile').count()>=2,'мало плиток');ok(await pg.isVisible('#v-home .now .nh'),'нет блока «Сейчас»');
+ ok(await pg.locator('#sumBox .sum button').count()===4,'нет сводки дня');ok(await pg.locator('#homeTiles .tile').count()===1,'на «Тренировках» не одна плитка');ok(await pg.isVisible('#v-home .now .nh'),'нет блока «Сейчас»');
  await ev(pg,()=>{S.week[dow()]='c1';selDay=dow();render()});ok(await pg.isVisible('#nextBox [data-act=start]'),'нет кнопки «Начать тренировку»');
- await pg.click('#homeChk');ok(await pg.locator('#sheet [data-act=check]').count()>=8,'плитка камеры не открыла выбор');await ev(pg,()=>closeSheet());
+ await pg.click('#qsChk');ok(await pg.locator('#sheet [data-act=check]').count()>=8,'плитка камеры не открыла выбор');await ev(pg,()=>closeSheet());
  await pg.click('#v-home .nowAll');ok(await pg.isVisible('#sheet .sban')&&await pg.locator('#sheetIn .tp').count()>0,'советы тренера не открылись');await ev(pg,()=>closeSheet());
  await pg.click('#homeMore');ok(await pg.locator('#sheet [data-hm]').count()>=6,'меню «Ещё» пустое');await pg.click('#sheet [data-hm=hist]');ok(await pg.isVisible('#v-me'),'меню не открыло историю');await pg.click('nav [data-v=hl]');ok(await pg.isVisible('#v-hl .now .nh'),'нет блока «Сейчас» на «Здоровье»');
  await ev(pg,()=>{window.STG_ALL=false;openSettings()});ok(await pg.locator('#stg details.fold').count()>=6&&await pg.locator('#stg details.fold[open]').count()===0,'настройки не свёрнуты');await pg.click('#stg details.fold >> nth=0');ok(await pg.locator('#stg details.fold[open]').count()===1,'раздел настроек не раскрылся');await ev(pg,()=>{window.STG_ALL=true;closeFull('stg')});

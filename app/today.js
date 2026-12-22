@@ -29,7 +29,7 @@ function q3Prog(){const from=dAgo(28),goal=S.profile.goal;
 function q3Html(){const rd=q3Ready();const td=today(),cid=S.week[dow()],c=S.cx.find(x=>x.id===cid),done=doneOn(td).length>0,noPlan=!Object.values(S.week).some(Boolean);
  const row=(go,ic,col,q,t,sub,btn)=>`<div class="row" style="gap:10px;padding:9px 0;border-top:1px solid var(--line)"><button class="ar" data-sm="${go}" style="display:flex;gap:10px;align-items:center;text-align:left;border:0;padding:0;flex:1;min-width:0"><span class="ai" style="width:34px;height:34px;border-radius:17px;overflow:hidden;display:grid;place-items:center;font-size:16px;flex:none;background:${col};color:#fff">${ic}</span><span class="sp"><span class="mut xs">${q}</span><b style="display:block">${esc(t)}</b><div class="mut xs">${esc(sub||'')}</div></span>${btn?'':'<span class="mut">›</span>'}</button>${btn||''}</div>`;
  /* 1. самочувствие */
- const r1=rd?row('now:trends','⚡',rd.v>=75?'#35c26b':rd.v>=55?'#f5a623':'#f0564f','Как я себя чувствую?',`Готовность ${rd.v} из 100: ${rd.t.toLowerCase()}`,rd.why):row('go:hl','⚡','#8b93a1','Как я себя чувствую?','Нет данных сна и пульса','Подключи браслет в «Здоровье», и готовность будет считаться каждое утро');
+ const r1=rd?row('now:trends','⚡',rd.v>=75?'#35c26b':rd.v>=55?'#f5a623':'#f0564f','Как я себя чувствую?',`Готовность ${rd.v} из 100: ${rd.t.toLowerCase()}`,rd.why):row('go:hl','⚡','#8b93a1','Как я себя чувствую?','Нет данных сна и пульса','Подключи устройство или сторонние данные, и готовность будет считаться каждое утро');
  /* 2. что делать */
  let t2,s2='',b2='',go2='go:home';
  if(S.active){t2='Тренировка идёт: '+S.active.title;b2=`<button class="btn s" data-q3="resume" style="flex:none;width:auto;padding:8px 14px">▶</button>`}
