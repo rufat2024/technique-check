@@ -8,7 +8,7 @@ function habDay(d){const h=habState(),good=[],bad=[],m=h.days[d]||{};const fx=(S
  for(const k of['alc','energy','soda','fast','sweet']){const B=HB_BAD[k];const hit=its.filter(i=>typeof hbOf==='function'?hbOf(i).includes(k):B[2]&&B[2].test(String(i.n||''))&&!(k==='soda'&&/без сахара|zero|зеро|лайт/i.test(i.n)));if(hit.length||m[k])bad.push({k,why:hit.length?hit.map(i=>i.n).slice(0,2).join(', '):'отмечено вручную'})}
  if(m.smoke)bad.push({k:'smoke',why:'отмечено вручную'});
  if(its.some(i=>i.t&&(i.t>='23:30'||i.t<'04:00')&&(+i.kcal||0)>=100))bad.push({k:'late',why:'после 23:30'});
- try{if(its.length){const s=foodSum(d),g=foodGoals();if(s.kcal>g.kcal*1.15)bad.push({k:'over',why:s.kcal+' из '+g.kcal+' ккал'});if(its.length>=2)good.push({k:'diary',why:its.length+' записей'});if(s.p>=g.p*.9)good.push({k:'prot',why:s.p+' г'});}
+ try{if(its.length){const s=foodSum(d),g=foodGoals();if(kcalOver(s.kcal,g.kcal))bad.push({k:'over',why:s.kcal+' из '+g.kcal+' ккал'});if(its.length>=2)good.push({k:'diary',why:its.length+' записей'});if(s.p>=g.p*.9)good.push({k:'prot',why:s.p+' г'});}
   const s=foodSum(d),g=foodGoals();if(s.water>=g.water)good.push({k:'water',why:litr(s.water)+' л'})}catch(e){}
  const done=doneOn(d);if(done.length)good.push({k:'wo',why:done.length>1?done.length+' тренировки':'сделана'});else if(d<today()&&S.week&&S.week[dow(d)]&&S.cx.some(c=>c.id===S.week[dow(d)]))bad.push({k:'skip',why:'была в плане'});
  try{const sv=stepsDay(d).v;if(sv&&sv>=hlGoals().steps)good.push({k:'steps',why:Math.round(sv).toLocaleString('ru-RU')});
