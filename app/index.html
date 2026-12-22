@@ -192,6 +192,12 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .dvl{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:3px 0}.dvl span{color:var(--mut);flex:none}.dvl b{font-weight:600;text-align:right;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dvb{display:flex;gap:8px;margin-top:10px}.dvbt{flex:1;min-width:0;height:38px;border-radius:12px;border:0;font:inherit;font-size:13px;font-weight:600;white-space:nowrap;background:var(--card);color:inherit;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .dvbt.go{background:var(--acc);color:var(--onacc,#111)}.dvbt.del{color:#e5484d;background:color-mix(in srgb,#e5484d 10%,var(--card))}
+.dah{display:flex;align-items:center;gap:10px;margin-bottom:10px}.dah h2{margin:0;min-width:0;overflow-wrap:anywhere}.dat{margin:16px 2px 8px;font-size:15px}
+.dvs{display:flex;align-items:center;gap:12px;border-radius:18px;padding:14px;background:color-mix(in srgb,#3a9be8 11%,var(--card))}.dvsp{width:20px;height:20px;border-radius:50%;flex:none;border:3px solid color-mix(in srgb,#3a9be8 25%,transparent)}.dvsp.on{border-top-color:#3a9be8;animation:dvsp .9s linear infinite}@keyframes dvsp{to{transform:rotate(360deg)}}
+.dag{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dab{display:flex;align-items:center;gap:12px;border:0;border-radius:20px;padding:14px;font:inherit;color:inherit;text-align:left;background:color-mix(in srgb,var(--c) 14%,var(--card))}.dab b{min-width:0;line-height:1.2}.dab .sgi,.dap .sgi{width:46px;height:46px;border-radius:15px;font-size:22px;flex:none}.sgi>img[src$="strap.svg"]{width:100%;height:100%;display:block}
+.dar{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;padding:13px 2px;min-height:48px}.dar b,.dar .xs{display:block}
+.dap{display:flex;align-items:center;gap:12px;border-radius:20px;padding:14px;margin-bottom:6px;background:color-mix(in srgb,var(--c) 14%,var(--card))}
+.dai{display:flex;gap:12px;align-items:flex-start;padding:11px 2px;border-bottom:1px solid var(--line)}.dai b,.dai .xs{display:block}.dai i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;font-style:normal;font-weight:800;font-size:13px;background:color-mix(in srgb,var(--mut) 22%,transparent)}.dai.y i{background:var(--ok);color:#fff}.dai.m i{background:var(--warn);color:#fff}.dai.s i{font-size:0;background:color-mix(in srgb,#3a9be8 25%,transparent)}.dai.s i::after{content:'↗';font-size:13px;color:#3a9be8}
 .fpor{display:flex;align-items:center;gap:8px;margin-top:8px}.fpor button{flex:1;height:42px;border-radius:14px;border:0;font:inherit;font-weight:700;font-size:15px;background:color-mix(in srgb,var(--acc) 16%,var(--card));color:inherit}.fpor b{min-width:76px;text-align:center;font-size:14px}
 .nbx{position:relative}.nbx input{padding-right:70px}.nbx .nbc{position:absolute;right:36px;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;border:0;background:none;color:var(--mut);font-size:14px}.nbx .nbs{position:absolute;right:4px;top:4px;bottom:4px;width:30px;display:flex;flex-direction:column;gap:2px}.nbx .nbs button{flex:1;border:0;border-radius:8px;background:color-mix(in srgb,var(--acc) 16%,var(--card));color:inherit;font-size:9px;line-height:1;padding:0}
 .fpph{width:56px;height:56px;border-radius:16px;object-fit:cover;flex:none}.fpst{width:40px;height:40px;border-radius:50%;border:0;background:var(--card);font-size:22px;color:var(--mut);flex:none}.fpst.on{color:#f5a623}
@@ -555,7 +561,7 @@ satFix();[400,1500,4000].forEach(function(t){setTimeout(satFix,t)});addEventList
 <script src="life.js"></script>
 <script src="rem.js"></script>
 <script src="dbg.js"></script>
-<script src="dev.js"></script>
+<script src="dev.js"></script><script src="devadd.js"></script>
 <script src="hrday.js"></script>
 <script src="habits.js"></script>
 <script src="voice.js"></script>
