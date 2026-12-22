@@ -186,12 +186,19 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 #stg .wrap.one>*:not(.cur){display:none}#stg .wrap.one>details.cur>summary{display:none}#stg .wrap.one>details.cur{grid-column:1/3}
 .dvg{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:14px 2px 6px}
 .dvc{border-radius:18px;padding:12px;margin-bottom:10px;background:color-mix(in srgb,var(--c) 11%,var(--card));border:1px solid color-mix(in srgb,var(--c) 22%,transparent)}
+.srcr{display:flex;align-items:center;gap:12px;width:100%;color:inherit;font:inherit;text-align:left;--c:#3a9be8!important}.srci{border:1px solid var(--line)}
 .dvh{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:inherit;font:inherit;text-align:left;padding:0;margin-bottom:8px}
 .dvh .sgi{width:40px;height:40px;border-radius:13px;font-size:20px;flex:none}.dvn{flex:1;min-width:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dvdot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--mut);opacity:.5}.dvdot.ok{background:var(--ok);opacity:1;box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 20%,transparent)}.dvdot.warn{background:var(--warn);opacity:1}
 .dvl{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:3px 0}.dvl span{color:var(--mut);flex:none}.dvl b{font-weight:600;text-align:right;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dvb{display:flex;gap:8px;margin-top:10px}.dvbt{flex:1;min-width:0;height:38px;border-radius:12px;border:0;font:inherit;font-size:13px;font-weight:600;white-space:nowrap;background:var(--card);color:inherit;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .dvbt.go{background:var(--acc);color:var(--onacc,#111)}.dvbt.del{color:#e5484d;background:color-mix(in srgb,#e5484d 10%,var(--card))}
+.dah{display:flex;align-items:center;gap:10px;margin-bottom:10px}.dah h2{margin:0;min-width:0;overflow-wrap:anywhere}.dat{margin:16px 2px 8px;font-size:15px}
+.dvs{display:flex;align-items:center;gap:12px;border-radius:18px;padding:14px;background:color-mix(in srgb,#3a9be8 11%,var(--card))}.dvsp{width:20px;height:20px;border-radius:50%;flex:none;border:3px solid color-mix(in srgb,#3a9be8 25%,transparent)}.dvsp.on{border-top-color:#3a9be8;animation:dvsp .9s linear infinite}@keyframes dvsp{to{transform:rotate(360deg)}}
+.dag{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dab{display:flex;align-items:center;gap:12px;border:0;border-radius:20px;padding:14px;font:inherit;color:inherit;text-align:left;background:color-mix(in srgb,var(--c) 14%,var(--card))}.dab b{min-width:0;line-height:1.2}.dab .sgi,.dap .sgi{width:46px;height:46px;border-radius:15px;font-size:22px;flex:none}.sgi>img[src$="strap.svg"]{width:100%;height:100%;display:block}
+.dar{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;padding:13px 2px;min-height:48px}.dar b,.dar .xs{display:block}
+.dap{display:flex;align-items:center;gap:12px;border-radius:20px;padding:14px;margin-bottom:6px;background:color-mix(in srgb,var(--c) 14%,var(--card))}
+.dai{display:flex;gap:12px;align-items:flex-start;padding:11px 2px;border-bottom:1px solid var(--line)}.dai b,.dai .xs{display:block}.dai i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;font-style:normal;font-weight:800;font-size:13px;background:color-mix(in srgb,var(--mut) 22%,transparent)}.dai.y i{background:var(--ok);color:#fff}.dai.m i{background:var(--warn);color:#fff}.dai.s i{font-size:0;background:color-mix(in srgb,#3a9be8 25%,transparent)}.dai.s i::after{content:'↗';font-size:13px;color:#3a9be8}
 .fpor{display:flex;align-items:center;gap:8px;margin-top:8px}.fpor button{flex:1;height:42px;border-radius:14px;border:0;font:inherit;font-weight:700;font-size:15px;background:color-mix(in srgb,var(--acc) 16%,var(--card));color:inherit}.fpor b{min-width:76px;text-align:center;font-size:14px}
 .nbx{position:relative}.nbx input{padding-right:70px}.nbx .nbc{position:absolute;right:36px;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;border:0;background:none;color:var(--mut);font-size:14px}.nbx .nbs{position:absolute;right:4px;top:4px;bottom:4px;width:30px;display:flex;flex-direction:column;gap:2px}.nbx .nbs button{flex:1;border:0;border-radius:8px;background:color-mix(in srgb,var(--acc) 16%,var(--card));color:inherit;font-size:9px;line-height:1;padding:0}
 .fpph{width:56px;height:56px;border-radius:16px;object-fit:cover;flex:none}.fpst{width:40px;height:40px;border-radius:50%;border:0;background:var(--card);font-size:22px;color:var(--mut);flex:none}.fpst.on{color:#f5a623}
@@ -498,7 +505,7 @@ body:has(.sheet.on){overflow:hidden}
 <div class="full" id="fref"></div>
 <div id="ptr">↻</div>
 <div class="full" id="onb" style="z-index:60"></div>
-<div class="full" id="bk"><div class="topbar"><button class="ib" id="bkClose" aria-label="закрыть">✕</button><div class="sp"><div class="mut xs" id="bkName">Велотренажёр</div><b id="bkTotal"></b></div><button class="ib" id="bkVoice" aria-label="голос в кардио">🔊</button></div>
+<div class="full" id="bk"><div class="topbar"><button class="ib" id="bkClose" aria-label="закрыть">✕</button><div class="sp"><div class="mut xs" id="bkName">Велотренажёр</div><b id="bkTotal"></b></div></div>
  <div class="wostage bkst"><img class="exani" src="img/an/bike.webp" alt=""><div class="rbox bkbox">
   <div class="phase" id="bkPhase">Готов?</div>
   <div class="ring"><svg width="220" height="220" viewBox="0 0 220 220"><circle cx="110" cy="110" r="98" stroke="rgba(255,255,255,.16)" stroke-width="12" fill="none"/><circle id="bkArc" cx="110" cy="110" r="98" stroke="#7cc4ff" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="615.8" stroke-dashoffset="0"/></svg><div class="t"><div><b id="bkLeft">0:00</b><div id="bkLbl" style="font-size:12.5px;opacity:.75;margin-top:2px"></div></div></div></div>
@@ -546,6 +553,7 @@ satFix();[400,1500,4000].forEach(function(t){setTimeout(satFix,t)});addEventList
 <script src="app.js"></script>
 <script src="calc.js"></script>
 <script src="photos.js"></script>
+<script src="src.js"></script>
 <script src="health.js"></script>
 <script src="scale.js"></script>
 <script src="hr.js"></script>
@@ -556,7 +564,7 @@ satFix();[400,1500,4000].forEach(function(t){setTimeout(satFix,t)});addEventList
 <script src="life.js"></script>
 <script src="rem.js"></script>
 <script src="dbg.js"></script>
-<script src="dev.js"></script>
+<script src="dev.js"></script><script src="devadd.js"></script>
 <script src="hrday.js"></script>
 <script src="habits.js"></script>
 <script src="voice.js"></script>

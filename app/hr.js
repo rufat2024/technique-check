@@ -28,20 +28,20 @@ function hrBlock(h){if(!h.hrAvg)return'';const T=(h.hrZ||[]).reduce((a,b)=>a+b,0
  const zb=T>0&&typeof hrZoneTiles==='function'?hrZoneTiles(h.hrZ,HR_ZN,false,HR_ZC,'Время в зонах пульса'):T>0?`<h3 style="margin-top:12px;font-size:14px">Время в зонах пульса</h3><div style="display:flex;height:12px;border-radius:6px;overflow:hidden;margin-top:8px">${h.hrZ.map((v,i)=>v?`<i style="flex:${v};background:${HR_ZC[i]}"></i>`:'').join('')}</div><div class="hrzt">${h.hrZ.map((v,i)=>`<div class="hrzr${v?'':' off'}"><i style="background:${HR_ZC[i]}"></i><span class="sp">${HR_ZN[i]}<em>${i?Math.round(mx*HR_ZF[i]):'до '+Math.round(mx*.6)}${i&&i<4?'–'+Math.round(mx*HR_ZF[i+1]):i?'+':''}</em></span><b>${v?ft(v):'—'}</b><u>${Math.round(v/T*100)}%</u></div>`).join('')}</div>`:'';
  return`<div class="card hrblk" style="text-align:left"><div class="row"><h3 class="sp">❤ Пульс</h3></div><div class="wotr" style="margin-top:6px"><div class="wot"><span class="mut xs">средний</span><b>${h.hrAvg}</b></div><div class="wot"><span class="mut xs">мин</span><b>${h.hrMin||'—'}</b></div><div class="wot"><span class="mut xs">макс</span><b>${h.hrMax||'—'}</b></div></div>${sp}${zb}</div>`}
 async function hrDisconnect(){const B=BLE();for(const l of HR.lis){try{await l.remove()}catch(e){}}HR.lis=[];if(B&&HR.id){try{await B.stopNotifications({deviceId:HR.id,service:HRS,characteristic:HRC})}catch(e){}try{await B.disconnect({deviceId:HR.id})}catch(e){}}HR.id=null;HR.bpm=0;hrPaint()}
-async function hrConnect(pick){const B=BLE();if(!B){toast('Пульс с браслета работает в приложении на телефоне');return}if(HR.busy)return;HR.busy=true;hrPaint();
+async function hrConnect(pick,quiet){/* quiet: окно подключения само покажет, что не вышло */const B=BLE();if(!B){toast('Пульс с браслета работает в приложении на телефоне');return}if(HR.busy)return;HR.busy=true;hrPaint();
  try{await B.initialize({androidNeverForLocation:false});if(!(await B.isEnabled()).value){toast('Включи Bluetooth на телефоне');return}
   let id=!pick&&S.settings.hrDevice;if(!id){const d=await B.requestDevice({services:[HRS]});id=d.deviceId;S.settings.hrDevice=id;S.settings.hrName=d.name||'пульсометр';if(typeof devList==='function'&&!devList().some(q=>q.type==='hr'||q.type==='band'))devList().push({id:uid(),type:'hr',brand:'',model:d.name||''});save()}
   await B.connect({deviceId:id,timeout:12000});HR.id=id;
   HR.lis.push(await B.addListener(`notification|${id}|${HRS}|${HRC}`,ev=>hrOnValue(ev&&ev.value)));
   HR.lis.push(await B.addListener(`disconnected|${id}`,()=>{HR.id=null;HR.bpm=0;hrPaint();if(S.active)setTimeout(()=>hrConnect().catch(()=>{}),4000)}));
   await B.startNotifications({deviceId:id,service:HRS,characteristic:HRC});toast('Пульс подключён: '+(S.settings.hrName||''))}
- catch(e){HR.id=null;if(!pick&&S.settings.hrDevice){HR.busy=false;hrHelp('Не удалось подключиться к «'+(S.settings.hrName||'браслету')+'».');return}
+ catch(e){HR.id=null;if(quiet)return;if(!pick&&S.settings.hrDevice){HR.busy=false;hrHelp('Не удалось подключиться к «'+(S.settings.hrName||'браслету')+'».');return}
   const m=String(e.message||e);if(!/cancel/i.test(m))hrHelp('Браслет не найден.')}
  finally{HR.busy=false;hrPaint()}}
 function hrHelp(head){sheet(`<h2>❤ Пульс вживую</h2>${head?`<div class="tip" style="margin:0 0 10px">${esc(head)}</div>`:''}
  <div class="mut">Чтобы NookFit видел пульс вживую, включи на браслете или часах трансляцию пульса:</div>
  <ol style="padding-left:20px;margin:10px 0"><li style="margin:6px 0">На браслете открой <b>Настройки</b>.</li><li style="margin:6px 0">Найди <b>«Трансляция пульса»</b> (Heart rate broadcast) и включи.</li><li style="margin:6px 0">Оставь этот экран на браслете открытым и нажми кнопку ниже.</li></ol>
- <div class="mut sm">Подойдёт и любой нагрудный Bluetooth-пульсометр. Сон, шаги и история пульса приходят отдельно, через Health Connect.</div>
+ <div class="mut sm">Подойдёт и любой нагрудный Bluetooth-пульсометр. Сон, шаги и история пульса приходят отдельно, через «Сторонние данные».</div>
  <button class="btn" id="hrGo" style="margin-top:14px">Найти устройство</button>${HR.id?'<button class="btn sec" id="hrOff" style="margin-top:10px">Отключить</button>':''}<button class="btn sec" data-close style="margin-top:10px">Закрыть</button>`,el=>{
   el.querySelector('#hrGo').onclick=()=>{closeSheet();hrConnect(true)};const o=el.querySelector('#hrOff');if(o)o.onclick=()=>{closeSheet();hrDisconnect()}})}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-hr]'))return;if(hrLive()){const v=hrLive(),z=hrZone(v),mx=hrMax();
