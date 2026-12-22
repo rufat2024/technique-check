@@ -10,7 +10,7 @@ const COS={last:0,idx:-2,at:0,pk:0,msgs:[]};
 function coRange(ph){const mx=hrMax(),c=CO(),r=f=>Math.round(mx*f);const easy=!!ph&&/Разминка|Заминка/.test(ph.n),fast=!!ph&&ph.c==='#ef4444';
  if(c.zone==='own')return easy?[0,c.hi]:[c.lo,c.hi];if(c.zone==='fat')return easy?[0,r(.7)]:[r(.6),r(.7)];if(c.zone==='cardio')return easy?[0,r(.8)]:[r(.7),r(.8)];
  if(typeof careful==='function'&&careful())return easy?[0,r(.6)]:[r(.55),r(.7)];/* бережный режим: без высокой зоны */return easy?[0,r(.65)]:fast?[r(.75),r(.9)]:[r(.6),r(.75)]}
-function coMsg(t,kind){COS.msgs.push(t);if(COS.msgs.length>30)COS.msgs.shift();say(t);if(!S.settings.voice)toast(t);if(kind==='hi'){beep(2,440,.22);buzz([350,120,350])}else if(kind==='lo'){beep(2,1175,.12);buzz([150,80,150])}else beep(1,880,.1);if(typeof dbgLog==='function')try{dbgLog('подсказка: '+t)}catch(e){}}
+function coMsg(t,kind){COS.msgs.push(t);if(COS.msgs.length>30)COS.msgs.shift();const v=bike.run?bkVoiceOn():S.settings.voice;if(v)say(t);else toast(t);if(kind==='hi'){beep(2,440,.22);buzz([350,120,350])}else if(kind==='lo'){beep(2,1175,.12);buzz([150,80,150])}else beep(1,880,.1);if(typeof dbgLog==='function')try{dbgLog('подсказка: '+t)}catch(e){}}
 function coPulse(){const now=Date.now();const L=HR.log.filter(x=>now-x[0]<15000);return L.length?Math.round(L.reduce((a,x)=>a+x[1],0)/L.length):(typeof hrLive==='function'?hrLive():0)}
 /* отметки времени: k-я отметка шага step; 100% объявляет сам таймер */
 function coPct(el,total,st,short){const c=CO();if(!c.pct||!(total>0))return;const k=Math.floor(el/total*100/c.step+1e-6);if(k<=st.pk){if(k<st.pk&&el<1)st.pk=k;return}st.pk=k;const p=k*c.step;if(p===100||(p<100&&short))return;
@@ -31,7 +31,8 @@ function coachSheet(){const c=CO(),mx=hrMax(),r=f=>Math.round(mx*f);const tg=(k,
  <div class="srow" style="margin-top:10px"><div class="sp">Хвалить, когда в зоне<div class="mut xs">«Пульс 125, в зоне. Так держать»</div></div>${tg('ok',c.ok)}</div></div>
  <div class="srow" style="margin-top:14px"><div class="sp"><b>Сколько времени прошло</b><div class="mut xs">в кардио и упражнениях на время: «прошло 50%», потом 150%, 200% и дальше. 100% объявляет сам таймер</div></div>${tg('pct',c.pct)}</div>
  <div style="${c.pct?'':'opacity:.45;pointer-events:none'}"><label class="f">Шаг отметок</label><div class="chips" style="flex-wrap:wrap">${[[25,'каждые 25%'],[50,'каждые 50%'],[100,'каждые 100%']].map(([v,t])=>ch('step',v,t,c.step===v)).join('')}</div></div>
+ <div class="srow" style="margin-top:14px"><div class="sp"><b>Голос в кардио</b><div class="mut xs">«быстро», «спокойно» и другие фразы на таймере. Без голоса остаются сигналы и надписи</div></div><button class="tg ${bkVoiceOn()?'on':''}" data-cobv aria-label="голос в кардио"></button></div>
  <button class="btn" data-close style="margin-top:16px">Готово</button>`,el=>{
-  el.addEventListener('click',e=>{let b=e.target.closest('[data-co]');if(b){coSet(b.dataset.co,!CO()[b.dataset.co]);coachSheet();return}b=e.target.closest('[data-cok]');if(b){const v=b.dataset.cov;coSet(b.dataset.cok,isNaN(+v)?v:+v);coachSheet()}});
+  el.addEventListener('click',e=>{if(e.target.closest('[data-cobv]')){bkVoiceSet(!bkVoiceOn());coachSheet();return}let b=e.target.closest('[data-co]');if(b){coSet(b.dataset.co,!CO()[b.dataset.co]);coachSheet();return}b=e.target.closest('[data-cok]');if(b){const v=b.dataset.cov;coSet(b.dataset.cok,isNaN(+v)?v:+v);coachSheet()}});
   ['coLo','coHi'].forEach(id=>{const i=el.querySelector('#'+id);if(i)i.onchange=()=>{const v=Math.round(+i.value);if(v>=40&&v<=230)coSet(id==='coLo'?'lo':'hi',v)}})})}
 document.addEventListener('click',e=>{if(e.target.closest('[data-coach]'))coachSheet()});

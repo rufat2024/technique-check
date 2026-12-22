@@ -153,7 +153,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='5.45';
+const APP_VER='5.46';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -750,7 +750,7 @@ async function startCx(id){const c=S.cx.find(x=>x.id===id);if(!c)return;if(!c.it
  startItems(c.name,c.items,c.id)}
 async function startItems(title,items,cxId){if(S.active&&!(await ask('Уже идёт тренировка «'+esc(S.active.title)+'». Начать новую?','Начать новую','Продолжить старую'))){openWorkout();return}
  S.active={date:today(),cx:cxId,title,start:Date.now(),ex:items.map(i=>{const E=EX(i.ex);const k=kindOf(E);return{id:i.ex,kind:k,rest:i.rest,target:i.reps,sets:[...Array(k==='cardio'?1:i.sets)].map(()=>({reps:i.reps,w:i.w,done:false}))}})};
- save();beep(1,660,.01);say('Начинаем. Первое упражнение: '+EX(items[0].ex).n);openWorkout();/* день начинается с кардио: сразу экран таймера, старт всё равно кнопкой */if(S.active.ex[0].kind==='cardio')openBike(0)}
+ save();beep(1,660,.01);(kindOf(EX(items[0].ex))==='cardio'?bkSay:say)('Начинаем. Первое упражнение: '+EX(items[0].ex).n);openWorkout();/* день начинается с кардио: сразу экран таймера, старт всё равно кнопкой */if(S.active.ex[0].kind==='cardio')openBike(0)}
 function openWorkout(){if(typeof hrConnect==='function'&&S.settings.hrDevice&&!HR.id&&BLE())hrConnect().catch(()=>{});openFull('wo');wake(true);renderWo();restoreRest();clearInterval(woTimer);woTimer=setInterval(()=>{if(S.active&&$('woClock'))$('woClock').textContent=fmt((Date.now()-S.active.start-woIdle(S.active))/1000)},1000)}
 function closeWorkout(){clearInterval(woTimer);closeFull('wo')}
 function nextSet(){for(let i=0;i<S.active.ex.length;i++){const j=S.active.ex[i].sets.findIndex(s=>!s.done);if(j>=0)return[i,j]}return null}
@@ -917,7 +917,13 @@ function bikePhases(mode,min){const wm=bkWarmMin(),W=wm>0,ws=wm*60;
  const ints=m=>{const r=Math.floor(m/3),q=[];if(r<1)return[evn(m)];for(let i=0;i<r;i++){q.push({n:`Быстро ${i+1}/${r}`,s:60,c:'#ef4444',h:bkFastHint()});q.push({n:'Спокойно',s:120,c:'#c8f04a',h:'восстанови дыхание'})}q[q.length-1].s+=Math.round((m-3*r)*60);return q};
  const main=min-2*wm;if(!W||main<3)return mode==='even'?[evn(min)]:ints(min);
  return[{n:'Разминка',s:ws,c:'#7cc4ff',h:'лёгкий темп'}].concat(mode==='even'?[evn(main)]:ints(main),[{n:'Заминка',s:ws,c:'#7cc4ff',h:'медленно'}])}
-function openBike(i){/* режим: тот, что человек выбрал в прошлый раз; иначе ровный темп для ходьбы и бережного режима */if(!bike.run&&!bike.paused){const id=S.active.ex[i].id,sv=(S.settings.bikeModes||{})[id];bike.mode=careful()?'even':sv||(id==='bike'?'int':'even')}{const X=EX(S.active.ex[i].id),nm=$('bkName'),im=document.querySelector('#bk .bkst img.exani');if(nm)nm.textContent=X.n;if(im)im.style.visibility=X.id==='bike'?'':'hidden'}setTimeout(()=>{if(typeof hrPaint==='function')hrPaint()},0);bike.item=i;bike.min=S.active.ex[i].target||35;$('bk').classList.add('on');if(!bike.run)setBikeMode(bike.mode);wake(true)}
+/* голос в кардио (этапы, половина времени, пульс): своя кнопка на экране таймера; звуковые сигналы остаются */
+const bkVoiceOn=()=>!!S.settings.voice&&S.settings.bikeVoice!==false;
+function bkSay(t){if(bkVoiceOn())say(t)}
+function bkVoicePaint(){const b=$('bkVoice'),on=bkVoiceOn();if(!b)return;b.textContent=on?'🔊':'🔇';b.setAttribute('aria-label',on?'выключить голос в кардио':'включить голос в кардио');b.setAttribute('aria-pressed',on)}
+function bkVoiceSet(on){S.settings.bikeVoice=on;if(on)S.settings.voice=true;else if(typeof vcHush==='function')vcHush();save();bkVoicePaint();toast(on?'Голос в кардио включён':'Голос в кардио выключен, сигналы остались')}
+$('bkVoice').onclick=()=>bkVoiceSet(!bkVoiceOn());
+function openBike(i){bkVoicePaint();/* режим: тот, что человек выбрал в прошлый раз; иначе ровный темп для ходьбы и бережного режима */if(!bike.run&&!bike.paused){const id=S.active.ex[i].id,sv=(S.settings.bikeModes||{})[id];bike.mode=careful()?'even':sv||(id==='bike'?'int':'even')}{const X=EX(S.active.ex[i].id),nm=$('bkName'),im=document.querySelector('#bk .bkst img.exani');if(nm)nm.textContent=X.n;if(im)im.style.visibility=X.id==='bike'?'':'hidden'}setTimeout(()=>{if(typeof hrPaint==='function')hrPaint()},0);bike.item=i;bike.min=S.active.ex[i].target||35;$('bk').classList.add('on');if(!bike.run)setBikeMode(bike.mode);wake(true)}
 function setBikeMode(m){if(bike.run)return;bike.mode=m;bike.phases=bikePhases(m,bike.min);
  $('bkModes').innerHTML=[['int','Интервалы'],['even','Ровный темп']].map(([k,t])=>`<button class="btn s ${k===m?'':'sec'}" data-m="${k}">${t}</button>`).join('');
  const tot=bike.phases.reduce((a,x)=>a+x.s,0);$('bkTotal').textContent='';$('bkLeft').textContent=fmt(tot);$('bkLbl').textContent='время тренировки';$('bkPhase').textContent='Готов?';$('bkPhase').style.color='';$('bkNext').textContent='';
@@ -929,9 +935,9 @@ $('bkGo').onclick=()=>{if(!bike.run){if(typeof woMark==='function')woMark();if(!
  else{bike.run=false;clearInterval(bike.t);bike.paused=(Date.now()-bike.start)/1000;$('bkGo').textContent='Продолжить';$('bkPhase').textContent='Пауза'}};
 function tickBike(){const el=(Date.now()-bike.start)/1000;let acc=0,i=0;for(;i<bike.phases.length;i++){if(el<acc+bike.phases[i].s)break;acc+=bike.phases[i].s}
  if(i>=bike.phases.length){/* план выполнен: сигнал один раз, дальше считаем сверх плана до кнопки «Завершить» */
-  if(!bike.over){bike.over=true;beep(4,988);buzz([400,150,400]);say('План выполнен. Можно завершать');toast('План выполнен. Нажми «Завершить», когда закончишь')}
+  if(!bike.over){bike.over=true;beep(4,988);buzz([400,150,400]);bkSay('План выполнен. Можно завершать');toast('План выполнен. Нажми «Завершить», когда закончишь')}
   $('bkPhase').textContent='Сверх плана';$('bkPhase').style.color='#c8f04a';$('bkLeft').textContent='+'+fmt(Math.floor(el-acc));$('bkArc').style.stroke='#c8f04a';$('bkArc').style.strokeDashoffset=0;$('bkLbl').textContent='сверх плана';$('bkNext').textContent=(S.active&&S.active.ex[bike.item]&&S.active.ex[bike.item].id!=='bike'?'Продолжай':'Крути дальше')+' или нажми «Завершить»';$('bkTotal').textContent='всего '+fmt(Math.floor(el-(bike.skip||0)));return}
- const ph=bike.phases[i];if(i!==bike.idx){if(bike.idx>=0){beep(ph.c==='#ef4444'?3:2,ph.c==='#ef4444'?1046:784);buzz([250,100,250])}if(bike.idx>=0||i===0)say(ph.n.replace(/\s*\d+\/\d+/,'')+'. '+ph.h);bike.idx=i}
+ const ph=bike.phases[i];if(i!==bike.idx){if(bike.idx>=0){beep(ph.c==='#ef4444'?3:2,ph.c==='#ef4444'?1046:784);buzz([250,100,250])}if(bike.idx>=0||i===0)bkSay(ph.n.replace(/\s*\d+\/\d+/,'')+'. '+ph.h);bike.idx=i}
  const left=acc+ph.s-el,TT=bike.phases.reduce((a,x)=>a+x.s,0),tl=TT-el;/* у кардио одно время: время тренировки; этап показан строкой сверху */$('bkPhase').textContent=ph.n;$('bkPhase').style.color=ph.c;$('bkLeft').textContent=fmt(Math.ceil(tl));$('bkArc').style.stroke=ph.c;$('bkArc').style.strokeDashoffset=615.8*(1-tl/TT);
  const nx=bike.phases[i+1];$('bkNext').textContent=ph.h+(nx?' · дальше: '+nx.n.toLowerCase():'');
  $('bkLbl').textContent='до конца';$('bkTotal').textContent=bike.phases.length>1?`Этап ${i+1} из ${bike.phases.length} · ещё ${fmt(Math.ceil(left))}`:''}
