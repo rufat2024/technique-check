@@ -1721,6 +1721,14 @@ await test('Разбор 5.37: save() пишет на диск пачкой, а 
 await test('Разбор 5.37: color-mix заменяется преобладающим цветом в старых WebView',async pg=>{
  const f=await ev(pg,async()=>{const CS=CSS.supports;CSS.supports=()=>false;const t=await (await fetch('cmix.js')).text();(0,eval)(t);CSS.supports=CS;return[cmixFix('background:color-mix(in srgb,var(--c) 13%,var(--card))'),cmixFix('color-mix(in srgb,var(--c) 75%,var(--tx))')]});
  ok(f[0]==='background:var(--card)'&&f[1]==='var(--c)','замена: '+JSON.stringify(f))});
+await test('Ключ 5.41: фото прогресса возвращаются из облака после переустановки, удалённые не возвращаются',async pg=>{
+ const r=await ev(pg,async()=>{const px='data:image/jpeg;base64,/9j/4AAQ';
+  const st=Object.assign({},forServer(),{photos:[{id:'pa',date:'2026-12-01',pose:'front',data:px},{id:'pb',date:'2026-12-10',pose:'side',data:px}]});
+  adopt(st,Date.now());await new Promise(ok=>setTimeout(ok,400));const n1=PH.list.length;
+  await phTx('readwrite',s=>s.delete('pa'));phGone('pa');await phLoad();
+  adopt(Object.assign({},st),Date.now()+1);await new Promise(ok=>setTimeout(ok,400));
+  return{n1,ids:PH.list.map(p=>p.id),inS:(S.photos||[]).map(p=>p.id)}});
+ ok(r.n1===2,'не вернулись из облака: '+JSON.stringify(r));ok(r.ids.join()==='pb','удалённое вернулось: '+JSON.stringify(r))});
 await test('Числа 5.39: вес по медиане, обрывки не считаются, одна шкала нормы',async pg=>{
  const r=await ev(pg,()=>{const d=n=>dShift(today(),-n);S.profile.goal='lose';
   S.meas=[{date:d(19),weight:97.4},{date:d(7),weight:99.3},{date:d(6),weight:100.7},{date:d(5),weight:98.5},{date:d(4),weight:98.7},{date:d(1),weight:98.8},{date:d(0),weight:98.6}];

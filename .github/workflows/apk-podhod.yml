@@ -69,9 +69,26 @@ jobs:
           # Android-тесты модуля (передача пульса и др.)
           mkdir -p android/app/src/test/java/com/rufat/podhod && cp ../app/build/native/test/*.java android/app/src/test/java/com/rufat/podhod/
       - uses: gradle/actions/setup-gradle@v4
+      # Подпись APK: секретный ключ из секретов репозитория NF_KEYSTORE_B64 (файл .p12 в base64) и NF_KEYSTORE_PASS.
+      # Пока секретов нет, подписывается старым открытым ключом app/build/debug.keystore (ставится поверх старых версий).
       - name: Build debug APK
+        env:
+          NF_KEYSTORE_B64: ${{ secrets.NF_KEYSTORE_B64 }}
+          NF_KEYSTORE_PASS: ${{ secrets.NF_KEYSTORE_PASS }}
         run: |
-          mkdir -p ~/.android && cp app/build/debug.keystore ~/.android/debug.keystore
+          if [ -n "$NF_KEYSTORE_B64" ]; then
+            echo "$NF_KEYSTORE_B64" | base64 -d > /tmp/nf.p12
+            cat >> pbuild/android/app/build.gradle <<'GRADLE'
+          android {
+            signingConfigs { nf { storeFile file('/tmp/nf.p12'); storeType 'pkcs12'; storePassword System.getenv('NF_KEYSTORE_PASS'); keyAlias 'nookfit'; keyPassword System.getenv('NF_KEYSTORE_PASS') } }
+            buildTypes { debug { signingConfig signingConfigs.nf } }
+          }
+          GRADLE
+            echo "Подпись: секретный ключ NookFit"
+          else
+            mkdir -p ~/.android && cp app/build/debug.keystore ~/.android/debug.keystore
+            echo "::warning::Секретов NF_KEYSTORE_B64/NF_KEYSTORE_PASS нет: APK подписан старым открытым ключом"
+          fi
           cd pbuild/android
           chmod +x gradlew
           # тесты Android обязательны: после последней неудачной попытки сборка падает, даже если APK уже создан
@@ -80,6 +97,9 @@ jobs:
           test -f app/build/outputs/apk/debug/app-debug.apk
           cp app/build/outputs/apk/debug/app-debug.apk ../../podhod.apk
           if unzip -l ../../podhod.apk | grep -q libbarhopper; then echo "libbarhopper попал в APK"; exit 1; fi
+          AS=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)apksigner
+          $AS verify --print-certs ../../podhod.apk | grep -i "SHA-1\|SHA-256\|DN"
+          rm -f /tmp/nf.p12
           ls -la ../../podhod.apk
       # Сборка для Google Play (AAB), подписанная ключом загрузки. Выполняется, только когда в секретах репозитория есть ключ:
       # UPLOAD_KEYSTORE_B64 (файл .jks в base64), UPLOAD_KEYSTORE_PASS, UPLOAD_KEY_ALIAS, UPLOAD_KEY_PASS

@@ -32,7 +32,16 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(!
  sheet(`<div class="row"><h2 class="sp" style="margin:0">${dshort(p.date)}.${p.date.slice(0,4)} · ${POSES[p.pose]||''}</h2><span class="mut">${wOn(p.date)?num(wOn(p.date))+' кг':''}</span></div>
  <img src="${p.data}" alt="" style="width:100%;border-radius:14px;margin-top:10px;display:block">
  <div class="grid2" style="margin-top:12px"><button class="btn danger" id="phDel">Удалить</button><button class="btn sec" data-close>Закрыть</button></div>`,el=>{
-  el.querySelector('#phDel').onclick=async()=>{await phTx('readwrite',s=>s.delete(p.id));closeSheet();await phLoad();renderPhotos();toast('Фото удалено')}})});
+  el.querySelector('#phDel').onclick=async()=>{await phTx('readwrite',s=>s.delete(p.id));phGone(p.id);closeSheet();await phLoad();renderPhotos();if(S.share&&S.share.photos)save();toast('Фото удалено')}})});
+/* Возврат фото из облака (из ответа сервера, на телефоне S.photos не хранится): после переустановки или на новом телефоне последние 12 фото (уменьшенные, галочка «Фото прогресса»)
+   снова попадают в «Фото прогресса». Удалённые на этом телефоне не возвращаются (список podhod-phdel). */
+function phGone(id){let L=[];try{L=JSON.parse(localStorage.getItem('podhod-phdel')||'[]')}catch(e){}L.push(id);try{localStorage.setItem('podhod-phdel',JSON.stringify(L.slice(-200)))}catch(e){}
+}
+async function phRestore(C){C=Array.isArray(C)?C:[];if(!C.length)return 0;let del=[];try{del=JSON.parse(localStorage.getItem('podhod-phdel')||'[]')}catch(e){}
+ const have=new Set(PH.list.map(p=>p.id));const add=C.filter(p=>p&&p.id&&p.data&&p.date&&!have.has(p.id)&&!del.includes(p.id));if(!add.length)return 0;
+ try{await phTx('readwrite',st=>{add.forEach(p=>st.put({id:p.id,date:p.date,pose:p.pose||'front',ts:Date.parse(p.date)||Date.now(),data:p.data,small:p.data,cloud:1}));return null})}catch(e){return 0}
+ await phLoad();if(typeof view!=='undefined'&&view==='me')renderPhotos();return add.length}
+{const ad=adopt;adopt=function(st){const C=st&&st.photos;const r=ad.apply(this,arguments);if(Array.isArray(C)&&C.length)phLoad().then(()=>phRestore(C)).catch(()=>{});return r}}
 function phCompare(pose){const poses=[...new Set(PH.list.map(p=>p.pose))];pose=pose&&poses.includes(pose)?pose:poses.includes('front')?'front':poses[0];
  const L=PH.list.filter(p=>p.pose===pose);let a=L[0],b=L[L.length-1];
  const draw=()=>{const wa=wOn(a.date),wb=wOn(b.date);const days=Math.round((Date.parse(b.date)-Date.parse(a.date))/864e5);
