@@ -10,7 +10,7 @@ function artBanner(){const hr=new Date().getHours();let done=false,plan=false,an
 {let q=0;const run=()=>{q=0;try{artPass()}catch(e){}};new MutationObserver(()=>{if(!q)q=requestAnimationFrame(run)}).observe(document.body,{childList:true,subtree:true});run()}
 
 /* ===== Жест «потянуть вниз»: обновить данные устройств, сторонние данные и облако ===== */
-async function refreshAll(){const p=$('ptr');p.classList.add('spin');p.style.transition='transform .2s';p.style.transform='translateY(8px)';let did=[];const lim=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(()=>r('timeout'),ms))]);const hide=()=>{p.classList.remove('spin');p.style.transition='transform .2s';p.style.transform='translateY(-80px)'};const guard=setTimeout(hide,20000);
+async function refreshAll(){const p=$('ptr');p.classList.add('spin');p.style.transition='transform .2s';p.style.transform='translateY(8px)';let did=[];const lim=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(()=>r('timeout'),ms))]);const hide=()=>{p.classList.remove('spin');p.style.transition='transform .2s';p.style.transform='translateY(calc(-80px - var(--sat)))'};const guard=setTimeout(hide,20000);
  /* разбор 5.37, NF01: «Обновлено» только для того, что правда обновилось; ошибки называются отдельно */
  const bad=[];
  try{if(typeof hcSync==='function'&&hcState().on){const t0=hcState().last||0;const r=await lim(hcSync(false,true),12000);if(r==='timeout')bad.push('данные здоровья (долго нет ответа)');else if((hcState().last||0)>t0)did.push('данные здоровья');else bad.push('данные здоровья'+(hcMsg&&hcMsg!=='Обновляю…'?' ('+hcMsg.replace(/^Не получилось прочитать данные: /,'')+')':''))}}catch(e){bad.push('данные здоровья')}
@@ -18,7 +18,7 @@ async function refreshAll(){const p=$('ptr');p.classList.add('spin');p.style.tra
  clearTimeout(guard);hide();try{render()}catch(e){if(typeof dbgErr==='function')dbgErr('refresh render: '+(e&&e.message||e))}hide();
  toast((did.length?'Обновлено: '+did.join(', '):bad.length?'':'Обновлено')+(did.length&&bad.length?'. ':'')+(bad.length?'Не обновилось: '+bad.join(', '):''));return did}
 {let y0=null,dy=0,busy=false;const free=()=>!busy&&(document.scrollingElement||document.documentElement).scrollTop<=0&&!document.querySelector('.full.on:not(.emb),#sheet.on,#rest.on');const p=$('ptr');
- const back=()=>{if(!busy){p.style.transition='transform .2s';p.style.transform='translateY(-80px)'}};
+ const back=()=>{if(!busy){p.style.transition='transform .2s';p.style.transform='translateY(calc(-80px - var(--sat)))'}};
  document.addEventListener('touchstart',e=>{y0=free()&&e.touches.length===1?e.touches[0].clientY:null;dy=0},{passive:true});
  /* жест вверх после оттягивания или второй палец: индикатор убирается сразу, иначе он оставался висеть (touchend уже ничего не делал) */
  document.addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(e.touches.length===1&&dy>8&&free()){p.style.transition='none';p.style.transform=`translateY(${Math.min(70,dy*.5)-60}px) rotate(${dy*2}deg)`}else if(dy<0||e.touches.length>1){y0=null;back()}},{passive:true});

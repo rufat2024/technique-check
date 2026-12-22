@@ -33,7 +33,7 @@ function q3Html(){const rd=q3Ready();const td=today(),cid=S.week[dow()],c=S.cx.f
  /* 2. что делать */
  let t2,s2='',b2='',go2='go:home';
  if(S.active){t2='Тренировка идёт: '+S.active.title;b2=`<button class="btn s" data-q3="resume" style="flex:none;width:auto;padding:8px 14px">▶</button>`}
- else if(done){t2='Тренировка сделана ✓';s2='Дальше отдых, вода и сон'}
+ else if(done){t2=woPartDay(td)?'Тренировка сделана частично':'Тренировка сделана ✓';s2='Дальше отдых, вода и сон'}
  else if(c){t2=c.name+(rd&&rd.v<55?' · полегче':'');s2=c.items.length+' упр.'+(rd&&rd.v<55?' · при старте предложу облегчить':'');b2=`<button class="btn s" data-q3="start" data-cx="${c.id}" style="flex:none;width:auto;padding:8px 14px" aria-label="Начать тренировку">▶</button>`}
  else if(noPlan){t2='Собрать план на неделю';s2='Пара вопросов, и комплексы готовы';go2='now:plan'}
  else{t2='День отдыха';s2='Прогулка 30–40 минут будет кстати'}

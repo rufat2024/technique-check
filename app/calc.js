@@ -20,6 +20,8 @@ const wSigned=dw=>(dw>0?'+':dw<0?'−':'')+num(Math.abs(dw).toFixed(1))+' кг';
    но в счёт недели, серию, время и тоннаж не идёт. Записи без длительности (из ИИ, из архива) обрывками не считаются */
 const WO_MIN_SEC=180;
 function woFrag(h){return !!h&&(h.dur||0)>0&&h.dur<WO_MIN_SEC}
+/* день, где есть только обрывки или тренировки меньше чем на половину подходов: «сделана частично» */
+function woPartDay(d){const L=doneOn(d);return L.length>0&&L.every(h=>h.part||woFrag(h))}
 /* дни с засчитанной тренировкой за [a..b]: «5 из 6» считается по дням, как в шапке и в серии */
 function woDaysIn(a,b){return new Set(S.hist.filter(h=>h.date>=a&&h.date<=b&&woCounts(h)).map(h=>h.date)).size}
 

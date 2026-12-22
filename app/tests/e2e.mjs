@@ -856,7 +856,7 @@ await test('Велотренажёр: старт дня с кардио откр
  ok(await pg.isVisible('#bk.on'),'экран таймера не открылся сам');ok(await ev(pg,()=>!bike.run),'таймер пошёл без кнопки');
  ok(await pg.locator('#bkPlan .bkst3 > div').count()===3&&(await pg.innerText('#bkPlan')).includes('Разминка'),'нет этапов');
  await pg.click('#bkPlan [data-bkwm="0"]');ok(await ev(pg,()=>!bike.phases.some(x=>x.n==='Разминка')&&bike.phases.reduce((a,x)=>a+x.s,0)===1800),'разминка не убралась');ok(!(await pg.innerText('#bkPlan .bkst3')).includes('Разминка'),'разминка осталась в плане');
- await pg.click('#bkPlan [data-bkwm="3"]');ok(await ev(pg,()=>bike.phases[0].n==='Разминка'&&bike.phases[0].s===180),'разминка 3 мин не встала');await pg.click('#bkPlan [data-bkwm="5"]');await pg.click('#bkGo');await pg.waitForTimeout(500);ok((await pg.innerText('#bkLbl')).includes('до конца тренировки'),'нет подписи времени тренировки');ok((await pg.innerText('#bkTotal')).includes('Этап 1 из '),'нет общего остатка: '+await pg.innerText('#bkTotal'));
+ await pg.click('#bkPlan [data-bkwm="3"]');ok(await ev(pg,()=>bike.phases[0].n==='Разминка'&&bike.phases[0].s===180),'разминка 3 мин не встала');await pg.click('#bkPlan [data-bkwm="5"]');await pg.click('#bkGo');await pg.waitForTimeout(500);ok((await pg.innerText('#bkLbl')).includes('до конца'),'нет подписи времени тренировки');ok((await pg.innerText('#bkTotal')).includes('Этап 1 из '),'нет общего остатка: '+await pg.innerText('#bkTotal'));
  await ev(pg,()=>{finishBike();document.getElementById('bk').classList.remove('on');S.active=null;closeFull('wo')})});
 await test('Итог кардио: время по таймеру, пульс свёрнутого приложения из фоновых замеров, без «подходов»',async pg=>{
  const r=await ev(pg,async()=>{S.active=null;S.settings.rate=false;const now=Date.now(),t0=now-30*60000;await startItems('Вело',[{ex:'bike',sets:1,reps:30,w:0,rest:0}],null);S.active.start=now-62*60000;
@@ -1745,6 +1745,17 @@ await test('Числа 5.39: вес по медиане, обрывки не с�
  ok(r.now===98.7,'вес сейчас '+r.now);ok(r.ch===-0.6&&r.dir===1,'изменение веса по медиане: '+JSON.stringify(r));
  ok(r.frag&&r.tot===2&&r.days===2,'обрывок посчитан: '+JSON.stringify(r));
  ok(r.ok==='ok'&&r.over==='over'&&r.low==='low'&&r.nd===1,'шкала нормы: '+JSON.stringify(r));ok(r.rest===null&&r.rest2===56,'пульс покоя: '+JSON.stringify(r))});
+
+/* 5.44: проход с нуля в отдельном Nox */
+await test('Проход 5.44: анкета, частичная тренировка, запись еды',async pg=>{
+ await ev(pg,()=>{onbStart();Object.assign(OB.d,{sex:'',age:'',height:'',goal:''});OB.i=1;onbDraw()});await pg.click('#obNext');ok(await pg.locator('.oberr').count()===4,'нет ошибок у полей');
+ await pg.fill('#ob-age','30');ok(await pg.locator('[data-er=age]').count()===0,'ошибка возраста не ушла');await pg.click('#obSex [data-v=m]');ok(await pg.locator('[data-er=sex]').count()===0&&await pg.locator('[data-er=height]').count()===1,'ошибка пола не ушла или пропала чужая');
+ await ev(pg,()=>{OB.i=ONB_STEPS.indexOf('plan');onbDraw()});await pg.click('#obDays [data-v="1"]');ok((await pg.innerText('#obFr .on'))==='4','число тренировок не пошло за днями');
+ await ev(pg,()=>{$('onb').classList.remove('on');$('onb').innerHTML='';startCx('c1')});await mark(pg);await pg.click('#seOk').catch(()=>{});
+ await ev(pg,()=>{if($('rest').classList.contains('on'))stopRest();S.active.start-=300000});await pg.click('#woFinish');await pg.waitForSelector('#wfNo');ok((await pg.innerText('#wfNo')).includes('меньше половины'),'нет пояснения про цель недели');
+ ok(await ev(pg,()=>woPartDay(today())),'день не частичный');await pg.click('#sheet [data-close]');
+ await ev(pg,()=>{foodState().star=[];foodState().fav=[];S.foodRef=[];recPick()});ok(!(await pg.innerText('#rcpL')).includes('такого нет'),'пустой поиск говорит «такого нет»');await pg.fill('#rcpQ','щщщщ');ok((await pg.innerText('#rcpL')).includes('такого нет'),'нет ответа на пустой результат');
+ await ev(pg,()=>foodEdit(-1,{n:'Гречка варёная'}));const y=await pg.locator('#recLk>*').evaluateAll(b=>b.map(x=>Math.round(x.getBoundingClientRect().top)));ok(new Set(y).size===1,'оценки вкуса не в одну строку')});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

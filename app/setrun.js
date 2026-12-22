@@ -3,17 +3,17 @@ let SR=null;
 function srCamId(E,e){return e.kind==='cardio'?null:(E.chk||(e.kind==='reps'?'auto':null))}
 function camPrefs(){try{if(localStorage.getItem('podhod-chk-facing-ch')){S.settings.camFace=localStorage.getItem('podhod-chk-facing')||'environment';localStorage.removeItem('podhod-chk-facing-ch');save()}localStorage.setItem('podhod-chk-facing',S.settings.camFace||'environment');localStorage.setItem('podhod-chk-voice',S.settings.camVoice===false?'0':'1')}catch(e){}}
 function setRun(i,j){const a=S.active;if(!a||!a.ex[i]||!a.ex[i].sets[j])return;const e=a.ex[i],E=EX(e.id);if(e.kind==='cardio')return;if($('rest').classList.contains('on'))stopRest();closeSheet();
- const cid=srCamId(E,e);SR={i,j,cid,cam:!!cid&&S.settings.camIn!==false,t0:0,reps:0,good:0,last:'',over:false};if(!SR.cam)srGo();srDraw();try{$('wo').scrollTop=0}catch(e){}}
+ const cid=srCamId(E,e);SR={i,j,cid,cam:!!cid&&S.settings.camIn!==false&&!a.nocam,t0:0,reps:0,good:0,last:'',over:false};if(!SR.cam)srGo();srDraw();try{$('wo').scrollTop=0}catch(e){}}
 function srGo(){if(!SR||SR.t0)return;SR.t0=Date.now();beep(1,660,.1)}
 function srDraw(){camPrefs();renderWoBase();const sc=$('srCamT');if($('srCancel'))$('srCancel').onclick=srCancel;if($('srDone'))$('srDone').onclick=()=>srFinish(false);
- if(sc)sc.onclick=()=>{S.settings.camIn=!SR.cam;save();SR.cam=!SR.cam;SR.reps=0;if(!SR.cam)srGo();srDraw()};try{$('wo').scrollTop=0}catch(e){}
+ if(sc)sc.onclick=()=>{if(S.active)delete S.active.nocam;S.settings.camIn=!SR.cam;save();SR.cam=!SR.cam;SR.reps=0;if(!SR.cam)srGo();srDraw()};try{$('wo').scrollTop=0}catch(e){}
  clearInterval(srDraw.t);srDraw.t=setInterval(srTick,250);srTick()}
 function srTick(){if(!SR||!S.active){clearInterval(srDraw.t);return}const e=S.active.ex[SR.i],s=e.sets[SR.j],el=SR.t0?(Date.now()-SR.t0)/1000:0,o=$('srT');
  if(o){if(e.kind==='time'){const left=s.reps-el;{const c=Math.ceil(left);if(SR.t0&&left>0&&c<=5&&c!==SR.cnt){SR.cnt=c;beep(1,c===1?784:660,.1)}}o.textContent=left>=0?fmt(Math.ceil(left)):'+'+fmt(Math.floor(-left));o.style.color=left<0?'#ef4444':'';if(left<=0&&SR.t0&&!SR.over){SR.over=true;beep(3,988);buzz([300,120,300]);say('Время вышло')}}else o.textContent=fmt(el)}
  const r=$('srR');if(r)r.textContent=SR.reps+' из '+s.reps;if(SR.last&&$('srTip'))$('srTip').textContent=SR.last}
 window.addEventListener('message',ev=>{const d=ev.data;if(!d||d.src!=='podhod-chk'||!SR||!SR.cam)return;if(d.say){say(d.say);return}if(d.t==='start'||d.started)srGo();if(d.reps>(SR.reps||0)&&typeof beep==='function')beep(1,880,.08);if(d.reps!==SR.reps&&d.reps>0&&d.reps===e2(SR))say('План выполнен');SR.reps=d.reps||0;SR.good=d.good||0;if(d.last)SR.last=d.last;srTick()});
 /* камера не запустилась: подход идёт как без камеры (картинка упражнения, таймер), настройка камеры не меняется */
-window.addEventListener('message',ev=>{const d=ev.data;if(!d||d.podhod!=='nocam'||!SR||!SR.cam||window.T_KEEPCAM)return;SR.cam=false;SR.nocam=1;srGo();srDraw();toast('Камера недоступна: идёт таймер, повторы впишешь сам')});
+window.addEventListener('message',ev=>{const d=ev.data;if(!d||d.podhod!=='nocam'||!SR||!SR.cam||window.T_KEEPCAM)return;SR.cam=false;SR.nocam=1;if(S.active){S.active.nocam=1;save()}srGo();srDraw();toast('Камера недоступна: до конца тренировки без неё, повторы впишешь сам')});
 function e2(sr){try{return S.active.ex[sr.i].sets[sr.j].reps}catch(e){return-1}}
 function srStop(){clearInterval(srDraw.t);const f=$('srFr');if(f){try{f.src='about:blank'}catch(e){}f.remove()}SR=null}
 function srCancel(){srStop();renderWo()}

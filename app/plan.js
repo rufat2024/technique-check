@@ -16,7 +16,7 @@ function planItem(e,a){const it=newItem(e.id);const sc=SCHEME[a.goal]||SCHEME.ke
 function planBuild(a){planScore.lv=a.lv||1;const days=(a.days&&a.days.length?a.days:PLAN_DAYS[a.freq]).slice().sort();const n=days.length;
  const types=n<=3?Array(n).fill('full'):n===4?['upper','lower','upper','lower']:['push','pull','legs','push','pull','legs','full'].slice(0,n);
  const sc=SCHEME[a.goal]||SCHEME.keep;const per=sc.sets*(40+sc.rest)+60;const cardioAfter=a.cardio==='after'?12:0;
- const cnt=Math.max(3,Math.min(8,Math.floor((a.dur-5-cardioAfter)*60/per)));const used=new Set();const bike=allEx().find(e=>kindOf(e)==='cardio'&&e.eq.every(x=>S.profile.equip.includes(x)));
+ const cnt=Math.max(3,Math.min(8,Math.floor((a.dur-5-cardioAfter)*60/per)));const used=new Set();/* есть велотренажёр: кардио на нём, а не ходьба */const cOk=e=>kindOf(e)==='cardio'&&e.eq.every(x=>S.profile.equip.includes(x)),bike=allEx().find(e=>cOk(e)&&e.eq.includes('bike')&&!invLimit(e).length)||allEx().find(cOk);
  const out=[];const names={};
  types.forEach((tp,k)=>{let slots=SPLITS[tp].slice();
   if(tp==='full'){/* A/B/C: чередуем порядок, чтобы дни отличались */const rot=k%3;if(rot===1)slots=['hams','lats','chest','shoulders','quads','abs','triceps','biceps','glutes'];if(rot===2)slots=['glutes','lats','chest','shoulders','quads','abs','biceps','triceps','hams'];

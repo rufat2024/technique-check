@@ -54,7 +54,7 @@ function renderSum(){const box=$('sumPage');if(!box)return;const hr=new Date().g
  /* тренировка дня */
  const td=today(),st=streaks(),cid=S.week[dow()],c=S.cx.find(x=>x.id===cid),done=doneOn(td).length>0,noPlan=!Object.values(S.week).some(Boolean);
  let tr;if(S.active)tr=`<b>${esc(S.active.title)}</b><div class="mut sm">тренировка идёт</div><button class="btn" style="margin-top:10px" data-act="resume">Продолжить</button>`;
- else if(done)tr=`<b>Тренировка сделана ✓</b><div class="mut sm">${st.thisWeek} из ${S.profile.freq||3} за неделю</div>`;
+ else if(done)tr=`<b>${woPartDay(td)?'Тренировка сделана частично':'Тренировка сделана ✓'}</b><div class="mut sm">${st.thisWeek} из ${S.profile.freq||3} за неделю</div>`;
  else if(c)tr=`<b>${esc(c.name)}</b><div class="mut sm">${c.items.length} упр. · по плану на сегодня</div><button class="btn" style="margin-top:10px" data-act="start" data-cx="${c.id}">▶ Начать тренировку</button>`;
  else if(noPlan)tr=`<b>Плана пока нет</b><div class="mut sm">Пара вопросов, и комплексы готовы</div><button class="btn" style="margin-top:10px" data-sm="now:plan">🗓 Собрать план</button>`;
  else tr=`<b>День отдыха</b><div class="mut sm">Прогулка 30–40 минут будет кстати · ${st.thisWeek} из ${S.profile.freq||3} за неделю</div>`;
