@@ -1949,5 +1949,15 @@ await test('Копии 5.55: «Настройки» возвращает раз�
  ok(await ev(pg,()=>!lifeMods().cycle),'исходное состояние не то');await ev(pg,()=>cloudVersions());await pg.click('#sheetIn [data-cv="3"]');await pg.click('#sheetIn [data-rw=set]');await pg.waitForTimeout(900);
  const d=await DIFF551(pg,c);ok(!d.length,'не вернулось: '+d.join('; '));ok(await ev(pg,()=>S.hist.length)===2,'записи изменились');ok(srv.state.settings.mods.cycle&&srv.state.food.meals.length===1,'в облако не ушло')});
 
+await test('5.58: внизу вкладок нет лишней пустоты, и «+» не закрывает последние строки',async pg=>{
+ await ev(pg,()=>{window.PT_ALL=false});
+ for(const w of [320,384,430]){await pg.setViewportSize({width:w,height:790});
+  for(const [v,t] of [['sum','day'],['sum','week'],['sum','ach'],['hl','ov'],['hl','met'],['hl','body'],['hl','life'],['home'],['cx','mine'],['cx','tpl'],['lib'],['rec'],['me'],['eat','today'],['eat','cal'],['eat','anal'],['eat','ref']]){
+   await ev(pg,([v,t])=>{if(v==='sum')SMT=t;if(v==='hl')HLT=t;if(v==='eat')FT=t;show(v);if(v==='cx')document.querySelector(`#cxTabs [data-t=${t}]`).click()},[v,t]);await pg.waitForTimeout(150);
+   const r=await ev(pg,v=>{scrollTo(0,1e6);const f=$('qaFab'),F={l:f.offsetLeft,t:f.offsetTop,r:f.offsetLeft+f.offsetWidth,b:f.offsetTop+f.offsetHeight},nav=document.querySelector('nav').getBoundingClientRect().top;let bot=0;const hit=[];
+    $('v-'+v).querySelectorAll('button,.card,input,select,a,img').forEach(e=>{if(!e.checkVisibility())return;const b=e.getBoundingClientRect();if(!b.width||!b.height)return;bot=Math.max(bot,b.bottom);if(b.right>F.l&&b.left<F.r&&b.bottom>F.t&&b.top<F.b)hit.push(e.outerHTML.slice(0,80))});
+    return{long:document.documentElement.scrollHeight>innerHeight+1,gap:nav-bot,hit}},v);
+   const m=v+' '+(t||'')+' '+w+': ';ok(!r.long||r.gap>=8&&r.gap<=125,m+'пустота '+Math.round(r.gap));ok(!r.long||!r.hit.length,m+'«+» закрывает '+r.hit[0])}}});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
