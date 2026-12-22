@@ -12,7 +12,9 @@ let fails=0,n=0;
 function ok(c,m){if(!c)throw new Error(m)}
 async function fresh(){const ctx=await browser.newContext({viewport:{width:390,height:844}});const pg=await ctx.newPage();/* старые тесты проверяют блоки, а не вкладки: показываем все блоки сразу; тест вкладок выключает флаг */await pg.addInitScript(()=>{window.PT_ALL=true});pg.errs=[];
  pg.on('pageerror',e=>pg.errs.push(e.message));await pg.goto(BASE);await pg.waitForTimeout(400);await pg.evaluate(()=>{window.STG_ALL=true;window.T_NOASK=true;window.T_KEEPCAM=true;S.settings.quickSet=false;show('home')});return pg}
-async function test(name,fn){if(process.env.ONLY&&!name.includes(process.env.ONLY))return;n++;const pg=await fresh();try{await fn(pg);ok(!pg.errs.length,'ошибки JS: '+pg.errs.join(' | '));console.log('✓',name)}
+/* SHARD=1/4: каждый четвёртый тест, чтобы гонять части параллельно */
+let sh=0;const SHARD=(process.env.SHARD||'').split('/').map(Number);
+async function test(name,fn){if(process.env.ONLY&&!name.includes(process.env.ONLY))return;if(SHARD[1]&&sh++%SHARD[1]!==SHARD[0]-1)return;n++;const pg=await fresh();try{await fn(pg);ok(!pg.errs.length,'ошибки JS: '+pg.errs.join(' | '));console.log('✓',name)}
  catch(e){fails++;console.log('✗',name,'\n   ',e.message.split('\n')[0]);try{fs.mkdirSync('test-shots',{recursive:true});await pg.screenshot({path:`test-shots/${n}.png`})}catch(x){}}
  await pg.context().close()}
 const ev=(pg,f,a)=>pg.evaluate(f,a);
@@ -1735,6 +1737,39 @@ await test('5.43: «потянуть вниз» и обратно вверх н�
   window.scrollTo(0,0);t('touchstart',100);t('touchmove',200);const pulled=$('ptr').style.transform;t('touchmove',60);t('touchend',60);
   return{pulled,after:$('ptr').style.transform}});
  ok(/translateY\(-?\d/.test(r.pulled)&&!r.pulled.includes('-80px'),'не оттянулся: '+JSON.stringify(r));ok(r.after.includes('-80px'),'кружок остался: '+JSON.stringify(r))});
+/* отчёт Астры по 5.44: облако обновилось, пока открыта форма. Сервер в памяти, с проверкой base как у настоящего */
+const FAKE_SRV=`window.fakeSrv=(edit)=>{save();saveFlush();S.sync={url:'http://x',token:'d',base:1};S.dirty=false;const r=clone(forServer());edit(r);window.SRV={s:r,u:2};
+ api=async(u,o)=>{if(o&&o.method==='PUT'){const b=JSON.parse(o.body);if(b.base!==SRV.u)return{status:409,body:{state:clone(SRV.s),updated:SRV.u}};SRV={s:b.state,u:SRV.u+1};return{status:200,body:{updated:SRV.u}}}return{status:200,body:{state:clone(SRV.s),updated:SRV.u}}}}`;
+await test('Отчёт 5.44, R1: облако при открытой тренировке не сдвигает правку на соседнюю запись',async pg=>{
+ for(const a of ['save','del']){await ev(pg,async([F,a])=>{(0,eval)(F);S.hist=['A','B','C'].map((t,i)=>({id:a+t,title:t,date:dShift(today(),i-3),dur:600,ex:[{id:'curl',target:8,sets:[{w:8,reps:10}]}]}));
+   fakeSrv(r=>{r.hist=[{id:a+'0',title:'0',date:dShift(today(),-9),dur:600,ex:[{id:'curl',target:8,sets:[{w:8,reps:10}]}]},...r.hist]});editHist(1);await pull()},[FAKE_SRV,a]);
+  if(a==='save'){await pg.fill('#heDur','15');await pg.click('#heOk')}else{await pg.click('#heDel');await pg.click('#askY')}
+  await pg.waitForTimeout(1000);const r=await ev(pg,()=>[S.hist,SRV.s.hist].map(L=>L.map(h=>h.title+h.dur).join()));
+  const want=a==='save'?'0600,A600,B900,C600':'0600,A600,C600';ok(r[0]===want&&r[1]===want,a+': '+JSON.stringify(r))}});
+await test('Отчёт 5.44, R2: еда, вода и комплекс не теряются, если облако пришло при открытой форме',async pg=>{
+ for(const a of ['save','del','move','new','water','cx']){await ev(pg,async([F,a])=>{(0,eval)(F);FD=today();foodDay(dShift(FD,-1)).items=[];FT='today';show('eat');const D=foodDay(FD);D.items=[{id:'qa'+a,t:'08:45',n:'Гречка варёная',kcal:111,p:10,g:100}];D.wl=[{id:'w'+a,t:'10:00',ml:200}];D.w0=0;S.cx=[{id:'c'+a,name:'К1',user:true,items:[newItem('curl')]}];
+   fakeSrv(r=>{r.coachNote={ts:1,text:'облако'}});a==='new'?foodEdit(-1,{n:'Гречка варёная'}):a==='water'?wlEdit('w'+a):a==='cx'?editCx('c'+a):foodEdit(0);await pull()},[FAKE_SRV,a]);
+  if(a==='del'){await pg.click('#feDel');await pg.click('#askY')}else if(a==='water'){await pg.fill('#wlA','500');await pg.click('#wlOk')}else if(a==='cx'){await pg.fill('#cxeName','К2');await pg.click('#cxeBack')}
+  else{if(a==='move')await pg.fill('#feD',await ev(pg,()=>dShift(today(),-1)));await pg.fill('#recA','200');await pg.click('#feOk')}
+  await pg.waitForTimeout(1000);const r=await ev(pg,()=>[S,SRV.s].map(q=>{const f=d=>((q.food.days[d]||{}).items||[]).map(x=>x.kcal).join('+');return[f(today()),f(dShift(today(),-1)),q.food.days[today()].wl.map(w=>w.ml).join(),q.cx.map(c=>c.name).join(),q.coachNote&&q.coachNote.text].join('|')}));
+  const want={save:'220||200|К1|облако',del:'||200|К1|облако',move:'|220|200|К1|облако',new:'111+220||200|К1|облако',water:'111||500|К1|облако',cx:'111||200|К2|облако'}[a];ok(r[0]===want&&r[1]===want,a+': '+JSON.stringify(r))}});
+await test('Отчёт 5.44, R3, R4, R6: «Отмена» откатывает подходы, секунды не округляются, отказ от удаления хранит ввод',async pg=>{
+ const r=await ev(pg,async()=>{const o={};S.hist=[{date:today(),title:'Q',dur:175,ex:[{id:'curl',target:10,sets:[{w:8,reps:11},{w:8,reps:10}]}]}];
+  editHist(0);document.querySelector('[data-hs="0.0.reps"]').value=27;document.querySelector('[data-ha="0"]').click();document.querySelector('#sheetIn [data-close]').click();o.cancel=S.hist[0].ex[0].sets.map(s=>s.reps).join();
+  editHist(0);$('heOk').click();o.dur=S.hist[0].dur;o.w=[];
+  for(const f of [()=>$('askN').click(),()=>backKey(),()=>swipe(-1)]){editHist(0);$('heDur').value=12;$('heDel').click();f();await new Promise(r=>setTimeout(r,20));o.w.push($('sheet').classList.contains('on')&&$('heDur')&&$('heDur').value)}
+  $('heOk').click();o.end=S.hist.length+':'+S.hist[0].dur;return o});
+ ok(r.cancel==='11,10','отмена: '+JSON.stringify(r));ok(r.dur===175,'секунды: '+r.dur);ok(r.w.join()==='12,12,12'&&r.end==='1:720','ввод: '+JSON.stringify(r))});
+await test('Отчёт 5.44, R5: «Обновлено: облако» не раньше ответа сервера на отправку',async pg=>{
+ const r=await ev(pg,async()=>{let rel;S.sync={url:'http://x',token:'d',base:1};S.dirty=true;const st=clone(forServer());api=async(u,o)=>o&&o.method==='PUT'?new Promise(q=>rel=()=>q({status:503,body:{}})):{status:200,body:{state:st,updated:2}};
+  const s=push(),f=refreshAll();await new Promise(q=>setTimeout(q,300));const early=$('toast').textContent;rel();await s;const did=await f;return{early,did,t:$('toast').textContent}});
+ ok(!/Обновлено: .*облако/.test(r.early)&&!r.did.includes('облако')&&/Не обновилось: .*облако/.test(r.t),JSON.stringify(r))});
+await test('Отчёт 5.44, R7, R8: косой свайп только листает, «+» не закрывает звёзды',async pg=>{
+ const r=await ev(pg,async()=>{let n=0;const ra=refreshAll;refreshAll=async()=>{n++};const go=(x1,y1)=>{show('home');scrollTo(0,0);n=0;const em=(t,x,y)=>{const T=new Touch({identifier:0,target:document.body,clientX:x,clientY:y});document.body.dispatchEvent(new TouchEvent(t,{touches:t==='touchend'?[]:[T],changedTouches:[T],bubbles:true}))};em('touchstart',295,200);em('touchmove',x1,y1);em('touchend',x1,y1);return n+view};
+  const o={side:go(65,320)};await new Promise(q=>setTimeout(q,30));o.down=go(285,340);refreshAll=ra;return o});
+ ok(r.side==='0cx'&&r.down==='1home',JSON.stringify(r));
+ for(const w of [390,412,480]){await pg.setViewportSize({width:w,height:780});for(const v of ['lib','ref']){await ev(pg,v=>{if(v==='lib')show('lib');else openRef('')},v);await pg.waitForTimeout(400);
+  const h=await ev(pg,()=>[...document.querySelectorAll('[data-fav],[data-rfst]')].filter(e=>{const b=e.getBoundingClientRect();if(!b.width)return false;const t=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);return t&&t.closest('#qaFab')}).length);ok(h===0,v+' '+w+': закрыто звёзд '+h)}}});
 await test('Числа 5.39: вес по медиане, обрывки не считаются, одна шкала нормы',async pg=>{
  const r=await ev(pg,()=>{const d=n=>dShift(today(),-n);S.profile.goal='lose';
   S.meas=[{date:d(19),weight:97.4},{date:d(7),weight:99.3},{date:d(6),weight:100.7},{date:d(5),weight:98.5},{date:d(4),weight:98.7},{date:d(1),weight:98.8},{date:d(0),weight:98.6}];

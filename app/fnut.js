@@ -60,4 +60,4 @@ function wlEdit(id){const x=wlInit(foodDay(FD)),old=id==='w0';const q=old?{t:'',
   A.oninput=()=>set(+A.value||0);el.querySelector('#wlM').onclick=()=>set(Math.max(50,ml-50));el.querySelector('#wlP').onclick=()=>set(ml+50);el.querySelector('#wlQ').onclick=e=>{const b=e.target.closest('[data-wlq]');if(b)set(+b.dataset.wlq)};
   const fin=m=>{wlSum(x);save();closeSheet();renderFnut();if(typeof renderFood==='function')renderFood();toast(m)};
   el.querySelector('#wlOk').onclick=()=>{if(!(ml>0&&ml<=5000)){toast('От 1 до 5000 мл');return}const t=el.querySelector('#wlT').value||'';if(old){x.w0=0;x.wl.push({id:'w'+uid(),t,ml})}else{q.ml=ml;q.t=t}x.wl.sort((a,b)=>(a.t||'')<(b.t||'')?-1:1);fin('Сохранено')};
-  el.querySelector('#wlDel').onclick=async()=>{if(!(await ask('Удалить эту запись воды ('+q.ml+' мл)?','Удалить')))return;if(old)x.w0=0;else{x.wl=x.wl.filter(z=>z!==q);(x.wlx=x.wlx||[]).push(q.id)}fin('Удалено')}})}
+  el.querySelector('#wlDel').onclick=async()=>{if(!(await ask('Удалить эту запись воды ('+q.ml+' мл)?','Удалить','Отмена',true)))return;if(old)x.w0=0;else{x.wl=x.wl.filter(z=>z!==q);(x.wlx=x.wlx||[]).push(q.id)}fin('Удалено')}})}

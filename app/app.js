@@ -152,10 +152,15 @@ function say(t){if(!S.settings.voice||!t)return;try{const T=window.Capacitor&&Ca
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)}
 
 /* ---------- шторка ---------- */
-function sheet(html,onReady){{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
-function closeSheet(){$('sheet').classList.remove('on')}
+function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
+/* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
+let ASK_R=null;
+function closeSheet(){$('sheet').classList.remove('on');const r=ASK_R;ASK_R=null;if(r)r(false);syncSoon()}
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet();if(e.target.closest('[data-close]'))closeSheet()});
-function ask(text,yes,no='Отмена'){return new Promise(r=>{sheet(`<h2>${text}</h2><button class="btn" id="askY">${yes}</button><button class="btn sec" style="margin-top:10px" id="askN">${no}</button>`,el=>{el.querySelector('#askY').onclick=()=>{closeSheet();r(true)};el.querySelector('#askN').onclick=()=>{closeSheet();r(false)}})})}
+/* keep: вопрос задан поверх формы. При отказе форма возвращается той же, с тем, что в неё ввели */
+function ask(text,yes,no='Отмена',keep){const form=keep&&$('sheet').classList.contains('on')?$('sheetIn'):null,top=form?form.scrollTop:0;
+ return new Promise(res=>{const r=v=>{ASK_R=null;if(!v&&form){$('sheetIn').replaceWith(form);$('sheet').classList.add('on');form.scrollTop=top}res(v)};
+ sheet(`<h2>${text}</h2><button class="btn" id="askY">${yes}</button><button class="btn sec" style="margin-top:10px" id="askN">${no}</button>`,el=>{el.querySelector('#askY').onclick=()=>{ASK_R=null;closeSheet();r(true)};el.querySelector('#askN').onclick=()=>closeSheet()});ASK_R=r})}
 
 /* ---------- навигация ---------- */
 let view='sum';
@@ -168,7 +173,7 @@ function render(){({sum:()=>{if(typeof renderSum==='function')renderSum()},eat:(
 function openFull(id){/* новое окно всегда выше уже открытых (раньше «Добавить упражнение» и «Инвентарь» открывались под тренировкой и мастером) */
  if(!$(id).classList.contains('on')&&!$(id).classList.contains('emb')){let z=15;document.querySelectorAll('.full.on').forEach(e=>{const q=+e.style.zIndex||15;if(q<30)z=Math.max(z,q+1)});$(id).style.zIndex=Math.min(29,z)}
  $(id).classList.add('on');$(id).scrollTop=0}
-function closeFull(id){$(id).classList.remove('on');$(id).style.zIndex='';if(id==='exd')cancelAnimationFrame(animRaf);render()}
+function closeFull(id){$(id).classList.remove('on');$(id).style.zIndex='';if(id==='exd')cancelAnimationFrame(animRaf);render();if(id==='cxe')syncSoon()}
 
 /* ================= аналитика ================= */
 function weekStart(d){const x=new Date(d+'T12:00');x.setDate(x.getDate()-dow(d));return ds(x)}
@@ -656,7 +661,10 @@ function dayBurn(d){d=d||today();const p=S.profile,w=curWeight()||80;const f=las
 function loadDay(d){const mx=220-(S.profile.age||35);const hd=((S.health&&S.health.hr)||[]).find(x=>x.d===d);let hc=0;if(hd&&hd.zmin)hc=(hd.zmin[1]+hd.zmin[2])*.667+(hd.zmin[3]+hd.zmin[4])*1.333;
  let wo=0;S.hist.filter(h=>h.date===d&&h.hrAvg).forEach(h=>{const pc=h.hrAvg/mx,m=(h.dur||0)/60;wo+=pc>=.8?m*1.333:pc>=.6?m*.667:0});/* кардио без пульса: считаем как умеренную нагрузку */S.hist.filter(h=>h.date===d&&!h.hrAvg).forEach(h=>{wo+=cardioMin(h)*.667});return Math.round(Math.max(hc,wo))}
 function loadWeek(){const days=[];for(let i=6;i>=0;i--){const d=ds(new Date(Date.now()-i*864e5));days.push({d,v:loadDay(d)})}return{days,total:days.reduce((s,x)=>s+x.v,0)}}
-function editHist(idx,fresh){const h=S.hist[idx];if(!h)return;const d=clone(h);
+/* черновик d живёт только в окне: в историю попадает один раз, по «Сохранить» (отчёт 5.44, R3). Запись ищется заново, а не по старому номеру (R1) */
+function editHist(idx,fresh,dr){const h=dr?dr.h:S.hist[idx];if(!h)return;const d=dr?dr.d:clone(h),dm0=Math.round((h.dur||0)/60);
+ const at=()=>{const i=S.hist.indexOf(h);return i>=0?i:S.hist.findIndex(x=>rvIdH(x)===rvIdH(h))};
+ const lost=()=>{closeSheet();render();toast('Этой тренировки уже нет в истории')};
  const inp=(id,v,ph,st)=>`<input id="${id}" type="number" inputmode="decimal" step="${st||1}" value="${v!=null&&v!==''?v:''}" placeholder="${ph||''}">`;
  sheet(`<h2>${fresh?'Итоги тренировки 💪':'Изменить тренировку'}</h2><div class="mut sm">${esc(d.title)} · ${dshort(d.date)}. Если что-то записалось не так, поправь.</div>${!fresh&&d.hrZ&&typeof hrBlock==='function'?hrBlock(d):''}
  <div class="grid2"><div><label class="f">Длительность, мин</label>${inp('heDur',Math.round((d.dur||0)/60))}</div><div><label class="f">Калории, ккал</label>${inp('heKc',histKcal(d)||'','≈ '+kcalEst(d))}<div class="mut xs">${d.kcalMan?'вписано вручную':bandKcal(d)?'из записи браслета':d.hrAvg>=90?'посчитано по пульсу':'оценка по типу нагрузки и весу'}</div></div>
@@ -668,13 +676,13 @@ function editHist(idx,fresh){const h=S.hist[idx];if(!h)return;const d=clone(h);
  <button class="btn" id="heOk" style="margin-top:16px">${fresh?'Готово':'Сохранить'}</button><div class="grid2" style="margin-top:10px"><button class="btn sec" id="heDel">Удалить тренировку</button><button class="btn sec" data-close>${fresh?'Закрыть':'Отмена'}</button></div>`,el=>{
   const q=s=>el.querySelector(s);const nv=s=>{const x=parseFloat(String(q(s).value).replace(',','.'));return x>0?x:null};
   const heK0=histKcal(d)||undefined;
-  const read=()=>{d.dur=(nv('#heDur')||0)*60;{const kv=nv('#heKc')||undefined;if(kv!==heK0){d.kcal=kv;d.kcalMan=kv?1:undefined}}d.hrAvg=nv('#heHa')||undefined;d.hrMax=nv('#heHm')||undefined;el.querySelectorAll('[data-hs]').forEach(i=>{const[a,b,c]=i.dataset.hs.split('.');const v=parseFloat(String(i.value).replace(',','.'));d.ex[+a].sets[+b][c]=v>=0?v:0})};
+  const read=()=>{const dm=nv('#heDur')||0;/* минуты не трогали: секунды остаются точными (R4) */d.dur=dm===dm0?h.dur:Math.round(dm*60);{const kv=nv('#heKc')||undefined;if(kv!==heK0){d.kcal=kv;d.kcalMan=kv?1:undefined}}d.hrAvg=nv('#heHa')||undefined;d.hrMax=nv('#heHm')||undefined;el.querySelectorAll('[data-hs]').forEach(i=>{const[a,b,c]=i.dataset.hs.split('.');const v=parseFloat(String(i.value).replace(',','.'));d.ex[+a].sets[+b][c]=v>=0?v:0})};
   d.ex.forEach((e,i)=>rateBind(el,'heR'+i,v=>e.rate=v));
-  el.addEventListener('click',ev=>{let b;if(b=ev.target.closest('[data-hx]')){read();const[a,j]=b.dataset.hx.split('.');if(d.ex[+a].sets.length>1){d.ex[+a].sets.splice(+j,1);S.hist[idx]=d;editHist(idx,fresh)}else toast('Последний подход: удали упражнение через «Удалить тренировку» или оставь')}
-   else if(b=ev.target.closest('[data-ha]')){read();const e=d.ex[+b.dataset.ha];const l=e.sets[e.sets.length-1]||{reps:10,w:0};e.sets.push({reps:l.reps,w:l.w});S.hist[idx]=d;editHist(idx,fresh)}});
+  el.addEventListener('click',ev=>{let b;if(b=ev.target.closest('[data-hx]')){read();const[a,j]=b.dataset.hx.split('.');if(d.ex[+a].sets.length>1){d.ex[+a].sets.splice(+j,1);editHist(idx,fresh,{h,d})}else toast('Последний подход: удали упражнение через «Удалить тренировку» или оставь')}
+   else if(b=ev.target.closest('[data-ha]')){read();const e=d.ex[+b.dataset.ha];const l=e.sets[e.sets.length-1]||{reps:10,w:0};e.sets.push({reps:l.reps,w:l.w});editHist(idx,fresh,{h,d})}});
   q('#heOk').onclick=()=>{read();
-   d.ex.forEach((e,i)=>{if(q('#heM'+i)){e.sets=[{reps:nv('#heM'+i)||1}];e.km=nv('#heK'+i)||undefined}e.full=e.sets.every(s=>s.reps>=(e.target||0))});if(!d.kcalMan)d.kcal=kcalEst(d)||undefined;S.hist[idx]=d;(window.ARC_X=window.ARC_X||[]).push(d.date);if(typeof hcArc==='function')try{hcArc()}catch(e){}save();closeSheet();render();toast('Сохранено')};
-  q('#heDel').onclick=async()=>{if(await ask('Удалить эту тренировку из истории?','Удалить')){(window.ARC_X=window.ARC_X||[]).push(d.date);S.hist.splice(idx,1);if(typeof hcArc==='function')try{hcArc()}catch(e){}save();render();toast('Удалено')}else editHist(idx,fresh)}})}
+   d.ex.forEach((e,i)=>{if(q('#heM'+i)){e.sets=[{reps:nv('#heM'+i)||1}];e.km=nv('#heK'+i)||undefined}e.full=e.sets.every(s=>s.reps>=(e.target||0))});if(!d.kcalMan)d.kcal=kcalEst(d)||undefined;const k=at();if(k<0){lost();return}S.hist[k]=d;(window.ARC_X=window.ARC_X||[]).push(d.date);if(typeof hcArc==='function')try{hcArc()}catch(e){}save();closeSheet();render();toast('Сохранено')};
+  q('#heDel').onclick=async()=>{if(await ask('Удалить эту тренировку из истории?','Удалить','Отмена',true)){const k=at();if(k<0){lost();return}(window.ARC_X=window.ARC_X||[]).push(d.date);S.hist.splice(k,1);if(typeof hcArc==='function')try{hcArc()}catch(e){}save();render();toast('Удалено')}}})}
 $('doneBox').addEventListener('click',e=>{if(e.target.closest('#histMore')){window.HIST_N=(window.HIST_N||10)+20;render();return}const he=e.target.closest('[data-hed]');if(he){editHist(+he.dataset.hed);return}const b=e.target.closest('[data-rep]');if(!b)return;const h=S.hist[+b.dataset.rep];
  startItems(h.title,h.ex.map(e=>({ex:e.id,sets:Math.max(1,e.sets.length),reps:e.target||e.sets[0].reps,w:Math.max(0,...e.sets.map(s=>s.w||0)),rest:90})),h.cx||null)});
 function editProfile(){const p=S.profile;
@@ -696,7 +704,7 @@ function addMeas(date){const ed=date?S.meas.find(m=>m.date===date):null;const la
   const hadFat=lastM('fat')!=null;
   if(ed)S.meas=S.meas.filter(m=>m!==ed);let rec=S.meas.find(m=>m.date===d);if(!rec){rec={date:d};S.meas.push(rec)}Object.assign(rec,vals);
   S.meas.sort((a,b)=>a.date<b.date?-1:1);save();closeSheet();renderMe();{const k1=typeof foodGoals==='function'?foodGoals().kcal:0;if(k0&&k1&&k1!==k0){toast(`Записано. Цель калорий изменилась: ${k0} → ${k1} ккал: ${vals.fat!=null?'с процентом жира обмен считается по составу тела':'она считается от веса'}`);return}}toast(vals.fat!=null&&!hadFat?'Записано. Основной обмен и цель калорий теперь считаются по составу тела':'Записано: '+Object.keys(vals).map(k=>MKEYS[k][0].toLowerCase()).join(', '))};
- const del=el.querySelector('#mDel');if(del)del.onclick=async()=>{if(!(await ask('Удалить запись за '+dshort(ed.date)+'?','Удалить')))return;S.meas=S.meas.filter(m=>m!==ed);save();closeSheet();renderMe();toast('Запись удалена')}})}
+ const del=el.querySelector('#mDel');if(del)del.onclick=async()=>{if(!(await ask('Удалить запись за '+dshort(ed.date)+'?','Удалить','Отмена',true)))return;S.meas=S.meas.filter(m=>m!==ed);save();closeSheet();renderMe();toast('Запись удалена')}})}
 function setGoalW(cb){const g=S.settings.goalWeight;sheet(`<h2>Целевой вес</h2><div class="mut sm">Безопасный темп похудения: 0,5–1 кг в неделю.</div><input id="gw" aria-label="Целевой вес" type="number" inputmode="decimal" step="0.5" value="${g||''}" placeholder="например, 85" style="margin-top:12px"><button class="btn" id="gwOk" style="margin-top:14px">Сохранить</button>${g?'<button class="btn sec" id="gwDel" style="margin-top:10px">Убрать цель</button>':''}`,el=>{
  const done=()=>{save();closeSheet();(cb||render)()};
  el.querySelector('#gwOk').onclick=()=>{const v=parseFloat(String(el.querySelector('#gw').value).replace(',','.'));if(!(v>=30&&v<=250)){toast('Введи вес в кг');return}{const cw=curWeight(),gl=S.profile.goal;if(cw&&gl==='lose'&&v>=cw){toast('Цель «Похудеть»: целевой вес должен быть меньше текущего ('+num(cw)+' кг)');return}if(cw&&gl==='muscle'&&v<=cw){toast('Цель «Набрать»: целевой вес должен быть больше текущего ('+num(cw)+' кг)');return}}S.settings.goalWeight=Math.round(v*10)/10;done()};
@@ -1092,9 +1100,9 @@ async function googleLogin(){let id;try{id=await googleIdToken()}catch(e){const 
  if(r.status!==200||!r.body||!r.body.token){toast('Сервер не принял вход'+(r.body&&r.body.reason?': '+r.body.reason:''));return false}
  const b=r.body;S.sync={url:SERVER,token:b.token,mcp:b.mcp,user:b.user,base:0,google:true};if(!S.profile.name&&b.user&&b.user.name)S.profile.name=String(b.user.name).split(' ')[0];persist();
  if(!b.hasState){/* первый вход: всё, что есть на телефоне, становится данными аккаунта; условно, на случай второго телефона */S.sync.base=0;await push();toast('Вход выполнен, данные сохранены в аккаунт')}
- else if(localEmpty()){await pull();toast('Вход выполнен, данные загружены из аккаунта')}
+ else if(localEmpty()){await pull(true);toast('Вход выполнен, данные загружены из аккаунта')}
  else{const how=await new Promise(res=>sheet(`<h2>В аккаунте уже есть данные</h2><div class="mut sm">На этом телефоне тоже есть тренировки и замеры. Что сделать?</div><button class="btn" data-h="merge" style="margin-top:14px">Объединить (ничего не потеряется)</button><button class="btn sec" data-h="server" style="margin-top:10px">Взять из аккаунта, заменить на телефоне</button><button class="btn sec" data-h="local" style="margin-top:10px">Оставить с телефона, заменить в аккаунте</button>`,el=>el.addEventListener('click',e=>{const x=e.target.closest('[data-h]');if(x){closeSheet();res(x.dataset.h)}})));
-  if(how==='local')await push(true);else{if(how==='merge')S.dirty=true;else S.dirty=false;await pull()}toast('Вход выполнен')}
+  if(how==='local')await push(true);else{if(how==='merge')S.dirty=true;else S.dirty=false;await pull(true)}toast('Вход выполнен')}
  render();return true}
 async function googleLogout(){try{await api('/api/auth/logout',{method:'POST'})}catch(e){}S.sync={url:'',token:'',base:0};syncMsg='';persist();render();toast('Ты вышел. Данные на телефоне остались')}
 const apiUrl=p=>S.sync.url.replace(/\/+$/,'')+p;
@@ -1162,6 +1170,11 @@ function merge(server,local,since,conf){const m=clone(server);server=clone(serve
 function adopt(st,updated,dirty){const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:S.rev};S=Object.assign(defaults(),st,keep);S.onb=true;fixSettings(S);try{rvTrack(S,'base')}catch(e){}S.sync.base=updated;S.updated=updated;
  if(dirty){S.dirty=true;S.rev=(S.rev||0)+1}else{S.dirty=false;S.sync.at=Date.now()}
  try{persist()}catch(e){}}
+/* Пока открыта форма или редактор комплекса, состояние из облака не подменяется: форма держит ссылки на записи, и правка ушла бы
+   в старую копию или в соседнюю запись (отчёт 5.44, R1 и R2). Облако применяется сразу после закрытия, обычным слиянием */
+let pullWait=false;
+function syncHold(){return $('sheet').classList.contains('on')||$('cxe').classList.contains('on')}
+function syncSoon(){if(pullWait)setTimeout(()=>{if(pullWait&&!syncHold())pull()},400)}
 let pushT=null,syncBusy=false,syncMsg='',pushAgain=false,syncConf=[];
 function schedulePush(){if(!syncOn())return;clearTimeout(pushT);pushT=setTimeout(()=>push(),2500)}
 const hm=t=>new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
@@ -1169,7 +1182,8 @@ const hm=t=>new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-dig
    если за время отправки появилась новая правка, она уходит сразу следом. Запись на сервере условная (base), при 409 слияние и повтор */
 async function push(force,tries){if(!syncOn())return;if(syncBusy){pushAgain=true;return}syncBusy=true;pushAgain=false;const rev=S.rev||0;tries=tries||0;let again=false;
  try{const r=await api('/api/state',{method:'PUT',body:JSON.stringify({state:forServer(),base:S.sync.base||0,force:!!force})});
-  if(r.status===409&&r.body&&r.body.state){const m=mergeAll(r.body.state,forServer(),S.sync.at||0,syncConf);const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:(S.rev||0)+1};S=Object.assign(defaults(),m,keep);S.onb=true;fixSettings(S);try{rvTrack(S,'base')}catch(e){}S.sync.base=r.body.updated;S.dirty=true;persist();
+  if(r.status===409&&syncHold()){pullWait=true;syncMsg='Обновлю облако, когда закроешь окно'}
+  else if(r.status===409&&r.body&&r.body.state){const m=mergeAll(r.body.state,forServer(),S.sync.at||0,syncConf);const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:(S.rev||0)+1};S=Object.assign(defaults(),m,keep);S.onb=true;fixSettings(S);try{rvTrack(S,'base')}catch(e){}S.sync.base=r.body.updated;S.dirty=true;persist();
    if(tries<4)again=true;else{syncMsg='Облако занято, повторю позже';clearTimeout(pushT);pushT=setTimeout(()=>{if(S.dirty)push()},20000)}}
   else if(r.status===200){S.sync.base=r.body.updated;S.sync.at=Date.now();
    if((S.rev||0)===rev){S.dirty=false;syncMsg='Синхронизировано '+hm(Date.now())}else{S.dirty=true;pushAgain=true;syncMsg='Сохраняю…'}persist()}
@@ -1200,12 +1214,14 @@ function confSheet(){if(!syncConf.length||document.getElementById('sheet')&&docu
 /* состояние синхронизации — ошибка? (по последнему сообщению; нужно жесту «потянуть вниз», разбор 5.37 NF01) */
 function syncBad(){return/Ошибка|Нет связи|Неверный|Нужно войти|занято|слишком много/i.test(syncMsg||'')}
 /* pull отвечает true, если облако прочитано (и при необходимости записано), false при ошибке */
-async function pull(){if(!syncOn())return false;saveFlush();
+async function pull(now,n){if(!syncOn())return false;saveFlush();pullWait=false;
  try{const r=await api('/api/state');if(r.status!==200){syncMsg=r.status===401?'Неверный токен':'Ошибка сервера '+r.status;updSync();return false}
-  const {state,updated}=r.body;if(syncBad()||/…$/.test(syncMsg||''))syncMsg='';
+  const {state,updated}=r.body;if(syncBad()||/…$|закроешь окно$/.test(syncMsg||''))syncMsg='';
   /* пустой аккаунт: обычная условная запись с base=0; если другой телефон успел первым, придёт 409 и слияние (п. 4) */
   if(!state){S.sync.base=0;await push();return!syncBad()}
-  if(syncBusy){pushAgain=true;return true}
+  /* идёт отправка: ждём её итога и читаем заново, иначе «Обновлено» показывалось до ответа сервера (R5) */
+  if(syncBusy){for(let i=0;i<150&&syncBusy;i++)await new Promise(r=>setTimeout(r,100));if(syncBusy||syncBad()||(n||0)>=2)return false;return pull(now,(n||0)+1)}
+  if(!now&&updated>(S.sync.base||0)&&syncHold()){pullWait=true;syncMsg='Обновлю, когда закроешь окно';updSync();return false}
   if(updated>(S.sync.base||0)){if(S.dirty){const m=mergeAll(state,forServer(),S.sync.at||0,syncConf);adopt(m,updated,true);await push()}else adopt(state,updated);render();
    if(S.coachNote&&S.coachNote.ts>(S.flags.noteSeen||0)){S.flags.noteSeen=S.coachNote.ts;persist();toast('✦ Новое сообщение от тренера')}}
   else if(S.dirty)await push();
@@ -1232,7 +1248,7 @@ function renderCloud(){const on=syncOn();try{bkStatus()}catch(e){}const box=$('c
  box.querySelectorAll('[data-share],[data-sharew],[data-shg]').forEach(b=>b.onclick=()=>{let msg;if(b.dataset.shg!=null){const [g,K]=SHARE_G[+b.dataset.shg],L=K.filter(shVis);if(b.dataset.m==='r'){/* группа видна как «частично», нажатие включает всё (правило 20.12) */const v=!L.every(shR);L.forEach(k=>shSetR(k,v));msg=g+': '+(v?'ИИ читает всё':'ИИ ничего не читает')}else{const W=L.filter(shCanW),v=!W.every(shW);W.forEach(k=>shSetW(k,v));msg=g+': '+(v?'ИИ может менять всё':'ИИ ничего не меняет')}}
   else if(b.dataset.sharew){const k=b.dataset.sharew,v=!shW(k);shSetW(k,v);msg=v?'ИИ может менять':'ИИ не меняет'}else{const k=b.dataset.share,v=!shR(k);shSetR(k,v);msg=v?'ИИ видит':'скрыто от ИИ'}save();renderCloud();toast(msg)});
  if($('cSave'))$('cSave').onclick=async()=>{S.sync.url=$('cUrl').value.trim();S.sync.token=$('cTok').value.trim();if(S.sync.url&&!/^https:\/\//.test(S.sync.url)){toast('Адрес должен начинаться с https://');return}
-  S.sync.base=0;persist();syncMsg='Подключаю…';renderCloud();await pull();renderCloud()};
+  S.sync.base=0;persist();syncMsg='Подключаю…';renderCloud();await pull(true);renderCloud()};
  $('cNow').onclick=async()=>{syncMsg='Синхронизирую…';updSync();await pull();if(S.dirty)await push();renderCloud()};
  if($('cCopy'))$('cCopy').onclick=async()=>{try{await navigator.clipboard.writeText(mcpUrl());toast('Скопировано')}catch(e){toast('Не получилось скопировать, выдели адрес вручную')}}}
 

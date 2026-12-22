@@ -17,10 +17,10 @@ async function refreshAll(){const p=$('ptr');p.classList.add('spin');p.style.tra
  try{if(typeof pull==='function'&&syncOn()){const r=await lim(pull(),8000);if(r==='timeout')bad.push('облако (долго нет ответа)');else if(r===true&&!syncBad())did.push('облако');else bad.push('облако'+(syncMsg?' ('+syncMsg+')':''))}}catch(e){bad.push('облако')}
  clearTimeout(guard);hide();try{render()}catch(e){if(typeof dbgErr==='function')dbgErr('refresh render: '+(e&&e.message||e))}hide();
  toast((did.length?'Обновлено: '+did.join(', '):bad.length?'':'Обновлено')+(did.length&&bad.length?'. ':'')+(bad.length?'Не обновилось: '+bad.join(', '):''));return did}
-{let y0=null,dy=0,busy=false;const free=()=>!busy&&(document.scrollingElement||document.documentElement).scrollTop<=0&&!document.querySelector('.full.on:not(.emb),#sheet.on,#rest.on');const p=$('ptr');
+{let y0=null,x0=0,dy=0,dx=0,busy=false;const free=()=>!busy&&(document.scrollingElement||document.documentElement).scrollTop<=0&&!document.querySelector('.full.on:not(.emb),#sheet.on,#rest.on');const p=$('ptr');
  const back=()=>{if(!busy){p.style.transition='transform .2s';p.style.transform='translateY(calc(-80px - var(--sat)))'}};
- document.addEventListener('touchstart',e=>{y0=free()&&e.touches.length===1?e.touches[0].clientY:null;dy=0},{passive:true});
+ document.addEventListener('touchstart',e=>{y0=free()&&e.touches.length===1?e.touches[0].clientY:null;x0=y0==null?0:e.touches[0].clientX;dy=dx=0},{passive:true});
  /* жест вверх после оттягивания или второй палец: индикатор убирается сразу, иначе он оставался висеть (touchend уже ничего не делал) */
- document.addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(e.touches.length===1&&dy>8&&free()){p.style.transition='none';p.style.transform=`translateY(${Math.min(70,dy*.5)-60}px) rotate(${dy*2}deg)`}else if(dy<0||e.touches.length>1){y0=null;back()}},{passive:true});
+ document.addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;dx=Math.abs(e.touches[0].clientX-x0);/* палец ушёл больше вбок, чем вниз: это листание вкладок, а не обновление (отчёт 5.44, R7) */if(dx>12&&dx>dy){y0=null;back();return}if(e.touches.length===1&&dy>8&&free()){p.style.transition='none';p.style.transform=`translateY(${Math.min(70,dy*.5)-60}px) rotate(${dy*2}deg)`}else if(dy<0||e.touches.length>1){y0=null;back()}},{passive:true});
  document.addEventListener('touchcancel',()=>{y0=null;back()},{passive:true});
  document.addEventListener('touchend',async()=>{if(y0==null){back();return}const go=dy>110;y0=null;if(!go){back();return}busy=true;try{await refreshAll()}finally{busy=false}},{passive:true})}
