@@ -1012,8 +1012,8 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow" data-go="goalw" style="cursor:pointer"><div class="sp">Целевой вес</div><b>${s.goalWeight?num(s.goalWeight)+' кг':'не задан'}</b><span class="mut">›</span></div></div>
  ${typeof foodSetCard==='function'?foodSetCard():''}
  <div class="card" id="devCard"><h3>Мои устройства</h3>
-  ${devList().length?devRows():'<div class="mut sm" style="margin-top:8px">Добавь своё оборудование: весы, браслет, часы, датчик пульса, тренажёр. Любой марки.</div>'}
-  <button class="btn out" id="devAdd" style="margin-top:10px">+ Подключить устройство</button>
+  ${devList().length?devRows():'<div class="emp"><span>⌚</span><b>Устройств пока нет</b></div>'}
+  <button class="btn out" id="devAdd" style="margin-top:10px">+ Добавить</button>
   <div class="mut xs" style="margin-top:8px">Данные с твоего устройства всегда важнее сторонних: если показатель есть и там, и там, берём с устройства.</div></div>
  ${typeof lifeSetCard==='function'?lifeSetCard():''}
  ${typeof vcCard==='function'?vcCard():''}
@@ -1024,7 +1024,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go],[data-dev]');if(!b)return;const d=b.dataset;
- if(b.id==='devAdd'){devEdit();return}if(d.devdel){if(await ask('Убрать устройство из списка? Уже полученные данные останутся.','Убрать')){const x=devList().find(q=>q.id===d.devdel);S.devices=devList().filter(q=>q.id!==d.devdel);if(x&&x.type==='hr'&&!S.devices.some(q=>q.type==='hr')){s.hrDevice='';s.hrName='';if(typeof hrDisconnect==='function')hrDisconnect()}save();renderSet()}return}if(d.devedit){devEdit(d.devedit);return}
+ if(b.id==='devAdd'){devEdit();return}if(d.devdel){if(await ask('Убрать устройство из списка? Уже полученные данные останутся.','Убрать')){const x=devList().find(q=>q.id===d.devdel);const mine=x&&(x.type==='hr'||x.type==='band')&&dvMine(x);S.devices=devList().filter(q=>q.id!==d.devdel);if(mine){s.hrDevice='';s.hrName='';if(typeof hrDisconnect==='function')hrDisconnect()}save();renderSet()}return}if(d.devedit){devEdit(d.devedit);return}
  if(d.tg){if(d.tg==='remind'){s.remind.on=!s.remind.on;save();const ok=await setupRemind();if(s.remind.on&&!ok)toast(window.Capacitor?'Разреши уведомления для NookFit в настройках телефона':'Напоминания работают в приложении на телефоне')}
   else{if(d.tg==='camVoice'&&s.camVoice==null)s.camVoice=true;s[d.tg]=!s[d.tg];save();if(d.tg==='voice'&&s.voice)say('Голосовые подсказки включены');if(d.tg==='sound'&&s.sound)beep(1,880);if(d.tg==='vibro'&&s.vibro)buzz(80)}
   renderSet();return}
@@ -1041,7 +1041,7 @@ $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.
 $('meSet').onclick=openSettings;
 /* настройки свёрнуты по разделам: на экране только названия, раздел раскрывается нажатием */
 const STG_IC={'Тренировка':['🏋','#5b6cf0'],'Камера':['📷','#3a9be8'],'Напоминания':['📅','#f5a623'],'Внешний вид':['🎨','#9d7bff'],'Профиль и цели':['🎯','#ec6ead'],'Мои устройства':['⌚','#35c26b'],'Личные разделы':['❤','#ef5d7a'],'Голосовое управление':['🎙','#3a9be8'],'Отладка':['🔧','#8b93a1'],'О приложении':['💡','#f5a623'],'Облако и ИИ':['☁','#3a9be8'],'Питание':['🥗','#35c26b'],'Здоровье':['❤','#ef5d7a'],'Сторонние данные':['📊','#35c26b']};
-const STG_OPEN={},STG_HINT={'Питание':'список «Часто ем»','Тренировка':'отдых, звук, голос, вибрация, отметка подходов','Камера':'проверка техники при старте подхода','Напоминания':'тренировки, еда, вода, вес, самочувствие','Внешний вид':'тема и цвета','Профиль и цели':'имя, рост, цель, целевой вес, мастер настройки','Мои устройства':'браслет, пульсометр, весы','Личные разделы':'самочувствие, цикл, близость','Отладка':'журнал событий для разбора любых проблем','Сторонние данные':'сон, пульс, шаги из других приложений здоровья','Голосовое управление':'«готово», «дальше» и другие команды в тренировке','О приложении':'версия и лицензии'};
+const STG_OPEN={},STG_HINT={'Питание':'список «Часто ем»','Тренировка':'отдых, звук, голос, вибрация, отметка подходов','Камера':'проверка техники при старте подхода','Напоминания':'тренировки, еда, вода, вес, самочувствие','Внешний вид':'тема и цвета','Профиль и цели':'имя, рост, цель, целевой вес, мастер настройки','Мои устройства':'браслеты, часы, весы, датчики','Личные разделы':'самочувствие, цикл, близость','Отладка':'журнал событий для разбора любых проблем','Сторонние данные':'сон, пульс, шаги из других приложений здоровья','Голосовое управление':'«готово», «дальше» и другие команды в тренировке','О приложении':'версия и лицензии'};
 function stgFold(){document.querySelectorAll('#stg .wrap>.card').forEach(c=>{const h=c.querySelector('h3');if(!h||c.tagName==='DETAILS')return;const k=h.textContent;const d=document.createElement('details');d.className='card fold';if(c.id)d.id=c.id;d.open=!!(STG_OPEN[k]||window.STG_ALL);
  const s=document.createElement('summary');const ic=STG_IC[k]||['⚙','#8b93a1'];d.classList.add('sgc');d.style.setProperty('--c',ic[1]);s.innerHTML=`<span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px;flex:none">${ic[0]}</span><span class="sp"><b>${esc(k)}</b><span class="mut xs" style="display:block">${STG_HINT[k]||''}</span></span><span class="mut ch">›</span>`;d.appendChild(s);h.remove();while(c.firstChild)d.appendChild(c.firstChild);d.addEventListener('toggle',()=>{STG_OPEN[k]=d.open});c.replaceWith(d)})}
 const STG_GRP=[['Тренировка',['Тренировка','Камера','Голосовое управление']],['Приложение',['Напоминания','Внешний вид','Профиль и цели','Питание','Личные разделы','О приложении']],['Устройства',['Мои устройства']],['Дополнительно',['Сторонние данные','Облако и ИИ','Отладка']]];
@@ -1068,7 +1068,7 @@ function openCheck(id,name){if(typeof hrKeep==='function')hrKeep();try{if(localS
 /* кнопка «Назад» на Android */
 /* одно правило и для кнопки телефона, и для «Назад» в браузере: сначала закрыть окно, потом вернуться на главную вкладку */
 function backKey(){
-  if($('sheet').classList.contains('on')){closeSheet();return true}
+  if($('sheet').classList.contains('on')){/* в пошаговом окне «Назад» ведёт на шаг раньше */const sb=$('sheetIn').querySelector('[data-sback]');if(sb)sb.click();else closeSheet();return true}
   /* «Назад» во время отдыха не отменяет отдых: таймер идёт дальше и вернётся при открытии тренировки */
   if($('rest').classList.contains('on')){if(S.active&&S.active.rest&&$('wo').classList.contains('on')){clearInterval(rest.t);$('rest').classList.remove('on');closeWorkout()}else stopRest();return true}
   if($('bk').classList.contains('on')){$('bkClose').click();return true}
@@ -1154,6 +1154,8 @@ function merge(server,local,since,conf){const m=clone(server);server=clone(serve
   for(const d in days){const y=days[d];if(y.wl){y.w0=Math.min(...(y._w0||[0]));y.water=Math.round(y.w0+y.wl.reduce((s,q)=>s+(+q.ml||0),0))}delete y._w0}
   const sn=new Map(),rk={wait:1,done:2,del:3};for(const q of (sf.snaps||[]).concat(lf.snaps||[])){const o=sn.get(q.id);if(!o||(rk[q.st]||0)>(rk[o.st]||0))sn.set(q.id,q)}
   if(sf.days||lf.days||sn.size||lf.star||sf.star||lf.meals||sf.meals)m.food={days,goals:Object.keys(lf.goals||{}).length?lf.goals:(sf.goals||{}),fav:(lf.fav&&lf.fav.length?lf.fav:sf.fav)||[],star:lf.star||sf.star||[],meals:lf.meals||sf.meals||[],snaps:[...sn.values()]}}
+ /* устройства, добавленные на разных телефонах, складываются (раньше оставался только список с сервера) */
+ if(Array.isArray(server.devices)||Array.isArray(local.devices))m.devices=rvMergeObjs('dv',server.devices,local.devices,o=>o.id,tomb,since,null);
  m.custom=rvMergeObjs('x',server.custom,local.custom,o=>o.id,tomb,since,conf);
  {const sl=server.life||{},ll=local.life||{};if(server.life||local.life){const un=(a,b,t)=>{return rvMergeObjs(t,a,b,o=>o.id,tomb,since,null).sort((p,q)=>((p.d||'')+(p.t||''))<((q.d||'')+(q.t||''))?-1:1)};m.life={mood:un(sl.mood,ll.mood,'lm'),intim:un(sl.intim,ll.intim,'li'),cycle:cyMerge(sl.cycle,ll.cycle)}}}
  {const N=rvMergeNotes(server,local,tomb);m.notes=N.notes;m.nmt=N.nmt}

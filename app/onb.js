@@ -42,10 +42,10 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
   <button class="btn out" id="obInv" style="margin-top:14px">Указать блины и грифы подробно</button><div class="mut xs" style="margin-top:8px">Если есть разборные гантели или штанга, укажи блины: приложение будет предлагать только те веса, которые реально собрать.</div>`;
  if(k==='med')h=`<h2>Есть травмы или болезни?</h2><div class="mut sm">Отметь, что нужно беречь. Опасные упражнения получат пометку ⚠ и не попадут в план.</div><div style="margin-top:12px">${chips('obMed',LIMITS,a=>d.limits.has(a))}</div>
   <div class="tip" style="margin-top:14px">Это не медицинская рекомендация. При травмах и хронических болезнях согласуй нагрузку с врачом. Эти данные хранятся у тебя и никуда не отправляются без твоей галочки.</div>`;
- if(k==='dev')h=`<h2>Браслет и весы</h2><div class="mut sm">Необязательно, но так данные будут приходить сами.</div>
-  <div class="card" style="margin-top:12px"><b>⌚ Браслет или часы</b><div class="mut sm">Сон, пульс, шаги и калории из приложения твоего устройства, любой марки.</div><button class="btn out" id="obHc" style="margin-top:10px">${hcState().on?'✓ Подключено':'Выбрать источник'}</button></div>
-  <div class="card"><b>⚖ Умные весы</b><div class="mut sm">Вес и состав тела по Bluetooth. Нажми кнопку и встань на весы босиком.</div><button class="btn out" id="obScale" style="margin-top:10px">Взвеситься сейчас</button>${curWeight()?`<div class="mut xs" style="margin-top:6px">Последний вес: ${num(curWeight())} кг</div>`:''}</div>
-  <div class="mut xs">Живой пульс на тренировке подключается на экране тренировки, значок ❤.</div>`;
+ if(k==='dev'){const L=devList();h=`<h2>Устройства</h2><div class="mut sm">Необязательно. Добавить и убрать можно в любой момент в настройках.</div>
+  ${L.length?L.map(x=>`<div class="dvc" style="margin-top:10px;--c:${(DV_GRP.find(g=>g[0]===x.type)||DV_GRP[4])[2]}"><div class="dvh" style="margin:0"><span class="sgi">${devIc(x)}</span><b class="dvn">${esc(devName(x))}</b><span class="mut xs">${dvStatus(x)}</span></div></div>`).join(''):''}
+  <button class="btn out" id="obDev" style="margin-top:12px">+ Добавить</button>${L.some(x=>x.type==='scale'&&!dvNoDir(x))?'<button class="btn sec" id="obScale" style="margin-top:8px">⚖ Взвеситься сейчас</button>':''}
+  <div class="card" style="margin-top:14px"><b>📊 Сторонние данные</b><div class="mut sm">Сон, шаги и калории из другого приложения здоровья.</div><button class="btn out" id="obHc" style="margin-top:10px">${hcState().on?'✓ Подключено':'Подключить'}</button></div>`}
  if(k==='meas')h=`<h2>Первые замеры</h2><div class="mut sm">Точка отсчёта, с которой будем сравнивать прогресс. Талию меряй на уровне пупка.</div>
   <div class="grid2">${inp('weight','Вес, кг','кг')}${inp('waist','Талия, см','необязательно')}</div>${inp('goalW','Целевой вес, кг','необязательно')}
   <div class="mut xs" style="margin-top:10px">Фото «до» можно добавить позже: Аккаунт → Фото прогресса.</div>`;
@@ -72,7 +72,8 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  if(q('#obG'))q('#obG').onclick=async()=>{const had=localEmpty();if(!(await googleLogin()))return;if(had&&!localEmpty()){/* в аккаунте уже были данные: мастер не нужен */onbEnd();return}OB.d.name=OB.d.name||S.profile.name||'';onbDraw()};
  if(q('#obImp'))q('#obImp').onclick=()=>{/* мастер закрывается только после удачной загрузки копии */$('impFile').click()};
  if(q('#obInv'))q('#obInv').onclick=()=>{onbSave('inv');editInv()};
- if(q('#obHc'))q('#obHc').onclick=()=>{hcState().on?toast('Уже подключено'):srcPick(()=>onbDraw())};
+ if(q('#obHc'))q('#obHc').onclick=daSrc;
+ if(q('#obDev'))q('#obDev').onclick=devFind;
  if(q('#obScale'))q('#obScale').onclick=()=>scaleStart();
  const n2=v=>{const x=parseFloat(String(v).replace(',','.'));return x>0?x:0};
  q('#obNext').onclick=()=>{if(k==='done'){onbEnd();return}
