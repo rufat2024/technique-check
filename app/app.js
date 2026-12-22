@@ -153,7 +153,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='5.49';
+const APP_VER='5.51';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -1099,14 +1099,24 @@ const mcpUrl=()=>apiUrl('/mcp/'+(S.sync.mcp||S.sync.token));
 async function googleIdToken(){if(window.__gid)return window.__gid();const P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.SocialLogin;if(!P)throw new Error('Вход через Google работает в приложении на телефоне');
  await P.initialize({google:{webClientId:GOOGLE_CLIENT_ID,skipAuthOnlyAuthorizationAfterSignIn:true}});const r=await P.login({provider:'google',options:{}});const id=r&&r.result&&r.result.idToken;if(!id)throw new Error('Google не вернул подтверждение входа');return id}
 const localEmpty=()=>!S.hist.length&&!S.meas.length&&!S.cx.length;
+/* 5.51: вход на чистом телефоне. Разделы при первом показе сами создают настройки по умолчанию, и раньше они получали свежую отметку
+   правки и при слиянии побеждали настройки аккаунта (пропадали «Цикл», «Близость», тема, напоминания). Пока своих записей нет,
+   состояние аккаунта принимается целиком. Метка лежит в S.sync, чтобы пережить вход без связи и перезапуск */
+const phoneEmpty=()=>localEmpty()&&!DBS.has(S);
+const syncTake=()=>S.sync.take==='server'||(S.sync.take==='fresh'&&phoneEmpty());
+/* настройки, какими их создаёт само приложение */
+function stockSettings(){const cur=S;try{S=hydrate(defaults());const k=S.settings;k.mode='auto';k.hgoals={};lifeMods();cycSet();remState();return clone(k)}finally{S=cur}}
+/* объединение при входе: настройки, которые на этом телефоне не меняли, уступают настройкам аккаунта */
+function yieldStock(){saveFlush();const D=stockSettings(),k=S.settings;['theme','accent','skin'].forEach(x=>D[x]=k[x]);
+ for(const x in k)if(x in D&&JSON.stringify(k[x])===JSON.stringify(D[x])){if(S.fmt)delete S.fmt['s:'+x];if(RV_SET_LOCAL.includes(x))delete k[x]}}
 async function googleLogin(){let id;try{id=await googleIdToken()}catch(e){const m=String(e&&e.message||e);toast(/cancel|отмен/i.test(m)?'Вход отменён':'Не получилось войти: '+m.slice(0,90));return false}
  let r;try{const f=await fetch(SERVER+'/api/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:id})});r={status:f.status,body:await f.json().catch(()=>null)}}catch(e){toast('Нет связи с сервером, попробуй позже');return false}
  if(r.status!==200||!r.body||!r.body.token){toast('Сервер не принял вход'+(r.body&&r.body.reason?': '+r.body.reason:''));return false}
  const b=r.body;S.sync={url:SERVER,token:b.token,mcp:b.mcp,user:b.user,base:0,google:true};if(!S.profile.name&&b.user&&b.user.name)S.profile.name=String(b.user.name).split(' ')[0];persist();
  if(!b.hasState){/* первый вход: всё, что есть на телефоне, становится данными аккаунта; условно, на случай второго телефона */S.sync.base=0;await push();toast('Вход выполнен, данные сохранены в аккаунт')}
- else if(localEmpty()){await pull(true);toast('Вход выполнен, данные загружены из аккаунта')}
+ else if(phoneEmpty()){S.sync.take='fresh';persist();await pull(true);toast('Вход выполнен, данные загружены из аккаунта')}
  else{const how=await new Promise(res=>sheet(`<h2>В аккаунте уже есть данные</h2><div class="mut sm">На этом телефоне тоже есть тренировки и замеры. Что сделать?</div><button class="btn" data-h="merge" style="margin-top:14px">Объединить (ничего не потеряется)</button><button class="btn sec" data-h="server" style="margin-top:10px">Взять из аккаунта, заменить на телефоне</button><button class="btn sec" data-h="local" style="margin-top:10px">Оставить с телефона, заменить в аккаунте</button>`,el=>el.addEventListener('click',e=>{const x=e.target.closest('[data-h]');if(x){closeSheet();res(x.dataset.h)}})));
-  if(how==='local')await push(true);else{if(how==='merge')S.dirty=true;else S.dirty=false;await pull(true)}toast('Вход выполнен')}
+  if(how==='local')await push(true);else{if(how==='merge'){yieldStock();S.dirty=true}else S.sync.take='server';await pull(true);if(S.sync.take==='server')delete S.sync.take;fixSettings(S)}toast('Вход выполнен')}
  render();return true}
 async function googleLogout(){try{await api('/api/auth/logout',{method:'POST'})}catch(e){}S.sync={url:'',token:'',base:0};syncMsg='';persist();render();toast('Ты вышел. Данные на телефоне остались')}
 const apiUrl=p=>S.sync.url.replace(/\/+$/,'')+p;
@@ -1158,7 +1168,7 @@ function merge(server,local,since,conf){const m=clone(server);server=clone(serve
   /* вода записями: старое количество без времени берём меньшее (его можно только уменьшить), итог = оно + записи */
   for(const d in days){const y=days[d];if(y.wl){y.w0=Math.min(...(y._w0||[0]));y.water=Math.round(y.w0+y.wl.reduce((s,q)=>s+(+q.ml||0),0))}delete y._w0}
   const sn=new Map(),rk={wait:1,done:2,del:3};for(const q of (sf.snaps||[]).concat(lf.snaps||[])){const o=sn.get(q.id);if(!o||(rk[q.st]||0)>(rk[o.st]||0))sn.set(q.id,q)}
-  if(sf.days||lf.days||sn.size||lf.star||sf.star||lf.meals||sf.meals)m.food={days,goals:Object.keys(lf.goals||{}).length?lf.goals:(sf.goals||{}),fav:(lf.fav&&lf.fav.length?lf.fav:sf.fav)||[],star:lf.star||sf.star||[],meals:lf.meals||sf.meals||[],snaps:[...sn.values()]}}
+  if(sf.days||lf.days||sn.size||lf.star||sf.star||lf.meals||sf.meals)m.food={days,goals:Object.keys(lf.goals||{}).length?lf.goals:(sf.goals||{}),fav:(lf.fav&&lf.fav.length?lf.fav:sf.fav)||[],star:rvMergeObjs('fs',(sf.star||[]).filter(x=>!(x&&x.ai&&(lf.aiSeen||[]).includes(x.id)&&!(lf.star||[]).some(q=>q&&q.id===x.id)))/* добавленное ИИ и уже убранное здесь не возвращаем */,lf.star,o=>o.n&&(o.t||'')+'|'+rvLow(o.n),tomb,since,null),meals:rvMergeObjs('fm',sf.meals,lf.meals,o=>o.id,tomb,since,null),snaps:[...sn.values()]}}
  m.custom=rvMergeObjs('x',server.custom,local.custom,o=>o.id,tomb,since,conf);
  {const sl=server.life||{},ll=local.life||{};if(server.life||local.life){const un=(a,b,t)=>{return rvMergeObjs(t,a,b,o=>o.id,tomb,since,null).sort((p,q)=>((p.d||'')+(p.t||''))<((q.d||'')+(q.t||''))?-1:1)};m.life={mood:un(sl.mood,ll.mood,'lm'),intim:un(sl.intim,ll.intim,'li'),cycle:cyMerge(sl.cycle,ll.cycle)}}}
  {const N=rvMergeNotes(server,local,tomb);m.notes=N.notes;m.nmt=N.nmt}
@@ -1184,7 +1194,7 @@ function schedulePush(){if(!syncOn())return;clearTimeout(pushT);pushT=setTimeout
 const hm=t=>new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
 /* очередь отправки (5.21): у каждой правки номер S.rev. Сервер подтверждает именно отправленный номер;
    если за время отправки появилась новая правка, она уходит сразу следом. Запись на сервере условная (base), при 409 слияние и повтор */
-async function push(force,tries){if(!syncOn())return;if(syncBusy){pushAgain=true;return}syncBusy=true;pushAgain=false;const rev=S.rev||0;tries=tries||0;let again=false;
+async function push(force,tries){if(!syncOn())return;if(!force&&syncTake())return pull();if(syncBusy){pushAgain=true;return}syncBusy=true;pushAgain=false;const rev=S.rev||0;tries=tries||0;let again=false;
  try{const r=await api('/api/state',{method:'PUT',body:JSON.stringify({state:forServer(),base:S.sync.base||0,force:!!force})});
   if(r.status===409&&syncHold()){pullWait=true;syncMsg='Обновлю облако, когда закроешь окно'}
   else if(r.status===409&&r.body&&r.body.state){const m=mergeAll(r.body.state,forServer(),S.sync.at||0,syncConf);const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:(S.rev||0)+1};S=Object.assign(defaults(),m,keep);S.onb=true;fixSettings(S);try{rvTrack(S,'base')}catch(e){}S.sync.base=r.body.updated;S.dirty=true;persist();
@@ -1222,11 +1232,11 @@ async function pull(now,n){if(!syncOn())return false;saveFlush();pullWait=false;
  try{const r=await api('/api/state');if(r.status!==200){syncMsg=r.status===401?'Неверный токен':'Ошибка сервера '+r.status;updSync();return false}
   const {state,updated}=r.body;if(syncBad()||/…$|закроешь окно$/.test(syncMsg||''))syncMsg='';
   /* пустой аккаунт: обычная условная запись с base=0; если другой телефон успел первым, придёт 409 и слияние (п. 4) */
-  if(!state){S.sync.base=0;await push();return!syncBad()}
+  if(!state){S.sync.base=0;delete S.sync.take;await push();return!syncBad()}
   /* идёт отправка: ждём её итога и читаем заново, иначе «Обновлено» показывалось до ответа сервера (R5) */
   if(syncBusy){for(let i=0;i<150&&syncBusy;i++)await new Promise(r=>setTimeout(r,100));if(syncBusy||syncBad()||(n||0)>=2)return false;return pull(now,(n||0)+1)}
   if(!now&&updated>(S.sync.base||0)&&syncHold()){pullWait=true;syncMsg='Обновлю, когда закроешь окно';updSync();return false}
-  if(updated>(S.sync.base||0)){if(S.dirty){const m=mergeAll(state,forServer(),S.sync.at||0,syncConf);adopt(m,updated,true);await push()}else adopt(state,updated);render();
+  if(updated>(S.sync.base||0)){const take=syncTake();if(S.sync.take)delete S.sync.take;if(S.dirty&&!take){const m=mergeAll(state,forServer(),S.sync.at||0,syncConf);adopt(m,updated,true);await push()}else adopt(state,updated);applyTheme();render();if(take)setupRemind();
    if(S.coachNote&&S.coachNote.ts>(S.flags.noteSeen||0)){S.flags.noteSeen=S.coachNote.ts;persist();toast('✦ Новое сообщение от тренера')}}
   else if(S.dirty)await push();
   syncMsg=syncMsg||'Синхронизировано';updSync();return!syncBad()}catch(e){syncMsg='Нет связи с сервером';try{if(typeof dbgLog==='function')dbgLog('сервер','pull не вышел: '+String(e&&e.message||e).slice(0,120)+(navigator.onLine===false?' (телефон без сети)':''))}catch(x){}}updSync();return false}
@@ -1252,7 +1262,7 @@ function renderCloud(){const on=syncOn();try{bkStatus()}catch(e){}const box=$('c
  box.querySelectorAll('[data-share],[data-sharew],[data-shg]').forEach(b=>b.onclick=()=>{let msg;if(b.dataset.shg!=null){const [g,K]=SHARE_G[+b.dataset.shg],L=K.filter(shVis);if(b.dataset.m==='r'){/* группа видна как «частично», нажатие включает всё (правило 20.12) */const v=!L.every(shR);L.forEach(k=>shSetR(k,v));msg=g+': '+(v?'ИИ читает всё':'ИИ ничего не читает')}else{const W=L.filter(shCanW),v=!W.every(shW);W.forEach(k=>shSetW(k,v));msg=g+': '+(v?'ИИ может менять всё':'ИИ ничего не меняет')}}
   else if(b.dataset.sharew){const k=b.dataset.sharew,v=!shW(k);shSetW(k,v);msg=v?'ИИ может менять':'ИИ не меняет'}else{const k=b.dataset.share,v=!shR(k);shSetR(k,v);msg=v?'ИИ видит':'скрыто от ИИ'}save();renderCloud();toast(msg)});
  if($('cSave'))$('cSave').onclick=async()=>{S.sync.url=$('cUrl').value.trim();S.sync.token=$('cTok').value.trim();if(S.sync.url&&!/^https:\/\//.test(S.sync.url)){toast('Адрес должен начинаться с https://');return}
-  S.sync.base=0;persist();syncMsg='Подключаю…';renderCloud();await pull(true);renderCloud()};
+  S.sync.base=0;if(phoneEmpty())S.sync.take='fresh';else yieldStock();persist();syncMsg='Подключаю…';renderCloud();await pull(true);renderCloud()};
  $('cNow').onclick=async()=>{syncMsg='Синхронизирую…';updSync();await pull();if(S.dirty)await push();renderCloud()};
  if($('cCopy'))$('cCopy').onclick=async()=>{try{await navigator.clipboard.writeText(mcpUrl());toast('Скопировано')}catch(e){toast('Не получилось скопировать, выдели адрес вручную')}}}
 
