@@ -41,7 +41,7 @@ async function hrConnect(pick){const B=BLE();if(!B){toast('Пульс с бра�
 function hrHelp(head){sheet(`<h2>❤ Пульс вживую</h2>${head?`<div class="tip" style="margin:0 0 10px">${esc(head)}</div>`:''}
  <div class="mut">Чтобы NookFit видел пульс вживую, включи на браслете или часах трансляцию пульса:</div>
  <ol style="padding-left:20px;margin:10px 0"><li style="margin:6px 0">На браслете открой <b>Настройки</b>.</li><li style="margin:6px 0">Найди <b>«Трансляция пульса»</b> (Heart rate broadcast) и включи.</li><li style="margin:6px 0">Оставь этот экран на браслете открытым и нажми кнопку ниже.</li></ol>
- <div class="mut sm">Подойдёт и любой нагрудный Bluetooth-пульсометр. Сон, шаги и история пульса приходят отдельно, через Health Connect.</div>
+ <div class="mut sm">Подойдёт и любой нагрудный Bluetooth-пульсометр. Сон, шаги и история пульса приходят отдельно, из «Сторонних данных».</div>
  <button class="btn" id="hrGo" style="margin-top:14px">Найти устройство</button>${HR.id?'<button class="btn sec" id="hrOff" style="margin-top:10px">Отключить</button>':''}<button class="btn sec" data-close style="margin-top:10px">Закрыть</button>`,el=>{
   el.querySelector('#hrGo').onclick=()=>{closeSheet();hrConnect(true)};const o=el.querySelector('#hrOff');if(o)o.onclick=()=>{closeSheet();hrDisconnect()}})}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-hr]'))return;if(hrLive()){const v=hrLive(),z=hrZone(v),mx=hrMax();

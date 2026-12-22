@@ -22,7 +22,7 @@ function devFind(){const nat=!!BLE();
  <button class="btn sec" id="dvHc" style="margin-top:10px">Браслет через общие данные здоровья</button>
  <button class="btn sec" id="dvMan" style="margin-top:10px">Ввести вручную</button><button class="btn sec" data-close style="margin-top:10px">Закрыть</button>`,el=>{
   el.querySelector('#dvMan').onclick=()=>{dvScanStop();devManual()};
-  el.querySelector('#dvHc').onclick=()=>{dvScanStop();closeSheet();if(typeof hcState==='function'&&hcState().on){hcSync(true);toast('Проверяю доступ и свежесть данных')}else{closeFull('stg');show('hl');if(typeof HC==='function'&&HC())hcConnect();else toast('Работает в приложении на телефоне')}};
+  el.querySelector('#dvHc').onclick=()=>{dvScanStop();closeSheet();if(typeof hcState==='function'&&hcState().on){hcSync(true);toast('Проверяю доступ и свежесть данных')}else srcPick()};
   el.querySelector('#dvScan').onclick=dvScan;
   el.querySelector('#dvList').onclick=e=>{const b=e.target.closest('[data-dvid]');if(b)dvPick(DV.found[b.dataset.dvid])};
   if(nat)dvScan()})}

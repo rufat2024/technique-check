@@ -28,7 +28,7 @@ async function cloudVersions(){if(!syncOn()){toast('Сначала войди в
   el=>el.addEventListener('click',async e=>{const b=e.target.closest('[data-cv]');if(!b)return;closeSheet();
    if(!(await ask('Вернуть данные на '+bkWhen(+b.dataset.cv)+'? Всё записанное позже уйдёт в историю копий, его можно будет вернуть так же.','Вернуть')))return;
    let g;try{g=await api('/api/versions/'+b.dataset.cv)}catch(x){toast('Нет связи с сервером');return}if(g.status!==200||!g.body||!g.body.state){toast('Копия не нашлась');return}
-   const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:S.rev,tomb:S.tomb};S=Object.assign(defaults(),g.body.state,{sync:keep.sync,active:keep.active,_rv:keep._rv,rev:keep.rev});S.tomb=Object.assign({},g.body.state.tomb||{},keep.tomb||{});S.onb=true;fixSettings(S);
+   const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:S.rev,tomb:S.tomb},h0=S.health;S=Object.assign(defaults(),g.body.state,{sync:keep.sync,active:keep.active,_rv:keep._rv,rev:keep.rev});S.tomb=Object.assign({},g.body.state.tomb||{},keep.tomb||{});srcKeep(h0);S.onb=true;fixSettings(S);
    {const now=Date.now();rvList(S).forEach(([t,k,o])=>{const id=t+':'+k;delete S.tomb[id];rvSetMt(S,t,k,o,now)})}
    /* сохранение отметит удалённое и изменённое свежими отметками: другие телефоны примут возврат */
    save();applyTheme();render();await push();toast('Данные возвращены')}))}

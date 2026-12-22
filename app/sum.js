@@ -27,7 +27,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-layedit]')
 
 /* ---------- что требует внимания ---------- */
 function sumAttn(){const A=[];const add=(i,bg,t,sub,go)=>A.push({i,bg,t,sub,go});const td=today();
- if(hcNoAcc())add('⌚','#f0564f','Нет доступа к данным здоровья','Шаги, сон и вес не обновляются. Нажми, чтобы открыть доступ','now:acc');
+ if(hcNoAcc())add('⌚','#f0564f','Нет доступа: '+srcOn().n,'Данные здоровья не обновляются. Нажми, чтобы дать доступ или отключить','now:acc');
  if(S.active)add('▶','#5b8def','Тренировка не закончена',S.active.title,'now:resume');
  let R=null;try{R=healthReport()}catch(e){}
  if(R)R.cards.filter(c=>/warn|bad/.test(c.col)&&c.k!=='wo'&&!(c.k==='steps'&&hcNoAcc())).forEach(c=>add(c.ico,/bad/.test(c.col)?'#f0564f':'#f5a623',c.n+': '+String(c.v).replace(/<[^>]+>/g,''),c.tips[0]||'',c.k==='body'?'body:weight':'met:'+c.k));

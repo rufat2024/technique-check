@@ -43,7 +43,7 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  if(k==='med')h=`<h2>Есть травмы или болезни?</h2><div class="mut sm">Отметь, что нужно беречь. Опасные упражнения получат пометку ⚠ и не попадут в план.</div><div style="margin-top:12px">${chips('obMed',LIMITS,a=>d.limits.has(a))}</div>
   <div class="tip" style="margin-top:14px">Это не медицинская рекомендация. При травмах и хронических болезнях согласуй нагрузку с врачом. Эти данные хранятся у тебя и никуда не отправляются без твоей галочки.</div>`;
  if(k==='dev')h=`<h2>Браслет и весы</h2><div class="mut sm">Необязательно, но так данные будут приходить сами.</div>
-  <div class="card" style="margin-top:12px"><b>⌚ Браслет или часы</b><div class="mut sm">Сон, пульс, шаги и калории через Health Connect из приложения твоего устройства, любой марки.</div><button class="btn out" id="obHc" style="margin-top:10px">${hcState().on?'✓ Подключено':'Подключить Health Connect'}</button></div>
+  <div class="card" style="margin-top:12px"><b>⌚ Браслет или часы</b><div class="mut sm">Сон, пульс, шаги и калории из приложения твоего устройства, любой марки.</div><button class="btn out" id="obHc" style="margin-top:10px">${hcState().on?'✓ Подключено':'Выбрать источник'}</button></div>
   <div class="card"><b>⚖ Умные весы</b><div class="mut sm">Вес и состав тела по Bluetooth. Нажми кнопку и встань на весы босиком.</div><button class="btn out" id="obScale" style="margin-top:10px">Взвеситься сейчас</button>${curWeight()?`<div class="mut xs" style="margin-top:6px">Последний вес: ${num(curWeight())} кг</div>`:''}</div>
   <div class="mut xs">Живой пульс на тренировке подключается на экране тренировки, значок ❤.</div>`;
  if(k==='meas')h=`<h2>Первые замеры</h2><div class="mut sm">Точка отсчёта, с которой будем сравнивать прогресс. Талию меряй на уровне пупка.</div>
@@ -72,7 +72,7 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  if(q('#obG'))q('#obG').onclick=async()=>{const had=localEmpty();if(!(await googleLogin()))return;if(had&&!localEmpty()){/* в аккаунте уже были данные: мастер не нужен */onbEnd();return}OB.d.name=OB.d.name||S.profile.name||'';onbDraw()};
  if(q('#obImp'))q('#obImp').onclick=()=>{/* мастер закрывается только после удачной загрузки копии */$('impFile').click()};
  if(q('#obInv'))q('#obInv').onclick=()=>{onbSave('inv');editInv()};
- if(q('#obHc'))q('#obHc').onclick=()=>{if(!HC()){toast('Работает в приложении на телефоне');return}hcConnect().then(()=>onbDraw())};
+ if(q('#obHc'))q('#obHc').onclick=()=>{hcState().on?toast('Уже подключено'):srcPick(()=>onbDraw())};
  if(q('#obScale'))q('#obScale').onclick=()=>scaleStart();
  const n2=v=>{const x=parseFloat(String(v).replace(',','.'));return x>0?x:0};
  q('#obNext').onclick=()=>{if(k==='done'){onbEnd();return}
