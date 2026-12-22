@@ -815,6 +815,17 @@ await test('Источник относится к телефону: облак�
   S.health={steps:[],hr:[],sleep:[]};adopt(st(H(true,5000,{src:{hc:{off:['hr']}}})),Date.now());show('sum');const a={on:S.health.on,src:S.health.src,st:hlToday().steps,w:document.querySelectorAll('#sumPage [data-sm="now:acc"]').length};
   S.health=H(true,10,{noAcc:false,src:{hc:{off:['weight']}}});adopt(st(H(false,6000)),Date.now());return{a,b:{on:S.health.on,off:S.health.src.hc.off.join(),st:hlToday().steps}}});
  ok(!r.a.on&&!r.a.src&&r.a.st===5000&&!r.a.w,'новый телефон: '+JSON.stringify(r.a));ok(r.b.on&&r.b.off==='weight'&&r.b.st===6000,'свой источник потерян: '+JSON.stringify(r.b))});
+/* 5.57: Rufat 22.12 — подсказки на «Сводке» про оборудование и сторонние данные, пока не подключены */
+await test('Подсказки «Сводки»: оборудование и сторонние данные, ведут на свой экран, уходят сами и скрываются',async pg=>{
+ await ev(pg,()=>{window.STG_ALL=false;S.devices=[];S.settings.tipOff=undefined;S.health={steps:[],hr:[],sleep:[]};SMT='day';show('sum')});const T='#sumPage [data-blk=tips] ';const n=()=>pg.locator(T+'[data-tipoff]').count();
+ ok(await n()===2,'подсказок '+await n());ok(!/Health Connect/.test(await pg.innerText('#sumPage')),'навязан источник');ok(await pg.locator(T+'.tp').count()<=4,'советов больше четырёх');
+ const h=()=>pg.textContent('#stg .topbar h2');
+ await pg.click(T+'[data-now=dev]');ok(await h()==='Мои устройства'&&await pg.isVisible('#devAdd'),'не «Мои устройства»: '+await h());await ev(pg,()=>closeFull('stg'));
+ await pg.click(T+'[data-tip="now:hc"] b');ok(await h()==='Сторонние данные'&&await pg.isVisible('#srcCard [data-srcset=hc]'),'не «Сторонние данные»');await ev(pg,()=>closeFull('stg'));
+ /* подключили: ушли сами */
+ await ev(pg,()=>{S.health.on=true;S.devices=[{id:'a',type:'scale',brand:'',model:'В'}];show('sum')});ok(await n()===0,'не ушли после подключения');
+ /* скрыли одну: вторая остаётся, после перезапуска не вернулась */
+ await ev(pg,()=>{S.health.on=false;S.devices=[];show('sum')});await pg.click(T+'[data-tipoff=dev]');ok(await n()===1&&!(await pg.locator('#stg.on').count()),'скрытие');ok(await ev(pg,()=>setupTips().map(x=>x.set).join()==='src'&&S.settings.tipOff.dev===1),'не запомнилось')});
 await test('После возврата доступа предупреждение уходит, числа обновляются',async pg=>{
  const r=await ev(pg,async()=>{window.Capacitor=window.Capacitor||{};Capacitor.Plugins=Capacitor.Plugins||{};const n=()=>new Date().toISOString();Capacitor.Plugins.Health={checkAuthorization:async()=>({readAuthorized:HC_READ.slice(),readDenied:[]}),readSamples:async()=>({samples:[]}),queryAggregated:async o=>({samples:o.bucket==='day'&&o.dataType==='steps'?[{startDate:n(),value:2919}]:[]}),queryWorkouts:async()=>({workouts:[]})};
   S.health={on:true,noAcc:true,last:Date.now(),steps:[],hr:[],sleep:[],arc:{st:{[today()]:138}}};await hcSync(false,true);show('sum');return{n:hlToday().steps,m:metVal('steps',today()).v,no:S.health.noAcc,read:S.health.read>0,w:document.querySelectorAll('#sumPage [data-sm="now:acc"]').length}});
