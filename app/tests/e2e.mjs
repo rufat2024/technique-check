@@ -1196,8 +1196,8 @@ await test('Вода: записи за день с временем, правк
  let t=await pg.innerText('#fnut');ok(t.includes('Записи за день')&&t.includes('без времени')&&t.includes('600 мл')&&t.includes('Кофе с молоком'),'нет списка: '+t.slice(-400));
  await pg.click('#fnut [data-fnw="250"]');await pg.click('#fnut [data-fnw="500"]');ok(await ev(pg,()=>{const x=foodDay(today());return x.wl.length===2&&x.w0===600&&x.water===1350&&foodSum().water===1600}),'кнопки не записали');
  await pg.click('#fnut [data-fnw="-250"]');ok(await ev(pg,()=>{const x=foodDay(today());return x.water===1100&&x.wl.reduce((s,q)=>s+q.ml,0)===500}),'−250 не убрало из последней');
- const id=await ev(pg,()=>foodDay(today()).wl[0].id);await pg.click(`#fnut [data-wle="${id}"]`);await pg.click('#wlQ [data-wlq="330"]');await pg.fill('#wlT','07:30');await pg.click('#wlOk');
- ok(await ev(pg,id=>{const x=foodDay(today()),q=x.wl.find(z=>z.id===id);return q&&q.ml===330&&q.t==='07:30'&&x.water===600+x.wl.reduce((s,z)=>s+z.ml,0)&&x.wl[0]===q},id),'правка не сохранилась: '+await ev(pg,()=>JSON.stringify(foodDay(today()))));
+ const id=await ev(pg,()=>foodDay(today()).wl[0].id);await pg.click(`#fnut [data-wle="${id}"]`);await pg.click('#wlQ [data-wlq="330"]');/* 00:01, а не 07:30: ночью вторая запись (текущее время) встала бы позже и порядок проверялся бы неверно */await pg.fill('#wlT','00:01');await pg.click('#wlOk');
+ ok(await ev(pg,id=>{const x=foodDay(today()),q=x.wl.find(z=>z.id===id);return q&&q.ml===330&&q.t==='00:01'&&x.water===600+x.wl.reduce((s,z)=>s+z.ml,0)&&x.wl[0]===q},id),'правка не сохранилась: '+await ev(pg,()=>JSON.stringify(foodDay(today()))));
  await pg.click('#fnut [data-wle="w0"]');await pg.click('#wlDel');await pg.click('#askY');ok(await ev(pg,()=>{const x=foodDay(today());return x.w0===0&&x.water===x.wl.reduce((s,z)=>s+z.ml,0)}),'старое не удалилось');
  const m=await ev(pg,id=>{const a={food:{days:{[today()]:{items:[],water:930,w0:600,wl:[{id,t:'07:30',ml:330}]}}}},b={food:{days:{[today()]:{items:[],water:330,w0:0,wl:[{id,t:'07:30',ml:330},{id:'wX',t:'12:00',ml:200}],wlx:['wY']}}}};return merge(a,b).food.days[today()].water},id);ok(m===530,'слияние воды: '+m);
  await pg.click('#fnut [data-wli="0"]');ok(await pg.isVisible('#recA'),'напиток не открылся');await ev(pg,()=>{closeSheet();closeFull('fnut')})});
@@ -1232,13 +1232,13 @@ await test('Еда по фото: без своего ИИ подсказка, �
 
 await test('Сводка: важное наверху, блоки страниц можно скрывать и переставлять',async pg=>{
  await pg.click('nav [data-v=sum]');ok((await pg.innerText('#sumPage .attn')).includes('ТРЕБУЕТ ВНИМАНИЯ')||(await pg.innerText('#sumPage .attn')).includes('ВСЁ В ПОРЯДКЕ'),'нет блока внимания');
- let ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(ids==='q3,attn,day,tr,nums,mood,habits,food,tips,ai','блоки сводки: '+ids);
+ let ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(ids==='q3,attn,day,tr,nums,mood,habits,food,ana,tips,ai','блоки сводки: '+ids);
  await ev(pg,()=>{S.meas=[];S.week={};render()});const at=await pg.innerText('#sumPage .attn');ok(at.includes('Нет веса')&&at.includes('Нет плана'),'внимание не показало вес и план');
- await pg.click('#sumPage [data-layedit]');await pg.click('#sheetIn [data-lm=tips][data-dir="-1"]');await pg.click('#sheetIn [data-lm=tips][data-dir="-1"]');await pg.click('#sheetIn [data-lt=ai]');await pg.click('#sheetIn [data-close]');
- ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(ids.split(',').indexOf('tips')<ids.split(',').indexOf('habits')&&ids.split(',').length===10,'порядок не поменялся: '+ids);
+ await pg.click('#sumPage [data-layedit]');await pg.click('#sheetIn [data-lm=tips][data-dir="-1"]');await pg.click('#sheetIn [data-lm=tips][data-dir="-1"]');await pg.click('#sheetIn [data-lm=tips][data-dir="-1"]');await pg.click('#sheetIn [data-lt=ai]');await pg.click('#sheetIn [data-close]');
+ ids=await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join());ok(ids.split(',').indexOf('tips')<ids.split(',').indexOf('habits')&&ids.split(',').length===11,'порядок не поменялся: '+ids);
  ok(!(await pg.isVisible('#sumPage [data-blk=ai]'))&&await pg.isVisible('#sumPage [data-blk=tips]'),'блок не скрылся');
  await pg.click('nav [data-v=hl]');await pg.click('nav [data-v=sum]');ok(!(await pg.isVisible('#sumPage [data-blk=ai]')),'раскладка не сохранилась');
- await pg.click('#sumPage [data-layedit]');await pg.click('#layReset');await pg.click('#sheetIn [data-close]');ok(await pg.isVisible('#sumPage [data-blk=ai]')&&(await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join()))==='q3,attn,day,tr,nums,mood,habits,food,tips,ai','сброс не вернул');
+ await pg.click('#sumPage [data-layedit]');await pg.click('#layReset');await pg.click('#sheetIn [data-close]');ok(await pg.isVisible('#sumPage [data-blk=ai]')&&(await ev(pg,()=>layBlocks('sum').map(e=>e.dataset.blk).join()))==='q3,attn,day,tr,nums,mood,habits,food,ana,tips,ai','сброс не вернул');
  await pg.click('nav [data-v=hl]');await pg.click('#v-hl [data-layedit]');const first=await ev(pg,()=>document.querySelector('#healthBox .hgrid .hcd').dataset.blk);await pg.click(`#sheetIn [data-lt=${first}]`);await pg.click('#sheetIn [data-lt=rings]');await pg.click('#sheetIn [data-close]');
  ok(!(await pg.isVisible(`#healthBox [data-blk=${first}]`))&&!(await pg.isVisible('#healthBox .hlr')),'карточка здоровья не скрылась');await ev(pg,()=>renderHealth());ok(!(await pg.isVisible('#healthBox .hlr')),'после перерисовки блок вернулся');
  await pg.click('nav [data-v=home]');await pg.click('#v-home [data-layedit]');await pg.click('#sheetIn [data-lm=quick][data-dir="-1"]');await pg.click('#sheetIn [data-close]');
@@ -1641,6 +1641,32 @@ await test('Удобство 5.35: виджет получает цифры дн
  const r=await ev(pg,async()=>{const sent=[];let pend=[{d:dAgo(1),ml:250},{d:today(),ml:500},{d:'bad',ml:99999}];window.nfwPlug=()=>({set:async x=>{sent.push(x)},take:async()=>{const p=pend;pend=[];return{pend:p,action:'weight'}}});
   await new Promise(z=>setTimeout(z,1500));await nfwTake();await new Promise(z=>setTimeout(z,1300));return{today:foodSum(today()).water,y:foodSum(dAgo(1)).water,sent:sent.pop(),sheet:!!document.getElementById('qwV')}});
  ok(r.today===500&&r.y===250,'вода с виджета: '+JSON.stringify(r));ok(r.sheet,'действие «Вес» не открылось');ok(r.sent&&r.sent.date&&r.sent.water===500&&'steps' in r.sent&&r.sent.step===250,'данные виджета: '+JSON.stringify(r.sent))});
+
+/* 5.36 «Аналитика»: 9 недель данных. Жим лёжа стоит 4 недели на одном весе, присед растёт; сон 5,5 ч перед частью тренировок, тогда и сила ниже */
+const anSeed=pg=>ev(pg,()=>{S.hist=[];S.meas=[];S.food={days:{},goals:{},fav:[]};const h=hcState();h.sleep=[];h.steps=[];h.arc=null;lifeState().mood=[];S.profile.goal='lose';S.profile.freq=3;
+ let k=0;for(let i=63;i>=1;i--){const d=dAgo(i),wd=dow(d),tr=wd===0||wd===2||wd===4;const short=tr&&(k%3===2);
+  const pt=[0,2,4].includes(dow(dShift(d,-1)));h.sleep.push({d,min:short?330:pt?470:tr?450:400});h.steps.push({d,v:tr?9000:4000});
+  foodDay(d).items.push({id:'f'+i,t:'13:00',n:'Еда',kcal:wd>=5?2900:short?2500:2100,p:tr?150:110,f:60,c:200});
+  lifeState().mood.push({id:'m'+i,ts:0,d,t:'20:00',m:tr?'happy':'ok'});
+  if(tr){k++;const sq=40+k*1.25*(short?.9:1),bw=k<14?30+k:44;
+   S.hist.push({date:d,ts:Date.parse(d+'T18:00'),title:'Сила',dur:2400,ex:[{id:'bbsquat',kind:'reps',target:10,sets:[{w:Math.round(sq*2)/2,reps:10}]},{id:'bbbench',kind:'reps',target:10,sets:[{w:bw*(short&&k<14?.9:1),reps:10},{w:bw*(short&&k<14?.9:1),reps:10}]}]})}
+  if(i%7===0)S.meas.push({date:d,weight:95})}
+ S.meas.push({date:dAgo(1),weight:94.9});hcArc();save()});
+await test('Аналитика 5.36: связи сна, еды и тренировок',async pg=>{await anSeed(pg);
+ const r=await ev(pg,()=>{const L=anLinks();const g=k=>L.find(x=>x.k===k)||{};return{slwo:[g('slwo').ok,g('slwo').d],sleat:[g('sleat').ok,g('sleat').d],wosl:[g('wosl').ok,g('wosl').d],womd:[g('womd').ok,g('womd').d],stsl:g('stsl').ok,txt:g('slwo').txt}});
+ ok(r.slwo[0]&&r.slwo[1]>=2,'сон → сила: '+JSON.stringify(r));ok(r.sleat[0]&&r.sleat[1]>=100,'сон → еда: '+JSON.stringify(r));ok(r.wosl[0]&&r.wosl[1]>=15,'тренировка → сон: '+JSON.stringify(r));ok(r.womd[0]&&r.womd[1]>0.3,'настроение: '+JSON.stringify(r));
+ await ev(pg,()=>openAna('links'));ok((await pg.innerText('#ana')).includes('После сна 7+ ч ты сильнее'),'текст связи не виден')});
+await test('Аналитика 5.36: застой в силе и в весе с причинами',async pg=>{await anSeed(pg);
+ const r=await ev(pg,()=>{const L=anStalls();const b=L.find(s=>s.id==='bbbench'),q=L.find(s=>s.id==='bbsquat');const W=anWeight();return{b:b&&b.st,bw:b&&b.why.map(w=>w[1]),q:q&&q.st,w:W&&W.st,ww:W&&W.why.map(w=>w[1])}});
+ ok(r.b==='stall','жим не в застое: '+JSON.stringify(r));ok(r.bw.includes('Одно и то же'),'нет причины «одно и то же»: '+JSON.stringify(r));ok(r.q!=='stall'&&r.q!=='down','присед в застое: '+JSON.stringify(r));
+ ok(r.w==='stall'&&r.ww.includes('Выходные'),'вес: '+JSON.stringify(r));
+ await ev(pg,()=>openAna('stall'));const t=await pg.innerText('#ana');ok(t.includes('Возможные причины')&&t.includes('Вес стоит'),'экран застоя: '+t.slice(0,300))});
+await test('Аналитика 5.36: недельный отчёт и блок на «Сводке»',async pg=>{await anSeed(pg);
+ const r=await ev(pg,()=>{const R=anWeek(dShift(weekStart(today()),-7));return{n:R.A.n,prs:R.prs.length,good:R.good,bad:R.bad,sl:R.sl.n}});
+ ok(r.n===3&&r.sl===7,'неделя: '+JSON.stringify(r));ok(r.good.some(x=>x.startsWith('Цель по тренировкам')),'нет «цель выполнена»: '+JSON.stringify(r));
+ await pg.click('nav [data-v=sum]');await pg.waitForSelector('#anSum');ok((await pg.locator('#anSum [data-ana]').count())>=3,'нет плиток анализа');
+ await pg.click('#anSum [data-ana=stall]');ok(await pg.isVisible('#ana'),'анализ не открылся');await pg.click('#ana [data-ant=week]');await pg.click('#ana [data-anw="-1"]');
+ ok((await pg.locator('#ana .pqt').count())>=6,'мало плиток недели');await pg.click('#anBack');ok(!(await pg.isVisible('#ana')),'не закрылся')});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
