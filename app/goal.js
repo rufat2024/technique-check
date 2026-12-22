@@ -89,19 +89,24 @@ function rotPick(items,k,skip){const E=EX(items[k].ex);if(kindOf(E)!=='reps')ret
  const c=allEx().filter(e=>e.m[0]===E.m[0]&&e.id!==E.id&&kindOf(e)==='reps'&&planOk(e,lv)&&!busy.has(e.id)).sort((a,b)=>(rec.has(a.id)-rec.has(b.id))||(planScore(b,sd)-planScore(a,sd)));
  return c[0]||null}
 let ROT=null;
-function rotBuild(){const R=rotState();ROT={trash:true,L:R.ids.map(id=>{const c=S.cx.find(x=>x.id===id);const items=clone(c.items);const tried=[];
- const rows=items.map((it,k)=>{const n=rotPick(items,k);if(!n)return{keep:true,old:it,cur:it,alt:[]};const ni=rotItem(it,n);items[k]=ni;tried.push(n.id);return{keep:false,old:it,cur:ni,alt:[n.id]}});return{c,rows}})}}
+/* базовые упражнения: по ним видно рост силы, поэтому в режиме 'base' меняется только диапазон повторов */
+const ROT_BASE=['bbsquat','squat','bench','bbbench','deadlift'];
+const rotMode=()=>S.settings.rotMode||'base';
+function rotReps(old){const it=clone(old);const r=+old.reps||10;it.reps=r>=10?Math.max(6,r-4):Math.min(15,r+4);return it}
+function rotBuild(){const R=rotState(),md=rotMode();ROT={trash:true,L:R.ids.map(id=>{const c=S.cx.find(x=>x.id===id);const items=clone(c.items);
+ const rows=items.map((it,k)=>{const rk=kindOf(EX(it.ex))==='reps';if(rk&&(md==='reps'||md==='base'&&ROT_BASE.includes(it.ex))){const ni=rotReps(it);return{keep:false,reps:true,old:it,cur:ni,alt:[]}}
+  const n=md==='reps'?null:rotPick(items,k);if(!n)return{keep:true,old:it,cur:it,alt:[]};const ni=rotItem(it,n);items[k]=ni;return{keep:false,old:it,cur:ni,alt:[n.id]}});return{c,rows}})}}
 function rotItem(old,E){const it=newItem(E.id);it.sets=old.sets;it.reps=old.reps;it.rest=old.rest;return it}
 function rotSheet(){if(!ROT)rotBuild();const ch=ROT.L.reduce((s,x)=>s+x.rows.filter(r=>!r.keep).length,0);
- sheet(`<h2>Новая программа</h2><div class="mut sm">Те же дни и мышцы, подходы и повторы. Меняются упражнения: ⇄ другой вариант, ↺ оставить прежнее. Веса стартовые, из инвентаря.</div>
- ${ROT.L.map((x,ci)=>`<div class="card" style="margin-top:10px"><h3>${esc(x.c.name)}</h3>${x.rows.map((r,k)=>`<div class="row" style="margin:7px 0;gap:6px"><div class="sp">${r.keep?`<b>${esc(EX(r.old.ex).n)}</b><div class="mut xs">${r.alt.length?'оставлено':'замены под инвентарь нет'}</div>`:`<div class="mut xs" style="text-decoration:line-through">${esc(EX(r.old.ex).n)}</div><b>${esc(EX(r.cur.ex).n)}</b>`}</div>${r.alt.length||!r.keep?`<button class="ib" data-rsw="${ci}:${k}" aria-label="другой вариант">⇄</button><button class="ib" data-rkp="${ci}:${k}" aria-label="${r.keep?'заменить':'оставить прежнее'}" style="${r.keep?'opacity:.4':''}">↺</button>`:''}</div>`).join('')}</div>`).join('')}
+ sheet(`<h2>Новая программа</h2><div class="mut sm">${rotMode()==='reps'?'Те же упражнения, новый диапазон повторов.':rotMode()==='base'?'Те же дни и мышцы. У базовых упражнений меняются повторы, остальные меняются на новые.':'Те же дни и мышцы, подходы и повторы, новые упражнения.'} ⇄ другой вариант, ↺ оставить как было.</div>
+ ${ROT.L.map((x,ci)=>`<div class="card" style="margin-top:10px"><h3>${esc(x.c.name)}</h3>${x.rows.map((r,k)=>`<div class="row" style="margin:7px 0;gap:6px"><div class="sp">${r.keep?`<b>${esc(EX(r.old.ex).n)}</b><div class="mut xs">${r.alt.length?'оставлено':'замены под инвентарь нет'}</div>`:(r.cur.ex===r.old.ex?`<b>${esc(EX(r.cur.ex).n)}</b><div class="xs" style="color:var(--acc)">повторы ${r.old.reps} → ${r.cur.reps}${r.cur.reps<r.old.reps?', вес побольше':', вес поменьше'}</div>`:`<div class="mut xs" style="text-decoration:line-through">${esc(EX(r.old.ex).n)}</div><b>${esc(EX(r.cur.ex).n)}</b>`)}</div>${r.alt.length||!r.keep||r.reps?`<button class="ib" data-rsw="${ci}:${k}" aria-label="другой вариант">⇄</button><button class="ib" data-rkp="${ci}:${k}" aria-label="${r.keep?'заменить':'оставить прежнее'}" style="${r.keep?'opacity:.4':''}">↺</button>`:''}</div>`).join('')}</div>`).join('')}
  <label class="row" style="gap:10px;margin-top:12px"><input type="checkbox" id="rotTr" ${ROT.trash?'checked':''} style="width:auto"><span class="sm">Старые комплексы убрать в корзину <span class="mut xs">(вернуть можно 30 дней)</span></span></label>
  <button class="btn" id="rotOk" style="margin-top:12px" ${ch?'':'disabled'}>Сменить программу${ch?' · '+ch+' '+plur(ch,'замена','замены','замен'):''}</button><button class="btn sec" id="rotNo" style="margin-top:10px">Отмена</button>`,el=>{
   el.addEventListener('click',e=>{let b;
    if((b=e.target.closest('[data-rsw]'))){const[ci,k]=b.dataset.rsw.split(':').map(Number),x=ROT.L[ci],r=x.rows[k];const items=x.rows.map(q=>q.cur);items[k]=r.old;
     let n=rotPick(items,k,r.alt);if(!n&&r.alt.length>1){r.alt=[r.cur.ex];n=rotPick(items,k,r.alt);if(n)r.alt=[]}
     if(n){r.alt.push(n.id);r.cur=rotItem(r.old,n);r.keep=false}else toast('Других вариантов под твой инвентарь нет');return rotSheet()}
-   if((b=e.target.closest('[data-rkp]'))){const[ci,k]=b.dataset.rkp.split(':').map(Number),r=ROT.L[ci].rows[k];if(r.keep){const items=ROT.L[ci].rows.map(q=>q.cur);const n=rotPick(items,k);if(n){r.cur=rotItem(r.old,n);r.alt=[n.id];r.keep=false}}else{r.keep=true;r.cur=r.old}return rotSheet()}
+   if((b=e.target.closest('[data-rkp]'))){const[ci,k]=b.dataset.rkp.split(':').map(Number),r=ROT.L[ci].rows[k];if(r.keep){if(r.reps){r.cur=rotReps(r.old);r.keep=false}else{const items=ROT.L[ci].rows.map(q=>q.cur);const n=rotPick(items,k);if(n){r.cur=rotItem(r.old,n);r.alt=[n.id];r.keep=false}}}else{r.keep=true;r.cur=r.old}return rotSheet()}
    if(e.target.closest('#rotTr')){ROT.trash=e.target.closest('#rotTr').checked;return}
    if(e.target.closest('#rotNo')){ROT=null;closeSheet();return}
    if(e.target.closest('#rotOk')){rotApply();closeSheet();toast('Программа обновлена');try{if($('gol')&&$('gol').classList.contains('on'))renderGoal();render()}catch(x){}}})})}

@@ -1688,8 +1688,8 @@ await test('Цель 5.37: смена программы через 6 недел
  await pg.click('#rotCard [data-rot=see]');await pg.waitForSelector('#rotOk');const before=await ev(pg,()=>ROT.L[0].rows[0].cur.ex);await pg.click('#sheetIn [data-rsw="0:0"]');const after=await ev(pg,()=>ROT.L[0].rows[0].cur.ex);ok(before!==after,'⇄ не сменил');
  await pg.click('#sheetIn [data-rkp="0:1"]');ok(await ev(pg,()=>ROT.L[0].rows[1].keep),'↺ не оставил');
  await pg.click('#rotOk');await pg.waitForTimeout(300);
- const r=await ev(pg,()=>{const a=S.cx.find(c=>c.id===S.week[0]);return{same:S.week[0]===S.week[4],newA:a&&a.id!=='cA',ex:a&&a.items.map(i=>i.ex),sets:a&&a.items[0].sets,old:S.cx.some(c=>c.id==='cA'),trash:(S.trash||[]).some(q=>q.id==='c:cA'),rot:S.settings.rot,due:rotState().due}});
- ok(r.same&&r.newA&&r.ex[0]!=='bbsquat'&&r.ex[1]==='bbbench'&&r.sets===4,'новая программа: '+JSON.stringify(r));ok(!r.old&&r.trash,'старое не в корзине: '+JSON.stringify(r));ok(r.rot.n===1&&!r.due,'счётчик: '+JSON.stringify(r));
+ const r=await ev(pg,()=>{const a=S.cx.find(c=>c.id===S.week[0]);const b=S.cx.find(c=>c.id===S.week[2]);return{rB:b&&b.items[0].reps,same:S.week[0]===S.week[4],newA:a&&a.id!=='cA',ex:a&&a.items.map(i=>i.ex),sets:a&&a.items[0].sets,old:S.cx.some(c=>c.id==='cA'),trash:(S.trash||[]).some(q=>q.id==='c:cA'),rot:S.settings.rot,due:rotState().due}});
+ ok(r.same&&r.newA&&r.ex[0]!=='bbsquat'&&r.ex[1]==='bbbench'&&r.sets===4&&r.rB===6,'новая программа: '+JSON.stringify(r));ok(!r.old&&r.trash,'старое не в корзине: '+JSON.stringify(r));ok(r.rot.n===1&&!r.due,'счётчик: '+JSON.stringify(r));
  ok(!(await pg.isVisible('#rotCard')),'карточка осталась')});
 
 await browser.close();srv.close();
