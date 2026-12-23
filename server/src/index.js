@@ -4,6 +4,7 @@
    и стандартные fetch/crypto, поэтому код переносится на свой сервер без переписывания логики. */
 import Anthropic from '@anthropic-ai/sdk';
 import { LIB, MUS, EQUIP } from './data.js';
+import { CAT } from './cat.js';
 import { recordVersion, listVersions, getVersion, logAiEdit, listAiEdits, getAiEdit, markUndone, undoChanges, wipeHist } from './hist.js';
 
 const CORS = {
@@ -526,6 +527,16 @@ async function relPut(req, env) {
   return json({ ok: true, rel: c.rel });
 }
 
+/* ===== Общие справочники (5.97): питание, упражнения, комплексы =====
+   Читают все без входа. Телефон присылает отпечатки своих копий (have=food:…,ex:…,cx:…); при get=1 в ответ кладутся
+   только те справочники, что изменились. Менять справочники из приложения нельзя: они собираются из репозитория при выкладке. */
+function catAnswer(have, get) {
+  const mine = {}; String(have || '').split(',').forEach(x => { const i = x.indexOf(':'); if (i > 0) mine[x.slice(0, i)] = x.slice(i + 1); });
+  const out = { fmt: CAT.fmt, v: CAT.v, n: CAT.n };
+  if (get) { out.items = {}; Object.keys(CAT.v).forEach(k => { if (mine[k] !== CAT.v[k]) out.items[k] = CAT.items[k]; }); }
+  return out;
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -536,6 +547,7 @@ export default {
       if (m) { const w = await whoByMcp(env, m[1]); if (!w) return json({ error: 'unauthorized' }, 401); return mcp(req, withUser(env, w.sid)); }
       if (url.pathname === '/api/auth/google' && req.method === 'POST') return authGoogle(req, env);
       if (url.pathname === '/api/app/latest' && req.method === 'GET') return json({ rel: await relGet(env) });
+      if (url.pathname === '/api/cat' && req.method === 'GET') return json(catAnswer(url.searchParams.get('have'), url.searchParams.get('get') === '1'));
     } catch (e) { return json({ error: 'server', message: e.message }, 500); }
     const tok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
     let who; try { who = await whoByToken(env, tok); } catch (e) { return json({ error: 'server', message: e.message }, 500); }

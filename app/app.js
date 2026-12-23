@@ -74,15 +74,19 @@ function saveFlush(){clearTimeout(saveT);if(!saveQ)return true;saveQ=false;try{c
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveFlush()});window.addEventListener('pagehide',saveFlush);window.addEventListener('beforeunload',saveFlush);
 
 /* ---------- упражнения ---------- */
-if(typeof IMG!=='undefined')LIB.forEach(e=>{if(IMG[e.id])e.img=IMG[e.id]});
 const ALLX=LIB.concat(typeof LIB_EXTRA!=='undefined'?LIB_EXTRA:[]);
 /* проверка техники камерой: какие упражнения она умеет оценивать */
 const CHK_NAMES={squat:'Присед',press:'Жим сидя',row:'Тяга гантели',incline:'Жим на наклонной',triceps:'Трицепс над головой',deadlift:'Становая',curl:'Бицепс',bike:'Велотренажёр',lunge:'Выпады',pushup:'Отжимания',bridge:'Ягодичный мост'};
+/* правки общего справочника упражнений. Повторный вызов ничего не портит: cat.js зовёт их ещё раз после обновления справочника с сервера */
+function libFix(){
+if(typeof IMG!=='undefined')LIB.forEach(e=>{if(IMG[e.id])e.img=IMG[e.id]});
 Object.assign(LIB.find(e=>e.id==='bike')||{},{chk:'bike'});[['lunge','lunge'],['bulgarian','lunge'],['pushup','pushup'],['kneepush','pushup'],['bridge','bridge'],['hipthrust','bridge']].forEach(([id,c])=>{const e=LIB.find(x=>x.id===id);if(e&&!e.chk)e.chk=c});
 /* правки внешней базы упражнений: что реально нужно для упражнения */
 (typeof LIB_EXTRA!=='undefined'?LIB_EXTRA:[]).forEach(e=>{if(/от скамьи|на скамье|на скамью/i.test(e.n)&&!e.eq.includes('bench'))e.eq=e.eq.filter(x=>x!=='none').concat('bench');if(e.id==='x_farmers_walk')e.eq=['db']});
 (typeof LIB_EXTRA!=='undefined'?LIB_EXTRA:[]).forEach(e=>{if(e.chk||/подбородк|от скамьи/i.test(e.n))return;
  for(const [r,c] of [[/выпад|сплит-присед|болгарск/i,'lunge'],[/отжиман/i,'pushup'],[/ягодичн.*мост|подъём таза/i,'bridge'],[/присед/i,'squat'],[/становая|румынская/i,'deadlift'],[/француз|разгибани.*над головой/i,'triceps'],[/жим.*наклонн/i,'incline'],[/жим.*(сидя|арнольда|над головой|стоя)/i,'press'],[/тяга.*(в наклоне|гантели|одной рукой)/i,'row'],[/бицепс|молот/i,'curl']])if(r.test(e.n)){e.chk=c;break}});
+}
+libFix();
 const allEx=()=>ALLX.concat(S.custom);
 /* удалённое своё упражнение: название и вид остаются для истории (S.gone) */
 const EX=id=>allEx().find(e=>e.id===id)||(S.gone&&S.gone[id])||{id,n:id,m:[],m2:[],eq:[],lv:1,t:'strength',p:'squat',tips:[],bad:[]};
