@@ -443,7 +443,7 @@ function renderCxe(){const c=cxEdit;
 function lastWeight(id){const e=lastFor(id);return e?topW(e.sets.map(s=>s.w||0)):0}
 function newItem(id){const E=EX(id);const k=kindOf(E);if(k==='cardio')return{ex:id,sets:1,reps:30,w:0,rest:0};if(k==='time')return{ex:id,sets:3,reps:40,w:0,rest:45};
  if(isAsst(E))return{ex:id,sets:3,reps:8,w:lastFor(id)?lastWeight(id):asstStart(),rest:S.settings.rest||90,step:5};
- return{ex:id,sets:3,reps:E.t==='core'?15:12,w:lastWeight(id)||invStart(E,1),rest:E.t==='core'?45:(S.settings.rest||90),step:E.eq.includes('bb')?2.5:1}}
+ return{ex:id,sets:3,reps:E.t==='core'?15:12,w:lastWeight(id)||invStart(E,1),rest:E.t==='core'?45:(S.settings.rest||90),step:E.stp||(E.eq.includes('bb')?2.5:1)}}
 function editItem(i,done){const E=EX(i.ex);const k=kindOf(E);
  sheet(`<h2>${esc(E.n)}</h2><div class="grid2">
  ${k==='cardio'?`<div><label class="f">Минут</label><input id="iR" type="number" inputmode="numeric" value="${i.reps}"></div>`:`
