@@ -1884,7 +1884,7 @@ await test('Отчёт 5.44, R1: облако при открытой трени
   await pg.waitForTimeout(1000);const r=await ev(pg,()=>[S.hist,SRV.s.hist].map(L=>L.map(h=>h.title+h.dur).join()));
   const want=a==='save'?'0600,A600,B900,C600':'0600,A600,C600';ok(r[0]===want&&r[1]===want,a+': '+JSON.stringify(r))}});
 await test('Отчёт 5.44, R2: еда, вода и комплекс не теряются, если облако пришло при открытой форме',async pg=>{
- for(const a of ['save','del','move','new','water','cx']){await ev(pg,async([F,a])=>{(0,eval)(F);FD=today();foodDay(dShift(FD,-1)).items=[];FT='today';show('eat');const D=foodDay(FD);D.items=[{id:'qa'+a,t:'08:45',n:'Гречка варёная',kcal:111,p:10,g:100}];D.wl=[{id:'w'+a,t:'10:00',ml:200}];D.w0=0;S.cx=[{id:'c'+a,name:'К1',user:true,items:[newItem('curl')]}];
+ for(const a of ['save','del','move','new','water','cx']){await ev(pg,async([F,a])=>{(0,eval)(F);FD=today();foodDay(dShift(FD,-1)).items=[];FT='today';show('eat');const D=foodDay(FD);D.items=[{id:'qa'+a,t:'00:00',/* раньше любой новой записи: с 08:45 тест падал утром, порядок записей по времени */n:'Гречка варёная',kcal:111,p:10,g:100}];D.wl=[{id:'w'+a,t:'10:00',ml:200}];D.w0=0;S.cx=[{id:'c'+a,name:'К1',user:true,items:[newItem('curl')]}];
    fakeSrv(r=>{r.coachNote={ts:1,text:'облако'}});a==='new'?foodEdit(-1,{n:'Гречка варёная'}):a==='water'?wlEdit('w'+a):a==='cx'?editCx('c'+a):foodEdit(0);await pull()},[FAKE_SRV,a]);
   if(a==='del'){await pg.click('#feDel');await pg.click('#askY')}else if(a==='water'){await pg.fill('#wlA','500');await pg.click('#wlOk')}else if(a==='cx'){await pg.fill('#cxeName','К2');await pg.click('#cxeBack')}
   else{if(a==='move')await pg.fill('#feD',await ev(pg,()=>dShift(today(),-1)));await pg.fill('#recA','200');await pg.click('#feOk')}
@@ -1958,6 +1958,16 @@ await test('Копии 5.55: «Настройки» возвращает раз�
  const c=await CLOUD551(pg),now=JSON.parse(JSON.stringify(c));now.settings.mods={mood:true};now.settings.mode='auto';now.food.star=[];now.food.meals=[];now.hist.push({id:'h2',ts:2,date:'2026-12-20',title:'Новая',dur:60,ex:[]});const srv={state:now,updated:9,old:c};await LOGIN551(pg,srv);await CLEAN551(pg);await pg.click('#obG');await pg.waitForTimeout(900);
  ok(await ev(pg,()=>!lifeMods().cycle),'исходное состояние не то');await ev(pg,()=>cloudVersions());await pg.click('#sheetIn [data-cv="3"]');await pg.click('#sheetIn [data-rw=set]');await pg.waitForTimeout(900);
  const d=await DIFF551(pg,c);ok(!d.length,'не вернулось: '+d.join('; '));ok(await ev(pg,()=>S.hist.length)===2,'записи изменились');ok(srv.state.settings.mods.cycle&&srv.state.food.meals.length===1,'в облако не ушло')});
+
+await test('5.60: внизу вкладок нет лишней пустоты, и «+» не закрывает последние строки',async pg=>{
+ await ev(pg,()=>{window.PT_ALL=false});
+ for(const w of [320,384,430]){await pg.setViewportSize({width:w,height:790});
+  for(const [v,t] of [['sum','day'],['sum','week'],['sum','ach'],['hl','ov'],['hl','met'],['hl','body'],['hl','life'],['home'],['cx','mine'],['cx','tpl'],['lib'],['rec'],['me'],['eat','today'],['eat','cal'],['eat','anal'],['eat','ref']]){
+   await ev(pg,([v,t])=>{if(v==='sum')SMT=t;if(v==='hl')HLT=t;if(v==='eat')FT=t;show(v);if(v==='cx')document.querySelector(`#cxTabs [data-t=${t}]`).click()},[v,t]);await pg.waitForTimeout(150);
+   const r=await ev(pg,v=>{scrollTo(0,1e6);const f=$('qaFab'),F={l:f.offsetLeft,t:f.offsetTop,r:f.offsetLeft+f.offsetWidth,b:f.offsetTop+f.offsetHeight},nav=document.querySelector('nav').getBoundingClientRect().top;let bot=0;const hit=[];
+    $('v-'+v).querySelectorAll('button,.card,input,select,a,img').forEach(e=>{if(!e.checkVisibility())return;const b=e.getBoundingClientRect();if(!b.width||!b.height)return;bot=Math.max(bot,b.bottom);if(b.right>F.l&&b.left<F.r&&b.bottom>F.t&&b.top<F.b)hit.push(e.outerHTML.slice(0,80))});
+    return{long:document.documentElement.scrollHeight>innerHeight+1,gap:nav-bot,hit}},v);
+   const m=v+' '+(t||'')+' '+w+': ';ok(!r.long||r.gap>=8&&r.gap<=125,m+'пустота '+Math.round(r.gap));ok(!r.long||!r.hit.length,m+'«+» закрывает '+r.hit[0])}}});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
