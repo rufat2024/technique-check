@@ -2676,5 +2676,25 @@ await test('Картинки 6.00: анимация нового упражне�
  await ev(pg,()=>{closeFull('exd');show('me');meOpen('upd')});await pg.click('#mediaWifiTg');ok(await ev(pg,()=>S.settings.mediaWifi===false),'«Только Wi-Fi» не выключилось');
  await ev(pg,()=>openEx('zz_two'));a=await shown();ok(a&&a.src==='blob:'&&hits.length===2&&hits[1].endsWith('/img/an/zz_two.webp'),'после выключения «Только Wi-Fi» не скачалось: '+JSON.stringify(a))});
 
+await test('Анимации 6.04: в приложении их нет — свои качаются заранее, чужие при открытии, в списках до скачивания фото или рисунок',async pg=>{
+ let hits=[];const webp=fs.readFileSync(path.join(ROOT,'app/img/an/squat.webp'));const idOf=u=>u.split('/img/an/')[1].replace('.webp','');
+ await pg.route('**/app/img/an/**',rt=>rt.fulfill({status:404,body:''}));
+ await pg.route('https://raw.githubusercontent.com/**',rt=>{hits.push(rt.request().url());rt.fulfill({contentType:'image/webp',headers:{'Access-Control-Allow-Origin':'*'},body:webp})});
+ await pg.reload();await pg.waitForTimeout(900);await ev(pg,()=>mediaPrefetch(0));await pg.waitForTimeout(2500);
+ const mine=await ev(pg,()=>[...mediaMine()].filter(id=>EX_ANI.has(id)));ok(mine.length>2,'в демо нет своих комплексов с анимациями');
+ const got=new Set(hits.map(idOf));ok(mine.every(id=>got.has(id)),'не все анимации своих комплексов скачаны заранее: '+mine.filter(id=>!got.has(id)));ok([...got].every(id=>mine.includes(id)),'заранее скачано лишнее: '+[...got].filter(id=>!mine.includes(id)));
+ ok(hits.every(u=>u.startsWith('https://raw.githubusercontent.com/rufat2024/technique-check/main/app/img/an/')),'качалось не с нашего адреса');
+ /* список упражнений: чужие анимации не качаются, вместо них фото, рисунок или фигурка; свои показаны анимацией */
+ const n1=hits.length;await ev(pg,()=>show('lib'));await pg.waitForTimeout(1200);await ev(pg,()=>window.scrollTo(0,1500));await pg.waitForTimeout(1200);ok(hits.length===n1,'список упражнений качает анимации: '+hits.slice(n1).map(idOf));
+ const lib=await ev(pg,()=>{const ims=[...document.querySelectorAll('#v-lib img')].filter(i=>i.dataset.mx);return{n:ims.length,an:ims.filter(i=>(i.getAttribute('src')||'').startsWith('img/an/')).length,blob:ims.filter(i=>i.src.startsWith('blob:')).length,hid:ims.filter(i=>i.style.visibility==='hidden').length}});
+ ok(lib.n>0&&lib.an===0&&lib.hid===0,'в списке остались пустые места вместо анимаций: '+JSON.stringify(lib));
+ /* открыли чужое упражнение: анимация скачалась и показалась, потом видна и в списке */
+ const other=await ev(pg,()=>[...EX_ANI].find(id=>!mediaMine().has(id)&&EX(id).img));await ev(pg,id=>openEx(id),other);await pg.waitForTimeout(900);
+ ok(hits.length===n1+1&&idOf(hits[n1])===other,'при открытии упражнения анимация не скачалась: '+other+' '+hits.slice(n1).map(idOf)+' '+await ev(pg,()=>document.querySelector('#exAnim').innerHTML.slice(0,200)));ok(await ev(pg,()=>{const im=document.querySelector('#exAnim img');return!!im&&im.src.startsWith('blob:')&&im.naturalWidth>0}),'анимация в карточке не показалась');
+ /* мобильный интернет при «Только Wi-Fi»: не качаем, в карточке фото */
+ const other2=await ev(pg,o=>[...EX_ANI].find(id=>id!==o&&!mediaMine().has(id)&&EX(id).img&&!EX_ART.has(id)),other);
+ await ev(pg,id=>{closeFull('exd');Object.defineProperty(navigator,'connection',{value:{type:'cellular'},configurable:true});openEx(id)},other2);await pg.waitForTimeout(900);
+ ok(hits.length===n1+1,'скачано через мобильный интернет при «Только Wi-Fi»');ok(await ev(pg,()=>{const im=document.querySelector('#exAnim img');return!!im&&/\/0\.jpg$/.test(im.getAttribute('src'))&&im.naturalWidth>0}),'вместо нескачанной анимации нет фото')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

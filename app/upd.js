@@ -48,7 +48,7 @@ function catBoxHtml(){const c=catRead(),stale=catStale();
  ${stale.length?`<button class="btn" id="catGet" style="margin-top:12px">Обновить справочники</button>`:''}</div>
  <button class="btn sec" id="updChk">Проверить</button>
  <div class="card" style="margin-top:12px"><div class="srow" style="border-top:0;padding-top:0"><div class="sp"><b>Сами</b><div class="mut xs">Справочники обновляются без вопросов</div></div><button class="tg ${catAuto()?'on':''}" id="catAutoTg" aria-label="переключить"></button></div>
- <div class="srow" style="padding-bottom:0"><div class="sp"><b>Только Wi-Fi</b><div class="mut xs">Картинки новых упражнений не тратят мобильный интернет</div></div><button class="tg ${mediaWifi()?'on':''}" id="mediaWifiTg" aria-label="переключить"></button></div></div>`}
+ <div class="srow" style="padding-bottom:0"><div class="sp"><b>Только Wi-Fi</b><div class="mut xs">Анимации упражнений не тратят мобильный интернет</div></div><button class="tg ${mediaWifi()?'on':''}" id="mediaWifiTg" aria-label="переключить"></button></div></div>`}
 /* спросить сервер. get=true: скачать новое; иначе качаем сами только при включённом «Сами» */
 async function catCheck(get){const c=catRead();let j;
  try{const have=CAT_KINDS.map(k=>k+':'+((c[k]&&c[k].v)||'')).join(',');const r=await fetch(SERVER+'/api/cat?have='+encodeURIComponent(have)+'&get='+(get||catAuto()?1:0),{cache:'no-store'});if(!r.ok)throw new Error('http');j=await r.json()}catch(e){return null}
