@@ -2267,5 +2267,44 @@ await test('Питание 5.82: голодание считается по вр
  await ev(pg,()=>{foodDay(today()).items.push({id:'z9',n:'Пицца',g:200,kcal:500,p:20,t:'22:30'});save();renderFood()});ok((await pg.textContent('#fastCard')).includes('вне окна: 22:30'),'еда вне окна не отмечена');
  await ev(pg,()=>{S.profile.sex='f';const c=cycSet();c.mode='preg';c.due=fxD(today(),120);save();renderFood()});ok(await pg.locator('#fastCard').count()===0&&await ev(pg,()=>!fastOn()&&!!fastBan()),'при беременности карточка осталась')});
 
+/* ---------- 5.83: бережный режим ---------- */
+const careHist=`var cur=weekStart(today()),wk=(n,o)=>{const d=new Date(cur+'T12:00');d.setDate(d.getDate()-7*n+(o||1));return ds(d)},rec=d=>({id:'h'+d,ts:new Date(d+'T12:00').getTime(),date:d,title:'Тест',dur:1800,cx:'c1',ex:[{id:'squat',kind:'reps',target:12,sets:[{reps:12,w:0,done:true}]}]});`;
+await test('Бережный режим 5.83: «Без прыжков» помечает упражнения и предлагает замены в комплексах',async pg=>{
+ let r=await ev(pg,()=>({a:invLimit(EX('pushup')).includes('Без прыжков'),card:!!document.querySelector('#careCard')}));ok(!r.a,'пометка есть без включения');
+ r=await ev(pg,()=>{S.settings.noJump=true;S.med.limits=[];const c=S.cx.find(c=>c.id==='c1');c.items=[newItem('pushup'),newItem('jacks'),newItem('squat')];save();
+  return{p:invLimit(EX('pushup')),k:invLimit(EX('kneepush')),j:invLimit(EX('jacks')),d:invLimit(EX('dips')),b:invLimit(EX('x_burpees')),ok:planOk(EX('pushup'),3),kok:planOk(EX('kneepush'),3)}});
+ ok(r.p.includes('Без прыжков')&&r.j.length&&r.b.length,'отжимания и прыжки не помечены '+JSON.stringify(r));ok(!r.k.length&&!r.d.length,'щадящие варианты помечены');ok(!r.ok&&r.kok,'автоплан берёт отжимания от пола');
+ await ev(pg,()=>careNjReview());await pg.waitForSelector('#cnjY');ok((await pg.textContent('#sheetIn')).includes('Отжимания с колен'),'нет замены в окне');await pg.click('#cnjY');
+ const it=await ev(pg,()=>S.cx.find(c=>c.id==='c1').items.map(i=>[i.ex,EX(i.ex).t,invLimit(EX(i.ex)).length]));ok(it[0][0]==='kneepush'&&it[1][0]!=='jacks'&&it[1][1]==='cardio'&&!it[1][2]&&it[2][0]==='squat','замены: '+it);
+ await ev(pg,()=>{S.settings.noJump=false;save();openSettings()});await pg.click('#stg [data-tg=noJump]');ok(await ev(pg,()=>S.settings.noJump===true),'переключатель в настройках не включил');
+ await pg.click('#stg [data-tg=careDl]');ok(await ev(pg,()=>S.settings.careDl===false),'«Лёгкая неделя» не выключилась с первого нажатия')});
+
+await test('Бережный режим 5.83: пауза бережёт серию, глушит напоминания, после болезни старт легче',async pg=>{
+ let r=await ev(pg,h=>{eval(h);S.profile.freq=1;S.hist=[rec(wk(4)),rec(wk(3)),rec(today())];save();const a=streaks().cur;S.settings.care={pz:[{f:wk(2),t:wk(1),why:'trip',rem:1}]};save();
+  return{a,b:streaks().cur,in:carePz(wk(2,3)),out:carePz(wk(3)),now:!!carePause()}},careHist);
+ ok(r.a===1&&r.b===3,'серия с паузой: '+JSON.stringify(r));ok(r.in&&!r.out&&!r.now,'дни паузы определены неверно');
+ await ev(pg,()=>{show('home');homeMenu()});await pg.click('#sheetIn [data-hm=pause]');await pg.click('#sheetIn [data-cpw=trip]');await pg.click('#sheetIn [data-cpl="3"]');await pg.click('#cpzGo');
+ r=await ev(pg,()=>({p:carePause(),t:dAgo(-2),card:(document.querySelector('#careBox_home')||{}).textContent||''}));ok(r.p&&r.p.t===r.t&&r.p.why==='trip'&&r.p.rem===1,'пауза не записалась '+JSON.stringify(r.p));ok(r.card.includes('Пауза по')&&r.card.includes('сохранена'),'карточка паузы: '+r.card);
+ r=await ev(pg,async()=>{const log={c:[],s:[]};window.Capacitor={Plugins:{LocalNotifications:{checkPermissions:async()=>({display:'granted'}),requestPermissions:async()=>({display:'granted'}),getPending:async()=>({notifications:[{id:101},{id:300},{id:900}]}),cancel:async o=>{log.c.push(...o.notifications.map(n=>n.id))},schedule:async o=>{log.s.push(...o.notifications.map(n=>n.id))}}}};
+  try{await setupRemind()}finally{delete window.Capacitor}return log});
+ ok(r.c.includes(101)&&r.c.includes(300)&&!r.c.includes(900),'напоминания не сняты: '+r.c);ok(r.s.length===1&&r.s[0]===480,'лишние уведомления на паузе: '+r.s);
+ await pg.click('#careBox_home [data-care=back]');await pg.click('#cpzEnd');ok(await ev(pg,()=>!carePause()&&carePzList().length===1),'пауза не снялась');
+ const before=await ev(pg,()=>{S.hist=[];S.settings.care={pz:[{f:dAgo(5),t:dAgo(1),why:'sick',rem:1,soft:1}]};save();return JSON.stringify(S.cx.find(c=>c.id==='c1').items)});
+ await ev(pg,()=>{startCx('c1')});await pg.waitForTimeout(300);
+ r=await ev(pg,()=>{const c=S.cx.find(c=>c.id==='c1'),a=S.active;return{care:a&&a.care,light:a&&a.light,plan:JSON.stringify(c.items),diff:a.ex.some((e,k)=>{const i=c.items[k];return e.sets[0]&&(e.sets[0].w<i.w||e.sets[0].reps<i.reps)}),sets:a.ex.every((e,k)=>e.sets.length===c.items[k].sets)}});
+ ok(r.care==='sick'&&r.light,'нет отметки «после болезни» '+JSON.stringify(r));ok(r.plan===before,'план изменился');ok(r.diff&&r.sets,'после болезни должно быть на шаг легче без урезания подходов')});
+
+await test('Бережный режим 5.83: лёгкая неделя предлагается после 5 недель подряд и облегчает тренировки',async pg=>{
+ let r=await ev(pg,h=>{eval(h);window.healthReport=()=>({cards:[],tips:[],ready:{v:35,t:''}});S.hist=[1,2].map(n=>rec(wk(n)));save();const a=!!careDlOffer();S.hist=[1,2,3,4,5].map(n=>rec(wk(n)));save();show('home');
+  return{a,n:careWeeks(),card:(document.querySelector('#careBox_home')||{}).textContent||''}},careHist);
+ ok(!r.a,'предложил после двух недель');ok(r.n===5&&r.card.includes('лёгкую неделю'),'нет предложения: '+JSON.stringify(r));
+ const before=await ev(pg,()=>JSON.stringify(S.cx.find(c=>c.id==='c1').items));await pg.click('#careBox_home [data-care=dlon]');
+ ok(await ev(pg,()=>careLight()&&document.querySelector('#careBox_home').textContent.includes('Лёгкая неделя')),'неделя не включилась');
+ await ev(pg,()=>{startCx('c1')});await pg.waitForTimeout(300);ok(await pg.locator('#lgY:visible').count()===0,'спросил про готовность поверх лёгкой недели');
+ r=await ev(pg,()=>{const c=S.cx.find(c=>c.id==='c1'),a=S.active;return{care:a&&a.care,plan:JSON.stringify(c.items),less:a.ex.some((e,k)=>e.sets.length<c.items[k].sets),tg:a.ex.every((e,k)=>e.kind==='cardio'||e.target===c.items[k].reps)}});
+ ok(r.care==='dl'&&r.less&&r.tg,'тренировка не облегчилась: '+JSON.stringify(r));ok(r.plan===before,'план комплекса изменился');
+ r=await ev(pg,()=>{S.active=null;save();show('home');document.querySelector('#careBox_home [data-care=dloff]').click();const off=!careLight()&&!careDlOffer();S.settings.care={};S.settings.careDl=false;save();return{off,sw:!careDlOffer()}});
+ ok(r.off,'после отмены снова предлагает на этой же неделе');ok(r.sw,'выключатель в настройках не действует')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
