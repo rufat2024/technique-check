@@ -17,7 +17,7 @@ function onbSave(k){const d=OB.d,p=S.profile,n=onbNum,K=ONB_KEYS[k];
  if(k==='prof'){p.name=String(d.name).trim()||p.name||'';if(d.sex)p.sex=d.sex;if(n(d.age))p.age=Math.round(n(d.age));if(n(d.height))p.height=Math.round(n(d.height));
   if(d.goal&&d.goal!==p.goal){p.goal=d.goal;/* цель сменила направление: старый целевой вес с ней не сходится, иначе «цель достигнута» без повода */
    const G=S.settings.goalWeight,cw=n(d.weight)||curWeight();if(G&&cw&&((d.goal==='muscle'&&G<=cw)||(d.goal==='lose'&&G>=cw))){delete S.settings.goalWeight;d.goalW=''}}}
- if(k==='inv'){if(d.place&&d.place!==placeNow())placeSet(d.place);p.equip=[...d.equip];if(!p.equip.length)p.equip=['none']}
+ if(k==='inv'){if(d.place&&d.place!==placeNow())placeSet(d.place);p.equip=[...d.equip];if(!p.equip.length)p.equip=['none'];/* набор второго места, отмеченный в мастере, тоже сохраняется */if(d.eqBy&&d.place)Object.keys(d.eqBy).forEach(o=>{if(o===d.place||!d.eqBy[o].size)return;S.inv.sets=S.inv.sets||{};const old=S.inv.sets[o]||{};S.inv.sets[o]={eq:[...d.eqBy[o]],mach:Array.isArray(old.mach)?old.mach:null}})}
  if(k==='med')S.med.limits=[...d.limits];
  if(K.includes('weight')){const w=n(d.weight),ws=k==='meas'?n(d.waist):null;if(w||ws){let r=S.meas.find(m=>m.date===today());if(!r){r={date:today()};S.meas.push(r)}if(w&&!(r.src&&r.src.weight==='ble'))r.weight=Math.round(w*10)/10;if(ws)r.waist=ws}}
  if(k==='meas'&&n(d.goalW))S.settings.goalWeight=n(d.goalW);save()}
@@ -26,7 +26,7 @@ function onbErrs(k){const d=OB.d,n=onbNum,E={};
  if(k==='prof'){if(!d.sex)E.sex='Выбери пол: от него зависят калории и обращение к тебе';if(!(n(d.age)>=10&&n(d.age)<=100))E.age=d.age?'Возраст от 10 до 100 лет':'Укажи возраст';
   if(!(n(d.height)>=100&&n(d.height)<=250))E.height=d.height?'Рост от 100 до 250 см':'Укажи рост';if(d.weight&&!(n(d.weight)>=30&&n(d.weight)<=300))E.weight='Вес от 30 до 300 кг';if(!d.goal)E.goal='Выбери цель: от неё зависят калории и план'}
  if(k==='meas'){const gw=n(d.goalW),cw=n(d.weight)||curWeight();if(d.weight&&!(n(d.weight)>=30&&n(d.weight)<=300))E.weight='Вес от 30 до 300 кг';if(d.waist&&!(n(d.waist)>=40&&n(d.waist)<=200))E.waist='Талия от 40 до 200 см';
-  if(d.goalW&&!(gw>=30&&gw<=300))E.goalW='Целевой вес от 30 до 300 кг';else if(gw&&cw&&d.goal==='lose'&&gw>=cw)E.goalW='Цель «Похудеть»: целевой вес должен быть меньше текущего ('+num(cw)+' кг)';else if(gw&&cw&&d.goal==='muscle'&&gw<=cw)E.goalW='Цель «Набрать»: целевой вес должен быть больше текущего ('+num(cw)+' кг)'}
+  if(d.goalW&&!(gw>=30&&gw<=300))E.goalW='Целевой вес от 30 до 300 кг';else if(gw&&cw&&d.goal==='lose'&&gw>=cw)E.goalW='Цель «Похудеть»: целевой вес должен быть меньше текущего ('+num(cw)+' кг)';else if(gw&&cw&&d.goal==='muscle'&&gw<=cw)E.goalW='Цель «Набрать»: целевой вес должен быть больше текущего ('+num(cw)+' кг)';else if(gw&&goalWLow(gw,n(d.height)))E.goalW=goalWLow(gw,n(d.height))}
  if(k==='plan'&&d.days&&!d.days.size)E.days='Отметь хотя бы один день для тренировок';return E}
 function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  const chips=(id,opts,has)=>`<div class="row wrapf" style="gap:8px" id="${id}">${Object.entries(opts).map(([a,n])=>`<button class="chip ${has(a)?'on':''}" data-v="${a}">${Array.isArray(n)?n[0]:n}</button>`).join('')}</div>`;
@@ -76,7 +76,7 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  /* пропуск: выбранное на этом шаге откатывается к сохранённому, в профиль не попадает */if(q('#obSkip'))q('#obSkip').onclick=()=>{OB.err=null;onbFrom(k);go(1)};
  if(q('#obG'))q('#obG').onclick=async()=>{const had=localEmpty();if(!(await googleLogin()))return;if(had&&!phoneEmpty()){/* в аккаунте уже были данные: мастер не нужен */onbEnd();return}OB.d.name=OB.d.name||S.profile.name||'';onbDraw()};
  if(q('#obImp'))q('#obImp').onclick=()=>{/* мастер закрывается только после удачной загрузки копии */$('impFile').click()};
- if(q('#obPl'))q('#obPl').onclick=e=>{const c=e.target.closest('[data-v]');if(!c||c.dataset.v===d.place)return;const v=c.dataset.v;d.place=v;/* у каждого места свой набор: возвращаем сохранённый или обычный для этого места */d.equip=new Set(v===placeNow()?S.profile.equip:((S.inv.sets||{})[v]||placeDef(v)).eq);onbDraw()};
+ if(q('#obPl'))q('#obPl').onclick=e=>{const c=e.target.closest('[data-v]');if(!c||c.dataset.v===d.place)return;const v=c.dataset.v;/* отмеченное для прежнего места держим в черновике: переключение туда и обратно ничего не стирает */d.eqBy=d.eqBy||{};if(d.place)d.eqBy[d.place]=new Set(d.equip);d.place=v;/* у каждого места свой набор: черновик, сохранённый или обычный для этого места */d.equip=d.eqBy[v]?new Set(d.eqBy[v]):new Set(v===placeNow()?S.profile.equip:((S.inv.sets||{})[v]||placeDef(v)).eq);onbDraw()};
  if(q('#obInv'))q('#obInv').onclick=()=>{onbSave('inv');editInv()};
  if(q('#obHc'))q('#obHc').onclick=daSrc;
  if(q('#obDev'))q('#obDev').onclick=devFind;

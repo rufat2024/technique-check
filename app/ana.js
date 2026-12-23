@@ -159,7 +159,9 @@ function anWeekHtml(){const ws=AN.wk||anWeekDef(),R=anWeek(ws),cur=weekStart(tod
  ${R.next.length?`<div class="card sgc" style="--c:#5b6cf0;margin-top:12px"><h3>На следующую неделю</h3>${li(R.next,'var(--acc)','→')}</div>`:''}
  ${!T.length?`<div class="emp"><span>📅</span><b>За эту неделю данных нет</b></div>`:''}
  <div class="srow card" style="margin-top:12px"><div class="sp">🔔 Напоминать об итогах<div class="mut xs">в понедельник в 10:00</div></div><button class="tg ${rw?'on':''}" id="anRem" aria-label="напоминание об итогах недели"></button></div>`}
-function anWeekDef(){const cur=weekStart(today());return dow()===6?cur:dShift(cur,-7)}
+/* первый день с данными в приложении: неделю до него не показываем и за неё не ругаем */
+function anFirst(){let f='';const put=d=>{if(d&&(!f||d<f))f=d};try{(S.hist||[]).forEach(h=>put(h.date));(S.meas||[]).forEach(m=>put(m.date));put(S.planFrom);Object.entries((S.food&&S.food.days)||{}).forEach(([d,x])=>{if(x&&((x.items||[]).length||x.water))put(d)})}catch(e){}return f}
+function anWeekDef(){const cur=weekStart(today());if(dow()===6)return cur;const f=anFirst();return!f||f>=cur?cur:dShift(cur,-7)}
 
 /* ===== экран «Анализ» ===== */
 function anLinksHtml(){const L=anLinks(),found=L.filter(x=>x.big);
@@ -203,7 +205,7 @@ function anSumHtml(){let R=null,L=[],S0=[];try{R=anWeek(anWeekDef())}catch(e){}t
  const top=L.sort((a,b)=>(b.good===true)-(a.good===true))[0];
  const cell=(tab,ic,c,v,n,dot)=>`<button data-ana="${tab}" style="--c:${c}">${dot?'<em class="andot"></em>':''}<i>${ic}</i><b>${v}</b><span>${n}</span></button>`;
  return`<div class="card sgc" id="anSum" data-blk="ana" data-bn="Анализ" style="--c:#8b6cf0"><div class="row"><span class="sgi">📊</span><h3 class="sp">Анализ</h3><button class="lnk" data-ana="week">Подробно ›</button></div>
- <div class="snm ansm">${cell('week','📅','#5b6cf0',R?R.A.n+' из '+R.fr:'—',R?(fresh?'итоги недели':'тренировок за неделю'):'неделя',fresh)}${cell('links','🔗','#7c6cf0',top?top.fm(top.d):L.length||'—',top?top.t.toLowerCase():'связи')}${(()=>{let W=null;try{W=anWeight()}catch(e){}const wb=W&&W.st!=='up',n=S0.length;/* вес тоже: «Застой: нет» на Сводке, а внутри «Вес стоит» — так было в 5.37 */
+ <div class="snm ansm">${cell('week','📅','#5b6cf0',R?R.A.n+' из '+R.fr:'—',R?(R.ws!==weekStart(today())?(fresh?'итоги прошлой недели':'за прошлую неделю'):fresh?'итоги недели':'тренировок за неделю'):'неделя',fresh)}${cell('links','🔗','#7c6cf0',top?top.fm(top.d):L.length||'—',top?top.t.toLowerCase():'связи')}${(()=>{let W=null;try{W=anWeight()}catch(e){}const wb=W&&W.st!=='up',n=S0.length;/* вес тоже: «Застой: нет» на Сводке, а внутри «Вес стоит» — так было в 5.37 */
   return cell('stall','📈',n||wb?'#f5a623':'#35c26b',n?String(n)+(wb?' + вес':''):wb?'вес':'нет',n?plur(n,'упражнение стоит','упражнения стоят','упражнений стоят'):wb?(W.st==='back'?'идёт против цели':'стоит 3 недели'):'застоя')})()}</div></div>`}
 {const f=window.renderSum;if(typeof f==='function')window.renderSum=function(){const r=f.apply(this,arguments);try{const box=$('sumPage');if(box&&!box.querySelector('#anSum')){
   /* после «Питания», перед подсказками: важное и сегодняшнее остаются наверху */

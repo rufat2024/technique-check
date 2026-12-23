@@ -22,8 +22,8 @@ function onbResHtml(){const G=+S.settings.goalWeight||0,cw=curWeight(),goal=S.pr
  const mins=dk.length*(typeof OB!=='undefined'&&OB.d&&+OB.d.dur||0);
  const tile=(c,t,v,s)=>`<div class="fat" style="--c:${c}"><div class="mut xs" style="font-weight:600">${t}</div><b style="font-size:20px;display:block;margin-top:4px">${v}</b><div class="mut xs">${s}</div></div>`;
  let T='';
- if(G&&cw&&(goal==='lose'||goal==='muscle')&&(goal==='lose'?G<cw:G>cw)){const rate=goal==='lose'?cw*.75/100:.25,left=Math.abs(G-cw),wk=Math.max(1,Math.ceil(left/rate)),eta=dShift(today(),wk*7);
-  T=tile('#3bb273','Сейчас',num(cw)+' кг','по анкете')+tile('#5b6cf0','Цель',num(G)+' кг','осталось '+num(left.toFixed(1))+' кг')+tile('#f5a623','Темп',(goal==='lose'?'−':'+')+num(rate.toFixed(1))+' кг','в неделю, обычный')+tile('#ec6ead','Прогноз',glDate(eta),'через '+wk+' нед.');
+ if(G&&cw&&(goal==='lose'||goal==='muscle')&&(goal==='lose'?G<cw:G>cw)){/* темп обещаем тот, что даёт норма калорий из «Питания» (расход минус норма), а не круглые 0,75% веса */let rate=goal==='lose'?cw*.75/100:.25,kc=0;if(goal==='lose')try{const fa=foodAuto();kc=fa.kcal;const bmr=Math.round(foodBmr()),df=bmr*1.4-kc;if(df>0)rate=Math.max(.1,Math.min(rate,df*7/7700))}catch(e){}const left=Math.abs(G-cw),wk=Math.max(1,Math.ceil(left/rate)),eta=dShift(today(),wk*7);
+  T=tile('#3bb273','Сейчас',num(cw)+' кг','по анкете')+tile('#5b6cf0','Цель',num(G)+' кг','осталось '+num(left.toFixed(1))+' кг')+tile('#f5a623','Темп',(goal==='lose'?'−':'+')+num(rate.toFixed(1))+' кг',kc?'в неделю при норме '+kc.toLocaleString('ru-RU')+' ккал':'в неделю, обычный')+tile('#ec6ead','Прогноз',glDate(eta),'через '+wk+' нед.');
   T=`<div class="grid2" id="obRes" style="margin-top:14px">${T}</div><div class="mut xs" style="margin-top:6px">Дата примерная. Она уточнится по твоим взвешиваниям на экране «Цель».</div>`}
  else if(dk.length)T=`<div class="grid2" id="obRes" style="margin-top:14px">${tile('#5b6cf0','Тренировок',dk.length,'в неделю')}${mins?tile('#f5a623','Времени','~'+mins+' мин','в неделю'):tile('#3bb273','Цель',GOALS[goal]||'форма','из анкеты')}</div>`;
  return T}

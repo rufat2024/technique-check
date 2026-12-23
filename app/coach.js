@@ -24,6 +24,8 @@ function coGoals(a){if(a.light)return;a.ex.forEach(e=>{if(e.kind!=='reps'||e.bac
  if(n)e.why=`В прошлый раз не все подходы дошли до ${e.target}. Цель на сегодня: на повтор больше, чем тогда.`})}
 /* после сделанного подхода: g0 и w0 цель этого подхода до записи. Меняются только ещё не сделанные подходы */
 function coAdjust(e,j,g0,w0){if(S.settings.coAdj===false||e.noAdj||e.kind==='cardio')return;const s=e.sets[j],left=e.sets.filter((x,k)=>k>j&&!x.done);if(!left.length)return;const E=EX(e.id),r=s.reps,w=s.w||0,rp=s.rpe||0,miss=g0-r,u=e.kind==='time'?' с':' повт.';
+
+ /* подход записан почти сразу (меньше четверти цели): это оговорка или случайное нажатие, план по нему не режем */if(r<g0*.25)return;
  const g=left[0].reps,prev=e.sets.map(x=>({reps:x.reps,w:x.w})),wasLow=e.low;let nw=w,ng=g,t='';
  if(miss>=Math.max(2,g0*.2)||rp>=9&&miss>0||rp===10){t='Подход вышел тяжёлым';
   /* человек сам взял вес больше плана: вес не трогаем, снижаем повторы */

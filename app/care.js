@@ -7,7 +7,7 @@ const careDay=d=>new Date(d+'T12:00').toLocaleDateString('ru-RU',{day:'numeric',
 
 /* ---------- 1. без прыжков ---------- */
 /* прыжки, бег на месте и отжимания от пола; отжимания с колен и от скамьи остаются */
-const CARE_NJ=/прыж|выпрыг|б[её]рпи|скалолаз|спринт|^отжимани[ея](?! с колен)(?!.* от скамьи)/i;
+const CARE_NJ=/прыж|запрыг|выпрыг|б[её]рпи|скалолаз|спринт|^отжимани[ея](?! с колен)(?!.* от скамьи)/i;
 function careNj(E){return!!(S.settings.noJump&&E&&CARE_NJ.test(E.n||''))}
 {const f=window.invLimit;if(typeof f==='function')window.invLimit=function(E){const L=f.apply(this,arguments);return careNj(E)?L.concat('Без прыжков'):L}}
 /* замена одному упражнению комплекса: такое же по виду и мышце, без пометок; для прыжкового кардио запасной вариант — ходьба */

@@ -10,10 +10,12 @@ function rsOn(){return S.settings.restLog!==false}
 
 /* ===== «Запись» ===== */
 let QL=null;
-function qlRecent(){const R=[];for(let i=S.hist.length-1;i>=0&&R.length<4;i--)(S.hist[i].ex||[]).forEach(e=>{if(R.length<4&&!R.includes(e.id)&&EX(e.id)&&EX(e.id).n&&kindOf(EX(e.id))!=='cardio')R.push(e.id)});return R}
+/* упражнение есть в справочнике (удалённое своё живёт только в истории, в «Запись» его не предлагаем) */
+const qlLive=id=>allEx().some(e=>e.id===id);
+function qlRecent(){const R=[];for(let i=S.hist.length-1;i>=0&&R.length<4;i--)(S.hist[i].ex||[]).forEach(e=>{if(R.length<4&&!R.includes(e.id)&&qlLive(e.id)&&kindOf(EX(e.id))!=='cardio')R.push(e.id)});return R}
 function qlPick(id){const E=EX(id),k=kindOf(E),l=lastFor(id),it=newItem(id);
  QL={id,k,sets:k==='cardio'?1:(l&&l.sets.length)||it.sets,reps:(l&&l.sets[0]&&l.sets[0].reps)||it.reps,w:/* гравитрон: в поле помощь без знака */Math.abs((l&&l.sets[0]&&l.sets[0].w)||(isAsst(EX(id))&&!l?asstStart():0)),last:l}}
-function qlLast(){for(let i=S.hist.length-1;i>=0;i--)if(S.hist[i].log&&S.hist[i].ex[0])return S.hist[i].ex[0].id;return null}
+function qlLast(){for(let i=S.hist.length-1;i>=0;i--)if(S.hist[i].log&&S.hist[i].ex[0])return qlLive(S.hist[i].ex[0].id)?S.hist[i].ex[0].id:null;return null}
 function qlOpen(keep){if(!keep||!QL){const R=qlRecent();qlPick(qlLast()||R[0]||'pushup')}
  const E=EX(QL.id),k=QL.k,R=qlRecent(),chips=[QL.id].concat(R.filter(x=>x!==QL.id)).slice(0,4),l=QL.last;
  const was=l?(k==='cardio'?(l.sets[0].reps||0)+' мин':l.sets.length+' × '+l.sets[0].reps+(k==='time'?' с':'')+wx(l.sets[0].w)):'';
