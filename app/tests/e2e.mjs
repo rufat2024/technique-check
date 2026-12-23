@@ -2571,5 +2571,14 @@ await test('Доступы 5.97: без доступа кнопки «Голос
  /* в браузере без модуля ничего не помечаем */
  await ev(pg,()=>{window.PM_FAKE=null;PM.st={}});ok(await ev(pg,()=>!pmNo('cam')&&pmCard()===''),'без модуля появились пометки')});
 
+await test('зал 5.98: тренажёры в каталоге, кнопка «Хожу в зал», стартовый вес и шаг',async pg=>{
+ const r=await ev(pg,()=>({ids:allEx().filter(e=>e.id.startsWith('m_')).length,noimg:allEx().filter(e=>e.id.startsWith('m_')&&!e.img).map(e=>e.id),found:libFilter(allEx(),{q:'блок',fav:false,mine:false,t:[],m:[],eq:[]}).map(e=>e.id),it:newItem('m_legpress'),run:kindOf(EX('m_run')),mine:libFilter(allEx(),{q:'',fav:false,mine:true,t:[],m:[],eq:[]}).filter(e=>e.id.startsWith('m_')).length}));
+ ok(r.ids>=36&&!r.noimg.length,'мало тренажёров или нет фото: '+r.ids+' '+r.noimg);ok(r.found.includes('m_latpull')&&r.found.includes('m_cablerow'),'поиск «блок»: '+r.found);
+ ok(r.it.w===60&&r.it.step===10,'жим ногами: старт и шаг '+JSON.stringify(r.it));ok(r.run==='cardio','бег на дорожке не кардио');ok(r.mine===0,'тренажёры зала видны в «Моём инвентаре» без отметки');
+ for(const id of await ev(pg,()=>allEx().filter(e=>e.id.startsWith('m_')).map(e=>e.img)))ok(fs.existsSync(path.join(ROOT,'app/img',id,'0.jpg')),'нет файла фото '+id);
+ await ev(pg,()=>editInv());await pg.waitForTimeout(200);await pg.click('#sheetIn [data-gymall]');ok(await pg.locator('#ivE .chip.on[data-e=cable]').count()===1&&await pg.locator('#ivE .chip.on[data-e=grav]').count()===1,'«Хожу в зал» не отметила блоки и гравитрон');
+ await pg.click('#ivOk');await pg.waitForTimeout(300);const m=await ev(pg,()=>({eq:S.profile.equip,mine:libFilter(allEx(),{q:'',fav:false,mine:true,t:[],m:[],eq:[]}).filter(e=>e.id.startsWith('m_')).length,sg:(S.hist.push({date:today(),ts:Date.now(),title:'т',dur:600,ex:[{id:'m_legpress',kind:'reps',target:12,full:true,sets:[{reps:12,w:60}]}]}),suggestion({ex:'m_legpress',sets:1,reps:12,w:60,rest:90,step:10}))}));
+ ok(m.eq.includes('mach')&&m.eq.includes('rower'),'оборудование зала не сохранилось: '+m.eq);ok(m.mine>=36,'после отметки тренажёры не появились в «Моём инвентаре»: '+m.mine);ok(m.sg&&m.sg.nw===70,'подсказка прибавки для тренажёра: '+JSON.stringify(m.sg))});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
