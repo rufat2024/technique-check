@@ -6,3 +6,5 @@ CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, sub TEXT NOT NULL, c
 CREATE TABLE IF NOT EXISTS state_hist (sid TEXT NOT NULL, updated INTEGER NOT NULL, src TEXT, bucket INTEGER, info TEXT, json TEXT NOT NULL, PRIMARY KEY (sid, updated));
 CREATE TABLE IF NOT EXISTS ai_edits (id INTEGER PRIMARY KEY AUTOINCREMENT, sid TEXT NOT NULL, ts INTEGER NOT NULL, tool TEXT, changes TEXT NOT NULL, undone INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS ai_edits_sid ON ai_edits (sid, ts);
+/* общие записи без входа: свежая версия приложения (id 'app'), дальше общие справочники */
+CREATE TABLE IF NOT EXISTS pub (id TEXT PRIMARY KEY, json TEXT NOT NULL, updated INTEGER NOT NULL);
