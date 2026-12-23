@@ -55,7 +55,7 @@ jobs:
           grep -n "barcode_ui" android/app/src/main/AndroidManifest.xml
           sed -i -E 's#(android:name="[^"]*MainActivity")#\1 android:supportsPictureInPicture="true"#' android/app/src/main/AndroidManifest.xml
           grep -n "supportsPictureInPicture" android/app/src/main/AndroidManifest.xml
-          # обновление из приложения (5.93): скачанный APK отдаётся установщику через FileProvider из шаблона Capacitor
+          # обновление из приложения (5.96): скачанный APK отдаётся установщику через FileProvider из шаблона Capacitor
           grep -n "fileprovider" android/app/src/main/AndroidManifest.xml
           grep -n "cache-path" android/app/src/main/res/xml/file_paths.xml
           grep -n "REQUEST_INSTALL_PACKAGES" android/app/src/main/AndroidManifest.xml
@@ -135,7 +135,7 @@ jobs:
           files: |
             podhod.apk
             nookfit.aab
-      # Обновление из приложения (5.93): сервер узнаёт номер сборки, адрес файла и его отпечаток SHA-256.
+      # Обновление из приложения (5.96): сервер узнаёт номер сборки, адрес файла и его отпечаток SHA-256.
       # Телефон ставит файл, только если отпечаток сошёлся. Без секрета PODHOD_TOKEN шаг пропускается.
       - name: Сообщить серверу о свежей версии
         env:
