@@ -111,7 +111,7 @@ function histView(s, days) {
 }
 function complexesView(s) {
   return {
-    complexes: (s.cx || []).map(c => ({ id: c.id, name: c.name, days: Object.keys(s.week || {}).filter(d => s.week[d] === c.id).map(d => DAYN[d]), items: c.items.map(i => ({ ex: i.ex, name: exOf(s, i.ex).n, sets: i.sets, reps: i.reps, w: i.w, rest: i.rest })) })),
+    complexes: (s.cx || []).map(c => ({ id: c.id, name: c.name, days: Object.keys(s.week || {}).filter(d => s.week[d] === c.id).map(d => DAYN[d]), items: c.items.map(i => ({ ex: i.ex, name: exOf(s, i.ex).n, sets: i.sets, reps: i.reps, w: i.w, rest: i.rest, ss: i.ss || undefined })) })),
     schedule: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(d => { const c = (s.cx || []).find(x => x.id === (s.week || {})[d]); return [DAYN[d], c ? c.name : 'отдых']; })),
   };
 }
@@ -134,7 +134,7 @@ function cleanItems(s, items) {
   return items.map(i => {
     if (!exOf(s, i.ex).m.length && !EXMAP[i.ex]) throw new Error(`Неизвестное упражнение «${i.ex}». Посмотри list_exercises.`);
     const n = (v, lo, hi, d) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
-    return { ex: i.ex, sets: Math.round(n(i.sets, 1, 10, 3)), reps: Math.round(n(i.reps, 1, 600, 12)), w: n(i.w, 0, 400, 0), rest: Math.round(n(i.rest, 0, 600, 90)), step: n(i.step, .5, 20, EXMAP[i.ex] && EXMAP[i.ex].eq.includes('bb') ? 2.5 : 1) };
+    return { ex: i.ex, sets: Math.round(n(i.sets, 1, 10, 3)), reps: Math.round(n(i.reps, 1, 600, 12)), w: n(i.w, 0, 400, 0), rest: Math.round(n(i.rest, 0, 600, 90)), step: n(i.step, .5, 20, EXMAP[i.ex] && EXMAP[i.ex].eq.includes('bb') ? 2.5 : 1), ss: /^[a-z0-9]{1,12}$/i.test(String(i.ss || '')) ? String(i.ss) : undefined };
   });
 }
 function dayIndex(d) {
@@ -165,7 +165,7 @@ const TOOLS = [
   { name: 'get_health', description: 'Данные с браслета и весов (Health Connect, Bluetooth): шаги и км по дням за 14 дней, пульс по дням (средний, мин, макс, в покое), сон по ночам (минуты, глубокий, лёгкий, REM, пробуждения), кислород, вес и жир по дням, время последнего обновления.', inputSchema: { type: 'object', properties: {} } },
   { name: 'get_progress_photos', description: 'Фото прогресса тела (последние, уменьшенные) с датой и ракурсом. Доступно, только если пользователь включил передачу фото.', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 12, default: 6 } } } },
   { name: 'list_exercises', description: 'Библиотека упражнений с id, мышцами, оборудованием и уровнем. id нужны для save_complex.', inputSchema: { type: 'object', properties: { muscle: { type: 'string', description: 'id мышцы, например chest, quads' }, equipment: { type: 'string', description: 'db, bb, bench, none, bike, bar' } } } },
-  { name: 'save_complex', description: 'Создать или изменить комплекс (тренировку). Без id создаёт новый. Вес w в кг (0 = без веса), reps для планки в секундах, для велотренажёра в минутах.', inputSchema: { type: 'object', required: ['name', 'items'], properties: { id: { type: 'string' }, name: { type: 'string' }, items: { type: 'array', items: { type: 'object', required: ['ex'], properties: { ex: { type: 'string' }, sets: { type: 'integer' }, reps: { type: 'integer' }, w: { type: 'number' }, rest: { type: 'integer' }, step: { type: 'number' } } } } } } },
+  { name: 'save_complex', description: 'Создать или изменить комплекс (тренировку). Без id создаёт новый. Вес w в кг (0 = без веса), reps для планки в секундах, для велотренажёра в минутах. ss — суперсет: у соседних упражнений (2–3 подряд) одинаковый короткий код, они делаются по кругу без отдыха.', inputSchema: { type: 'object', required: ['name', 'items'], properties: { id: { type: 'string' }, name: { type: 'string' }, items: { type: 'array', items: { type: 'object', required: ['ex'], properties: { ex: { type: 'string' }, sets: { type: 'integer' }, reps: { type: 'integer' }, w: { type: 'number' }, rest: { type: 'integer' }, step: { type: 'number' }, ss: { type: 'string' } } } } } } },
   { name: 'delete_complex', description: 'Удалить комплекс по id.', inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } } },
   { name: 'set_schedule', description: 'Назначить комплекс на день недели (или null = отдых).', inputSchema: { type: 'object', required: ['day'], properties: { day: { description: '0–6 (0 = понедельник) или Пн…Вс' }, complex_id: { type: ['string', 'null'] } } } },
   { name: 'add_measurement', description: 'Записать замер (дата по умолчанию сегодня).', inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD' }, weight: { type: 'number' }, fat: { type: 'number' }, chest: { type: 'number' }, waist: { type: 'number' }, hips: { type: 'number' }, arm: { type: 'number' } } } },
