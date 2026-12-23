@@ -2063,5 +2063,35 @@ await test('5.63: топ упражнений по периоду и «Ещё н
  await pg.click('#ana #stAll');ok(await pg.locator('#ana #stNew .exr').count()===r.len,'не все новые');
  await pg.click('#ana #stNew .exr >> nth=0');ok(await pg.isVisible('#exd'),'карточка упражнения не открылась')});
 
+await test('5.64: акцент на свои мышцы ставит их первыми и даёт больше упражнений, выбор по фигуре',async pg=>{
+ const r=await ev(pg,()=>{PW=null;const a=planDefaults();a.freq=3;a.dur=60;a.lv=2;const cnt=(P,m)=>P.filter(p=>p.c.name!=='Кардио').reduce((s,p)=>s+p.c.items.filter(i=>EX(i.ex).m[0]===m).length,0);
+  const P0=planBuild(Object.assign({},a,{fm:[]})),P1=planBuild(Object.assign({},a,{fm:['calves','biceps']}));const first=P1.filter(p=>p.c.name!=='Кардио').map(p=>EX(p.c.items[0].ex).m[0]);
+  const b=Object.assign({},a,{freq:4,days:null,fm:['glutes']}),P2=planBuild(b),low=P2.filter(p=>/Низ/.test(p.c.name)),up=P2.filter(p=>/Верх/.test(p.c.name));
+  return{c0:cnt(P0,'calves'),c1:cnt(P1,'calves'),b0:cnt(P0,'biceps'),b1:cnt(P1,'biceps'),first,len:[P0[0].c.items.length,P1[0].c.items.length],lowF:low.map(p=>EX(p.c.items[0].ex).m[0]),upG:up.some(p=>EX(p.c.items[0].ex).m[0]==='glutes'),fit:[pxFits('push','quads'),pxFits('lower','abs'),pxFits('upper','calves')]}});
+ ok(r.c1>r.c0&&r.b1>=r.b0&&r.b1>=3&&r.first.every(m=>m==='calves')&&r.len[0]===r.len[1]&&r.lowF.every(m=>m==='glutes')&&!r.upG&&!r.fit[0]&&r.fit[1]&&!r.fit[2],JSON.stringify(r));
+ await ev(pg,()=>{PW=null;S.profile.fm=[];planWizard()});await pg.click('#sheetIn #pxPick');ok(await pg.locator('#sheetIn #pxFig ellipse[data-m]').count()>10,'нет фигуры');
+ await pg.click('#sheetIn #pxCh [data-m=shoulders]');await ev(pg,()=>document.querySelector('#sheetIn #pxFig ellipse[data-m=glutes]').dispatchEvent(new MouseEvent('click',{bubbles:true})));
+ await pg.click('#sheetIn #pxCh [data-m=abs]');await pg.click('#sheetIn #pxCh [data-m=chest]');
+ const s=await ev(pg,()=>({fm:PW.fm.slice(),on:document.querySelectorAll('#sheetIn #pxCh .chip.on').length,col:document.querySelector('#sheetIn #pxFig ellipse[data-m=glutes]').getAttribute('fill')}));
+ ok(s.fm.join()==='shoulders,glutes,abs'&&s.on===3&&s.col==='#5b6cf0',JSON.stringify(s));
+ await pg.click('#sheetIn #pxOk');ok((await pg.textContent('#sheetIn #pxPick')).includes('Плечи, Ягодицы, Пресс'),'акцент не показан в анкете');
+ await pg.click('#sheetIn #pwGo');ok((await pg.textContent('#sheetIn #pxLine')).includes('Плечи'),'акцент не показан в плане');
+ const k=await ev(pg,()=>{planApply(PW);const fm=S.profile.fm.join();PW=null;return{fm,def:planDefaults().fm.join()}});ok(k.fm==='shoulders,glutes,abs'&&k.def===k.fm,JSON.stringify(k))});
+await test('5.64: счётчик упражнений под инвентарь в анкете плана',async pg=>{
+ const r=await ev(pg,()=>{const eq=S.profile.equip.slice();const A=pxCount(3);S.profile.equip=['none'];const B=pxCount(1);PW=null;planWizard();const t=document.querySelector('#sheetIn #pwCnt').textContent;S.profile.equip=eq;
+  return{a:A,b:B,t,chk:allEx().filter(e=>e.t!=='cardio'&&planOk(e,3)).length}});
+ ok(r.a.all===r.b.all&&r.b.n<r.a.n&&r.b.n>0&&r.b.none.length>0&&r.t.includes(r.b.n+' из '+r.b.all)&&r.t.includes('Нет упражнений на'),JSON.stringify(r))});
+await test('5.64: несколько планов: сохранить, включить другой, прежний сохраняется сам, удалить',async pg=>{
+ const r=await ev(pg,()=>{S.settings.plans=[];const w0=JSON.stringify(S.week),n0=S.cx.length;const p1=plSave('Обычный'),dup=plSave('Ещё раз');
+  PW=null;const a=planDefaults();a.freq=2;a.days=null;a.plan=planBuild(a);planApply(a);const L=plList().map(p=>[p.name,!!p.auto]),w1=JSON.stringify(S.week);window.W1=w1;
+  const okUse=plUse(p1.id),w2=JSON.stringify(S.week),L2=plList().map(p=>[p.name,!!p.auto]),all=Object.values(S.week).filter(Boolean).every(id=>S.cx.some(c=>c.id===id));
+  return{same:dup===p1,nm:p1.name,L,ch:w1!==w0,back:w2===w0,okUse,L2,all,n:[n0,S.cx.length],srv:JSON.stringify(forServer?1:0)}});
+ ok(r.same&&r.nm==='Ещё раз'&&r.L.length===1&&r.ch&&r.back&&r.okUse&&r.L2.length===2&&r.L2[1][1]===true&&r.all,JSON.stringify(r));
+ await ev(pg,()=>{show('cx')});await pg.click('#cxPlans');ok(await pg.locator('#sheetIn [data-pl]').count()===2,'нет двух планов');ok((await pg.textContent('#sheetIn #plCur')).includes('уже сохранён'),'текущий не узнан');
+ ok(await pg.locator('#sheetIn [data-plu]').count()===1,'кнопка «Включить» не одна');await pg.click('#sheetIn [data-plu]');
+ const u=await ev(pg,()=>({w:JSON.stringify(S.week)===window.W1,n:plList().length}));ok(u.w&&u.n===2,JSON.stringify(u));
+ await ev(pg,()=>plSheet());await pg.click('#sheetIn [data-pl] >> nth=0 >> [data-pld]');await pg.click('#askY');const d=await ev(pg,()=>({n:plList().length,cx:S.cx.length}));ok(d.n===1&&d.cx>=2,JSON.stringify(d));
+ const cap=await ev(pg,()=>{S.settings.plans=[];const wc=S.cx.find(c=>c.id===Object.values(S.week).find(Boolean));for(let i=0;i<7;i++){wc.name='К'+i;if(plSave('П'+i)===false)return{i,n:plList().length}}return null});ok(cap&&cap.i===6&&cap.n===6,JSON.stringify(cap))});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
