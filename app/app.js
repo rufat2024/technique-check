@@ -85,7 +85,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveFlush()
 
 /* ---------- упражнения ---------- */
 if(typeof IMG!=='undefined')LIB.forEach(e=>{if(IMG[e.id])e.img=IMG[e.id]});
-const ALLX=LIB.concat(typeof LIB_EXTRA!=='undefined'?LIB_EXTRA:[]);
+const ALLX=LIB.concat(typeof LIB_GYM!=='undefined'?LIB_GYM:[],typeof LIB_EXTRA!=='undefined'?LIB_EXTRA:[]);
 /* проверка техники камерой: какие упражнения она умеет оценивать */
 const CHK_NAMES={squat:'Присед',press:'Жим сидя',row:'Тяга гантели',incline:'Жим на наклонной',triceps:'Трицепс над головой',deadlift:'Становая',curl:'Бицепс',bike:'Велотренажёр',lunge:'Выпады',pushup:'Отжимания',bridge:'Ягодичный мост'};
 Object.assign(LIB.find(e=>e.id==='bike')||{},{chk:'bike'});[['lunge','lunge'],['bulgarian','lunge'],['pushup','pushup'],['kneepush','pushup'],['bridge','bridge'],['hipthrust','bridge']].forEach(([id,c])=>{const e=LIB.find(x=>x.id===id);if(e&&!e.chk)e.chk=c});
