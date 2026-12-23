@@ -2781,9 +2781,9 @@ await test('6.06: вторая партия упражнений: фото, но
  ok(r.n>=430,'упражнений мало: '+r.n);ok(!r.noimg.length,'без фото: '+r.noimg);ok(!r.badEq.length&&!r.badM.length,'незнакомое оборудование или мышца: '+r.badEq+' '+r.badM);ok(!r.dupN.length,'повтор названий: '+r.dupN);
  ok(r.eqs.every(x=>x>0)&&r.eqs[0]>=20&&r.gym,'новое оборудование без упражнений: '+r.eqs);ok(r.band>=20,'поиск «резинка»: '+r.band);ok(r.sumo.includes('x_sumo_deadlift'),'поиск «сумо»: '+r.sumo);
  for(const id of r.imgs)ok(fs.existsSync(path.join(ROOT,'app/img',id,'0.jpg'))&&fs.existsSync(path.join(ROOT,'app/img',id,'1.jpg')),'нет файла фото '+id);
- /* без резинок упражнения с ними в план не идут, с резинками идут; карточка нового упражнения открывается с фото */
+ /* без резинок упражнения с ними в план не идут, с резинками идут; карточка нового упражнения открывается с фото или анимацией */
  const p=await ev(pg,()=>{const E=EX('x_band_pull_apart');S.profile.equip=['none'];const a=planOk(E,3);S.profile.equip=['none','band'];return{a,b:planOk(E,3),st:invStart(EX('x_sumo_deadlift'),1)>=0}});ok(!p.a&&p.b&&p.st,'подбор по оборудованию: '+JSON.stringify(p));
- await ev(pg,()=>openEx('x_sumo_deadlift'));await pg.waitForTimeout(300);ok((await pg.textContent('#exd')).includes('Становая тяга сумо')&&await pg.locator('#exd img[src*="Sumo_Deadlift"]').count()>0,'карточка нового упражнения без фото')});
+ await ev(pg,()=>openEx('x_sumo_deadlift'));await pg.waitForTimeout(300);ok((await pg.textContent('#exd')).includes('Становая тяга сумо')&&await pg.locator('#exd img[src*="Sumo_Deadlift"],#exd img[src*="x_sumo_deadlift"]').count()>0,'карточка нового упражнения без фото и анимации')});
 
 await test('Круговая: переключатель в комплексе, отдых после круга, пометка, выключатель в настройках',async pg=>{
  await ev(pg,()=>{const it=id=>Object.assign(newItem(id),{sets:2});S.cx.push({id:'cr1',name:'Круг',user:true,items:[it('bench'),it('row'),it('squat'),it('bike')]});save();editCx('cr1')});
