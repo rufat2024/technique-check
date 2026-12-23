@@ -38,10 +38,10 @@ async function hrConnect(pick,quiet){/* quiet: окно подключения �
  catch(e){HR.id=null;if(quiet)return;if(!pick&&S.settings.hrDevice){HR.busy=false;hrHelp('Не удалось подключиться к «'+(S.settings.hrName||'устройству')+'».');return}
   const m=String(e.message||e);if(!/cancel/i.test(m))hrHelp('Устройство не найдено.')}
  finally{HR.busy=false;hrPaint()}}
-function hrHelp(head){sheet(`<h2>❤ Пульс вживую</h2>${head?`<div class="tip" style="margin:0 0 10px">${esc(head)}</div>`:''}
- <div class="mut">Чтобы NookFit видел пульс вживую, устройство должно передавать его по Bluetooth:</div>
- <ol style="padding-left:20px;margin:10px 0"><li style="margin:6px 0"><b>Нагрудный датчик:</b> надень, он включится сам.</li><li style="margin:6px 0"><b>Часы или браслет:</b> в настройках устройства найди и включи «Трансляция пульса» (Heart rate broadcast).</li><li style="margin:6px 0">Нажми кнопку ниже.</li></ol>
- <div class="mut sm">Сон, шаги и история пульса приходят отдельно, через «Сторонние данные».</div>
+function hrHelp(head){sheet(`<div class="row hlpH" style="margin-bottom:10px"><span class="sgi" style="--c:#ef5b6b">❤️</span><h2 class="sp" style="margin:0">Пульс вживую</h2></div>${head?`<div class="tip" style="margin:0 0 10px">${esc(head)}</div>`:''}
+ <div class="sm" style="margin-bottom:12px">Чтобы NookFit видел пульс вживую, устройство должно передавать его по Bluetooth.</div>
+ ${typeof guideSteps==='function'?guideSteps(['<b>Нагрудный датчик:</b> надень, он включится сам.','<b>Часы или браслет:</b> в настройках устройства найди и включи «Трансляция пульса» (Heart rate broadcast).','Нажми «Найти устройство» и выбери своё в списке.'],'#ef5b6b'):''}
+ <div class="mut xs" style="margin-top:12px">Сон, шаги и история пульса приходят отдельно, через «Сторонние данные».</div>
  <button class="btn" id="hrGo" style="margin-top:14px">Найти устройство</button>${HR.id?'<button class="btn sec" id="hrOff" style="margin-top:10px">Отключить</button>':''}<button class="btn sec" data-close style="margin-top:10px">Закрыть</button>`,el=>{
   el.querySelector('#hrGo').onclick=()=>{closeSheet();hrConnect(true)};const o=el.querySelector('#hrOff');if(o)o.onclick=()=>{closeSheet();hrDisconnect()}})}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-hr]'))return;if(hrLive()){const v=hrLive(),z=hrZone(v),mx=hrMax();

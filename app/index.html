@@ -132,7 +132,7 @@ body::before,.full.on::before{content:'';position:fixed;top:0;left:0;right:0;hei
 .wobar{position:sticky;bottom:0;display:flex;gap:8px;padding:10px 16px calc(10px + var(--sab));background:linear-gradient(180deg,transparent,var(--bg) 30%);z-index:4}.wobar .btn{min-height:56px;font-size:17px}
 
 #rest{align-items:center;background:rgba(10,12,20,.55)}#rest>div.rbox{width:min(92%,360px);max-width:360px;border-radius:26px;background:rgba(22,25,38,.94);color:#fff;padding:16px;max-height:none;height:auto;display:block;text-align:center}
-#woStage #rest{position:absolute;inset:0;z-index:6;background:rgba(10,12,20,var(--rd,.45));transition:background .3s}#woStage #rest>div.rbox{width:auto;min-width:240px;max-width:300px;padding:10px 14px;border-radius:22px;background:rgba(22,25,38,.8)}#woStage #rest .ring{width:104px;height:104px;margin:0}#woStage #rest .ring .t b{font-size:28px}#woStage #rest #rNextBox .woan,#woStage #rest #rNextBox .pill,#woStage #rest #rNextBox .row{display:none}#woStage #rest .rnx h2{font-size:15px;margin:2px 0 0!important}#woStage #rest .rnx .wotg{font-size:13px}#woStage #rest #rCheer{font-size:14px;min-height:0}#woStage #rest #rSkip{margin-top:8px!important;padding:10px}#rest .rtt{font-size:13px;letter-spacing:.1em;text-transform:uppercase;opacity:.75}
+#woStage #rest{position:absolute;inset:0;z-index:6;background:rgba(10,12,20,var(--rd,.45));transition:background .3s}#woStage #rest{align-items:flex-end;padding:0 68px 8px 56px;pointer-events:none}#woStage #rest>div.rbox{pointer-events:auto;position:relative}#woStage:has(#rest.on) .wolft,#woStage:has(#rest.on) .worgt{z-index:7}.rmin{display:none}#woStage #rest .rmin{display:grid;place-items:center;position:absolute;right:6px;top:6px;width:34px;height:34px;border-radius:17px;border:0;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:18px;line-height:1}.wth.rst{background:#161926;color:#c8f04a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font:inherit;line-height:1.1}.wth.rst[hidden]{display:none}.wth.rst>span:first-child{width:auto!important;height:auto!important}#woStage #rest .rbox>.row{padding:0 30px;gap:6px!important}#woStage #rest .rtt{font-size:11px;letter-spacing:.04em;white-space:nowrap}#woStage #rest .rbox>.row .hrp{font-size:13px;padding:3px 8px;flex:none}.wth.rst span{font-size:10px;font-weight:600;color:#fff;opacity:.8}.wth.rst b{font-size:15px}.wth.rst.min{border-color:#c8f04a}.wth.rst.over{background:#ef4444;color:#fff;border-color:transparent}#woStage #rest>div.rbox{width:100%;min-width:0;max-width:300px;padding:10px 14px;border-radius:22px;background:rgba(22,25,38,var(--rb,.92));transition:background .3s;text-shadow:0 1px 3px rgba(0,0,0,.55)}#woStage:has(#rest.on) .wocue{z-index:7}#woStage:has(#rest.on) .wohr{display:none}#woStage #rest .ring{width:104px;height:104px;margin:0}#woStage #rest .ring .t b{font-size:28px}#woStage #rest #rNextBox .woan,#woStage #rest #rNextBox .pill,#woStage #rest #rNextBox .row{display:none}#woStage #rest .rnx h2{font-size:15px;margin:2px 0 0!important}#woStage #rest .rnx .wotg{font-size:13px}#woStage #rest #rCheer{font-size:14px;min-height:0}#woStage #rest #rSkip{margin-top:8px!important;padding:10px}#rest .rtt{font-size:13px;letter-spacing:.1em;text-transform:uppercase;opacity:.75}
 .rrow{display:flex;align-items:center;justify-content:center;gap:10px}.rpm{width:54px;height:54px;border-radius:27px;border:2px solid rgba(255,255,255,.35);background:none;color:#fff;font:inherit;font-weight:700}
 #rest .ring{width:min(36vw,150px);height:min(36vw,150px);margin:6px 0}#rest .ring svg{width:100%;height:100%}#rest .ring .t b{font-size:38px;color:#fff}
 #rest #rCheer{font-size:16px;min-height:22px}#rest .rnx{font-size:14px;line-height:1.35;opacity:.9;background:none;padding:0;text-align:center}#rest .hrp{background:rgba(255,255,255,.12);color:#fff;font-size:14px;padding:4px 10px}
@@ -416,6 +416,10 @@ body:has(.sheet.on){overflow:hidden}
 .lnk{position:relative}.lnk::after{content:'';position:absolute;left:-6px;right:-6px;top:-12px;bottom:-12px}
 .mchip[data-msh]{position:relative}.mchip[data-msh]::after{content:'';position:absolute;inset:-4px -3px}
 .exm{min-height:36px}
+.hlpR{width:100%;text-align:left;color:inherit;font:inherit;background:none;border:0;cursor:pointer}
+.hlpP{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.hlpT{border-radius:16px;padding:10px 12px;background:color-mix(in srgb,var(--c) 14%,var(--card))}.hlpT b{font-size:14px}
+.hlpS{display:grid;gap:10px;margin-top:8px}.hlpL{display:flex;gap:10px;align-items:flex-start}.hlpN{width:24px;height:24px;border-radius:12px;color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center;flex:none}
+.hlpA{display:grid;gap:8px;margin-top:16px}.hlpD{width:8px;height:8px;border-radius:4px;flex:none;margin-top:6px}
 </style>
 </head>
 <body>
@@ -537,7 +541,7 @@ body:has(.sheet.on){overflow:hidden}
  </div><div class="wobar"><button class="btn sec" id="bkEnd" style="flex:none;width:auto;padding:0 18px">Завершить</button><button class="btn" id="bkGo">Старт</button></div></div>
 
 <!-- ======== ШТОРКИ ======== -->
-<div class="sheet" id="rest"><div class="rbox">
+<div class="sheet" id="rest"><div class="rbox"><button class="rmin" id="rMin" aria-label="свернуть отдых">⌄</button>
  <div class="row" style="justify-content:center;gap:10px"><div class="rtt" id="rTitle">Отдых</div><button class="pill hrp" data-hr>❤ <b>пульс</b></button></div>
  <div class="rrow"><button class="rpm" id="rMinus" aria-label="минус 15 секунд">−15</button><div class="ring"><svg width="220" height="220" viewBox="0 0 220 220"><circle cx="110" cy="110" r="98" stroke="rgba(255,255,255,.14)" stroke-width="12" fill="none"/><circle id="rArc" cx="110" cy="110" r="98" stroke="#c8f04a" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="615.8" stroke-dashoffset="0"/></svg><div class="t"><div><b id="rLeft">1:30</b></div></div></div><button class="rpm" id="rPlus" aria-label="плюс 15 секунд">+15</button></div>
  <div id="rCheer"></div><div id="rNextBox"></div><div class="sm" id="rNext" style="opacity:.75"></div>
@@ -604,7 +608,7 @@ satFix();[400,1500,4000].forEach(function(t){setTimeout(satFix,t)});addEventList
 <script src="quick.js"></script>
 <script src="ana.js"></script><script src="stat.js"></script><script src="planx.js"></script><script src="super.js"></script><script src="share.js"></script>
 <script src="goal.js"></script>
-<script src="care.js"></script>
+<script src="care.js"></script><script src="help.js"></script>
 
 </body>
 </html>

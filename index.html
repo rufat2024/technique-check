@@ -168,7 +168,7 @@ const EX=[
 {id:'incline',name:'Жим лёжа на наклонной',how:'Поставь телефон в 2–3 м: сбоку от скамьи или со стороны ног, чуть выше скамьи. В кадре должны быть плечи и обе руки целиком, даже когда локти разведены внизу и руки выпрямлены вверху.',need:['sh','wr'],noSide:true,use2d:true,both:true,flick:true,fullModel:true,
  rep:{m:'ph',hi:140,lo:120},visMin:.3,minRep:250,
  /* счёт по вылету кисти от плеча: не нужен локоть, работает с любого ракурса. Максимум подстраивается под человека и кадр */
- /* 5.87, журнал Rufat 23.12: счёт по порогу от максимума терял повторы (верх на 91–93% не дотягивал до 94%), а подход, перед которым руки были ближе к камере,
+ /* 5.90, журнал Rufat 23.12: счёт по порогу от максимума терял повторы (верх на 91–93% не дотягивал до 94%), а подход, перед которым руки были ближе к камере,
     не считался вовсе: максимум оставался завышенным полминуты. Теперь считаем размах: рука ушла вниз от своего пика на четверть вылета и вернулась на четверть вверх от дна.
     Абсолютная высота верха не важна. Максимум забывается по времени (вдвое за 14 с), а не по кадрам. */
  metrics(p,st){const now=typeof mNow==='function'?mNow():performance.now(),dt=Math.min(2000,Math.max(0,now-(st.zt||now)));st.zt=now;const dec=Math.exp(-dt/20000);
@@ -299,7 +299,7 @@ function renderLog(){
  $('log').innerHTML=logItems.slice().reverse().map(it=>`<li><span class="n" style="background:${C[it.lvl]}">${it.n}</span><div><b>${it.lvl==='g'?'Хороший повтор':it.lvl==='y'?'Есть что поправить':'Ошибка в технике'}</b><ul>${it.o.map(x=>`<li style="color:${x[0]==='g'?'var(--mute)':C[x[0]]}">${x[1]}</li>`).join('')}</ul></div></li>`).join('');
 }
 
-/* 5.87: внутри тренировки (EMBED) говорит приложение своим голосом: он слушается общего выключателя звука, а голос страницы в приложении на телефоне может молчать */
+/* 5.90: внутри тренировки (EMBED) говорит приложение своим голосом: он слушается общего выключателя звука, а голос страницы в приложении на телефоне может молчать */
 function say(t){if(!$('oVoice').checked||!t)return;if(EMBED){if(!started)return;try{parent.postMessage({src:'podhod-chk',say:t},'*')}catch(e){}return}try{const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';u.rate=1.1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 
 /* demo: side view, facing right; [A,B] poses, ground y=195 */
@@ -429,7 +429,7 @@ async function loadModel(full){
  }catch(e){$('status').textContent='Не удалось загрузить модель: '+(e&&e.message||e)}
  busy=false;
 }
-/* 5.87: лёжа быстрая модель часто теряет человека (журнал Rufat 23.12: «Человек не найден» 11 раз за подход), для таких упражнений берём точную.
+/* 5.90: лёжа быстрая модель часто теряет человека (журнал Rufat 23.12: «Человек не найден» 11 раз за подход), для таких упражнений берём точную.
    Если телефон не успевает, сторож ниже вернёт быструю и запомнит это. */
 const FULL0=!!ex.fullModel&&(()=>{try{return localStorage.getItem('podhod-chk-slow')!=='1'}catch(e){return true}})();if(FULL0)$('oFull').checked=true;
 loadModel(FULL0).then(()=>{if((SETM||EMBED)&&landmarker)startCam()});
@@ -576,7 +576,7 @@ function analyse(L,W,H,WL){
  const t=mNow();st.okN=(st.okN||0)+1;if(okStreak>=8||(ex.flick&&st.okN>=12))st.hadOk=true;const ok=okStreak>=8||(st.hadOk&&(okStreak>=2||!!ex.flick));st.goodT=t;
  if(!acc)acc={};
  for(const k in m){const a=acc[k]||(acc[k]={min:Infinity,max:-Infinity});a.min=Math.min(a.min,m[k]);a.max=Math.max(a.max,m[k])}
- /* 5.87, счёт по размаху (rep.sw, в единицах показателя): повтор = ушёл от своего пика на sw и вернулся на sw от дна. Нужен там, где угол с ракурса человека
+ /* 5.90, счёт по размаху (rep.sw, в единицах показателя): повтор = ушёл от своего пика на sw и вернулся на sw от дна. Нужен там, где угол с ракурса человека
     не дотягивает до жёстких порогов (журнал Rufat 23.12: трицепс из-за головы ходил 98–145° при пороге 150°, ни одного повтора) */
  let cv=v;if(r.sw&&v!=null){if(st.zs!=='lo'){st.pk=Math.max(st.pk||0,v);if(v<st.pk-r.sw){st.zs='lo';st.vl=v}}else{st.vl=Math.min(st.vl,v);if(v>st.vl+r.sw){st.zs='hi';st.pk=v}}cv=st.zs==='lo'?r.lo-1:r.hi+1}
  const g=ex.gate?ex.gate(P,st):true;dbgS({v:ex.flick?m.el:v,ph:phase,vis:Math.min(...ex.need.map(k=>P[k].v)),w:warn});
@@ -606,7 +606,7 @@ function finishRep(){
  const o=(VW.v==='front'&&ex.front?frontJudge(acc):VW.v==='front'&&ex.frontArms&&acc.asym?armsJudge(acc):ex.judge(acc)).concat(tempoJudge((TM.t-repStart)/1000*k,(tn-TM.t)/1000*k));const lvl=worst(...o.map(x=>x[0]));
  logItems.push({n:reps,lvl,o});renderLog();acc=null;lastRep=mNow();
  const bad=o.find(x=>x[0]==='r')||o.find(x=>x[0]==='y');
- /* 5.87, тренер голосом: замечание звучит, только если весь повтор нужные точки были видны уверенно и оно повторилось два повтора подряд; не чаще раза в три повтора.
+ /* 5.90, тренер голосом: замечание звучит, только если весь повтор нужные точки были видны уверенно и оно повторилось два повтора подряд; не чаще раза в три повтора.
     Ложная подсказка хуже молчания (Rufat 23.12). Внутри тренировки номер повтора не говорим: там уже есть сигнал на каждый повтор. */
  const txt=bad?bad[1].split(':')[0]:'',conf=st.rv==null||st.rv>=.55;st.rv=null;
  let hint='';if(txt&&conf&&txt===st.hp&&reps-(st.hn||-9)>=3&&!(EMBED&&lastSpoken&&performance.now()-lastSpoken<6000)){hint=txt;st.hn=reps}st.hp=conf?txt:'';

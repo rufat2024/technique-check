@@ -17,7 +17,7 @@ function woHero(a,nx){const sr=typeof SR==='object'&&SR?SR:null;const di=sr?sr.i
  <div class="wostage ${sr&&sr.cam?'cam':''}" id="woStage"><div class="woan srv ${sr&&sr.cam?'cam':''}" ${sr?'':`data-ex="${E.id}"`}>${stage}</div>
   ${sr&&sr.cam?'':`<div class="wocue" id="woCue">${woCueHtml(E)}</div>`}
   <div class="wolft"><button class="wic" id="woTip" data-l="Совет" aria-label="следующая подсказка">💡</button><button class="wic vcp ${typeof VC==='object'&&VC.on?'on':''}" data-vc="tg" data-l="Голос" aria-label="голосовое управление">🎙</button>${cid?`<button class="wic ${S.settings.camIn!==false?'act':''}" id="srCamT" data-l="Камера" aria-label="камера">📷</button>`:''}<button class="wic" id="woRestGo" data-l="Отдых" aria-label="запустить отдых">⏱</button></div>
-  <div class="worgt">${a.ex.map((x,i)=>{const X=EX(x.id),d=x.sets.every(s=>s.done);return`<button class="wth ${i===di?'cur':''} ${d?'done':''}" data-cur="${i}" aria-label="${esc(X.n)}">${thumb(X)}${d?'<i>✓</i>':''}</button>`}).join('')}<button class="wth add" id="woAdd2" aria-label="добавить упражнение">＋</button></div>
+  <div class="worgt"><button class="wth rst" id="woRestT" hidden aria-label="отдых: открыть или свернуть"><span>Отдых</span><b></b></button>${a.ex.map((x,i)=>{const X=EX(x.id),d=x.sets.every(s=>s.done);return`<button class="wth ${i===di?'cur':''} ${d?'done':''}" data-cur="${i}" aria-label="${esc(X.n)}">${thumb(X)}${d?'<i>✓</i>':''}</button>`}).join('')}<button class="wth add" id="woAdd2" aria-label="добавить упражнение">＋</button></div>
   <button class="wohr hrp big" data-hr style="${z?'color:'+z[1]:''}">❤ <b>${hr||'—'}</b></button>
  </div>
  <div class="woinf"><div class="row"><h2 class="sp" data-ex="${E.id}" style="cursor:pointer">${esc(E.n)} <span class="mut">›</span></h2><button class="pill" data-wsw="${di}" aria-label="заменить упражнение" title="Заменить упражнение">⇄</button>${isC?'':`<button class="pill" data-wed="${di},${Math.max(0,cj)}">✎ Изменить</button>`}</div>${invLimit(E).length?`<div class="xs" id="woLim" style="color:#f5a623;margin:2px 0">⚠ Осторожно, ты указал: ${invLimit(E).join(', ').toLowerCase()}</div>`:''}
@@ -32,7 +32,12 @@ function woHero(a,nx){const sr=typeof SR==='object'&&SR?SR:null;const di=sr?sr.i
   :cj<0?`<button class="btn" data-cur="">▶ К следующему: ${esc(EX(a.ex[nx[0]].id).n)}</button>`
   :isC?(bike.item===di&&(bike.run||bike.paused)?`<button class="btn" data-bike="${di}" id="woBkOpen">⏱ <span id="woBkLive">${bike.run?'Идёт':'Пауза'}</span> · открыть таймер</button>`:`<button class="btn" data-bike="${di}">▶ Запустить таймер</button>`)
   :`<button class="btn" id="woGo" data-go="${di},${cj}">▶ Начать подход</button>`}</div></div>`}
-function woAfter(){const st=$('woStage');if(!st)return;const r=$('rest');if(r&&r.parentNode!==st)st.appendChild(r);
+/* отдых не блокирует экран (Rufat 23.12): плитка с таймером первой в ленте упражнений, окно сворачивается в неё и открывается обратно */
+function restTile(){const t=$('woRestT');if(!t)return;const R=$('rest'),on=R.classList.contains('on');t.hidden=!on;if(!on)return;const left=(rest.end-Date.now())/1000;t.classList.toggle('min',R.classList.contains('min'));t.classList.toggle('over',left<=0);
+ t.querySelector('span').textContent=rest.cb?'Время':'Отдых';t.querySelector('b').textContent=left>0?fmt(Math.ceil(left)):'+'+fmt(Math.floor(-left))}
+function restMin(v){const R=$('rest');R.classList.toggle('min',v==null?!R.classList.contains('min'):!!v);restTile()}
+document.addEventListener('click',e=>{if(e.target.closest('#woRestT'))restMin();else if(e.target.closest('#rMin'))restMin(true)});
+function woAfter(){const st=$('woStage');if(!st)return;const r=$('rest');if(r&&r.parentNode!==st)st.appendChild(r);restTile();/* подпись «Дальше» в окне отдыха: вес и повторы могли поменять во время отдыха */{const nb=$('rNextBox');if(r&&nb&&r.classList.contains('on')&&nb.innerHTML)nb.innerHTML=restNextCard()}
  const b=id=>$(id);if(b('woTip'))b('woTip').onclick=()=>{WOP.cue++;woCueTick(true)};
  if(b('woRestGo'))b('woRestGo').onclick=()=>{const nx=curSet();const e=nx?S.active.ex[nx[0]]:null;startRest(e&&e.rest||60,nx?`Дальше: ${EX(e.id).n}, подход ${nx[1]+1}`:'')};
  if(b('woAdd2'))b('woAdd2').onclick=()=>$('woAddEx').click();if(b('woFin2'))b('woFin2').onclick=finishWorkout;
