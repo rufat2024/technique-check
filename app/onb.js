@@ -1,7 +1,7 @@
 /* ===== Мастер первого запуска: за руку по шагам ===== */
 const ONB_STEPS=['hi','prof','inv','med','dev','meas','sect','plan','done'];
 let OB={i:0,d:null};
-function onbStart(){OB={i:0,d:{name:S.profile.name||'',sex:S.onb?S.profile.sex||'':'',age:S.profile.age||'',height:S.profile.height||'',weight:curWeight()||'',goal:S.onb?S.profile.goal||'':'',equip:new Set(S.profile.equip&&S.profile.equip.length?S.profile.equip:['none']),limits:new Set(S.med.limits||[]),waist:'',goalW:S.settings.goalWeight||'',freq:3,dur:45,lv:1,sect:null}};$('onb').classList.add('on');onbDraw()}
+function onbStart(){OB={i:0,d:{name:S.profile.name||'',sex:S.onb?S.profile.sex||'':'',age:S.profile.age||'',height:S.profile.height||'',weight:curWeight()||'',goal:S.onb?S.profile.goal||'':'',equip:new Set(S.profile.equip&&S.profile.equip.length?S.profile.equip:['none']),limits:new Set(S.med.limits||[]),waist:'',goalW:S.settings.goalWeight||'',freq:3,dur:45,lv:1,sect:null,place:placeNow()}};$('onb').classList.add('on');onbDraw()}
 /* выход из мастера без прохождения: уже сохранённые данные не трогаются */
 async function onbClose(){if(!S.onb&&!(await ask('Выйти из настройки? Её можно пройти позже: Настройки, «Профиль и цели».','Выйти','Продолжить настройку')))return;S.onb=true;save();$('onb').classList.remove('on');render()}
 function onbEnd(){S.onb=true;save();$('onb').classList.remove('on');show('sum');render()}
@@ -9,7 +9,7 @@ function onbEnd(){S.onb=true;save();$('onb').classList.remove('on');show('sum');
 const ONB_KEYS={prof:['name','sex','age','height','weight','goal'],inv:['equip'],med:['limits'],meas:['weight','waist','goalW']};
 const onbNum=v=>{const x=parseFloat(String(v).replace(',','.'));return x>0?x:null};
 /* черновик шага из сохранённого профиля: так «Пропустить шаг» ничего не меняет */
-function onbFrom(k){const d=OB.d;if(k==='inv')d.equip=new Set(S.profile.equip&&S.profile.equip.length?S.profile.equip:['none']);if(k==='med')d.limits=new Set(S.med.limits||[]);
+function onbFrom(k){const d=OB.d;if(k==='inv')d.place=placeNow();if(k==='inv')d.equip=new Set(S.profile.equip&&S.profile.equip.length?S.profile.equip:['none']);if(k==='med')d.limits=new Set(S.med.limits||[]);
  if(k==='meas'){d.weight=curWeight()||'';d.waist='';d.goalW=S.settings.goalWeight||''}if(k==='sect')d.sect=null}
 function onbSave(k){const d=OB.d,p=S.profile,n=onbNum,K=ONB_KEYS[k];
  /* разделы: записываем только выбор, сделанный кнопкой «Дальше»; пропуск шага оставляет всё показанным */if(k==='sect'&&d.sect){S.settings.sect=Object.fromEntries(SECTS.map(q=>[q[0],d.sect.has(q[0])]));save();sectApply();return}
@@ -17,7 +17,7 @@ function onbSave(k){const d=OB.d,p=S.profile,n=onbNum,K=ONB_KEYS[k];
  if(k==='prof'){p.name=String(d.name).trim()||p.name||'';if(d.sex)p.sex=d.sex;if(n(d.age))p.age=Math.round(n(d.age));if(n(d.height))p.height=Math.round(n(d.height));
   if(d.goal&&d.goal!==p.goal){p.goal=d.goal;/* цель сменила направление: старый целевой вес с ней не сходится, иначе «цель достигнута» без повода */
    const G=S.settings.goalWeight,cw=n(d.weight)||curWeight();if(G&&cw&&((d.goal==='muscle'&&G<=cw)||(d.goal==='lose'&&G>=cw))){delete S.settings.goalWeight;d.goalW=''}}}
- if(k==='inv'){p.equip=[...d.equip];if(!p.equip.length)p.equip=['none']}
+ if(k==='inv'){if(d.place&&d.place!==placeNow())placeSet(d.place);p.equip=[...d.equip];if(!p.equip.length)p.equip=['none']}
  if(k==='med')S.med.limits=[...d.limits];
  if(K.includes('weight')){const w=n(d.weight),ws=k==='meas'?n(d.waist):null;if(w||ws){let r=S.meas.find(m=>m.date===today());if(!r){r={date:today()};S.meas.push(r)}if(w&&!(r.src&&r.src.weight==='ble'))r.weight=Math.round(w*10)/10;if(ws)r.waist=ws}}
  if(k==='meas'&&n(d.goalW))S.settings.goalWeight=n(d.goalW);save()}
@@ -40,8 +40,10 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
   <label class="f">Пол</label>${chips('obSex',{m:'Мужской',f:'Женский'},a=>d.sex===a)}${er('sex')}
   <div class="grid3">${inp('age','Возраст','лет')}${inp('height','Рост, см','см')}${inp('weight','Вес, кг','кг')}</div>
   <label class="f">Главная цель</label>${chips('obGoal',GOALS,a=>d.goal===a)}${er('goal')}`;
- if(k==='inv')h=`<h2>Что у тебя есть для тренировок</h2><div class="mut sm">Покажу только те упражнения и программы, которые можно сделать с твоим инвентарём.</div><button class="btn s out" data-gymall="obEq" style="margin-top:12px">🏋 Хожу в зал: отметить всё</button><div style="margin-top:12px">${chips('obEq',EQUIP,a=>d.equip.has(a))}</div>
-  <button class="btn out" id="obInv" style="margin-top:14px">Указать блины и грифы подробно</button><div class="mut xs" style="margin-top:8px">Если есть разборные гантели или штанга, укажи блины: приложение будет предлагать только те веса, которые реально собрать.</div>`;
+ if(k==='inv')h=`<h2>Где ты тренируешься</h2><div class="mut sm">Покажу только те упражнения и программы, которые можно сделать там, где ты занимаешься.</div><div style="margin-top:12px">${chips('obPl',PLACES,a=>d.place===a)}</div>
+  ${d.place==='gym'?`<div class="tip" style="margin-top:14px">Программы соберу для зала: тренажёры, блоки, штанга и гантели. Сейчас отмечено всё, что обычно есть в зале.</div><button class="btn out" id="obInv" style="margin-top:14px">Указать, какие тренажёры есть</button><div class="mut xs" style="margin-top:8px">Если какого-то тренажёра в твоём зале нет, сними его: упражнения на нём не попадут в план.</div>`
+  :`<label class="f">Что у меня есть</label><div class="eqg" id="obEq">${EQ_SIMPLE.concat('none','bike').map(a=>eqTile(a,d.equip.has(a),`data-v="${a}"`)).join('')}</div>
+  <button class="btn out" id="obInv" style="margin-top:14px">Блины, тренажёры и кардио подробно</button><div class="mut xs" style="margin-top:8px">Если есть разборные гантели или штанга, укажи блины: приложение будет предлагать только те веса, которые реально собрать.</div>`}`;
  if(k==='med')h=`<h2>Есть травмы или болезни?</h2><div class="mut sm">Отметь, что нужно беречь. Опасные упражнения получат пометку ⚠ и не попадут в план.</div><div style="margin-top:12px">${chips('obMed',LIMITS,a=>d.limits.has(a))}</div>
   <div class="tip" style="margin-top:14px">Это не медицинская рекомендация. При травмах и хронических болезнях согласуй нагрузку с врачом. Эти данные хранятся у тебя и никуда не отправляются без твоей галочки.</div>`;
  if(k==='dev'){const L=devList();h=`<h2>Устройства</h2><div class="mut sm">Необязательно. Добавить и убрать можно в любой момент в «Аккаунте».</div>
@@ -74,6 +76,7 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  /* пропуск: выбранное на этом шаге откатывается к сохранённому, в профиль не попадает */if(q('#obSkip'))q('#obSkip').onclick=()=>{OB.err=null;onbFrom(k);go(1)};
  if(q('#obG'))q('#obG').onclick=async()=>{const had=localEmpty();if(!(await googleLogin()))return;if(had&&!phoneEmpty()){/* в аккаунте уже были данные: мастер не нужен */onbEnd();return}OB.d.name=OB.d.name||S.profile.name||'';onbDraw()};
  if(q('#obImp'))q('#obImp').onclick=()=>{/* мастер закрывается только после удачной загрузки копии */$('impFile').click()};
+ if(q('#obPl'))q('#obPl').onclick=e=>{const c=e.target.closest('[data-v]');if(!c||c.dataset.v===d.place)return;const v=c.dataset.v;d.place=v;/* у каждого места свой набор: возвращаем сохранённый или обычный для этого места */d.equip=new Set(v===placeNow()?S.profile.equip:((S.inv.sets||{})[v]||placeDef(v)).eq);onbDraw()};
  if(q('#obInv'))q('#obInv').onclick=()=>{onbSave('inv');editInv()};
  if(q('#obHc'))q('#obHc').onclick=daSrc;
  if(q('#obDev'))q('#obDev').onclick=devFind;

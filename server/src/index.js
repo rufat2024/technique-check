@@ -3,7 +3,7 @@
    Привязка к платформе минимальная: нужен только env.DB с интерфейсом prepare().bind().first()/run() (D1 или любая SQL-обёртка)
    и стандартные fetch/crypto, поэтому код переносится на свой сервер без переписывания логики. */
 import Anthropic from '@anthropic-ai/sdk';
-import { LIB, MUS, EQUIP } from './data.js';
+import { LIB, MUS, EQUIP, EQ_GYM, MACH } from './data.js';
 import { CAT } from './cat.js';
 import { recordVersion, listVersions, getVersion, logAiEdit, listAiEdits, getAiEdit, markUndone, undoChanges, wipeHist } from './hist.js';
 
@@ -172,7 +172,7 @@ const TOOLS = [
   { name: 'delete_complex', description: 'Удалить комплекс по id.', inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } } },
   { name: 'set_schedule', description: 'Назначить комплекс на день недели (или null = отдых).', inputSchema: { type: 'object', required: ['day'], properties: { day: { description: '0–6 (0 = понедельник) или Пн…Вс' }, complex_id: { type: ['string', 'null'] } } } },
   { name: 'add_measurement', description: 'Записать замер (дата по умолчанию сегодня).', inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD' }, weight: { type: 'number' }, fat: { type: 'number' }, chest: { type: 'number' }, waist: { type: 'number' }, hips: { type: 'number' }, arm: { type: 'number' } } } },
-  { name: 'update_profile', description: 'Изменить профиль: цель (lose|muscle|keep|strength), тренировок в неделю, возраст, рост, оборудование.', inputSchema: { type: 'object', properties: { goal: { type: 'string', enum: ['lose', 'muscle', 'keep', 'strength'] }, freq: { type: 'integer', minimum: 1, maximum: 7 }, age: { type: 'integer' }, height: { type: 'integer' }, equip: { type: 'array', items: { type: 'string' } } } } },
+  { name: 'update_profile', description: 'Изменить профиль: цель (lose|muscle|keep|strength), тренировок в неделю, возраст, рост, оборудование, место тренировок (place: home дома, gym в зале) и какие тренажёры есть в зале (machines, ключи: ' + Object.entries(MACH).map(([k, n]) => k + ' ' + n).join(', ') + '; пустой список не принимается, null = есть все).', inputSchema: { type: 'object', properties: { goal: { type: 'string', enum: ['lose', 'muscle', 'keep', 'strength'] }, freq: { type: 'integer', minimum: 1, maximum: 7 }, age: { type: 'integer' }, height: { type: 'integer' }, equip: { type: 'array', items: { type: 'string' } }, place: { type: 'string', enum: ['home', 'gym'] }, machines: { type: ['array', 'null'], items: { type: 'string' } } } } },
   { name: 'get_nutrition', description: 'Дневник питания по дням за N дней: калории, белки, жиры, углеводы (г), вода (мл), записи еды, а также цели на день. Если пользователь включил учёт клетчатки, сахара и соли, у дня есть fiber_g, sugar_g, salt_g (no_data_items = записи без этих данных) и настройки голодания (fasting). Пользователь ведёт его вручную.', inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 1, maximum: 90, default: 14 } } } },
   { name: 'get_food_photos', description: 'Фото еды, которые пользователь снял в приложении и просит посчитать. Возвращает снимки с id и датой. Оцени по каждому фото блюда, вес порций, калории и БЖУ и запиши результат через log_food с photo_id (по одной записи на блюдо). Если на фото не еда или ничего не разобрать, вызови log_food с photo_id и note без kcal.', inputSchema: { type: 'object', properties: {} } },
   { name: 'get_debug_log', description: 'Журнал отладки, который пользователь сам отправил из приложения (Настройки → Отладка → Отправить в облако): версия, устройство, ошибки, замеры камеры при проверке техники. Нужен, чтобы разобрать, почему не считались повторы или что сломалось.', inputSchema: { type: 'object', properties: {} } },
@@ -189,7 +189,7 @@ const TOOLS = [
 ];
 /* упражнение для ИИ; у своего custom: true и кто добавил */
 const mName = m => MUS[m] ? MUS[m].n : m;
-const exView = (e, own) => ({ id: e.id, name: e.n, muscles: (e.m || []).map(mName), secondary: (e.m2 || []).map(mName), equipment: (e.eq || []).map(x => EQUIP[x] || x), level: e.lv || 1, kind: own && e.k === 'cardio' ? 'minutes' : e.k || 'reps', assist: e.asst ? true : undefined,
+const exView = (e, own) => ({ id: e.id, name: e.n, muscles: (e.m || []).map(mName), secondary: (e.m2 || []).map(mName), equipment: (e.eq || []).map(x => EQUIP[x] || x), machine: e.mc ? MACH[e.mc] : undefined, level: e.lv || 1, kind: own && e.k === 'cardio' ? 'minutes' : e.k || 'reps', assist: e.asst ? true : undefined,
   ...(own ? { custom: true, added_by: e.src === 'ai' ? 'ai' : 'user', type: e.t, weight_mode: e.alt ? 'per_side' : (e.eq || []).includes('db') && !e.one ? 'each_hand' : 'single', animation: e.p, tips: e.tips && e.tips.length ? e.tips : undefined, mistakes: e.bad && e.bad.length ? e.bad : undefined } : {}) });
 const EX_PATS = ['squat', 'lunge', 'hinge', 'bridge', 'calf', 'pushup', 'bench', 'fly', 'row', 'shrug', 'pullup', 'ohp', 'lateral', 'curl', 'tri', 'crunch', 'legraise', 'plank', 'bike', 'jack'];
 const lowRu = t => String(t == null ? '' : t).toLowerCase().replace(/ё/g, 'е').trim();
@@ -223,7 +223,7 @@ async function callTool(env, name, a = {}) {
   const needW = (...ks) => { if (!ks.some(canW)) throw new Error(OFFW); };
   { const W = { save_complex: ['plan'], delete_complex: ['plan'], save_exercise: ['ex'], delete_exercise: ['ex'], set_schedule: ['plan'], add_measurement: ['meas'], import_health_history: ['steps', 'sleep', 'hr', 'hist'], log_workout: ['hist'], log_habit: ['habits'], save_food_item: ['food'], update_shopping_list: ['food'], set_food_photo: ['food'], log_mood: ['mood'], log_cycle_periods: ['cycle'], log_intimacy: ['intimW'] }[name];
     if (W) needW(...W); if (name === 'log_food' && !a.photo_id) needW('food');
-    if (name === 'update_profile') { if (a.equip != null) needW('inv'); if (['goal', 'freq', 'age', 'height'].some(k => a[k] != null)) needW('profile'); } }
+    if (name === 'update_profile') { if (a.equip != null || a.place != null || a.machines !== undefined) needW('inv'); if (['goal', 'freq', 'age', 'height'].some(k => a[k] != null)) needW('profile'); } }
   switch (name) {
     case 'get_overview': return { ...overview(v), inventory: v.inv ? { ...v.inv, note_units: 'кг; plates: w=вес блина, n=штук; dbHandle/bbBar=вес грифа' } : undefined, injuries_and_conditions: v.med, hidden_by_user: hidden };
     case 'get_history': need('hist'); return histView(v, a.days || 30);
@@ -356,7 +356,27 @@ async function callTool(env, name, a = {}) {
     }
     case 'update_profile': {
       for (const k of ['goal', 'freq', 'age', 'height', 'equip']) if (a[k] != null) s.profile[k] = a[k];
-      await saveState(env, s); return { ok: true, profile: s.profile };
+      /* место тренировок (6.05): как placeSet в приложении, у каждого места свой набор оборудования */
+      if (a.place != null || a.machines !== undefined) s.inv = s.inv || { dbHandle: 0, dbCount: 2, bbBar: 0, plates: [], dbFixed: [], kb: [], incline: false, note: '' };
+      if (a.place != null) {
+        if (a.place !== 'home' && a.place !== 'gym') throw new Error('place: home или gym.');
+        const eq = s.profile.equip || [], cur = s.profile.place === 'gym' || s.profile.place === 'home' ? s.profile.place : eq.some(x => x === 'mach' || x === 'cable' || x === 'smith') ? 'gym' : 'home';
+        if (a.place !== cur) {
+          const sets = s.inv.sets = s.inv.sets || {};
+          if (a.equip == null) { sets[cur] = { eq: eq.slice(), mach: Array.isArray(s.inv.mach) ? s.inv.mach.slice() : null }; const n = sets[a.place] || { eq: a.place === 'gym' ? EQ_GYM.concat('none') : ['none'], mach: null }; s.profile.equip = n.eq.slice(); s.inv.mach = Array.isArray(n.mach) ? n.mach.slice() : null; }
+          delete sets[a.place];
+        }
+        s.profile.place = a.place;
+      }
+      if (a.machines !== undefined) {
+        if (a.machines === null) s.inv.mach = null;
+        else {
+          if (!Array.isArray(a.machines) || !a.machines.length) throw new Error('machines: непустой список ключей тренажёров или null (есть все).');
+          const bad = a.machines.filter(k => !Object.prototype.hasOwnProperty.call(MACH, k)); if (bad.length) throw new Error('machines: нет таких тренажёров: ' + bad.join(', ') + '. Ключи: ' + Object.keys(MACH).join(', '));
+          s.inv.mach = [...new Set(a.machines)]; s.profile.equip = s.profile.equip || ['none']; if (!s.profile.equip.includes('mach')) s.profile.equip.push('mach');
+        }
+      }
+      await saveState(env, s); return { ok: true, profile: s.profile, machines: s.inv && Array.isArray(s.inv.mach) ? s.inv.mach : 'все' };
     }
     case 'get_nutrition': { need('food'); const f = s.food || {}; const from = ymdIn(s, Date.now() - (a.days || 14) * 864e5);
       const days = Object.keys(f.days || {}).filter(d => d >= from).sort().map(d => { const x = f.days[d]; const it = x.items || [];

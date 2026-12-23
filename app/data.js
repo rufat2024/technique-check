@@ -11,6 +11,26 @@ const MUS={
 const EQUIP={db:'Гантели',bb:'Штанга',ez:'EZ-гриф',kb:'Гиря',bench:'Скамья',none:'Свой вес',bike:'Велотренажёр',bar:'Турник',grav:'Гравитрон',cable:'Блоки',mach:'Тренажёры',smith:'Смит',dipbar:'Брусья',tread:'Дорожка',ellip:'Эллипс',rower:'Гребля',stair:'Лестница',band:'Резинки',ball:'Фитбол',trx:'Петли',rope:'Скакалка',roller:'Ролик'};
 /* оборудование зала: одна кнопка в инвентаре отмечает всё сразу */
 const EQ_GYM=['bb','ez','db','kb','bench','bar','grav','cable','mach','smith','dipbar','tread','ellip','rower','bike','stair','band','ball','trx','rope','roller'];
+/* ===== справочник тренажёров (6.05) =====
+   MACH_REF: id, n (название), g (подкатегория из MACH_GRP). eq:1 = это отдельный вид оборудования (id есть в EQUIP и в eq упражнения).
+   Остальные тренажёры в упражнении записаны так: eq:['mach'], mc:'<id тренажёра>'. В инвентаре: S.profile.equip содержит 'mach',
+   а S.inv.mach хранит список id (нет списка = есть все). Новый тренажёр: строка здесь + упражнения с его mc. */
+const MACH_GRP={multi:'Блоки и рамы',legs:'Ноги',chest:'Грудь',back:'Спина',shoulders:'Плечи',arms:'Руки',core:'Пресс и поясница'};
+const MACH_REF=[{id:'cable',n:'Блоки',g:'multi',eq:1},{id:'smith',n:'Смит',g:'multi',eq:1},{id:'grav',n:'Гравитрон',g:'multi',eq:1},
+ {id:'legpress',n:'Жим ногами',g:'legs'},{id:'hack',n:'Гакк',g:'legs'},{id:'legext',n:'Разгибание ног',g:'legs'},{id:'legcurl',n:'Сгибание ног',g:'legs'},{id:'calfm',n:'Икры',g:'legs'},{id:'abd',n:'Разведение ног',g:'legs'},{id:'add',n:'Сведение ног',g:'legs'},{id:'ghr',n:'GHR',g:'legs'},
+ {id:'chestp',n:'Жим от груди',g:'chest'},{id:'pec',n:'Бабочка',g:'chest'},{id:'dipm',n:'Отжимания',g:'chest'},{id:'rowm',n:'Рычажная тяга',g:'back'},{id:'tbar',n:'Т-тяга',g:'back'},{id:'shp',n:'Жим вверх',g:'shoulders'},{id:'bicm',n:'Бицепс',g:'arms'},{id:'tricm',n:'Трицепс',g:'arms'},{id:'hyper',n:'Гиперэкстензия',g:'core'},{id:'abm',n:'Пресс',g:'core'}];
+/* тренажёры, которые записаны в упражнении полем mc: id → название */
+const MACH=Object.fromEntries(MACH_REF.filter(m=>!m.eq).map(m=>[m.id,m.n]));
+const EQ_MACH=MACH_REF.filter(m=>m.eq).map(m=>m.id);
+/* кардиотренажёры и простой инвентарь: в инвентаре и отборе они показаны отдельно от тренажёров */
+const EQ_CARDIO=['bike','tread','ellip','rower','stair'],EQ_SIMPLE=['db','bb','ez','kb','bench','bar','dipbar','band','ball','trx','rope','roller'];
+/* фото каждого вида оборудования и тренажёра, чтобы человек узнал его в зале (free-exercise-db, public domain; гравитрон из своей анимации) */
+const EQ_PH={db:'img/Dumbbell_Alternate_Bicep_Curl/0.jpg',bb:'img/Barbell_Deadlift/0.jpg',ez:'img/EZ-Bar_Curl/0.jpg',kb:'img/One-Arm_Kettlebell_Swings/0.jpg',bench:'img/Dumbbell_Bench_Press/0.jpg',bar:'img/Pullups/0.jpg',dipbar:'img/Dips_-_Chest_Version/0.jpg',none:'img/Pushups/0.jpg',
+ cable:'img/Wide-Grip_Lat_Pulldown/0.jpg',smith:'img/Smith_Machine_Squat/0.jpg',grav:'img/eq/grav.jpg',legpress:'img/Leg_Press/0.jpg',hack:'img/Hack_Squat/0.jpg',legext:'img/Leg_Extensions/0.jpg',legcurl:'img/Lying_Leg_Curls/0.jpg',calfm:'img/Standing_Calf_Raises/0.jpg',abd:'img/Thigh_Abductor/0.jpg',add:'img/Thigh_Adductor/0.jpg',
+ chestp:'img/Machine_Bench_Press/0.jpg',pec:'img/Butterfly/0.jpg',rowm:'img/Leverage_Iso_Row/0.jpg',shp:'img/Machine_Shoulder_Military_Press/0.jpg',hyper:'img/Hyperextensions_Back_Extensions/0.jpg',abm:'img/Ab_Crunch_Machine/0.jpg',
+ bike:'img/Bicycling_Stationary/0.jpg',tread:'img/Running_Treadmill/0.jpg',ellip:'img/Elliptical_Trainer/0.jpg',rower:'img/Rowing_Stationary/0.jpg',mach:'img/Leg_Press/0.jpg',
+ ghr:'img/Glute_Ham_Raise/0.jpg',dipm:'img/Dip_Machine/0.jpg',tbar:'img/Lying_T-Bar_Row/0.jpg',bicm:'img/Machine_Bicep_Curl/0.jpg',tricm:'img/Machine_Triceps_Extension/0.jpg',
+ stair:'img/Stairmaster/0.jpg',band:'img/Band_Pull_Apart/0.jpg',ball:'img/Exercise_Ball_Crunch/0.jpg',trx:'img/Suspended_Row/0.jpg',rope:'img/Rope_Jumping/0.jpg',roller:'img/Ab_Roller/0.jpg'};
 const TYPES={strength:'Силовое',cardio:'Кардио',core:'Пресс и кор'};
 const LEVELS=['','Новичок','Средний','Опытный'];
 
@@ -125,35 +145,35 @@ const LIB_GYM=[
   tips:['На коленях, канат у головы','Скручивай корпус, таз неподвижен'],bad:[]},
  {id:'x_m_kickback',n:'Отведение ноги назад на блоке',t:'strength',eq:['cable'],m:['glutes'],m2:['hams'],lv:2,p:'jack',img:'One-Legged_Cable_Kickback',w0:10,stp:2.5,one:1,
   tips:['Манжета на щиколотке, держись за стойку','Отводи ногу назад, спина ровная'],bad:[]},
- {id:'x_m_legpress',n:'Жим ногами',t:'strength',eq:['mach'],m:['quads'],m2:['glutes','hams','calves'],lv:1,p:'jack',img:'Leg_Press',w0:60,stp:10,
+ {id:'x_m_legpress',n:'Жим ногами',t:'strength',eq:['mach'],mc:'legpress',m:['quads'],m2:['glutes','hams','calves'],lv:1,p:'jack',img:'Leg_Press',w0:60,stp:10,
   tips:['Стопы на ширине плеч посередине платформы','Опускай до угла 90° в коленях','Поясница прижата, колени до конца не выпрямляй'],bad:[]},
- {id:'x_m_legext',n:'Разгибание ног в тренажёре',t:'strength',eq:['mach'],m:['quads'],m2:[],lv:1,p:'jack',img:'Leg_Extensions',w0:25,stp:5,
+ {id:'x_m_legext',n:'Разгибание ног в тренажёре',t:'strength',eq:['mach'],mc:'legext',m:['quads'],m2:[],lv:1,p:'jack',img:'Leg_Extensions',w0:25,stp:5,
   tips:['Валик на щиколотках, спина прижата','Наверху задержись на секунду','Опускай медленно'],bad:[]},
- {id:'x_m_legcurl',n:'Сгибание ног лёжа',t:'strength',eq:['mach'],m:['hams'],m2:['calves'],lv:1,p:'jack',img:'Lying_Leg_Curls',w0:20,stp:5,
+ {id:'x_m_legcurl',n:'Сгибание ног лёжа',t:'strength',eq:['mach'],mc:'legcurl',m:['hams'],m2:['calves'],lv:1,p:'jack',img:'Lying_Leg_Curls',w0:20,stp:5,
   tips:['Валик чуть выше пяток','Таз прижат к скамье','Опускай медленно'],bad:[]},
- {id:'x_m_legcurlsit',n:'Сгибание ног сидя',t:'strength',eq:['mach'],m:['hams'],m2:['calves'],lv:1,p:'jack',img:'Seated_Leg_Curl',w0:25,stp:5,
+ {id:'x_m_legcurlsit',n:'Сгибание ног сидя',t:'strength',eq:['mach'],mc:'legcurl',m:['hams'],m2:['calves'],lv:1,p:'jack',img:'Seated_Leg_Curl',w0:25,stp:5,
   tips:['Колени на оси тренажёра','Сгибай до конца, возвращай медленно'],bad:[]},
- {id:'x_m_hack',n:'Гакк-присед',t:'strength',eq:['mach'],m:['quads'],m2:['glutes','hams'],lv:2,p:'jack',img:'Hack_Squat',w0:40,stp:10,
+ {id:'x_m_hack',n:'Гакк-присед',t:'strength',eq:['mach'],mc:'hack',m:['quads'],m2:['glutes','hams'],lv:2,p:'jack',img:'Hack_Squat',w0:40,stp:10,
   tips:['Спина и таз прижаты к спинке','Опускайся до параллели бёдер','Колени идут по линии носков'],bad:[]},
- {id:'x_m_fly',n:'Бабочка',t:'strength',eq:['mach'],m:['chest'],m2:['shoulders'],lv:1,p:'jack',img:'Butterfly',w0:25,stp:5,
+ {id:'x_m_fly',n:'Бабочка',t:'strength',eq:['mach'],mc:'pec',m:['chest'],m2:['shoulders'],lv:1,p:'jack',img:'Butterfly',w0:25,stp:5,
   tips:['Спина прижата, локти на уровне плеч','Своди руки перед грудью, задержись на секунду'],bad:[]},
- {id:'x_m_revfly',n:'Обратная бабочка',t:'strength',eq:['mach'],m:['shoulders'],m2:['traps'],lv:1,p:'jack',img:'Reverse_Machine_Flyes',w0:15,stp:5,
+ {id:'x_m_revfly',n:'Обратная бабочка',t:'strength',eq:['mach'],mc:'pec',m:['shoulders'],m2:['traps'],lv:1,p:'jack',img:'Reverse_Machine_Flyes',w0:15,stp:5,
   tips:['Сядь лицом к спинке','Разводи руки назад, своди лопатки'],bad:[]},
- {id:'x_m_chest',n:'Жим от груди в тренажёре',t:'strength',eq:['mach'],m:['chest'],m2:['triceps','shoulders'],lv:1,p:'jack',img:'Machine_Bench_Press',w0:30,stp:5,
+ {id:'x_m_chest',n:'Жим от груди в тренажёре',t:'strength',eq:['mach'],mc:'chestp',m:['chest'],m2:['triceps','shoulders'],lv:1,p:'jack',img:'Machine_Bench_Press',w0:30,stp:5,
   tips:['Рукояти на уровне середины груди','Лопатки сведены, локти до конца не выпрямляй'],bad:[]},
- {id:'x_m_shoulder',n:'Жим вверх в тренажёре',t:'strength',eq:['mach'],m:['shoulders'],m2:['triceps'],lv:1,p:'jack',img:'Machine_Shoulder_Military_Press',w0:20,stp:5,
+ {id:'x_m_shoulder',n:'Жим вверх в тренажёре',t:'strength',eq:['mach'],mc:'shp',m:['shoulders'],m2:['triceps'],lv:1,p:'jack',img:'Machine_Shoulder_Military_Press',w0:20,stp:5,
   tips:['Спина прижата к спинке','Опускай рукояти до уровня ушей'],bad:[]},
- {id:'x_m_row',n:'Рычажная тяга',t:'strength',eq:['mach'],m:['lats'],m2:['biceps','traps'],lv:1,p:'jack',img:'Leverage_Iso_Row',w0:30,stp:5,
+ {id:'x_m_row',n:'Рычажная тяга',t:'strength',eq:['mach'],mc:'rowm',m:['lats'],m2:['biceps','traps'],lv:1,p:'jack',img:'Leverage_Iso_Row',w0:30,stp:5,
   tips:['Грудь упирается в подушку','Тяни локти назад, своди лопатки'],bad:[]},
- {id:'x_m_calf',n:'Подъём на носки в тренажёре',t:'strength',eq:['mach'],m:['calves'],m2:[],lv:1,p:'jack',img:'Standing_Calf_Raises',w0:40,stp:10,
+ {id:'x_m_calf',n:'Подъём на носки в тренажёре',t:'strength',eq:['mach'],mc:'calfm',m:['calves'],m2:[],lv:1,p:'jack',img:'Standing_Calf_Raises',w0:40,stp:10,
   tips:['Пятки свисают с платформы','Поднимайся высоко на носки, опускайся до растяжения'],bad:[]},
- {id:'x_m_abd',n:'Разведение ног в тренажёре',t:'strength',eq:['mach'],m:['glutes'],m2:[],lv:1,p:'jack',img:'Thigh_Abductor',w0:30,stp:5,
+ {id:'x_m_abd',n:'Разведение ног в тренажёре',t:'strength',eq:['mach'],mc:'abd',m:['glutes'],m2:[],lv:1,p:'jack',img:'Thigh_Abductor',w0:30,stp:5,
   tips:['Спина прижата','Разводи ноги плавно, возвращай медленно'],bad:[]},
- {id:'x_m_add',n:'Сведение ног в тренажёре',t:'strength',eq:['mach'],m:['glutes'],m2:['hams'],lv:1,p:'jack',img:'Thigh_Adductor',w0:30,stp:5,
+ {id:'x_m_add',n:'Сведение ног в тренажёре',t:'strength',eq:['mach'],mc:'add',m:['glutes'],m2:['hams'],lv:1,p:'jack',img:'Thigh_Adductor',w0:30,stp:5,
   tips:['Спина прижата','Своди ноги плавно, без удара грузов'],bad:[]},
- {id:'x_m_hyper',n:'Гиперэкстензия',t:'strength',eq:['mach'],m:['lowback'],m2:['glutes','hams'],lv:1,p:'jack',img:'Hyperextensions_Back_Extensions',stp:2.5,
+ {id:'x_m_hyper',n:'Гиперэкстензия',t:'strength',eq:['mach'],mc:'hyper',m:['lowback'],m2:['glutes','hams'],lv:1,p:'jack',img:'Hyperextensions_Back_Extensions',stp:2.5,
   tips:['Валик под бёдрами, таз свободен','Поднимайся до прямой линии тела, не выше','Спина ровная на всём пути'],bad:[]},
- {id:'x_m_abmach',n:'Скручивания в тренажёре',t:'core',eq:['mach'],m:['abs'],m2:[],lv:1,p:'jack',img:'Ab_Crunch_Machine',w0:20,stp:5,
+ {id:'x_m_abmach',n:'Скручивания в тренажёре',t:'core',eq:['mach'],mc:'abm',m:['abs'],m2:[],lv:1,p:'jack',img:'Ab_Crunch_Machine',w0:20,stp:5,
   tips:['Скручивай корпус силой пресса','Не тяни руками'],bad:[]},
  {id:'x_m_smsquat',n:'Присед в Смите',t:'strength',eq:['smith'],m:['quads'],m2:['glutes','hams','lowback'],lv:2,p:'jack',img:'Smith_Machine_Squat',w0:30,stp:5,
   tips:['Стопы чуть впереди грифа','Опускайся до параллели бёдер','Колени по линии носков'],bad:[]},
@@ -232,6 +252,9 @@ const TEMPLATES=[
  {name:'Плечи и пресс',emoji:'🎯',lv:1,desc:'Плечи шире, живот плотнее',items:[it('press',4,10,14),it('lateral',4,15,6,60),it('crunch',3,20,0,45),it('legraise',3,12,0,45),it('plank',3,45,0,45)]},
  {name:'Жиросжигание: круговая',emoji:'🔥',lv:1,desc:'Мало отдыха, высокий пульс',items:[it('squat',3,20,0,30),it('pushup',3,10,0,30),it('row',3,12,12,30),it('jacks',3,40,0,30),it('bicycle',3,20,0,30)]},
  {name:'Пресс за 10 минут',emoji:'⚡',lv:1,desc:'Коротко и по делу',items:[it('crunch',3,20,0,30),it('legraise',3,12,0,30),it('bicycle',3,20,0,30),it('plank',2,45,0,30)]},
+ {name:'Зал: всё тело на тренажёрах',emoji:'🏋',lv:1,desc:'Для начала в зале, 3 раза в неделю',items:[it('x_m_legpress',3,12,60),it('x_m_chest',3,12,30),it('x_m_latpull',3,12,25),it('x_m_shoulder',3,12,20),it('x_m_legcurl',3,12,20),it('x_m_abmach',3,15,20,45)]},
+ {name:'Зал: верх тела',emoji:'🏋',lv:2,desc:'Грудь, спина, плечи и руки на блоках и тренажёрах',items:[it('x_m_chest',4,10,35),it('x_m_latpull',4,10,35),it('x_m_cablerow',3,12,30),it('x_m_shoulder',3,12,20),it('x_m_pushdown',3,12,15,60),it('x_m_cablecurl',3,12,15,60)]},
+ {name:'Зал: ноги и ягодицы',emoji:'🏋',lv:2,desc:'Низ тела на тренажёрах',items:[it('x_m_legpress',4,12,80),it('x_m_legext',3,12,25),it('x_m_legcurl',3,12,25),it('x_m_abd',3,15,30,60),it('x_m_calf',3,15,40,45),it('x_m_hyper',3,12,0,60)]},
  {name:'Кардио: интервалы',emoji:'🚴',lv:1,desc:'Велотренажёр 30 минут',items:[{ex:'bike',sets:1,reps:30,w:0,rest:0}]}
 ];
 
