@@ -5,7 +5,7 @@ const VC_CMDS=[['«Дальше», «Закончить отдых», «Проп
 const VC_NUM={один:1,одна:1,раз:1,два:2,две:2,три:3,четыре:4,пять:5,шесть:6,семь:7,восемь:8,девять:9,десять:10,одиннадцать:11,двенадцать:12,тринадцать:13,четырнадцать:14,пятнадцать:15,шестнадцать:16,восемнадцать:18,двадцать:20,тридцать:30};
 function vcNum(t){const m=t.match(/\d+/);if(m)return +m[0];for(const w of t.split(/\s+/))if(VC_NUM[w])return VC_NUM[w];return 0}
 function vcSay(t){const v=S.settings.voice;S.settings.voice=true;say(t);S.settings.voice=v}
-function vcNextText(){const nx=S.active&&curSet();if(!nx)return'Все подходы сделаны';const e=S.active.ex[nx[0]],s=e.sets[nx[1]];return`${EX(e.id).n}, подход ${nx[1]+1} из ${e.sets.length}${e.kind==='cardio'?'':`, ${s.reps} ${e.kind==='time'?'секунд':'повторов'}${e.kind!=='time'&&typeof perSide==='function'&&perSide(EX(e.id))?' на каждую сторону':''}${s.w?', '+num(s.w)+' килограмм':''}`}`}
+function vcNextText(){const nx=S.active&&curSet();if(!nx)return'Все подходы сделаны';const e=S.active.ex[nx[0]],s=e.sets[nx[1]];return`${EX(e.id).n}, подход ${nx[1]+1} из ${e.sets.length}${e.kind==='cardio'?'':`, ${s.reps} ${e.kind==='time'?'секунд':'повторов'}${e.kind!=='time'&&typeof perSide==='function'&&perSide(EX(e.id))?' на каждую сторону':''}${s.w<0?', помощь '+num(-s.w)+' килограмм':s.w?', '+num(s.w)+' килограмм':''}`}`}
 /* разбор фразы; возвращает название выполненной команды или '' */
 function vcHandle(raw){const t=String(raw||'').toLowerCase().replace(/ё/g,'е').replace(/[.,!?]/g,' ').trim();if(!t||!S.active)return'';
  const resting=$('rest').classList.contains('on'),timed=resting&&!!rest.cb;let did='';

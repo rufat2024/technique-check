@@ -15,7 +15,7 @@ function invOptions0(E){const eq=S.profile.equip,I=S.inv;if(!E||!E.eq)return nul
  if(E.eq.includes('kb'))return(I.kb||[]).length?I.kb.slice().sort((x,y)=>x-y):null;return null}
 /* стартовый вес для упражнения со снарядом, которого ещё нет в истории: лёгкий вариант из того, что реально собрать */
 const BIG_M=['quads','hams','glutes','lats','chest','lowback'];
-function invStart(E,lv){const o=(invOptions(E)||[]).filter(v=>v>0);if(!o.length){/* веса не описаны: осторожный старт, человек поправит под свои снаряды */const big=BIG_M.includes(E.m[0]),q=E.eq||[];return q.includes('bb')||q.includes('ez')?(big?20:10):q.includes('db')?(big?6:3):q.includes('kb')?8:0}const f=BIG_M.includes(E.m[0])?.15+.1*((lv||1)-1):.05+.07*((lv||1)-1);return o[Math.min(o.length-1,Math.round((o.length-1)*f))]}
+function invStart(E,lv){if(E&&E.asst)return asstStart();const o=(invOptions(E)||[]).filter(v=>v>0);if(!o.length){/* веса не описаны: осторожный старт, человек поправит под свои снаряды */const big=BIG_M.includes(E.m[0]),q=E.eq||[];return q.includes('bb')||q.includes('ez')?(big?20:10):q.includes('db')?(big?6:3):q.includes('kb')?8:0}const f=BIG_M.includes(E.m[0])?.15+.1*((lv||1)-1):.05+.07*((lv||1)-1);return o[Math.min(o.length-1,Math.round((o.length-1)*f))]}
 function invNext(E,w,dir){const o=invOptions(E);if(!o||o.length<2)return null;if(dir>0){const n=o.find(v=>v>w+.01);return n==null?{max:true,v:o[o.length-1]}:{v:n}}const r=o.filter(v=>v<w-.01);return{v:r.length?r[r.length-1]:0}}
 /* вес из готовой программы подгоняем под то, что реально собрать из инвентаря (ближайший не тяжелее) */
 function invSnap(E,w){if(!(w>0))return w;const o=(invOptions(E)||[]).filter(v=>v>0);if(o.length<2)return w;const lo=o.filter(v=>v<=w+.01);return lo.length?lo[lo.length-1]:o[0]}

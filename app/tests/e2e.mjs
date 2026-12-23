@@ -2466,5 +2466,25 @@ await test('Сводка о здоровье 5.92: «требуют вниман
  await pg.click('#met [data-trf=bad]');await pg.click('#trfAll');ok(await pg.locator('#met .trc:visible').count()===all,'«Показать все» не вернуло ленту');
  await pg.click('#met [data-trf=bad]');await pg.click('#met .trc:visible');ok(!(await pg.innerText('#met')).includes('Сводка о здоровье'),'из отобранной строки показатель не открылся')});
 
+await test('гравитрон: вес — помощь, меньше значит тяжелее',async pg=>{
+ const r=await ev(pg,()=>({eq:EQUIP.grav,found:libFilter(allEx(),{q:'гравитрон',fav:false,mine:false,t:[],m:[],eq:[]}).map(e=>e.id),it:newItem('gpull'),line:itemLine({ex:'gpull',sets:3,reps:8,w:-30,rest:90})}));
+ ok(r.eq==='Гравитрон','нет гравитрона в оборудовании');ok(['gpull','gchin','gdips'].every(x=>r.found.includes(x)),'поиск «гравитрон» не нашёл упражнения: '+r.found);
+ ok(r.it.w<0&&r.it.step===5,'новое упражнение без помощи по умолчанию: '+JSON.stringify(r.it));ok(r.line.includes('помощь 30 кг'),'строка комплекса: '+r.line);
+ /* первая тренировка: помощь 30 кг */
+ await ev(pg,()=>{S.settings.rate=false;return startItems('Грав',[{ex:'gpull',sets:1,reps:8,w:-30,rest:0,step:5}],null)});await pg.waitForTimeout(200);await pg.click('#wo .set[data-i="0"]');
+ ok((await pg.innerText('#sheetIn')).includes('Помощь тренажёра'),'в окне подхода нет подписи «Помощь тренажёра»');ok((await pg.innerText('#seW')).trim()==='30','помощь показана не числом 30: '+await pg.innerText('#seW'));
+ await pg.click('#sheetIn [data-k="w"][data-d="1"]');ok(await ev(pg,()=>ed.w)===-31,'«+1» не прибавил помощь');await pg.click('#sheetIn [data-k="w"][data-d="-1"]');
+ await pg.click('#seOk');await ev(pg,()=>finishWorkout());await pg.waitForTimeout(900);
+ const h=await ev(pg,()=>{const x=S.hist[S.hist.length-1];return{w:x.ex[0].sets[0].w,vol:recVol(x).v,tons:totals().tons,sg:suggestion({ex:'gpull',sets:1,reps:8,w:-30,rest:0,step:5}),last:lastWeight('gpull'),st:exStats('gpull')}});
+ ok(h.w===-30,'в истории помощь не с минусом: '+h.w);ok(h.vol===0,'помощь попала в поднятые килограммы: '+h.vol);
+ ok(h.sg&&h.sg.up&&h.sg.nw===-25&&/убавить помощь: 30 → 25/.test(h.sg.t),'подсказка не убавляет помощь: '+JSON.stringify(h.sg));ok(h.last===-30,'последний вес потерял помощь: '+h.last);
+ ok(h.st.as&&h.st.w===-30&&!h.st.byW,'рекорды карточки: '+JSON.stringify([h.st.w,h.st.byW]));
+ /* вторая: помощь больше (легче) рекордом не считается, меньше — считается */
+ const c=await ev(pg,async()=>{await startItems('Грав',[{ex:'gpull',sets:2,reps:8,w:-40,rest:0,step:5}],null);const a=S.active.ex[0];a.sets[0].done=true;const easy=cheerFor(0,0)[0];a.sets[1].w=-20;a.sets[1].done=true;const hard=cheerFor(0,1);return{easy,hard}});
+ ok(c.easy!=='🏆','больше помощи засчитано рекордом');ok(c.hard[0]==='🏆'&&c.hard[1].includes('20'),'меньше помощи не рекорд: '+c.hard);
+ /* правка истории не стирает знак */
+ await ev(pg,()=>{S.active=null;save();editHist(S.hist.length-1)});await pg.waitForTimeout(200);ok(await pg.inputValue('#sheetIn [data-hs="0.0.w"]')==='30','в правке истории помощь не числом 30');
+ await pg.fill('#sheetIn [data-hs="0.0.w"]','25');await pg.click('#heOk');await pg.waitForTimeout(300);ok(await ev(pg,()=>S.hist[S.hist.length-1].ex[0].sets[0].w)===-25,'правка истории потеряла минус')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
