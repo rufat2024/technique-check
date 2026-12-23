@@ -29,7 +29,7 @@ function stMusHtml(){const R=stMus(STV.mp),ok=R.L.filter(x=>x.st==='ok'||x.st===
 
 /* топ упражнений за период; days=0 — за всё время */
 function stTop(days){const from=days?dShift(today(),-(days-1)):'';const M={};S.hist.forEach(h=>{if(!h.date||(from&&h.date<from))return;(h.ex||[]).forEach(e=>{const E=EX(e.id);if(!E||!E.n)return;const dn=(e.sets||[]).filter(s=>s.done!==false);if(!dn.length)return;
-  const x=M[e.id]||(M[e.id]={id:e.id,n:0,sets:0,ton:0,min:0,last:''});x.n++;if((e.kind||kindOf(E))==='cardio')x.min+=dn.reduce((a,s)=>a+(s.reps||0),0);else{x.sets+=dn.length;x.ton+=dn.reduce((a,s)=>a+(s.w||0)*(s.reps||0)*wMul(e.id),0)}if(h.date>x.last)x.last=h.date})});
+  const x=M[e.id]||(M[e.id]={id:e.id,n:0,sets:0,ton:0,min:0,last:''});x.n++;if((e.kind||kindOf(E))==='cardio')x.min+=dn.reduce((a,s)=>a+(s.reps||0),0);else{x.sets+=dn.length;x.ton+=dn.reduce((a,s)=>a+(s.w||0)*repsMul(s,e.id),0)}if(h.date>x.last)x.last=h.date})});
  return Object.values(M).sort((a,b)=>b.n-a.n||b.sets-a.sets||b.ton-a.ton)}
 /* чего ещё не делал, но можно с твоим инвентарём: сначала для мышц, которым за месяц досталось меньше */
 function stNew(){const done=new Set();S.hist.forEach(h=>(h.ex||[]).forEach(e=>done.add(e.id)));const lv=S.profile.lv||2;const w={};stMus(30).L.forEach(x=>w[x.m]=x.w);

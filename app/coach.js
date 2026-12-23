@@ -35,7 +35,7 @@ function coAdjust(e,j,g0,w0){if(S.settings.coAdj===false||e.noAdj||e.kind==='car
   if(w>0&&!lim){const nx=invNext(E,w,1),v=nx?(nx.max?0:nx.v):w+(E.eq.includes('bb')?2.5:1);if(v>w&&v<=w*1.15+.01)up=v}
   if(up)nw=up;else ng=Math.max(g,Math.min(30,g+Math.max(1,Math.round(g*.15))))}
  if(!t||nw===w&&ng===g)return;
- left.forEach(x=>{x.w=nw;x.reps=ng});e.adj={t:t+'. Дальше '+(nw!==w?`${num(nw)} кг × ${ng}`:`по ${ng}${u}`)+'.',prev,low:wasLow}}
+ left.forEach(x=>{if(!x.wm)x.w=nw;x.reps=ng});e.adj={t:(t+'. Дальше '+(nw!==w?`${num(nw)} кг × ${ng}`:`по ${ng}${u}`)+'.').replace('..','.'),prev,low:wasLow}}
 function coUndo(i){const e=S.active&&S.active.ex[i];if(!e||!e.adj)return;e.sets.forEach((s,k)=>{const p=e.adj.prev[k];if(!s.done&&p){s.reps=p.reps;s.w=p.w}});if(!e.adj.low)delete e.low;delete e.adj;e.noAdj=1;save();renderWo();
  const b=$('rNextBox');if(b&&$('rest').classList.contains('on')&&b.innerHTML)b.innerHTML=restNextCard();toast('Вернул как было, это упражнение больше не меняю')}
 function coLine(e){return e.sets.every(s=>s.done)?'':e.adj?e.adj.t:e.why&&!e.sets[0].done?e.why:e.back&&!e.sets[0].done?'После перерыва чуть легче обычного.':''}
