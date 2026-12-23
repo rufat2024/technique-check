@@ -288,14 +288,26 @@ await test('Калории и кардиобаллы: по пульсу, без 
  await pg.click('#healthBox [data-hc=kcal]');const kt=await pg.innerText('#met');ok(kt.includes('Основной обмен')&&kt.includes('Тренировки'),'нет разбора расхода за день');await pg.click('#met [data-mm=w]');ok((await pg.innerText('#met')).includes('Всего за период')&&await pg.locator('#met .mb').count()===7,'нет расхода по дням');await pg.click('#mtBack');
  await ev(pg,()=>{closeSheet();show('me');meOpen('all')});ok((await pg.innerText('#doneBox')).includes('ккал'),'в истории нет калорий')});
 
-await test('Аккаунт: сводка и плитки разделов, раздел открывается отдельно, назад возвращает',async pg=>{
- await pg.click('nav [data-v=me]');ok(await pg.isVisible('#profBox')&&await pg.locator('#meTiles [data-meg]').count()===6,'нет плиток');
+await test('Аккаунт: в меню только свои разделы, дубли открываются с других вкладок и возвращают туда же',async pg=>{
+ await pg.click('nav [data-v=me]');ok(await pg.isVisible('#profBox')&&await pg.locator('#meTiles [data-meg]').count()===4,'плиток не четыре');
+ for(const g of ['body','photo','hist','stg'])ok(!(await pg.locator(`#meTiles [data-meg=${g}]`).count()),'в меню остался дубль: '+g);
  for(const id of ['measBox','doneBox','cloudBox','invBox','photoBox'])ok(!(await pg.isVisible('#'+id)),'в меню виден раздел '+id);
  const h=await ev(pg,()=>document.getElementById('v-me').scrollHeight);ok(h<1500,'вкладка всё ещё длинная: '+h);
- for(const [g,id] of [['body','measBox'],['hist','doneBox'],['inv','invBox'],['cloud','cloudBox'],['photo','photoBox']]){await pg.click(`#meTiles [data-meg=${g}]`);ok(await pg.isVisible('#'+id)&&!(await pg.isVisible('#profBox'))&&await pg.isVisible('#meBack'),'раздел не открылся: '+g);await pg.click('#meBack');ok(await pg.isVisible('#meTiles'),'назад не вернул меню')}
+ for(const [g,id] of [['inv','invBox'],['cloud','cloudBox']]){await pg.click(`#meTiles [data-meg=${g}]`);ok(await pg.isVisible('#'+id)&&!(await pg.isVisible('#profBox'))&&await pg.isVisible('#meBack'),'раздел не открылся: '+g);await pg.click('#meBack');ok(await pg.isVisible('#meTiles'),'назад не вернул меню')}
  await pg.click('#meTiles [data-meg=inv]');await pg.click('#invEdit');await pg.click('#ivOk');ok(await pg.isVisible('#invBox')&&!(await pg.isVisible('#meTiles')),'после сохранения раздел закрылся');
  await pg.click('nav [data-v=home]');await pg.click('nav [data-v=me]');ok(await pg.isVisible('#meTiles'),'вкладка не вернулась к меню');
- await pg.click('#meTiles [data-meg=stg]');ok(await pg.isVisible('#stBack'),'настройки не открылись')});
+ /* устройства и сторонние данные: отдельным окном из «Аккаунта», в списке настроек их нет */
+ await ev(pg,()=>{window.STG_ALL=false});
+ await pg.click('#meTiles [data-meg=dev]');ok(await pg.isVisible('#stg.on #devCard')&&(await pg.innerText('#stg .topbar h2'))==='Мои устройства','устройства не открылись из «Аккаунта»');
+ await pg.click('#stBack');ok(!(await pg.isVisible('#stg'))&&await pg.isVisible('#meTiles'),'назад из устройств не вернул в «Аккаунт»');
+ await pg.click('#meTiles [data-meg=src]');ok(await pg.isVisible('#stg.on #srcCard'),'сторонние данные не открылись из «Аккаунта»');
+ await pg.click('#stBack');ok(!(await pg.isVisible('#stg'))&&await pg.isVisible('#meTiles'),'назад из сторонних данных не вернул в «Аккаунт»');
+ await pg.click('#meSet');ok(await pg.isVisible('#stBack')&&!(await pg.isVisible('#devCard'))&&!(await pg.isVisible('#srcCard'))&&await pg.locator('#stg details.fold:visible').count()>=6,'в списке настроек остались устройства или сторонние данные');
+ const t=await pg.innerText('#stg');ok(!t.includes('Мои устройства')&&!t.includes('Сторонние данные'),'в настройках видны перенесённые разделы');await pg.click('#stBack');
+ /* дубли: путь с других вкладок цел, стрелка возвращает на ту же вкладку */
+ await ev(pg,()=>{show('hl');document.querySelector('#v-hl [data-hgo=photo]').click()});ok(await pg.isVisible('#photoBox'),'фото прогресса не открылись со «Здоровья»');await pg.click('#meBack');ok(await pg.isVisible('#v-hl'),'назад из фото не вернул на «Здоровье»');
+ await ev(pg,()=>{show('home');document.getElementById('streakPill').click()});ok(await pg.isVisible('#doneBox'),'история не открылась с «Тренировок»');await pg.click('#meBack');ok(await pg.isVisible('#v-home'),'назад из истории не вернул на «Тренировки»');
+ await ev(pg,()=>{window.STG_ALL=true})});
 
 await test('Новый пользователь: чистый старт и мастер первого запуска до готового плана',async pg=>{
  await pg.goto(BASE.replace('?demo=1',''));await pg.evaluate(async()=>{localStorage.clear();await DBS.wipe()});await pg.reload();await pg.waitForTimeout(500);
@@ -1064,15 +1076,18 @@ await test('Свайпы: листают верхние вкладки, пото
  await ev(pg,()=>{S.active=null;closeFull('wo');SMT='day';show('sum');const fire=(t,x)=>{const o=new Touch({identifier:1,target:document.body,clientX:x,clientY:300});document.body.dispatchEvent(new TouchEvent(t,{touches:t==='touchend'?[]:[o],changedTouches:[o],bubbles:true}))};fire('touchstart',300);fire('touchend',120)});ok(await st()==='sum:week','жест пальцем не сработал')});
 await test('Настройки окном и оборудование: один браслет одной карточкой, группы, кнопки',async pg=>{
  await ev(pg,()=>{window.STG_ALL=false;S.settings.hrDevice='AA';S.settings.hrName='Smart Band 10 1212';S.devices=[{id:'a',type:'hr',brand:'',model:'Smart Band 10 1212',bid:'AA'},{id:'b',type:'band',brand:'',model:'Smart Band 10 1212'},{id:'c',type:'scale',brand:'',model:'Smart Band 10 1212'},{id:'d',type:'bike',brand:'',model:'Велик'}];openSettings()});
- ok(await pg.locator('#stg .wrap.one').count()===0,'раздел открыт сразу');await pg.click('#stg details.fold#devCard>summary');await pg.waitForTimeout(150);
+ ok(await pg.locator('#stg .wrap.one').count()===0,'раздел открыт сразу');await pg.click('#stg details.fold:visible>summary >> nth=0');await pg.waitForTimeout(150);ok(await pg.locator('#stg .wrap.one').count()===1,'раздел настроек не открылся окном');
+ await pg.click('#stBack');ok(await pg.isVisible('#stg.on')&&await pg.locator('#stg .wrap.one').count()===0&&await pg.locator('#stg details.fold[open]').count()===0,'назад не вернул к плиткам');
+ await pg.click('#stBack');ok(!(await pg.isVisible('#stg.on')),'настройки не закрылись');
+ /* 5.76: устройства открываются из «Аккаунта» своим окном */
+ await ev(pg,()=>{show('me');document.querySelector('#meTiles [data-meg=dev]').click()});await pg.waitForTimeout(150);
  ok(await pg.locator('#stg .wrap.one').count()===1&&await pg.locator('#stg .wrap>details.fold:visible').count()===1,'раздел не открылся окном');ok((await pg.innerText('#stg .topbar h2'))==='Мои устройства','заголовок окна: '+await pg.innerText('#stg .topbar h2'));
  const dv=await ev(pg,()=>S.devices.map(x=>x.type+':'+x.model).join('|'));ok(dv==='band:Smart Band 10 1212|scale:|bike:Велик','дубли не склеились: '+dv);
  ok(await pg.locator('#devCard .dvc').count()===3&&await pg.locator('#devCard .dvg').count()===3,'нет карточек или групп');
  const c=pg.locator('#devCard .dvc >> nth=0');ok(await c.locator('[data-dvtest]').count()===1&&await c.locator('[data-dev=hrDel]').count()===1&&await c.locator('[data-devdel]').count()===1,'нет кнопок проверить, отключить, удалить');
  ok((await c.innerText()).includes('Синхронизация')&&(await c.innerText()).includes('Состояние'),'нет строк синхронизации и состояния');ok(await ev(pg,()=>{const n=document.querySelector('#devCard .dvn');return n.scrollHeight<30}),'название не в одну строку');
  await c.locator('[data-dev=hrDel]').click();ok(await pg.locator('#stg .wrap.one').count()===1&&await pg.locator('#devCard .dvc >> nth=0').locator('.dvbt.go[data-dvtest]').count()===1,'после отключения окно закрылось или нет кнопки подключить');
- await pg.click('#stBack');ok(await pg.isVisible('#stg.on')&&await pg.locator('#stg .wrap.one').count()===0&&await pg.locator('#stg details.fold[open]').count()===0,'назад не вернул к плиткам');
- await pg.click('#stBack');ok(!(await pg.isVisible('#stg.on')),'настройки не закрылись');
+ await pg.click('#stBack');ok(!(await pg.isVisible('#stg.on'))&&await pg.isVisible('#meTiles'),'назад из устройств не вернул в «Аккаунт»');
  await ev(pg,()=>{window.PT_ALL=false;show('hl')});ok((await pg.innerText('#hlTabs')).includes('Личное'),'вкладка не переименована');await ev(pg,()=>{window.STG_ALL=true})});
 await test('Питание: запись в граммах, порциях, кг; справочник не меняется от количества',async pg=>{
  await ev(pg,()=>{show('eat')});await recAdd(pg,'Гречка тест',120,4,{g:200,keep:1});ok(+(await pg.inputValue('#recA'))===200&&!(await pg.locator('#sheetIn #feK,#sheetIn #feN').count()),'по умолчанию не порция в граммах или есть ручные поля');
@@ -2165,7 +2180,7 @@ await test('Простой режим 5.73: разделы скрываются 
  await pg.click('nav [data-v=eat]');await ev(pg,()=>sectSet('eat',false));await pg.waitForTimeout(100);ok(await pg.isVisible('#v-sum')&&(await nav())==='sum,hl,home,me','выключенное питание осталось на экране');
  ok(await ev(pg,()=>{renderSum();const b=document.querySelector('#sumPage [data-blk=food]');return!b||getComputedStyle(b).display==='none'}),'блок питания остался на «Сводке»');
  await ev(pg,()=>qaOpen());ok(!(await pg.isVisible('#sheetIn [data-qa=food]'))&&await pg.isVisible('#sheetIn [data-qa=wo]'),'в окне «+» осталась еда');await ev(pg,()=>closeSheet());
- await pg.click('nav [data-v=me]');await pg.click('#meTiles [data-meg=stg]');ok((await pg.innerText('#stSect')).includes('скрыто: 1 из 5'),'в настройках нет строки разделов');
+ await pg.click('nav [data-v=me]');await pg.click('#meSet');ok((await pg.innerText('#stSect')).includes('скрыто: 1 из 5'),'в настройках нет строки разделов');
  await pg.click('#stSect');await pg.click('#sheetIn [data-sct=eat]');await pg.click('#sheetIn [data-sct=ana]');await pg.click('#sheetIn #sctOk');
  ok(await ev(pg,()=>S.settings.sect.eat===true&&S.settings.sect.ana===false)&&(await nav())==='sum,hl,home,eat,me','раздел не вернулся');
  ok(await ev(pg,()=>JSON.stringify(foodState().days).length)===food0,'данные питания изменились');

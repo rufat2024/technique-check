@@ -158,7 +158,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='5.75';
+const APP_VER='5.76';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -246,7 +246,7 @@ function coachTips(){const t=[];const st=streaks();const goal=S.profile.freq||3;
   if(tired.length)t.push(`${tired.map(m=>MUS[m].n).join(', ')} ещё восстанавливаются (${tired.map(m=>rec[m]+'%').join(', ')}). Сегодня можно легче или выбрать тренировку на свежие мышцы.`);
   const ups=c.items.map(suggestion).filter(x=>x&&x.up);if(ups.length)t.push(ups[0].t.replace('Прошлый раз всё чисто. ',''));}
  try{if(typeof healthReport==='function'){const R=healthReport();if(R.ready&&!doneOn(td).length)t.unshift(`Готовность ${R.ready.v} из 100. ${R.ready.t}.`)}}catch(e){}
- const ws=S.meas.filter(m=>m.weight);if(!ws.length)t.push('Запиши свой вес во вкладке «Аккаунт», чтобы видеть прогресс.');
+ const ws=S.meas.filter(m=>m.weight);if(!ws.length)t.push('Запиши свой вес во вкладке «Здоровье», чтобы видеть прогресс.');
  else{const days=Math.round((Date.now()-new Date(ws[ws.length-1].date+'T12:00'))/864e5);if(days>=7)t.push(`Последнее взвешивание ${days} ${plur(days,'день','дня','дней')} назад. Встань на весы утром натощак.`);
   const ch=wChange(30);if(ch!=null){const g=S.profile.goal,per='За месяц',a=num(Math.abs(ch).toFixed(1));t.push(g==='keep'?(Math.abs(ch)<=1?'Вес держится ровно: это и есть твоя цель.':`${per} вес ${ch<0?'снизился':'вырос'} на ${a} кг. Цель у тебя «держать форму»: проверь питание.`):g==='muscle'||(typeof goalUp==='function'&&goalUp())?(ch>0.2?`${per} вес вырос на ${a} кг. Идёшь к цели.`:ch<-0.5?`${per} вес снизился на ${a} кг, а цель набрать. Добавь калорий и белка.`:'Вес стоит на месте. Для набора добавь 200–300 ккал в день.'):(ch<0?`${per} ты сбросил ${a} кг. Отличный темп!`:ch>0.5?`${per} вес вырос на ${num(ch.toFixed(1))} кг. Проверь питание: дефицит 300–500 ккал в день.`:'Вес стоит на месте. Попробуй добавить ещё один день кардио или уменьшить порции.'))}}
  if(!S.flags.checked&&S.cx.some(c=>c.items.some(i=>EX(i.ex).chk)))t.push('Проверь технику камерой: кнопка «Техника» на «Тренировках».');
@@ -292,7 +292,7 @@ const TIP_C={'💪':'#19b5a5','🌙':'#8b7cf6','👟':'#58b947','🥗':'#f2a33c'
 function tipSplit(t){t=String(t).trim();const c=[t.indexOf('. '),t.indexOf(': ')].filter(i=>i>=8&&i<=46).sort((a,b)=>a-b);if(!c.length){const j=t.indexOf(', ');if(j>=8&&j<=40&&t.length>44)c.push(j);else return[t.replace(/\.$/,''),'']}const i=c[0];let s=t.slice(i+2).trim().replace(/\.$/,'');return[t.slice(0,i),s.charAt(0).toUpperCase()+s.slice(1)]}
 const TIP_TO={'🌙':'met:sleep','👟':'met:steps','❤':'met:hr','🥗':'go:eat','💧':'go:eat','⚖':'body:weight','🎯':'body:weight','🏋':'go:home','🌿':'go:home','🏆':'me:hist','💡':'go:home','⌚':'now:hc','🗓':'now:plan','▶':'now:resume','🔥':'met:kcal','⚡':'met:load','⏱':'met:min'};
 /* единый переход: met:показатель, body:раздел тела, go:вкладка, me:раздел аккаунта, now:действие */
-function tipGo(go){if(!go)return;closeSheet();const[k,v]=go.split(':');if(k==='now')nowGo(v);else if(k==='met'){if(typeof openMet==='function')openMet(v)}else if(k==='body'){if(typeof openBody==='function')openBody(v)}else if(k==='me'){meGrp=v;show('me')}else if(k==='go'){if(v==='cloud'){meGrp='cloud';show('me')}else{const same=view===v;show(v);if(same)setTimeout(()=>tipFlash(document.querySelector(v==='home'?'#nextBox':'#v-'+v+' .card')),60)}}}
+function tipGo(go){if(!go)return;closeSheet();const[k,v]=go.split(':');if(k==='now')nowGo(v);else if(k==='met'){if(typeof openMet==='function')openMet(v)}else if(k==='body'){if(typeof openBody==='function')openBody(v)}else if(k==='me'){window.ME_FROM=view;meGrp=v;show('me')}else if(k==='go'){if(v==='cloud'){meGrp='cloud';show('me')}else{const same=view===v;show(v);if(same)setTimeout(()=>tipFlash(document.querySelector(v==='home'?'#nextBox':'#v-'+v+' .card')),60)}}}
 /* 5.57: Rufat 22.12 — напомнить про оборудование и сторонние данные, пока их нет. После подключения уходят сами, ✕ скрывает насовсем */
 function setupTips(){const off=S.settings.tipOff||{},L=[];try{
  if(!off.dev&&!devList().length)L.push({i:'⌚',set:'dev',t:'Добавь своё оборудование. Браслет, часы, весы, датчик пульса или тренажёр.',b:'Добавить',go:'dev',to:'now:dev'});
@@ -375,7 +375,7 @@ function renderHome(){
   <details style="margin-top:10px"${c.items.length<=3?' open':''}><summary class="mut sm" style="cursor:pointer;padding:6px 0">Что в тренировке</summary>${c.items.map(i=>{const E=EX(i.ex);const sg=suggestion(i);return`<div class="exr" data-ex="${E.id}"><div class="th">${thumb(E)}</div><div class="sp"><h3>${esc(E.n)}</h3><div class="mut sm">${itemLine(i)}</div>${sg?`<div class="tip ${sg.up?'up':''}">${esc(sg.t)}</div>`:''}</div><span class="mut">›</span></div>`}).join('')}</details></div>`}
  $('nextBox').innerHTML=html;if($('homePlan'))$('homePlan').onclick=()=>planWizard();
 }
-$('v-home').addEventListener('click',e=>{const b=e.target.closest('[data-hg]');if(!b)return;const g=b.dataset.hg;if(g==='rec')show('rec');else if(g==='cx')show('cx');else if(g==='hl')show('hl');else{meGrp=g;show('me')}});
+$('v-home').addEventListener('click',e=>{const b=e.target.closest('[data-hg]');if(!b)return;const g=b.dataset.hg;if(g==='rec')show('rec');else if(g==='cx')show('cx');else if(g==='hl')show('hl');else{window.ME_FROM=view;meGrp=g;show('me')}});
 $('recBack').onclick=()=>show('home');$('homeMore').onclick=homeMenu;
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;selDay=+b.dataset.i;renderHome()});
 $('streakPill').onclick=()=>{window.ME_FROM=view;meGrp='hist';show('me')};
@@ -592,18 +592,24 @@ function measHtml(){const mu=(MKEYS[mKey]||CK[mKey])[1];const G=S.settings.goalW
  return h}
 /* вкладка «Аккаунт» разбита на разделы: сверху сводка и плитки, раздел открывается отдельным экраном */
 let meGrp='';
+/* 5.76: в меню «Аккаунта» только то, чего нет на других вкладках (ME_T). Замеры, фото и история открываются со «Здоровья» и «Тренировок», настройки значком вверху.
+   «Мои устройства» и «Сторонние данные» ушли сюда из настроек: это не настройки, а подключения (STG_ACC). */
+const ME_T=[['dev','⌚','Устройства','#35c26b'],['src','📊','Сторонние данные','#19b5a5'],['inv','🏋️','Инвентарь и ограничения','#5b6cf0'],['cloud','☁️','Облако и ИИ','#3a9be8']];
+const STG_ACC=['Мои устройства','Сторонние данные'];
 const ME_G={body:['⚖️','Замеры и состав тела'],photo:['📸','Фото прогресса'],hist:['🏆','История и достижения'],inv:['🏋️','Инвентарь и ограничения'],cloud:['☁️','Облако и ИИ']};
 function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'готовность '+R.ready.v+' из 100':hcState().on?'сон, пульс, шаги, калории':'выбрать источник'}
  if(g==='body'){const w=curWeight(),cl=compLast(),c=cl&&cl.c;return w?num(w)+' кг'+(c?' · оценка тела '+c.score:''):'записать вес'}
  if(g==='photo')return typeof PH!=='undefined'&&PH.list.length?PH.list.length+' фото':'добавить первое фото';
  if(g==='hist')return S.hist.length?woTotal()+' '+plur(woTotal(),'тренировка','тренировки','тренировок')+' · серия '+streaks().cur+' нед':'пока пусто';
  if(g==='inv')return invSummary()+(S.med.limits.length?' · беречь: '+S.med.limits.map(k=>LIMITS[k][0].toLowerCase()).join(', '):'');
- if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ'}catch(e){}return''}
+ if(g==='cloud')return syncOn()?'подключено':'копия данных, подключение ИИ';
+ if(g==='dev'){const L=devList();return L.length?L.slice(0,2).map(x=>[x.brand,x.model].filter(Boolean).join(' ')||'устройство').join(', ')+(L.length>2?' и ещё '+(L.length-2):''):'браслет, часы, весы, датчик'}
+ if(g==='src'){const a=typeof SRC!=='undefined'?SRC.filter(s=>s.on()):[];return a.length?a.map(s=>s.n).join(', '):'сон, шаги, пульс из других приложений'}}catch(e){}return''}
 function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
- const MEC={body:'#35c26b',photo:'#ec6ead',hist:'#f5a623',inv:'#5b6cf0',cloud:'#3a9be8'};$('meTiles').innerHTML=Object.entries(ME_G).map(([k,[ic,n]])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${MEC[k]};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<button class="card metile sgc" data-meg="stg" style="--c:#8b93a1;display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">⚙️</span><span class="sp"><b>Настройки</b><div class="mut xs">звук, камера, тема, напоминания</div></span><span class="mut">›</span></button><div class="mut xs" style="text-align:center;margin:10px 0 20px">NookFit ${APP_VER}</div>`;
+ $('meTiles').innerHTML=ME_T.map(([k,ic,n,c])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${c};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<div class="mut xs" style="text-align:center;margin:10px 0 20px">NookFit ${APP_VER}</div>`;
  if(g)window.scrollTo(0,0)}
-$('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;if(b.dataset.meg==='stg')openSettings();else meOpen(b.dataset.meg)});
+$('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]');if(!b)return;const g=b.dataset.meg;if(g==='dev')openStg('Мои устройства');else if(g==='src')openSrc();else meOpen(g)});
 $('meBack').onclick=()=>{/* раздел открыли с другой вкладки: стрелка возвращает туда же */const f=window.ME_FROM;window.ME_FROM='';if(f&&f!=='me'){meGrp='';show(f)}else meOpen('')};
 function renderMe(){meOpen(meGrp);const p=S.profile;const w=curWeight();
  $('profBox').classList.remove('card');$('profBox').classList.add('sban');$('profBox').innerHTML=`<div class="row"><b class="sp" style="opacity:.85">Профиль</b><button class="pill" id="profEdit" style="background:rgba(255,255,255,.22);color:#fff">Изменить</button></div>
@@ -1054,10 +1060,10 @@ const STG_IC={'Тренировка':['🏋','#5b6cf0'],'Камера':['📷','
 const STG_OPEN={},STG_HINT={'Питание':'список «Часто ем»','Тренировка':'отдых, звук, голос, вибрация, отметка подходов','Камера':'проверка техники при старте подхода','Напоминания':'тренировки, еда, вода, вес, самочувствие','Внешний вид':'тема и шрифт','Профиль и цели':'имя, рост, цель, целевой вес, мастер настройки','Мои устройства':'браслеты, часы, весы, датчики','Личные разделы':'самочувствие, цикл, близость','Отладка':'журнал событий для разбора любых проблем','Сторонние данные':'сон, пульс, шаги из других приложений здоровья','Голосовое управление':'«готово», «дальше» и другие команды в тренировке','О приложении':'версия и лицензии'};
 function stgFold(){document.querySelectorAll('#stg .wrap>.card').forEach(c=>{const h=c.querySelector('h3');if(!h||c.tagName==='DETAILS')return;const k=h.textContent;const d=document.createElement('details');d.className='card fold';if(c.id)d.id=c.id;d.open=!!(STG_OPEN[k]||window.STG_ALL);
  const s=document.createElement('summary');const ic=STG_IC[k]||['⚙','#8b93a1'];d.classList.add('sgc');d.style.setProperty('--c',ic[1]);s.innerHTML=`<span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px;flex:none">${ic[0]}</span><span class="sp"><b>${esc(k)}</b><span class="mut xs" style="display:block">${STG_HINT[k]||''}</span></span><span class="mut ch">›</span>`;d.appendChild(s);h.remove();while(c.firstChild)d.appendChild(c.firstChild);d.addEventListener('toggle',()=>{STG_OPEN[k]=d.open});c.replaceWith(d)})}
-const STG_GRP=[['Тренировка',['Тренировка','Камера','Голосовое управление']],['Приложение',['Напоминания','Внешний вид','Профиль и цели','Питание','Личные разделы','О приложении']],['Устройства',['Мои устройства']],['Дополнительно',['Сторонние данные','Облако и ИИ','Отладка']]];
+const STG_GRP=[['Тренировка',['Тренировка','Камера','Голосовое управление']],['Приложение',['Напоминания','Внешний вид','Профиль и цели','Питание','Личные разделы','О приложении']],['Дополнительно',['Отладка']]];
 function stgGroup(){const w=document.querySelector('#stg .wrap');if(!w)return;w.querySelectorAll('.stgh').forEach(e=>e.remove());const by={};w.querySelectorAll(':scope>details.fold').forEach(d=>{const b=d.querySelector('summary b');if(b)by[b.textContent]=d});const used=new Set();
  STG_GRP.forEach(([g,L])=>{const have=L.filter(k=>by[k]);if(!have.length)return;const h=document.createElement('div');h.className='stgh';h.textContent=g;w.appendChild(h);have.forEach(k=>{w.appendChild(by[k]);used.add(k)})});
- const rest=Object.keys(by).filter(k=>!used.has(k));if(rest.length){const h=document.createElement('div');h.className='stgh';h.textContent='Другое';w.appendChild(h);rest.forEach(k=>w.appendChild(by[k]))}}
+ STG_ACC.forEach(k=>{if(by[k]){if(!window.STG_ALL)by[k].classList.add('acc');w.appendChild(by[k]);used.add(k)}});const rest=Object.keys(by).filter(k=>!used.has(k));if(rest.length){const h=document.createElement('div');h.className='stgh';h.textContent='Другое';w.appendChild(h);rest.forEach(k=>w.appendChild(by[k]))}}
 /* маленькие значки у строк внутри разделов настроек */
 const STG_ROW=[[/напоминать о еде/i,'🍽'],[/напоминать о воде/i,'💧'],[/напоминать взвес/i,'⚖'],[/самочувств/i,'🙂','#f5a623'],[/календарь цикла/i,'🌸','#ef5d7a'],[/цикл партн/i,'👫','#5b6cf0'],[/близост/i,'💞','#ec6ead'],[/отдых/i,'⏱'],[/звуков/i,'🔔'],[/голосов|команды голосом/i,'🎙'],[/музык/i,'🎵'],[/вибрац/i,'📳'],[/экран/i,'💡'],[/быстрая отметка/i,'⚡'],[/оценка/i,'⭐'],[/камер/i,'📷'],[/пауза|задержк/i,'⏱'],[/напомина|тренировк/i,'📅'],[/еда|питани/i,'🥗'],[/вода/i,'💧'],[/вес|взвеш/i,'⚖'],[/настройку заново|мастер/i,'🗓'],[/имя|рост/i,'🧍'],[/цел/i,'🎯'],[/health connect|данные/i,'📊'],[/отладк/i,'🔧'],[/тема|цвет/i,'🎨']];
 function stgRowIcons(){document.querySelectorAll('#stg details.fold .srow').forEach(r=>{if(r.querySelector(':scope>.sgi')||r.querySelector('[data-devedit]'))return;const sp=r.querySelector(':scope>.sp');if(!sp||sp.querySelector(':scope>select,:scope>button'))return;/* в строке только выбор: подпись не нужна (раньше «Среда» находилась как «еда») */const t=(sp.childNodes[0]&&sp.childNodes[0].textContent||sp.textContent||'').trim();const m=STG_ROW.find(x=>x[0].test(t));if(!m)return;const i=document.createElement('span');i.className='sgi';i.style.cssText='width:32px;height:32px;border-radius:10px;font-size:16px;flex:none;margin-right:2px';if(m[2])i.style.setProperty('--c',m[2]);i.textContent=m[1];r.insertBefore(i,r.firstChild)})}
@@ -1084,7 +1090,7 @@ function backKey(){
   if($('bk').classList.contains('on')){$('bkClose').click();return true}
   if($('onb').classList.contains('on')){const bb=document.getElementById('obBack');if(bb)bb.click();else onbClose();return true}
   for(const id of ['pick','exd','cxe','stg','fref','fnut','life','met','wo'])if($(id).classList.contains('on')){/* встроенный справочник на скрытой вкладке «Питание» — не окно (разбор 5.37, NF02) */if(id==='fref'&&$(id).classList.contains('emb')&&view!=='eat')continue;if(id==='wo')closeWorkout();else if(id==='cxe')$('cxeBack').click();else if(id==='stg'&&$('stBack'))$('stBack').click();/* как стрелка: из раздела к списку настроек (разбор 5.37, NF04) */else closeFull(id);return true}
-  if(view==='me'&&meGrp){meOpen('');return true}
+  if(view==='me'&&meGrp){$('meBack').click();return true}
   if(view!=='hl'){show(view==='rec'||view==='cx'?'home':'hl');return true}
   return false}
 try{const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;

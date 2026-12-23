@@ -250,7 +250,7 @@ const HL_NONE={sleep:['🛏 Сон','Сон приходит из приложе
 document.addEventListener('click',e=>{let b;
  if((b=e.target.closest('[data-hn]'))){const x=HL_NONE[b.dataset.hn];if(!x)return;const on=hcState().on;sheet(`<h2>${x[0]}</h2><div class="mut">${x[1]}</div><button class="btn" id="hnGo" style="margin-top:14px">${on?'Обновить данные':'Выбрать источник'}</button><button class="btn sec" data-close style="margin-top:10px">Закрыть</button>`,el=>el.querySelector('#hnGo').onclick=()=>{closeSheet();if(!on){openSrc();return}if(!HC()){toast('Работает в приложении на телефоне');return}hcSync(true)})}
  else if((b=e.target.closest('[data-body]'))){closeSheet();if(typeof openBody==='function')openBody(b.dataset.body)}
- else if((b=e.target.closest('[data-hgo]'))){const g=b.dataset.hgo;closeSheet();if(g==='rec')show('rec');else{meGrp=g;show('me')}}
+ else if((b=e.target.closest('[data-hgo]'))){const g=b.dataset.hgo;closeSheet();if(g==='rec')show('rec');else{window.ME_FROM=view;meGrp=g;show('me')}}
  else if(e.target.closest('#homeFood'))openFood();
  else if((b=e.target.closest("[data-hx]"))){const k=b.dataset.hx,t=hlToday(),g=hlGoals();if(typeof openMet==='function'){openMet(k);return}
   if(k==='steps'){const c=healthReport().cards.find(x=>x.k==='steps');if(c){const d=document.createElement('button');d.dataset.hc='steps';d.style.display='none';document.body.appendChild(d);d.click();d.remove()}else sheet(`<h2>👟 Шаги</h2><div class="mut">Сегодня ${t.steps} из ${g.steps}. Шаги приходят из приложения, которое ты выбрал в «Сторонних данных».</div><button class="btn" data-close style="margin-top:14px">Понятно</button>`)}
