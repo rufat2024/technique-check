@@ -26,13 +26,14 @@ function coGoals(a){if(a.light)return;a.ex.forEach(e=>{if(e.kind!=='reps'||e.bac
 function coAdjust(e,j,g0,w0){if(S.settings.coAdj===false||e.noAdj||e.kind==='cardio')return;const s=e.sets[j],left=e.sets.filter((x,k)=>k>j&&!x.done);if(!left.length)return;const E=EX(e.id),r=s.reps,w=s.w||0,rp=s.rpe||0,miss=g0-r,u=e.kind==='time'?' с':' повт.';
 
  /* подход записан почти сразу (меньше четверти цели): это оговорка или случайное нажатие, план по нему не режем */if(r<g0*.25)return;
+ /* вес оставшихся подходов человек вписал сам: вес не трогаем, меняем только повторы, чтобы подсказка совпадала со строкой */const man=left.some(x=>x.wm);
  const g=left[0].reps,prev=e.sets.map(x=>({reps:x.reps,w:x.w})),wasLow=e.low;let nw=w,ng=g,t='';
  if(miss>=Math.max(2,g0*.2)||rp>=9&&miss>0||rp===10){t='Подход вышел тяжёлым';
   /* человек сам взял вес больше плана: вес не трогаем, снижаем повторы */
-  const lw=e.kind==='reps'&&w>0&&w<=w0+.01?coLower(E,w,1,.75):0;if(lw){nw=lw;e.low=1}else ng=Math.max(1,Math.min(g,miss>0?r:Math.round(g*.8)))}
+  const lw=!man&&e.kind==='reps'&&w>0&&w<=w0+.01?coLower(E,w,1,.75):0;if(lw){nw=lw;e.low=1}else ng=Math.max(1,Math.min(g,miss>0?r:Math.round(g*.8)))}
  else if(rp===9){t='Было на пределе';ng=Math.max(1,Math.min(g-1,Math.round(g*.9)))}
  else if(rp&&rp<=4&&miss<=0&&e.kind==='reps'&&!e.up&&!e.back&&!S.active.light){t='Пошло легко';e.up=1;const lim=invLimit(E).length;let up=0;
-  if(w>0&&!lim){const nx=invNext(E,w,1),v=nx?(nx.max?0:nx.v):w+(E.eq.includes('bb')?2.5:1);if(v>w&&v<=w*1.15+.01)up=v}
+  if(w>0&&!lim&&!man){const nx=invNext(E,w,1),v=nx?(nx.max?0:nx.v):w+(E.eq.includes('bb')?2.5:1);if(v>w&&v<=w*1.15+.01)up=v}
   if(up)nw=up;else ng=Math.max(g,Math.min(30,g+Math.max(1,Math.round(g*.15))))}
  if(!t||nw===w&&ng===g)return;
  left.forEach(x=>{if(!x.wm)x.w=nw;x.reps=ng});e.adj={t:(t+'. Дальше '+(nw!==w?`${num(nw)} кг × ${ng}`:`по ${ng}${u}`)+'.').replace('..','.'),prev,low:wasLow}}

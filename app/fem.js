@@ -4,7 +4,7 @@ const FEM_RE=new RegExp('(?<![А-Яа-яЁё])('+Object.keys(FEM).sort((a,b)=>b.
 function femOn(){try{return S.profile.sex==='f'}catch(e){return false}}
 function femText(t){return t.replace(FEM_RE,m=>FEM[m])}
 function femFix(root){if(!femOn()||!root)return;if(root.nodeType===3){const t=root.nodeValue;if(t&&FEM_RE.test(t)){FEM_RE.lastIndex=0;const v=femText(t);/* слово, которое остаётся как есть («план готов»), не переписываем: иначе правка узла снова будит наблюдатель */if(v!==t)root.nodeValue=v}FEM_RE.lastIndex=0;return}
- if(root.nodeType!==1||/^(SCRIPT|STYLE|TEXTAREA|INPUT)$/.test(root.tagName))return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){const t=n.nodeValue;FEM_RE.lastIndex=0;if(t&&t.length>3&&FEM_RE.test(t)){FEM_RE.lastIndex=0;const v=femText(t);if(v!==t)n.nodeValue=v}}FEM_RE.lastIndex=0}
+ if(root.nodeType!==1||/^(SCRIPT|STYLE|TEXTAREA|INPUT)$/.test(root.tagName))return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){const t=n.nodeValue;FEM_RE.lastIndex=0;if(t&&t.length>2&&FEM_RE.test(t)){FEM_RE.lastIndex=0;const v=femText(t);if(v!==t)n.nodeValue=v}}FEM_RE.lastIndex=0}
 try{new MutationObserver(L=>{if(!femOn())return;for(const m of L){if(m.type==='characterData')femFix(m.target);else m.addedNodes.forEach(femFix)}}).observe(document.body,{childList:true,subtree:true,characterData:true});
  window.addEventListener('load',()=>setTimeout(()=>femFix(document.body),300))}catch(e){}
 /* пол поменяли в профиле или экран перерисован целиком: проходим страницу ещё раз */

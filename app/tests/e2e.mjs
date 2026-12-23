@@ -2887,5 +2887,16 @@ await test('6.11: вес, вписанный в несделанный подх�
   return{v:V.v,r:V.r,p1:/на паузе/.test(t1),p2:/на паузе/.test(t2),f1:femText('Лейла, твой план готов'),f2:femText('ещё не пробовал')}});
  ok(d.v===150&&d.r===50,'итоги сторон: '+JSON.stringify(d));ok(d.p1&&d.p2,'на паузе приложение зовёт на тренировку: '+JSON.stringify(d));ok(d.f1==='Лейла, твой план готов'&&d.f2==='ещё не пробовала',JSON.stringify(d))});
 
+await test('6.12: план после 50 лет без упражнений уровня 3, одна гиря, поясница, подсказка при вписанном весе, пауза, память мастера',async pg=>{
+ const d=await ev(pg,()=>{S.profile.age=52;S.med.limits=['back'];S.profile.place='home';S.profile.equip=['none','kb','bar','band'];S.inv.kb=[16];
+  const hard=allEx().filter(e=>e.lv===3&&e.t!=='cardio');const two=allEx().filter(e=>/дв(ух|умя) гир/i.test(e.n));const L=n=>{const e=allEx().find(x=>x.n===n);return e?invLimit(e).join():'нет такого'};
+  const r={hard:hard.length,hardOk:hard.filter(e=>planOk(e,3)).length,two:two.length,twoOk:two.filter(eqOk).length,back:L('Тяга штанги обратным хватом')};
+  S.profile.age=30;S.med.limits=[];r.young=hard.filter(e=>planOk(e,3)).length;
+  const e={id:'squat_bb',kind:'reps',sets:[{reps:6,w:100,rpe:9,done:true},{reps:8,w:115,wm:1},{reps:8,w:115,wm:1}]};coAdjust(e,0,8,100);r.adjW=e.sets[1].w;r.adjT=e.adj?e.adj.t:'';
+  carePzStart('sick',3,true,true);r.q3=q3Html();carePzEnd();
+  S.profile.lv=3;S.settings.planA={dur:60,lv:3,focus:'all',days:null};const pd=planDefaults();r.pd=pd.dur+'/'+pd.lv;return r});
+ ok(d.hard>3&&d.hardOk===0&&d.young>0,'уровень 3 после 50: '+JSON.stringify(d));ok(d.two>0&&d.twoOk===0,'две гири при одной: '+JSON.stringify(d));ok(/Поясница/.test(d.back),'тяга обратным хватом без пометки: '+d.back);
+ ok(d.adjW===115&&!/ кг ×/.test(d.adjT)&&/Дальше по/.test(d.adjT),'подсказка расходится со строкой: '+JSON.stringify([d.adjW,d.adjT]));ok(/Пауза: сегодня без тренировки/.test(d.q3),'«Главное» на паузе зовёт тренироваться');ok(d.pd==='60/3','мастер не помнит ответы: '+d.pd)});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
