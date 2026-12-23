@@ -2113,7 +2113,7 @@ await test('5.67: словарик ищет слово, поиск упражн�
  ok(r.a>0&&r.aok&&r.b>0&&r.bok&&r.c>0&&r.cok&&r.d>3&&r.dok&&r.e&&r.z===0,JSON.stringify(r));
  await pg.fill('#libBox .lq','попу дома');await pg.waitForTimeout(400);ok((await pg.textContent('#libBox')).includes('Найдено'),'поиск в списке не сработал')});
 
-await test('5.69: суперсет в комплексе: связать, разъединить, не больше трёх, чистится после перестановки',async pg=>{
+await test('5.70: суперсет в комплексе: связать, разъединить, не больше трёх, чистится после перестановки',async pg=>{
  const r=await ev(pg,()=>{const it=id=>Object.assign(newItem(id),{sets:3});const c={id:'ss1',name:'СС',user:true,items:[it('bench'),it('row'),it('squat'),it('curl'),it('bike')]};S.cx.push(c);const I=c.items,g=()=>I.map(i=>i.ss||'');
   const a=ssLink(I,0),s1=g(),b=ssLink(I,1),s2=g(),four=ssLink(I,2),card=ssLink(I,3),s3=g();ssLink(I,0);const s4=g();ssLink(I,0);[I[0],I[3]]=[I[3],I[0]];ssNorm(I);const s5=g();
   I.forEach(i=>delete i.ss);save();return{a,s1,b,s2,four,card,s3,s4,s5}});
@@ -2122,7 +2122,7 @@ await test('5.69: суперсет в комплексе: связать, раз
  ok((await pg.textContent('#cxe [data-sslk="0"]')).includes('Суперсет'),'связка не показана');const k=await ev(pg,()=>{const c=S.cx.find(x=>x.id==='ss1');return c.items[0].ss&&c.items[0].ss===c.items[1].ss&&!c.items[2].ss});ok(k,'ss не записан');
  await pg.click('#cxe [data-dn="1"]');const m=await ev(pg,()=>S.cx.find(x=>x.id==='ss1').items.map(i=>i.ss||''));ok(m.every(x=>!x),'после перестановки связка не снята: '+JSON.stringify(m));
  await pg.click('#cxe [data-sslk="0"]');await ev(pg,()=>{closeFull('cxe');cxView('ss1')});ok(await pg.locator('#sheetIn #cvList .ssp').count()===2,'нет пометок в просмотре')});
-await test('5.69: суперсет в тренировке: подходы по кругу, отдых только после круга',async pg=>{
+await test('5.70: суперсет в тренировке: подходы по кругу, отдых только после круга',async pg=>{
  const r=await ev(pg,async()=>{window.T_NOASK=true;const it=(id,o)=>Object.assign(newItem(id),{sets:2,rest:60},o);const items=[it('bench',{ss:'q1'}),it('row',{ss:'q1'}),it('squat')];await startItems('СС',items,null);const a=S.active,seq=[],rest=[];
   const on=()=>document.getElementById('rest').classList.contains('on');
   for(let n=0;n<6;n++){const nx=nextSet();seq.push(nx.join(''));ed={i:nx[0],j:nx[1],reps:10,w:10};doneSet();rest.push(on());stopRest();document.getElementById('rest').classList.remove('on')}
