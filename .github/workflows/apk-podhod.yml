@@ -130,6 +130,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: podhod-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
           name: NookFit APK ${{ github.run_number }}
           make_latest: false
           files: |
@@ -145,8 +146,11 @@ jobs:
           if [ -z "$PODHOD_TOKEN" ]; then echo "Нет PODHOD_TOKEN: сервер о версии не узнает"; exit 0; fi
           SRV=$(grep -o "^const SERVER='[^']*'" app/app.js | cut -d"'" -f2); test -n "$SRV"
           VN=$(grep -o "^const APP_VER='[0-9.]*'" app/app.js | grep -o '[0-9][0-9.]*')
-          # «что нового»: заголовки коммитов этой версии («NookFit 5.93: …»)
-          git log -60 --no-merges --format=%s | grep "^NookFit $VN:" | head -5 > /tmp/notes.txt || true
+          # «что нового»: заголовки коммитов «NookFit X.Y: …» с прошлого выпуска. Номер в заголовке может отставать
+          # (при слиянии версии перенумеровываются), поэтому берём по прошлому выпуску, а не по номеру версии.
+          PREV=$(git ls-remote --tags origin 'refs/tags/podhod-[0-9]*' | awk -v n="$RUN_NO" '{t=$2; sub(/.*podhod-/,"",t); if (t+0 < n+0 && t+0 > m) {m=t+0; s=$1}} END {print s}')
+          if [ -n "$PREV" ] && git cat-file -e "$PREV^{commit}" 2>/dev/null; then RANGE="$PREV..HEAD"; else RANGE="-3"; fi
+          git log --no-merges --format=%s $RANGE | grep -E "^NookFit [0-9.]+: " | grep -viE "слияни|merge" | head -5 > /tmp/notes.txt || true
           SHA=$(sha256sum podhod.apk | cut -d' ' -f1) SIZE=$(stat -c %s podhod.apk) VN=$VN node -e '
             const fs=require("fs"),e=process.env;
             const notes=fs.readFileSync("/tmp/notes.txt","utf8").split("\n").map(x=>x.trim()).filter(Boolean);

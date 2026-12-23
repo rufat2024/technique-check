@@ -12,16 +12,16 @@ function rsOn(){return S.settings.restLog!==false}
 let QL=null;
 function qlRecent(){const R=[];for(let i=S.hist.length-1;i>=0&&R.length<4;i--)(S.hist[i].ex||[]).forEach(e=>{if(R.length<4&&!R.includes(e.id)&&EX(e.id)&&EX(e.id).n&&kindOf(EX(e.id))!=='cardio')R.push(e.id)});return R}
 function qlPick(id){const E=EX(id),k=kindOf(E),l=lastFor(id),it=newItem(id);
- QL={id,k,sets:k==='cardio'?1:(l&&l.sets.length)||it.sets,reps:(l&&l.sets[0]&&l.sets[0].reps)||it.reps,w:(l&&l.sets[0]&&l.sets[0].w)||0,last:l}}
+ QL={id,k,sets:k==='cardio'?1:(l&&l.sets.length)||it.sets,reps:(l&&l.sets[0]&&l.sets[0].reps)||it.reps,w:/* гравитрон: в поле помощь без знака */Math.abs((l&&l.sets[0]&&l.sets[0].w)||(isAsst(EX(id))&&!l?asstStart():0)),last:l}}
 function qlLast(){for(let i=S.hist.length-1;i>=0;i--)if(S.hist[i].log&&S.hist[i].ex[0])return S.hist[i].ex[0].id;return null}
 function qlOpen(keep){if(!keep||!QL){const R=qlRecent();qlPick(qlLast()||R[0]||'pushup')}
  const E=EX(QL.id),k=QL.k,R=qlRecent(),chips=[QL.id].concat(R.filter(x=>x!==QL.id)).slice(0,4),l=QL.last;
- const was=l?(k==='cardio'?(l.sets[0].reps||0)+' мин':l.sets.length+' × '+l.sets[0].reps+(k==='time'?' с':'')+(l.sets[0].w?' × '+num(l.sets[0].w)+' кг':'')):'';
+ const was=l?(k==='cardio'?(l.sets[0].reps||0)+' мин':l.sets.length+' × '+l.sets[0].reps+(k==='time'?' с':'')+wx(l.sets[0].w)):'';
  const st=(f,n,c,v,step)=>`<div class="qlt" style="--c:${c}"><span>${n}</span><input id="ql_${f}" type="number" inputmode="${f==='w'?'decimal':'numeric'}" aria-label="${n}" value="${v}"><div><button data-ql="${f},${-step}" aria-label="меньше">−</button><button data-ql="${f},${step}" aria-label="больше">+</button></div></div>`;
  sheet(`<div class="row"><h2 class="sp" style="margin:0">Запись</h2><span class="mut sm">сегодня</span></div><div class="mut sm">Упражнение без запуска тренировки: сразу в историю.</div>
  <button class="qle" id="qlEx"><span class="qli">${thumb(E)}</span><span class="sp"><b>${esc(E.n)}</b><span class="mut xs">${was?'в прошлый раз '+was:'ещё не делал'}</span></span><span class="mut">›</span></button>
  <div class="chips" id="qlRec" style="margin-top:10px">${chips.map(id=>`<button class="chip ${id===QL.id?'on':''}" data-qlx="${id}">${esc(EX(id).n)}</button>`).join('')}</div>
- <div class="qlg">${k==='cardio'?st('reps','минуты','#3a9be8',QL.reps,5):st('sets','подходы','#5b6cf0',QL.sets,1)+st('reps',k==='time'?'секунды':'повторы','#f5a623',QL.reps,k==='time'?5:1)+(k==='time'?'':st('w','вес, кг','#35c26b',num(QL.w).replace(',','.'),1))}</div>
+ <div class="qlg">${k==='cardio'?st('reps','минуты','#3a9be8',QL.reps,5):st('sets','подходы','#5b6cf0',QL.sets,1)+st('reps',k==='time'?'секунды':'повторы','#f5a623',QL.reps,k==='time'?5:1)+(k==='time'?'':st('w',isAsst(E)?'помощь, кг':'вес, кг','#35c26b',num(QL.w).replace(',','.'),1))}</div>
  <button class="btn" id="qlOk" style="margin-top:14px">Записать</button>`,el=>{
   const rd=()=>{['sets','reps','w'].forEach(f=>{const i=el.querySelector('#ql_'+f);if(i){const v=parseFloat(String(i.value).replace(',','.'));QL[f]=isFinite(v)?v:0}})};
   el.onclick=e=>{let b;if((b=e.target.closest('[data-ql]'))){rd();const[f,d]=b.dataset.ql.split(',');const mx=f==='sets'?20:f==='w'?500:f==='reps'&&QL.k!=='reps'?3600:999,mn=f==='w'?0:1;QL[f]=Math.min(mx,Math.max(mn,Math.round((QL[f]+ +d)*100)/100));el.querySelector('#ql_'+f).value=QL[f]}
@@ -30,6 +30,8 @@ function qlOpen(keep){if(!keep||!QL){const R=qlRecent();qlPick(qlLast()||R[0]||'
   el.querySelector('#qlOk').onclick=()=>{rd();const r=qlSave();if(r)toast(r)}})}
 function qlSave(){const q=QL,E=EX(q.id),k=q.k,sets=k==='cardio'?1:Math.round(q.sets),reps=Math.round(q.reps),w=k==='reps'?Math.round(q.w*100)/100:0;
  if(!(sets>=1&&sets<=20)){toast('Подходы: от 1 до 20');return''}if(!(reps>=1&&reps<=(k==='reps'?999:3600))){toast((k==='cardio'?'Минуты':k==='time'?'Секунды':'Повторы')+': число больше нуля');return''}if(!(w>=0&&w<=500)){toast('Вес: от 0 до 500 кг');return''}
+ return qlSave2(q,E,k,sets,reps,isAsst(E)?-w||0:w)}
+function qlSave2(q,E,k,sets,reps,w){
  const P=exPrev(q.id),dur=k==='cardio'?reps*60:k==='time'?sets*reps:sets*Math.max(20,reps*3);
  const rec={date:today(),ts:Date.now(),title:E.n,log:1,dur,kcal:undefined,ex:[{id:q.id,kind:k,target:reps,full:true,sets:[...Array(sets)].map(()=>({reps,w}))}]};
  rec.kcal=kcalEst(rec)||undefined;S.hist.push(rec);save();closeSheet();try{render()}catch(e){}if(typeof nfwPush==='function')nfwPush();

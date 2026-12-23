@@ -1,5 +1,5 @@
 'use strict';
-/* ===== «Обновления» (5.96): новая версия приложения из самого приложения =====
+/* ===== «Обновления» (5.96): новая версия приложения из самого приложения; с 5.99 ещё и общие справочники (cat.js) =====
    Сервер (/api/app/latest) отдаёт номер свежей сборки, адрес файла, отпечаток SHA-256 и «что нового».
    Сборка вне магазина: файл качается только с адреса наших выпусков, сверяется по отпечатку и по подписи
    (модуль NfUpdate), дальше обычное окно установки Android.
@@ -25,7 +25,7 @@ function updNew(){const r=updClean(updSt().rel),me=UPD_ME;if(!r||!me)return null
 async function updCheck(manual){await updMine();
  try{const r=await fetch(SERVER+'/api/app/latest',{cache:'no-store'});if(!r.ok)throw new Error('http');const j=await r.json();const st=updSt();st.rel=updClean(j&&j.rel);st.at=Date.now();updPut(st)}
  catch(e){if(manual)toast('Нет связи с сервером');updDraw();return false}
- const n=updNew();if(manual&&!n)toast('У тебя свежая версия');
+ const cs=await catCheck(false);const n=updNew();if(manual&&!n)toast(cs&&cs.got?'Справочники обновлены':cs&&catStale().length?'Есть новое в справочниках':'Всё свежее');
  /* установленное догнало скачанное: файл больше не нужен */
  if(!n)try{const P=updP();if(P&&UPD_ME.canInstall)P.clean().catch(()=>{})}catch(e){}
  updDraw();return true}
@@ -35,10 +35,40 @@ function updBoxHtml(){const n=updNew(),st=updSt(),me=UPD_ME||{ver:APP_VER};
  if(n)return`<div class="card sgc" id="updApp" style="--c:#35c26b"><div class="row"><span class="sgi">⬇️</span><div class="sp"><b>NookFit ${esc(n.ver)}</b><div class="mut xs">у тебя ${esc(me.ver)}${n.size?' · '+updMb(n.size):''}</div></div></div>
  ${n.notes.length?`<ul class="mut sm" style="margin:10px 0 0;padding-left:18px">${n.notes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
  <button class="btn" id="updGo" style="margin-top:12px">Обновить</button><div class="mut xs" style="margin-top:8px">Твои данные остаются на месте.</div></div>`;
- return`<div class="card sgc" id="updApp" style="--c:#35c26b"><div class="row"><span class="sgi">✅</span><div class="sp"><b>NookFit ${esc(me.ver)}</b><div class="mut xs">свежая версия · ${updWhen(st.at)}</div></div></div><button class="btn sec" id="updChk" style="margin-top:12px">Проверить</button></div>`}
-function updDraw(){try{const b=$('updBox');if(b)b.innerHTML=updBoxHtml();if(typeof meGrp!=='undefined'&&!meGrp&&typeof meOpen==='function')meOpen(meGrp);updSumCard()}catch(e){}}
+ return`<div class="card sgc" id="updApp" style="--c:#35c26b"><div class="row"><span class="sgi">✅</span><div class="sp"><b>NookFit ${esc(me.ver)}</b><div class="mut xs">свежая версия · ${updWhen(st.at)}</div></div></div></div>`}
+/* ---------- справочники ---------- */
+const catAuto=()=>S.settings.catAuto!==false;
+const catCount=k=>k==='food'?(typeof FOOD_DB!=='undefined'?FOOD_DB.length:0):k==='ex'?ALLX.length:TEMPLATES.length;
+/* какие справочники на сервере новее скачанных */
+function catStale(){const c=catRead(),sv=(c.srv&&c.srv.v)||{};return CAT_KINDS.filter(k=>sv[k]&&sv[k]!==(c[k]&&c[k].v))}
+const catDay=t=>{const d=new Date(t);return d.getDate()+' '+['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'][d.getMonth()]};
+function catBoxHtml(){const c=catRead(),stale=catStale();
+ return`<div class="card" id="catBox"><h2>Справочники</h2><div class="mut xs" style="margin-top:3px">Твои продукты, упражнения и комплексы не меняются</div><div class="list" style="margin-top:6px">${CAT_KINDS.map(k=>{const N=CAT_NAME[k],old=stale.includes(k),at=c[k]&&c[k].at;
+  return`<div class="srow" data-cat="${k}"><span class="sgi" style="--c:${N[2]}">${N[0]}</span><div class="sp"><b>${N[1]}</b><div class="mut xs">${catCount(k)}${at?' · '+catDay(at):''}</div></div><span class="pill" style="${old?'color:var(--acc);font-weight:700':''}">${old?'новое':'свежие'}</span></div>`}).join('')}</div>
+ ${stale.length?`<button class="btn" id="catGet" style="margin-top:12px">Обновить справочники</button>`:''}</div>
+ <button class="btn sec" id="updChk">Проверить</button>
+ <div class="card" style="margin-top:12px"><div class="srow" style="border-top:0;padding:0"><div class="sp"><b>Сами</b><div class="mut xs">Справочники обновляются без вопросов</div></div><button class="tg ${catAuto()?'on':''}" id="catAutoTg" aria-label="переключить"></button></div></div>`}
+/* спросить сервер. get=true: скачать новое; иначе качаем сами только при включённом «Сами» */
+async function catCheck(get){const c=catRead();let j;
+ try{const have=CAT_KINDS.map(k=>k+':'+((c[k]&&c[k].v)||'')).join(',');const r=await fetch(SERVER+'/api/cat?have='+encodeURIComponent(have)+'&get='+(get||catAuto()?1:0),{cache:'no-store'});if(!r.ok)throw new Error('http');j=await r.json()}catch(e){return null}
+ if(!j||j.fmt!==CAT_FMT||!j.v||typeof j.v!=='object')return{got:0};
+ c.srv={v:{},at:Date.now()};CAT_KINDS.forEach(k=>{if(typeof j.v[k]==='string'&&/^[0-9a-f]{6,64}$/.test(j.v[k]))c.srv.v[k]=j.v[k]});
+ let got=0;const res={};CAT_KINDS.forEach(k=>{const it=j.items&&j.items[k];if(!Array.isArray(it)||!c.srv.v[k]||it.length>5000)return;
+  if(k==='ex')catKeepGone(c.ex&&c.ex.items,it);
+  c[k]={fmt:CAT_FMT,v:c.srv.v[k],at:Date.now(),items:it};res[k]=catApply(k,it);got++});
+ if(!catWrite(c)&&typeof dbgLog==='function')try{dbgLog('err','Справочники: не хватило места, чтобы сохранить копию')}catch(e){}
+ if(got){try{if(typeof NUT_C!=='undefined')NUT_C=null}catch(e){}try{render()}catch(e){}if(typeof dbgLog==='function')try{dbgLog('info','Справочники обновлены: '+JSON.stringify(res))}catch(e){}}
+ return{got,res}}
+/* упражнение убрали из общего справочника, а человек им пользуется: название и вид остаются у него (S.gone, как у удалённых своих) */
+function catKeepGone(old,now){try{if(!Array.isArray(old))return;const ids=new Set(now.map(x=>x&&x.id));let ch=false;
+  old.forEach(x=>{if(!x||ids.has(x.id)||CAT_BAKED.ex.has(x.id))return;const used=S.cx.some(c=>c.items.some(i=>i.ex===x.id))||S.hist.some(h=>(h.ex||[]).some(e=>e.id===x.id));if(!used)return;const o=catCleanEx(x);if(!o)return;S.gone=S.gone||{};if(!S.gone[x.id]){S.gone[x.id]=o;ch=true}});if(ch)save()}catch(e){}}
+function updBoxAll(){return updBoxHtml()+catBoxHtml()}
+function updDraw(){try{const b=$('updBox');if(b)b.innerHTML=updBoxAll();if(typeof meGrp!=='undefined'&&!meGrp&&typeof meOpen==='function')meOpen(meGrp);updSumCard()}catch(e){}}
 /* «Сводка»: маленькая карточка, пока новая версия не поставлена; «Позже» прячет её до следующей версии */
-function updSumCard(){const box=$('sumPage');if(!box)return;const old=$('updCard');if(old)old.remove();const n=updNew();if(!n||updSt().skip===n.code)return;const f0=box.querySelector('[data-blk]');if(!f0)return;
+function updSumCard(){const box=$('sumPage');if(!box)return;const old=$('updCard');if(old)old.remove();const oc=$('catCard');if(oc)oc.remove();const f0=box.querySelector('[data-blk]');if(!f0)return;
+ /* справочники устарели (при выключенном «Сами» или когда скачать не вышло) */
+ const stl=catStale(),sk=catRead().srv;if(stl.length&&updSt().catSkip!==stl.map(k=>sk.v[k]).join())f0.insertAdjacentHTML('beforebegin',`<div class="tip" id="catCard" style="margin:0 0 10px;display:flex;gap:8px;align-items:center"><span class="sp">📚 <b>Справочники устарели</b><div class="mut xs">${stl.map(k=>CAT_NAME[k][1].toLowerCase()).join(', ')}</div></span><button class="pill" data-upd="catget">Обновить</button><button class="pill" data-upd="catskip" aria-label="Позже">✕</button></div>`);
+ const n=updNew();if(!n||updSt().skip===n.code)return;
  f0.insertAdjacentHTML('beforebegin',`<div class="tip" id="updCard" style="margin:0 0 10px;display:flex;gap:8px;align-items:center"><span class="sp">⬇️ <b>Вышла NookFit ${esc(n.ver)}</b><div class="mut xs">${esc(n.notes[0]||'есть обновление')}</div></span><button class="pill" data-upd="open">Обновить</button><button class="pill" data-upd="skip" aria-label="Позже">✕</button></div>`)}
 function updOpen(){show('me');meOpen('upd')}
 function updSheet(n,body){sheet(`<h2>NookFit ${esc(n.ver)}</h2>${body}`)}
@@ -65,13 +95,17 @@ async function updInstall(n){const P=updP();
   if(k==='perm')updSheet(n,`<div class="mut sm" style="margin-top:6px">Android спрашивает разрешение один раз: включи «Разрешить установку из этого источника» для NookFit и вернись сюда.</div><button class="btn" id="updAgain" style="margin-top:12px">Установить</button><button class="btn sec" data-close style="margin-top:8px">Закрыть</button>`);
   else{updSheet(n,`<div class="mut sm" style="margin-top:6px">${UPD_ERR[k]||UPD_ERR.fail}</div><button class="btn sec" data-close style="margin-top:12px">Закрыть</button>`);return}}
  const b=$('updAgain');if(b)b.onclick=()=>updInstall(n)}
-document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('#updGo,#updChk,[data-upd]');if(!t)return;
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('#updGo,#updChk,#catGet,#catAutoTg,[data-upd]');if(!t)return;
+ if(t.id==='catGet'||t.dataset.upd==='catget'){catCheck(true).then(r=>{toast(r&&r.got?'Справочники обновлены':r?'Справочники уже свежие':'Нет связи с сервером');updDraw()});return}
+ if(t.id==='catAutoTg'){S.settings.catAuto=!catAuto();save();updDraw();if(catAuto()&&catStale().length)catCheck(true).then(()=>updDraw());return}
+ if(t.dataset.upd==='catskip'){const st=updSt(),sk=catRead().srv;st.catSkip=catStale().map(k=>sk.v[k]).join();updPut(st);updSumCard();return}
  if(t.id==='updGo')updGo();else if(t.id==='updChk')updCheck(true);else if(t.dataset.upd==='open')updOpen();else if(t.dataset.upd==='skip'){const n=updNew(),st=updSt();if(n){st.skip=n.code;updPut(st)}updSumCard()}});
+try{catLate()}catch(e){}
 /* раздел «Обновления» в «Аккаунте» */
 try{ME_T.push(['upd','⬇️','Обновления','#35c26b']);ME_G.upd=['⬇️','Обновления'];
  const hb=$('helpBox');if(hb&&!$('updBox'))hb.insertAdjacentHTML('afterend','<div id="updBox" data-grp="upd" class="hidden"></div>');
- const ms=meSub;meSub=function(g){if(g==='upd'){const n=updNew();return n?'вышла NookFit '+n.ver:'NookFit '+APP_VER+', свежая'}return ms.apply(this,arguments)};
- const rm=renderMe;renderMe=function(){rm.apply(this,arguments);try{const b=$('updBox');if(b)b.innerHTML=updBoxHtml()}catch(e){}};
+ const ms=meSub;meSub=function(g){if(g==='upd'){const n=updNew();return n?'вышла NookFit '+n.ver:catStale().length?'есть новое в справочниках':'NookFit '+APP_VER+', свежая'}return ms.apply(this,arguments)};
+ const rm=renderMe;renderMe=function(){rm.apply(this,arguments);try{const b=$('updBox');if(b)b.innerHTML=updBoxAll()}catch(e){}};
  const rs=window.renderSum;if(typeof rs==='function')window.renderSum=function(){const r=rs.apply(this,arguments);try{updSumCard()}catch(e){}return r}}catch(e){}
 /* на телефоне проверяем сами не чаще раза в 6 часов; в браузере только кнопкой */
 (async()=>{try{const me=await updMine();updDraw();if(me.native&&Date.now()-(updSt().at||0)>6*36e5)await updCheck(false)}catch(e){}})();

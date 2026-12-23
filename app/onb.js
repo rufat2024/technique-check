@@ -40,7 +40,7 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
   <label class="f">Пол</label>${chips('obSex',{m:'Мужской',f:'Женский'},a=>d.sex===a)}${er('sex')}
   <div class="grid3">${inp('age','Возраст','лет')}${inp('height','Рост, см','см')}${inp('weight','Вес, кг','кг')}</div>
   <label class="f">Главная цель</label>${chips('obGoal',GOALS,a=>d.goal===a)}${er('goal')}`;
- if(k==='inv')h=`<h2>Что у тебя есть для тренировок</h2><div class="mut sm">Покажу только те упражнения и программы, которые можно сделать с твоим инвентарём.</div><div style="margin-top:12px">${chips('obEq',EQUIP,a=>d.equip.has(a))}</div>
+ if(k==='inv')h=`<h2>Что у тебя есть для тренировок</h2><div class="mut sm">Покажу только те упражнения и программы, которые можно сделать с твоим инвентарём.</div><button class="btn s out" data-gymall="obEq" style="margin-top:12px">🏋 Хожу в зал: отметить всё</button><div style="margin-top:12px">${chips('obEq',EQUIP,a=>d.equip.has(a))}</div>
   <button class="btn out" id="obInv" style="margin-top:14px">Указать блины и грифы подробно</button><div class="mut xs" style="margin-top:8px">Если есть разборные гантели или штанга, укажи блины: приложение будет предлагать только те веса, которые реально собрать.</div>`;
  if(k==='med')h=`<h2>Есть травмы или болезни?</h2><div class="mut sm">Отметь, что нужно беречь. Опасные упражнения получат пометку ⚠ и не попадут в план.</div><div style="margin-top:12px">${chips('obMed',LIMITS,a=>d.limits.has(a))}</div>
   <div class="tip" style="margin-top:14px">Это не медицинская рекомендация. При травмах и хронических болезнях согласуй нагрузку с врачом. Эти данные хранятся у тебя и никуда не отправляются без твоей галочки.</div>`;

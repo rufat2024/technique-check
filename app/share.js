@@ -11,7 +11,7 @@ async function shImg(url,name,title){const P=window.Capacitor&&Capacitor.Plugins
 function slData(rec,prs){const V=recVol(rec),min=Math.max(1,Math.round((rec.dur||0)/60)),kcal=histKcal(rec)||0;const mus={};let best=null;
  const L=(rec.ex||[]).map(e=>{const E=EX(e.id),dn=(e.sets||[]).filter(s=>s.done!==false),car=e.kind==='cardio';if(!car&&E&&E.m){E.m.forEach(m=>{if(MUS[m])mus[m]=(mus[m]||0)+dn.length});(E.m2||[]).forEach(m=>{if(MUS[m])mus[m]=(mus[m]||0)+dn.length*.5})}
   const ton=car?0:dn.reduce((a,s)=>a+(s.w||0)*(s.reps||0)*wMul(e.id),0),top=dn.slice().sort((a,b)=>(b.w||0)-(a.w||0)||(b.reps||0)-(a.reps||0))[0];
-  const t=car?(dn[0]?dn[0].reps+' мин':'')+(e.km?' · '+num(e.km)+' км':''):top?(top.w?top.reps+' × '+num(top.w)+' кг':top.reps+(e.kind==='time'?' с':' повт.')):'';
+  const t=car?(dn[0]?dn[0].reps+' мин':'')+(e.km?' · '+num(e.km)+' км':''):top?(top.w?top.reps+wx(top.w):top.reps+(e.kind==='time'?' с':' повт.')):'';
   const x={n:E?E.n:e.id,sets:dn.length,ton,t,car};if(!car&&(!best||ton>best.ton||(!ton&&!best.ton&&dn.length>best.sets)))best=x;return x}).filter(x=>x.sets);
  const prev=S.hist.filter(h=>h!==rec&&h.cx&&h.cx===rec.cx&&(h.ts||0)<(rec.ts||Infinity)).slice(-1)[0],pv=prev?recVol(prev).v:0,ts=rec.ts||new Date(rec.date+'T19:00').getTime();
  return{title:rec.title||'Тренировка',date:rec.date,min,kcal,V,L,best,prs:prs||[],cmp:pv&&V.v?Math.round((V.v/pv-1)*100):null,

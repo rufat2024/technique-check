@@ -184,6 +184,14 @@ await t('свежая версия: записывает только владе
  assert.equal((await call('/api/app/release',{method:'POST',token:env.PODHOD_TOKEN,body:R})).status,200);
  const g=(await call('/api/app/latest')).body.rel;assert.equal(g.code,230);assert.equal(g.sha256,R.sha256);assert.deepEqual(g.notes,['NookFit 5.93: обновление из приложения']);
  assert.equal((await call('/api/app/release',{method:'POST',token:env.PODHOD_TOKEN,body:{...R,code:229}})).status,409);assert.equal((await call('/api/app/latest')).body.rel.code,230)});
+await t('справочники: читают все без входа, отдаётся только изменившееся, записать нельзя',async()=>{
+ const a=(await call('/api/cat')).body;assert.equal(a.fmt,1);assert.ok(/^[0-9a-f]{12}$/.test(a.v.food)&&a.v.ex&&a.v.cx);assert.ok(!a.items,'без get=1 записи не отдаются');assert.ok(a.n.food>300&&a.n.ex>150&&a.n.cx>=8);
+ const b=(await call('/api/cat?get=1')).body;assert.equal(b.items.food.length,a.n.food);assert.equal(b.items.ex.length,a.n.ex);assert.equal(b.items.cx.length,a.n.cx);
+ const ids=new Set(b.items.ex.map(e=>e.id));assert.equal(ids.size,b.items.ex.length,'повтор id');assert.ok(ids.has('squat')&&!b.items.ex.some(e=>/^u/.test(e.id)),'id на «u» заняты своими упражнениями');
+ const g=b.items.food.find(x=>x.n==='Гречка варёная');assert.equal(g.id,'f_grechka_varenaya');assert.equal(g.k,110);assert.ok(g.fb>0,'клетчатка не подтянулась');
+ assert.ok(b.items.cx.every(t=>t.id&&t.items.every(i=>ids.has(i.ex))));
+ const c=(await call('/api/cat?get=1&have='+encodeURIComponent('food:'+a.v.food+',ex:старое,cx:'+a.v.cx))).body;assert.deepEqual(Object.keys(c.items),['ex']);
+ assert.notEqual((await call('/api/cat',{method:'POST',token:env.PODHOD_TOKEN,body:{}})).status,200)});
 await t('свои упражнения по MCP: save_exercise, list_exercises, комплекс, удаление, галочки',async()=>{const g=(await call('/api/state',{token:B.token})).body;const s=g.state;s.share={...(s.share||{}),plan:true,w_plan:true,w_hist:true,w_ex:true};delete s.share.ex;s.custom=[{id:'uold',n:'Моя тяга',custom:true,t:'strength',eq:['db'],m:['lats'],m2:[],lv:1,p:'row',tips:[],bad:[]}];s.cx=[];s.hist=[];
  await call('/api/state',{method:'PUT',token:B.token,body:{state:s,force:true}});const J=r=>JSON.parse(r.body.result.content[0].text);
  const bad=async(args,re)=>{const r=await mcp(B.mcp,'save_exercise',args);assert.ok(r.body.result.isError,JSON.stringify(args));if(re)assert.match(r.body.result.content[0].text,re)};
