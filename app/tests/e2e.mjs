@@ -2158,6 +2158,31 @@ await test('5.71: «Поделиться» рисует картинку без 
  ok(r.how==='web'&&r.shared.n==='nookfit-x.png'&&r.shared.ty==='image/png'&&r.shared.sz>1000&&r.how2==='file'&&r.dl==='nookfit-y.png'&&r.how3==='app'&&r.nat.p==='nookfit-z.png'&&r.nat.d==='CACHE'&&r.nat.b==='iVBORw0K'&&r.nat.f[0]==='file:///c/nookfit-z.png',JSON.stringify([r.how,r.shared,r.how2,r.dl,r.how3,r.nat]));
  await ev(pg,()=>histView(0));await pg.click('#sheetIn #wfShare');ok(await pg.isVisible('#sheetIn #slSend'),'кнопка «Поделиться» в итогах не работает')});
 
+await test('Разминка и заминка: карточка в тренировке, таймер, разминочный подход, кнопка в итогах, выключатели',async pg=>{
+ await ev(pg,()=>{S.settings.rate=false;return startItems('Тест',[{ex:'goblet',sets:2,reps:10,w:20,rest:0},{ex:'bench',sets:1,reps:10,w:16,rest:0}],null)});await pg.waitForTimeout(300);
+ ok(await pg.isVisible('#wmCard [data-wm="go"]')&&/Разминка, 3 мин/.test(await pg.innerText('#wmCard')),'нет карточки разминки');
+ const P=await ev(pg,()=>({w:wmPlan(S.active.ex),s:wmSet(S.active),c:wmCool(S.active.ex)}));
+ ok(P.w.length===6&&P.w.every(x=>x.s===30)&&P.s&&P.s.id==='goblet'&&P.s.w>0&&P.s.w<20&&P.s.r===8&&P.c.length>=3&&P.c.length<=6,'план разминки неверный '+JSON.stringify(P));
+ await pg.click('#wmCard [data-wm="go"]');ok(await pg.isVisible('#sheetIn #wmNx')&&(await pg.innerText('#wmK'))==='1 из 6','окно разминки не открылось');
+ for(let i=0;i<6;i++)await pg.click('#sheetIn #wmNx');await pg.waitForTimeout(200);
+ ok(await ev(pg,()=>S.active.warm===1&&!$('sheet').classList.contains('on')),'разминка не отмечена');
+ ok(await pg.locator('#wmCard [data-wm="go"]').count()===0&&/Разминочный подход/.test(await pg.innerText('#wmCard')),'после разминки нет строки про разминочный подход');
+ await pg.click('#wo .set[data-i="0"][data-j="0"]');await pg.click('#seOk');await pg.waitForTimeout(300);ok(await pg.locator('#wmCard').count()===0,'карточка осталась после первого подхода');
+ await ev(pg,()=>finishWorkout());await pg.waitForTimeout(900);ok(await pg.isVisible('.wfin #wfCool'),'нет кнопки заминки в итогах');
+ await pg.click('#wfCool');ok(await pg.isVisible('#sheetIn #wmEnd'),'заминка не открылась');await pg.click('#wmEnd');await pg.waitForTimeout(300);
+ ok(await pg.isVisible('.wfin #wfCool'),'после выхода из заминки итоги не вернулись');
+ await pg.click('#wfCool');const k=await ev(pg,()=>wmCool(S.hist[S.hist.length-1].ex).length);for(let i=0;i<k;i++)await pg.click('#sheetIn #wmNx');await pg.waitForTimeout(300);
+ ok(await pg.isVisible('.wfin')&&await pg.locator('#wfCool').count()===0&&await ev(pg,()=>S.hist[S.hist.length-1].cool===1),'сделанная заминка не отмечена');
+ /* выключатели и пропуск */
+ await ev(pg,()=>{closeSheet();S.settings.warm=false;S.settings.cool=false;return startItems('Тест2',[{ex:'goblet',sets:1,reps:10,w:20,rest:0}],null)});await pg.waitForTimeout(300);
+ ok(await pg.locator('#wmCard').count()===0,'разминка показана при выключенной настройке');
+ await pg.click('#wo .set[data-i="0"][data-j="0"]');await pg.click('#seOk');await ev(pg,()=>finishWorkout());await pg.waitForTimeout(900);ok(await pg.isVisible('.wfin')&&await pg.locator('#wfCool').count()===0,'заминка показана при выключенной настройке');
+ await ev(pg,()=>{closeSheet();S.settings.warm=true;return startItems('Тест3',[{ex:'goblet',sets:1,reps:10,w:20,rest:0}],null)});await pg.waitForTimeout(300);
+ await pg.click('#wmCard [data-wm="x"]');ok(await pg.locator('#wmCard').count()===0&&await ev(pg,()=>S.active.warm===0),'крестик не убирает разминку');
+ /* только кардио: разминки нет */
+ await ev(pg,()=>{S.active=null;return startItems('К',[{ex:'bike',sets:1,reps:10,w:0,rest:0}],null)});await pg.waitForTimeout(300);ok(await ev(pg,()=>wmCard(S.active)===''),'разминка предложена перед кардио');
+ await ev(pg,()=>{closeFull('bk');S.active=null;openStg&&show('me')});
+ ok(/tg\('warm'/.test(fs.readFileSync(path.join(ROOT,'app/app.js'),'utf8'))&&/tg\('cool'/.test(fs.readFileSync(path.join(ROOT,'app/app.js'),'utf8')),'нет выключателей в настройках')});
 await test('Простой режим 5.73: разделы скрываются и возвращаются, данные целы, у прежних пользователей всё показано',async pg=>{
  const nav=()=>ev(pg,()=>[...document.querySelectorAll('nav button')].filter(x=>getComputedStyle(x).display!=='none').map(x=>x.dataset.v).join());
  ok(await ev(pg,()=>!S.settings.sect)&&(await nav())==='sum,hl,home,eat,me','у прежнего пользователя что-то скрыто');
