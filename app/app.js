@@ -123,7 +123,7 @@ function figure(e,t){const ps=POSE[e.p]||POSE.squat;const q=lerp(ps[0],ps[1],t);
  return s}
 const svgFig=(e,t)=>`<svg viewBox="0 -12 200 200">${figure(e,t==null?.55:t)}</svg>`;
 const hasAnim=e=>!String(e.id).startsWith('x_');
-const EX_ANI=new Set(['bench','press','triceps','rdl','curl','bike','row','goblet','lunge','pushup','lateral','bbbench','skull','bulgarian','bridge','calf','incline','pullover','kneepush','squat','bbsquat','deadlift','crunch','shrug','pullup','standpress','bbcurl','bicycle','plank','walk','jacks','bbrow','dips','legraise','fly','x_arnold_dumbbell_press','x_bent_over_two_dumbbell_row','x_bent_over_two_dumbbell_row_with_palms_in','x_concentration_curls','x_cross_body_hammer_curl','x_decline_dumbbell_bench_press','x_dumbbell_bench_press_with_neutral_grip','x_dumbbell_bicep_curl','x_dumbbell_clean','x_decline_dumbbell_flyes','x_dumbbell_incline_row','x_dumbbell_lying_rear_lateral_raise','x_dumbbell_one_arm_shoulder_press','x_dumbbell_rear_lunge','x_dumbbell_scaption','x_dumbbell_shoulder_press','x_dumbbell_side_bend','x_dumbbell_squat_to_a_bench']);const EX_ART=new Set(['squat','bench','press','row','triceps','curl','bike','bbbench','goblet','pushup','lateral','skull','crunch']);
+const EX_ANI=new Set(['bench','press','triceps','rdl','curl','bike','row','goblet','lunge','pushup','lateral','bbbench','skull','bulgarian','bridge','calf','incline','pullover','kneepush','squat','bbsquat','deadlift','crunch','shrug','pullup','standpress','bbcurl','bicycle','plank','walk','jacks','bbrow','dips','legraise','fly','x_arnold_dumbbell_press','x_bent_over_two_dumbbell_row','x_bent_over_two_dumbbell_row_with_palms_in','x_concentration_curls','x_cross_body_hammer_curl','x_decline_dumbbell_bench_press','x_dumbbell_bench_press_with_neutral_grip','x_dumbbell_bicep_curl','x_dumbbell_clean','x_decline_dumbbell_flyes','x_dumbbell_incline_row','x_dumbbell_lying_rear_lateral_raise','x_dumbbell_one_arm_shoulder_press','x_dumbbell_rear_lunge','x_dumbbell_scaption','x_dumbbell_shoulder_press','x_dumbbell_side_bend','x_dumbbell_squat_to_a_bench','x_front_dumbbell_raise','x_front_two_dumbbell_raise','x_hammer_grip_incline_db_bench_press','x_incline_dumbbell_curl','x_incline_dumbbell_flyes','x_lying_rear_delt_raise','x_one_arm_side_laterals','x_one_arm_dumbbell_bench_press']);const EX_ART=new Set(['squat','bench','press','row','triceps','curl','bike','bbbench','goblet','pushup','lateral','skull','crunch']);
 const artAnim=e=>`<div class="xf" style="aspect-ratio:1/1;max-height:340px;margin:0 auto"><img src="img/ex/${e.id}-0.webp" alt=""><img src="img/ex/${e.id}-1.webp" alt="" class="b"></div>`;
 /* фото своего упражнения: только картинка, сделанная приложением */
 const exPh=e=>e&&e.custom&&/^data:image\/jpeg;base64,[\w+/=]+$/.test(e.ph||'')?e.ph:'';
@@ -158,7 +158,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='5.64';
+const APP_VER='5.65';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
