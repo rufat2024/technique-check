@@ -165,24 +165,30 @@ const EX=[
   if(a.tor.max>45)o.push(['r','Корпус слишком высоко: наклонись почти параллельно полу']);else if(a.tor.max>30)o.push(['y','Наклонись чуть ниже']);
   if(a.tor.max-a.tor.min>15)o.push(['y','Корпус разворачивается: тяни рукой, а не поворотом']);return o},
  angleAt:'el'},
-{id:'incline',name:'Жим лёжа на наклонной',how:'Поставь телефон в 2–3 м: сбоку от скамьи или со стороны ног, чуть выше скамьи. В кадре должны быть плечи и обе руки целиком, даже когда локти разведены внизу и руки выпрямлены вверху.',need:['sh','wr'],noSide:true,use2d:true,both:true,
- rep:{m:'el',hi:140,lo:120},visMin:.3,
+{id:'incline',name:'Жим лёжа на наклонной',how:'Поставь телефон в 2–3 м: сбоку от скамьи или со стороны ног, чуть выше скамьи. В кадре должны быть плечи и обе руки целиком, даже когда локти разведены внизу и руки выпрямлены вверху.',need:['sh','wr'],noSide:true,use2d:true,both:true,flick:true,fullModel:true,
+ rep:{m:'ph',hi:140,lo:120},visMin:.3,minRep:250,
  /* счёт по вылету кисти от плеча: не нужен локоть, работает с любого ракурса. Максимум подстраивается под человека и кадр */
- metrics(p,st){const one=(q,k)=>{const d=len(q.sh,q.wr);const h=st['h'+k]||(st['h'+k]=[]);h.push(d);if(h.length>5)h.shift();const dm=h.slice().sort((a,b)=>a-b)[h.length>>1];st['m'+k]=Math.max((st['m'+k]||0)*.9993,dm);return Math.min(1,dm/st['m'+k])};
+ /* 5.87, журнал Rufat 23.12: счёт по порогу от максимума терял повторы (верх на 91–93% не дотягивал до 94%), а подход, перед которым руки были ближе к камере,
+    не считался вовсе: максимум оставался завышенным полминуты. Теперь считаем размах: рука ушла вниз от своего пика на четверть вылета и вернулась на четверть вверх от дна.
+    Абсолютная высота верха не важна. Максимум забывается по времени (вдвое за 14 с), а не по кадрам. */
+ metrics(p,st){const now=typeof mNow==='function'?mNow():performance.now(),dt=Math.min(2000,Math.max(0,now-(st.zt||now)));st.zt=now;const dec=Math.exp(-dt/20000);
+  const one=(q,k)=>{const d=len(q.sh,q.wr);const h=st['h'+k]||(st['h'+k]=[]);h.push(d);if(h.length>5)h.shift();const dm=h.slice().sort((a,b)=>a-b)[h.length>>1];st['m'+k]=Math.max((st['m'+k]||0)*dec,dm);return Math.min(1,dm/st['m'+k])};
   /* обе руки: считаем по каждой видимой и берём среднее */
   const rs=[one(p,'a')];const o=st.other;if(o&&o.sh.v>=.3&&o.wr.v>=.3&&o.wr.nx>.01&&o.wr.nx<.99&&o.wr.ny>.01&&o.wr.ny<.99)rs.push(one(o,'b'));const r=rs.reduce((a,b)=>a+b,0)/rs.length;
-  return{el:2*Math.asin(r)*180/Math.PI,fa:p.el&&p.el.v>=.3?fromUp(p.el,p.wr):0}},
+  const D=.25;if(st.zs!=='lo'){st.pk=Math.max(st.pk||0,r);if(r<st.pk-D){st.zs='lo';st.vl=r}}else{st.vl=Math.min(st.vl,r);if(r>st.vl+D){st.zs='hi';st.pk=r}}
+  return{ph:st.zs==='lo'?60:160,el:2*Math.asin(r)*180/Math.PI,fa:p.el&&p.el.v>=.3?fromUp(p.el,p.wr):0}},
  colors(m){return{fore:lv(m.fa,20,35),upper:m.el<=95?'g':'n',torso:'n'}},
  live(m){if(m.fa>35)return'Гантель над локтем';return''},
  judge(a){const o=[];o.push(a.el.min<=95?['g','Хорошая амплитуда']:a.el.min<=115?['y','Опускай ниже, до уровня груди']:['r','Слишком короткая амплитуда']);
   if(a.fa.max>35)o.push(['r','Предплечья сильно наклонены: держи гантель над локтем']);else if(a.fa.max>20)o.push(['y','Предплечья чуть наклонены']);return o},
  angleAt:'el'},
 {id:'triceps',name:'Трицепс над головой',how:'Встань или сядь боком к камере. Оцениваются неподвижность плеча, глубина опускания и прогиб.',need:['sh','el','wr','hip'],
- rep:{m:'el',hi:150,lo:110},
+ rep:{m:'el',hi:150,lo:110,sw:22},
  metrics(p){const dir=Math.sign(p.nose.x-p.sh.x)||1;return{el:ang(p.sh,p.el,p.wr),ua:fromUp(p.sh,p.el),back:(p.hip.x-p.sh.x)*dir/len(p.sh,p.hip)*57}},
  colors(m){return{upper:lv(m.ua,20,35),fore:m.el<=75?'g':m.el<=95?'y':'n',torso:lv(m.back,15,25)}},
  live(m){if(m.ua>35)return'Локти к голове, плечо не двигается';if(m.back>25)return'Не прогибайся';return''},
- judge(a){const o=[];o.push(a.el.min<=75?['g','Глубина хорошая']:a.el.min<=95?['y','Опускай гантель ниже за голову']:['r','Слишком коротко']);
+ judge(a){const o=[],sw=a.el.max-a.el.min;/* рука за головой видна камере сжато, поэтому глубину засчитываем и по размаху */
+  o.push(a.el.min<=75||sw>=55?['g','Глубина хорошая']:a.el.min<=95||sw>=35?['y','Опускай гантель ниже за голову']:['r','Слишком коротко']);
   if(a.ua.max>35)o.push(['r','Плечо гуляет: локти держи у головы и неподвижно']);else if(a.ua.max>20)o.push(['y','Локоть немного уходит вперёд']);
   if(a.back.max>25)o.push(['r','Прогиб в пояснице: напряги пресс']);else if(a.back.max>15)o.push(['y','Небольшой прогиб назад']);return o},
  angleAt:'el'},
@@ -293,7 +299,8 @@ function renderLog(){
  $('log').innerHTML=logItems.slice().reverse().map(it=>`<li><span class="n" style="background:${C[it.lvl]}">${it.n}</span><div><b>${it.lvl==='g'?'Хороший повтор':it.lvl==='y'?'Есть что поправить':'Ошибка в технике'}</b><ul>${it.o.map(x=>`<li style="color:${x[0]==='g'?'var(--mute)':C[x[0]]}">${x[1]}</li>`).join('')}</ul></div></li>`).join('');
 }
 
-function say(t){if(!$('oVoice').checked)return;try{const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';u.rate=1.1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+/* 5.87: внутри тренировки (EMBED) говорит приложение своим голосом: он слушается общего выключателя звука, а голос страницы в приложении на телефоне может молчать */
+function say(t){if(!$('oVoice').checked||!t)return;if(EMBED){if(!started)return;try{parent.postMessage({src:'podhod-chk',say:t},'*')}catch(e){}return}try{const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';u.rate=1.1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 
 /* demo: side view, facing right; [A,B] poses, ground y=195 */
 const ST={head:[100,30],sh:[100,52],el:[100,80],wr:[100,106],hip:[100,105],knee:[102,148],ank:[100,190],heel:[94,193],toe:[117,193]};
@@ -422,7 +429,10 @@ async function loadModel(full){
  }catch(e){$('status').textContent='Не удалось загрузить модель: '+(e&&e.message||e)}
  busy=false;
 }
-loadModel(false).then(()=>{if((SETM||EMBED)&&landmarker)startCam()});
+/* 5.87: лёжа быстрая модель часто теряет человека (журнал Rufat 23.12: «Человек не найден» 11 раз за подход), для таких упражнений берём точную.
+   Если телефон не успевает, сторож ниже вернёт быструю и запомнит это. */
+const FULL0=!!ex.fullModel&&(()=>{try{return localStorage.getItem('podhod-chk-slow')!=='1'}catch(e){return true}})();if(FULL0)$('oFull').checked=true;
+loadModel(FULL0).then(()=>{if((SETM||EMBED)&&landmarker)startCam()});
 $('oFull').onchange=e=>loadModel(e.target.checked);
 
 /* sources */
@@ -464,7 +474,7 @@ function loop(){
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
   let ts=performance.now();if(ts<=lastTs)ts=lastTs+1;lastTs=ts;
   let res;try{res=landmarker.detectForVideo(vid,ts)}catch(e){res=null}
-  if(src==='cam'&&modelFull){const dt=performance.now()-lastInf;slowN=dt>83?slowN+1:Math.max(0,slowN-1);if(slowN>30){slowN=0;$('oFull').checked=false;loadModel(false).then(()=>{$('status').textContent='Телефон не успевает за точной моделью: включил быструю.'})}}
+  if(src==='cam'&&modelFull){const dt=performance.now()-lastInf;slowN=dt>83?slowN+1:Math.max(0,slowN-1);if(slowN>30){slowN=0;$('oFull').checked=false;try{localStorage.setItem('podhod-chk-slow','1')}catch(e){}dbgEv('точная модель медленная, включена быстрая');loadModel(false).then(()=>{$('status').textContent='Телефон не успевает за точной моделью: включил быструю.'})}}
   cx.drawImage(vid,0,0,W,H);cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(0,0,W,H);
   let cd=false;if(cdEnd){const left=(cdEnd-performance.now())/1000;if(left>0){cd=true;showWarn('');cx.fillStyle='rgba(0,0,0,.45)';cx.fillRect(0,0,W,H);cx.fillStyle='#c8f04a';cx.textAlign='center';cx.font=`700 ${Math.round(H*.4)}px sans-serif`;cx.fillText(Math.ceil(left),W/2,H*.6);cx.font=`600 ${Math.round(H*.05)}px sans-serif`;cx.fillStyle='#fff';cx.fillText('Встань на место',W/2,H*.75);cx.textAlign='start'}else{cdEnd=0;resetReps();say('Начали')}}
   const raw=!cd&&res&&res.landmarks&&res.landmarks[0];
@@ -480,18 +490,22 @@ function loop(){
 /* предупреждения на экран не выводим (просьба: «пускай в отладку записывается и хватит»): только журнал */
 let warnLast='';
 /* «не вижу» голосом изредка: тело не в кадре дольше 4 с, не чаще раза в 20 с. Во встроенном режиме говорит приложение */
-let warnSince=0,lostSaid=0;
-function sayLost(t){if(EMBED){try{parent.postMessage({src:'podhod-chk',say:t},'*')}catch(e){}}else say(t);dbgEv('голос: '+t)}
+let warnSince=0,lostSaid=0,tipSince=0,tipSaid='';
+function sayLost(t){say(t);dbgEv('голос: '+t)}
+/* что сказать, когда камера не видит: называем, чего именно не видно. lostAcc копит и короткие пропажи: человек мигает в кадре по полсекунды, а счёт стоит */
+let lostAcc=0,lostT=0;
+function lostText(t){const m=t.match(/^Не видно: ([^.]+)\./);return /^Человек/.test(t)?'Не вижу тебя. Встань в кадр целиком':m?`Не вижу: ${m[1]}. Отодвинь телефон дальше`:/второй руки/.test(t)?'Не вижу вторую руку. Отодвинь телефон дальше':/^Встань боком/.test(t)?'Встань боком к камере':/^Слишком близко/.test(t)?'Слишком близко. Отодвинь телефон':/^Слишком далеко/.test(t)?'Слишком далеко. Подойди ближе':'Не вижу тебя целиком. Отодвинь телефон дальше'}
 function showWarn(t){
  warnFrames=t?warnFrames+1:0;
  {const now=Date.now();if(!t)warnSince=0;else if(!warnSince)warnSince=now;
-  if(t&&(EMBED?started:running)&&performance.now()>cdEnd&&now-warnSince>4000&&now-lostSaid>20000){lostSaid=now;sayLost(/^Человек/.test(t)?'Не вижу тебя. Встань в кадр целиком':'Не вижу тебя целиком. Отодвинь телефон дальше')}}
+  const dl=Math.min(500,Math.max(0,now-(lostT||now)));lostT=now;lostAcc=Math.max(0,Math.min(8000,lostAcc+(t?dl:-dl*.3)));
+  if(t&&(EMBED?started:running)&&performance.now()>cdEnd&&(now-warnSince>4000||lostAcc>4000)&&now-lostSaid>20000){lostSaid=now;lostAcc=0;sayLost(lostText(t))}}
  if(t&&warnFrames>8&&t!==warnLast){warnLast=t;dbgEv('предупреждение: '+t)}else if(!t&&warnLast){warnLast='';dbgEv('предупреждение снято')}
 }
 
 /* ===== умная камера: ракурс, вид спереди, темп ===== */
 const VW={v:'side',sp:null},TM={min:Infinity,t:0};
-function setView(v){if(VW.v===v)return;VW.v=v;acc=null;if(ex.frontArms){$('status').textContent=v==='front'?'Ракурс: лицом. Слежу за обеими руками.':'Ракурс: сбоку. Слежу за амплитудой и спиной.';return}if(!ex.front)return;const t=v==='front'?'Ракурс: спереди. Слежу за коленями и перекосом.':'Ракурс: сбоку. Слежу за глубиной и корпусом.';$('status').textContent=t;if(src==='cam'&&performance.now()-lastSpoken>2500){say(v==='front'?'Вижу тебя спереди':'Вижу тебя сбоку');lastSpoken=performance.now()}}
+function setView(v){if(VW.v===v)return;VW.v=v;acc=null;if(ex.frontArms){$('status').textContent=v==='front'?'Ракурс: лицом. Слежу за обеими руками.':'Ракурс: сбоку. Слежу за амплитудой и спиной.';return}if(!ex.front)return;const t=v==='front'?'Ракурс: спереди. Слежу за коленями и перекосом.':'Ракурс: сбоку. Слежу за глубиной и корпусом.';$('status').textContent=t;if(src==='cam'&&!EMBED&&performance.now()-lastSpoken>2500){say(v==='front'?'Вижу тебя спереди':'Вижу тебя сбоку');lastSpoken=performance.now()}}
 function frontM(L,W,H,bent){const p=i=>({x:L[i].x*W,y:L[i].y*H});const lh=p(23),rh=p(24),lk=p(25),rk=p(26),la=p(27),ra=p(28),ls=p(11),rs=p(12);const mid=(lh.x+rh.x)/2;
  /* колено относительно линии таз–стопа: плюс = ушло к середине тела */
  const kin=(h,k,a)=>{const leg=len(h,k)+len(k,a);const t=(k.y-h.y)/((a.y-h.y)||1);const lx=h.x+(a.x-h.x)*t;return(k.x-lx)*(Math.sign(mid-lx)||1)/leg};
@@ -524,7 +538,7 @@ function analyse(L,W,H,WL){
 
  /* framing */
  const miss=[...new Set(ex.need.filter(k=>{const q=P[k];return q.v<(ex.visMin||.5)||q.nx<.01||q.nx>.99||q.ny<.01||q.ny>.99}).map(k=>PART[k]))];
- let warn='';
+ let warn='';st.rv=Math.min(st.rv??1,miss.length?0:Math.min(...ex.need.map(k=>P[k].v)));
  if(ex.full&&(P.nose.ny<.01||P.nose.v<.3))miss.unshift('голова');
  if(miss.length)warn=`Не видно: ${miss.join(', ')}. Отодвинь телефон дальше (2,5–3 м), чтобы тело было целиком в кадре.`;
  else if(ex.full){const top=Math.min(P.nose.ny,P.sh.ny),bot=Math.max(P.ank.ny,P.heel?.ny||0);if(bot-top>.93)warn='Слишком близко: отодвинь телефон, оставь запас сверху и снизу.';else if(bot-top<.3)warn='Слишком далеко: подойди к телефону поближе.'}
@@ -539,7 +553,7 @@ function analyse(L,W,H,WL){
  showWarn(warn);
 
  drawSkeleton(L,W,H);
- if(miss.length){dbgS({v:null,ph:phase,vis:Math.min(...ex.need.map(k=>P[k].v)),w:'не видно: '+miss.join(', ')});if(mNow()-(st.goodT||0)>1500){phase=null;acc=null;st.hadOk=false}return}
+ if(miss.length){dbgS({v:null,ph:phase,vis:Math.min(...ex.need.map(k=>P[k].v)),w:'не видно: '+miss.join(', ')});if(mNow()-(st.goodT||0)>1500){phase=null;acc=null;st.hadOk=false;st.okN=0;st.zs=null;st.pk=0}return}
  const P3={};if(WL){for(const k in I){const q=WL[I[k]];P3[k]={x:q.x,y:q.y,z:q.z}}const n=WL[0];P3.nose={x:n.x,y:n.y,z:n.z}}
  if(ex.pre)ex.pre(P,st);
  let m=ex.metrics(WL&&!ex.use2d?P3:P,st);
@@ -557,29 +571,34 @@ function analyse(L,W,H,WL){
  if(ap&&val!=null){cx.font=`700 ${Math.round(W/22)}px Geist,sans-serif`;cx.lineWidth=W/200;cx.strokeStyle='#000';cx.fillStyle='#fff';const t=Math.round(val)+'°';cx.strokeText(t,ap.x+W/40,ap.y);cx.fillText(t,ap.x+W/40,ap.y)}
 
  /* reps */
- const r=ex.rep;hist.push(m[r.m]);if(hist.length>5)hist.shift();const v=hist.slice().sort((a,b)=>a-b)[hist.length>>1];
- const t=mNow();if(okStreak>=8)st.hadOk=true;const ok=okStreak>=8||(st.hadOk&&okStreak>=2);st.goodT=t;
+ const r=ex.rep;hist.push(m[r.m]);if(hist.length>5)hist.shift();const v=ex.flick?m[r.m]:hist.slice().sort((a,b)=>a-b)[hist.length>>1];
+ /* flick: поза лёжа распознаётся с пропусками кадров, серия из 8 кадров подряд может не набраться никогда; хватает 12 хороших кадров всего */
+ const t=mNow();st.okN=(st.okN||0)+1;if(okStreak>=8||(ex.flick&&st.okN>=12))st.hadOk=true;const ok=okStreak>=8||(st.hadOk&&(okStreak>=2||!!ex.flick));st.goodT=t;
  if(!acc)acc={};
  for(const k in m){const a=acc[k]||(acc[k]={min:Infinity,max:-Infinity});a.min=Math.min(a.min,m[k]);a.max=Math.max(a.max,m[k])}
- const g=ex.gate?ex.gate(P,st):true;dbgS({v,ph:phase,vis:Math.min(...ex.need.map(k=>P[k].v)),w:warn});
+ /* 5.87, счёт по размаху (rep.sw, в единицах показателя): повтор = ушёл от своего пика на sw и вернулся на sw от дна. Нужен там, где угол с ракурса человека
+    не дотягивает до жёстких порогов (журнал Rufat 23.12: трицепс из-за головы ходил 98–145° при пороге 150°, ни одного повтора) */
+ let cv=v;if(r.sw&&v!=null){if(st.zs!=='lo'){st.pk=Math.max(st.pk||0,v);if(v<st.pk-r.sw){st.zs='lo';st.vl=v}}else{st.vl=Math.min(st.vl,v);if(v>st.vl+r.sw){st.zs='hi';st.pk=v}}cv=st.zs==='lo'?r.lo-1:r.hi+1}
+ const g=ex.gate?ex.gate(P,st):true;dbgS({v:ex.flick?m.el:v,ph:phase,vis:Math.min(...ex.need.map(k=>P[k].v)),w:warn});
  if(!ok){if(!st.hadOk)phase=null;loFrames=0}
- else if(v>r.hi){
+ else if(cv>r.hi){
   if(phase==='lo'&&t-repStart>(ex.minRep||450)&&t-repStart<12000&&t-lastRep>500)finishRep();
   if(phase!=='hi'){acc=null}phase='hi';repStart=t;loFrames=0;TM.min=Infinity;TM.t=t}
  else if(v<TM.min&&ok){TM.min=v;TM.t=t}
- if(ok&&v<=r.hi&&v<r.lo&&phase==='hi'){
-  loFrames=g?loFrames+1:0;if(loFrames>=3)phase='lo'}
+ if(ok&&cv<=r.hi&&cv<r.lo&&phase==='hi'){
+  loFrames=g?loFrames+1:0;if(loFrames>=(ex.flick?1:3))phase='lo'}
  if(ex.alt&&st.other){const O=st.other;if(O.sh&&O.el&&O.wr&&Math.min(O.sh.v,O.el.v,O.wr.v)>=.45){const a=ang(O.sh,O.el,O.wr);const H=st.oh||(st.oh=[]);H.push(a);if(H.length>5)H.shift();const ov=H.slice().sort((x,y)=>x-y)[H.length>>1];
    if(ov>r.hi){if(st.oph==='lo'&&t-(st.ot||0)>450&&t-(st.ot||0)<12000)altRep(side==='L'?'R':'L');st.oph='hi';st.ot=t;st.olo=0}else if(ov<r.lo&&st.oph==='hi'){st.olo=(st.olo||0)+1;if(st.olo>=3)st.oph='lo'}}}
  /* live tip */
  const tip=farm?(m.fa>35?'Гантель над локтем':m.asym>.45?'Жми обеими руками ровно':''):front?(m.valg>.1?'Колени в стороны, не своди внутрь':m.tilt>12?'Плечи ровно':''):ex.live(m);const now=performance.now();
- if(tip){$('tip').textContent=tip;$('tip').style.display='block';tipT=now;if(tip!==lastTip&&now-lastSpoken>2500&&src==='cam'){say(tip);lastSpoken=now}lastTip=tip}
- else if(now-tipT>1500){$('tip').style.display='none';lastTip=''}
+ if(tip){$('tip').textContent=tip;$('tip').style.display='block';tipT=now;/* вслух только то, что держится дольше секунды; внутри тренировки не чаще раза в 8 с */
+  if(tip!==lastTip)tipSince=now;if(tip!==tipSaid&&now-tipSince>1000&&now-lastSpoken>(EMBED?8000:2500)&&(src==='cam'||EMBED)){say(tip);dbgEv('голос: '+tip);lastSpoken=now;tipSaid=tip}lastTip=tip}
+ else if(now-tipT>1500){$('tip').style.display='none';lastTip='';tipSaid=''}
 }
 
 function altShow(){let e=$('repsAlt');if(!e){e=document.createElement('span');e.id='repsAlt';e.style.cssText='display:block;font-size:13px;opacity:.85';$('count').appendChild(e)}const c=st.cnt||{L:0,R:0};e.textContent='лев. '+c.L+' · прав. '+c.R}
 /* попеременное упражнение: повтор второй руки; в подход идёт число на одну руку */
-function altRep(sd){const c=st.cnt||(st.cnt={L:0,R:0});c[sd]++;const n=Math.max(c.L,c.R);dbgEv('rep '+sd+' L'+c.L+' R'+c.R);altShow();if(n>reps){reps=n;$('reps').textContent=reps;say(String(reps));lastSpoken=performance.now()}}
+function altRep(sd){const c=st.cnt||(st.cnt={L:0,R:0});c[sd]++;const n=Math.max(c.L,c.R);dbgEv('rep '+sd+' L'+c.L+' R'+c.R);altShow();if(n>reps){reps=n;$('reps').textContent=reps;if(!EMBED)say(String(reps));lastSpoken=performance.now()}}
 function finishRep(){
  if(ex.alt){const c=st.cnt||(st.cnt={L:0,R:0});c[side]++;altShow();const n=Math.max(c.L,c.R);dbgEv('rep '+side+' L'+c.L+' R'+c.R);if(n<=reps){acc=null;lastRep=mNow();return}reps=n-1}
  reps++;$('reps').textContent=reps;dbgEv('rep '+reps);
@@ -587,7 +606,13 @@ function finishRep(){
  const o=(VW.v==='front'&&ex.front?frontJudge(acc):VW.v==='front'&&ex.frontArms&&acc.asym?armsJudge(acc):ex.judge(acc)).concat(tempoJudge((TM.t-repStart)/1000*k,(tn-TM.t)/1000*k));const lvl=worst(...o.map(x=>x[0]));
  logItems.push({n:reps,lvl,o});renderLog();acc=null;lastRep=mNow();
  const bad=o.find(x=>x[0]==='r')||o.find(x=>x[0]==='y');
- if(!ex.quiet||reps%10===0||lvl!==finishRep.lv){say(bad?`${reps}. ${bad[1].split(':')[0]}`:`${reps}. Хорошо`);lastSpoken=performance.now()}finishRep.lv=lvl;
+ /* 5.87, тренер голосом: замечание звучит, только если весь повтор нужные точки были видны уверенно и оно повторилось два повтора подряд; не чаще раза в три повтора.
+    Ложная подсказка хуже молчания (Rufat 23.12). Внутри тренировки номер повтора не говорим: там уже есть сигнал на каждый повтор. */
+ const txt=bad?bad[1].split(':')[0]:'',conf=st.rv==null||st.rv>=.55;st.rv=null;
+ let hint='';if(txt&&conf&&txt===st.hp&&reps-(st.hn||-9)>=3&&!(EMBED&&lastSpoken&&performance.now()-lastSpoken<6000)){hint=txt;st.hn=reps}st.hp=conf?txt:'';
+ if(hint)dbgEv('голос: '+hint);
+ if(EMBED){if(hint){say(hint);lastSpoken=performance.now()}}
+ else if(!ex.quiet||reps%10===0||lvl!==finishRep.lv||hint){say(hint?`${reps}. ${hint}`:bad?String(reps):`${reps}. Хорошо`);lastSpoken=performance.now()}finishRep.lv=lvl;
 }
 
 function line(a,b,c,w){cx.lineCap='round';cx.strokeStyle='rgba(0,0,0,.7)';cx.lineWidth=w+6;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke();cx.strokeStyle=c;cx.lineWidth=w;cx.stroke()}
