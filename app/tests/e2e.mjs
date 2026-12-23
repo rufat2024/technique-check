@@ -2738,5 +2738,54 @@ await test('6.06: вторая партия упражнений: фото, но
  const p=await ev(pg,()=>{const E=EX('x_band_pull_apart');S.profile.equip=['none'];const a=planOk(E,3);S.profile.equip=['none','band'];return{a,b:planOk(E,3),st:invStart(EX('x_sumo_deadlift'),1)>=0}});ok(!p.a&&p.b&&p.st,'подбор по оборудованию: '+JSON.stringify(p));
  await ev(pg,()=>openEx('x_sumo_deadlift'));await pg.waitForTimeout(300);ok((await pg.textContent('#exd')).includes('Становая тяга сумо')&&await pg.locator('#exd img[src*="Sumo_Deadlift"]').count()>0,'карточка нового упражнения без фото')});
 
+await test('Круговая: переключатель в комплексе, отдых после круга, пометка, выключатель в настройках',async pg=>{
+ await ev(pg,()=>{const it=id=>Object.assign(newItem(id),{sets:2});S.cx.push({id:'cr1',name:'Круг',user:true,items:[it('bench'),it('row'),it('squat'),it('bike')]});save();editCx('cr1')});
+ ok(await pg.isVisible('#cxCirc')&&await pg.locator('#cxCirc .seg').count()===0,'нет переключателя или отдых показан заранее');const sl=await pg.locator('#cxe .sslk').count();ok(sl>0,'нет связок суперсета');
+ await pg.click('#cxCirc [data-circ=tg]');ok(await ev(pg,()=>{const c=S.cx.find(x=>x.id==='cr1');return c.circ===1&&c.circR===90})&&await pg.locator('#cxe .sslk').count()===0,'круговая не включилась или связки остались');
+ await pg.click('#cxCirc [data-circ="120"]');ok(await ev(pg,()=>S.cx.find(x=>x.id==='cr1').circR)===120&&(await pg.getAttribute('#cxCirc [data-circ="120"]','class')).includes('on'),'отдых после круга не записан');
+ await ev(pg,()=>{closeFull('cxe');cxView('cr1')});ok(await pg.isVisible('#cvCirc'),'нет пометки в просмотре');await ev(pg,()=>closeSheet());
+ await ev(pg,()=>openSettings());ok(await pg.locator('#stCirc .tg.on').count()===1,'нет строки в настройках');await ev(pg,()=>document.querySelector('#stCirc [data-xtg]').click());
+ ok(await ev(pg,()=>S.settings.circ)===false&&await pg.locator('#stCirc .tg.on').count()===0,'выключатель не сработал');
+ await ev(pg,()=>{closeFull('stg');editCx('cr1')});ok(await pg.locator('#cxCirc').count()===0&&await pg.locator('#cxe .sslk').count()===sl,'выключенная круговая видна в комплексе');
+ const off=await ev(pg,async()=>{closeFull('cxe');await startCx('cr1');const r=!!S.active.circ;S.active=null;S.settings.circ=true;save();return r});ok(off===false,'выключенная круговая запустилась');});
+await test('Круговая в тренировке: подходы по кругу, отдых только после круга, кардио в конце',async pg=>{
+ const r=await ev(pg,async()=>{window.T_NOASK=true;const it=(id,o)=>Object.assign(newItem(id),{sets:2,rest:60},o);S.cx.push({id:'cr2',name:'Круг',user:true,circ:1,circR:120,items:[it('bench',{ss:'q1'}),it('row',{ss:'q1'}),it('squat',{sets:3}),it('bike')]});
+  await startItems('Круг',S.cx.find(x=>x.id==='cr2').items,'cr2');const a=S.active,seq=[],rest=[],tips=[];const on=()=>document.getElementById('rest').classList.contains('on');
+  for(let n=0;n<7;n++){const nx=nextSet();seq.push(nx.join(''));const t=document.getElementById('woCirc');tips.push(t?t.textContent.match(/Круг (\d) из (\d)/).slice(1).join('/'):'');ed={i:nx[0],j:nx[1],reps:10,w:10};doneSet();rest.push(on()?rest0():0);stopRest();document.getElementById('rest').classList.remove('on')}
+  function rest0(){return S.active.rest?S.active.rest.total:-1}
+  return{circ:a.circ,ss:a.ex.map(e=>e.ss||'').join(''),seq,rest,tips,end:nextSet().join(''),r:a.ex.map(e=>e.rest).join()}});
+ ok(r.circ&&r.circ.r===120&&r.ss===''&&r.seq.join()==='00,10,20,01,11,21,22'&&r.rest.join()==='0,0,120,0,0,120,120'&&r.end==='30'&&r.r==='60,60,60,60'&&r.tips.join()==='1/3,1/3,1/3,2/3,2/3,2/3,3/3',JSON.stringify(r))});
+await test('Навыки: список, путь, «Уже умею», тренировка шага, шаг засчитывается сам, выключатель',async pg=>{
+ await ev(pg,()=>{S.hist=S.hist.filter(h=>!(h.ex||[]).some(e=>['kneepush','pushup','plank'].includes(e.id)));delete S.settings.sklSt;save();show('home')});
+ ok(await pg.locator('#sklCard').count()===0,'карточка навыков видна без начатых навыков');
+ await pg.click('#homeMore');ok(await pg.isVisible('#hmSkl'),'нет строки в меню «Ещё»');await pg.click('#hmSkl');
+ ok(await pg.locator('#sklGrid [data-skl]').count()>=4,'мало навыков');await pg.click('#sklGrid [data-skl=push]');
+ const p=await ev(pg,()=>{const k=SKL.find(x=>x.id==='push'),L=sklSteps(k);return{n:L.length,rows:document.querySelectorAll('#sklSteps [data-skst]').length,lv:sklLevel(k),kp:L.findIndex(s=>s.ex==='kneepush'),all:L.every(s=>sklHas(s.ex))}});
+ ok(p.n>=3&&p.rows===p.n&&p.lv===0&&p.kp>=0&&p.all,JSON.stringify(p));
+ /* «Уже умею» до шага с колен */
+ for(let i=0;i<p.kp;i++)await pg.click('#sklCan');ok(await ev(pg,()=>sklLevel(SKL[0]))===p.kp,'«Уже умею» не сдвинул шаг');
+ ok((await pg.textContent('#sklGo')).includes('шаг '+(p.kp+1)),'кнопка не про текущий шаг');await pg.click('#sklGo');await pg.waitForTimeout(300);
+ const a=await ev(pg,()=>S.active&&{t:S.active.title,ex:S.active.ex[0].id,n:S.active.ex[0].sets.length,r:S.active.ex[0].sets[0].reps,on:(S.settings.sklSt.on||[]).join()});
+ ok(a&&a.t==='Навык: Отжимания'&&a.ex==='kneepush'&&a.n===3&&a.r===12&&a.on==='push',JSON.stringify(a));
+ /* два подхода по норме, третий меньше: шаг не пройден */
+ await ev(pg,async()=>{[12,12,9].forEach((r,j)=>{ed={i:0,j,reps:r,w:0};doneSet();stopRest()});await finishWorkout()});await pg.waitForTimeout(700);
+ ok(await ev(pg,()=>sklLevel(SKL[0]))===p.kp&&await pg.locator('[data-sklup]').count()===0,'шаг засчитан без нормы');
+ const b=await ev(pg,()=>{closeSheet();const k=SKL[0],B=sklBest(sklSteps(k)[sklLevel(k)]);show('home');return{ok:B.ok,top:B.top,p:B.p,card:!!document.querySelector('#sklCard [data-skl=push]'),go:!!document.querySelector('#sklCard [data-sklgo=push]')}});
+ ok(b.ok===2&&b.top===12&&b.p>.8&&b.p<1&&b.card&&b.go,JSON.stringify(b));
+ /* теперь норма выполнена */
+ await pg.click('#sklCard [data-sklgo=push]');await pg.waitForTimeout(300);
+ await ev(pg,async()=>{[12,13,12].forEach((r,j)=>{ed={i:0,j,reps:r,w:0};doneSet();stopRest()});await finishWorkout()});await pg.waitForTimeout(700);
+ ok(await ev(pg,()=>sklLevel(SKL[0]))===p.kp+1,'шаг не засчитан');ok(await pg.isVisible('[data-sklup=push]')&&(await pg.textContent('[data-sklup=push]')).includes('шаг '+(p.kp+1)+' пройден'),'нет поздравления в итогах');
+ await pg.click('[data-sklup=push]');ok(await pg.locator('#sklSteps [data-skst]').count()===p.n&&(await pg.textContent('#sklGo')).includes('шаг '+(p.kp+2)),'путь не открылся на новом шаге');
+ /* трудный шаг засчитывает предыдущие; последний шаг завершает навык и убирает его с главной */
+ const d=await ev(pg,()=>{const k=SKL.find(x=>x.id==='plank'),L=sklSteps(k);S.hist.push({date:today(),ts:Date.now(),title:'т',dur:600,ex:[{id:'plank',kind:'time',target:60,sets:[{reps:60,w:0},{reps:61,w:0},{reps:60,w:0}]}]});const lv=sklLevel(k);
+  S.hist.push({date:today(),ts:Date.now(),title:'т',dur:600,ex:[{id:'plank',kind:'time',target:120,sets:[{reps:125,w:0}]}]});sklPin('plank',true);closeSheet();show('home');return{lv,n:L.length,end:sklLevel(k),card:!!document.querySelector('#sklCard [data-skl=plank]')}});
+ ok(d.lv===3&&d.n===4&&d.end===4&&!d.card,JSON.stringify(d));
+ await ev(pg,()=>sklPath('plank'));ok(await pg.isVisible('#sklDone')&&await pg.locator('#sklGo').count()===0,'освоенный навык не отмечен');await ev(pg,()=>closeSheet());
+ /* выключатель */
+ await ev(pg,()=>openSettings());ok(await pg.locator('#stSkl .tg.on').count()===1,'нет строки в настройках');await ev(pg,()=>document.querySelector('#stSkl [data-xtg]').click());
+ await ev(pg,()=>{closeFull('stg');show('home')});ok(await pg.locator('#sklCard').count()===0,'карточка осталась после выключения');await pg.click('#homeMore');ok(await pg.locator('#hmSkl').count()===0,'строка меню осталась после выключения');
+ ok(await ev(pg,()=>stockSettings().sklSt===undefined&&stockSettings().skl===undefined&&stockSettings().circ===undefined),'умолчания пишутся в настройки')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
