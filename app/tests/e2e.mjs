@@ -2466,5 +2466,39 @@ await test('Сводка о здоровье 5.92: «требуют вниман
  await pg.click('#met [data-trf=bad]');await pg.click('#trfAll');ok(await pg.locator('#met .trc:visible').count()===all,'«Показать все» не вернуло ленту');
  await pg.click('#met [data-trf=bad]');await pg.click('#met .trc:visible');ok(!(await pg.innerText('#met')).includes('Сводка о здоровье'),'из отобранной строки показатель не открылся')});
 
+await test('Запись 5.93: плитка в «+» пишет упражнение в историю без тренировки, выключатель прячет плитку',async pg=>{
+ await ev(pg,()=>qaOpen());ok(await pg.isVisible('#sheet [data-qa=log]'),'нет плитки «Запись»');await pg.click('#sheet [data-qa=log]');await pg.waitForSelector('#qlOk');
+ const n0=await ev(pg,()=>S.hist.length);await ev(pg,()=>{qlPick('pushup');qlOpen(true)});
+ await pg.fill('#ql_sets','2');await pg.fill('#ql_reps','19');await pg.click('#sheet [data-ql="reps,1"]');ok(await pg.inputValue('#ql_reps')==='20','«+» не прибавил повтор');
+ await pg.click('#qlOk');const h=await ev(pg,()=>S.hist[S.hist.length-1]);
+ ok(await ev(pg,n=>S.hist.length===n+1,n0)&&h.log===1&&h.ex[0].id==='pushup'&&h.ex[0].sets.length===2&&h.ex[0].sets[0].reps===20&&h.date===await ev(pg,()=>today()),'запись не попала в историю: '+JSON.stringify(h));
+ ok(!(await ev(pg,()=>S.active)),'запись запустила тренировку');ok(!(await ev(pg,()=>woCounts(S.hist[S.hist.length-1]))),'запись пошла в цель недели');
+ await ev(pg,()=>{show('me');meOpen('hist')});await pg.waitForTimeout(150);ok((await pg.innerText('#doneBox')).includes('запись без тренировки'),'в истории нет пометки «запись»');
+ await ev(pg,()=>{qaOpen();qaAction('log',true)});await pg.fill('#ql_reps','0');await pg.click('#qlOk');ok(await ev(pg,n=>S.hist.length===n+1,n0)&&await pg.isVisible('#qlOk'),'ноль повторов записался');
+ await ev(pg,()=>{closeSheet();openSettings()});ok(await pg.isVisible('#stQlog'),'нет выключателя «Запись»');await pg.click('#stQlog .tg');ok(await ev(pg,()=>S.settings.qlog===false),'выключатель не выключил');
+ await ev(pg,()=>{closeFull('stg');qaOpen()});ok(await pg.locator('#sheet [data-qa=log]').count()===0&&await pg.locator('#sheet [data-qa=wo]').count()===1,'плитка осталась после выключения')});
+
+await test('Отдых 5.93: фактический отдых пишется в подход, виден в итогах, подсказка меняет отдых в плане, выключатель',async pg=>{
+ await ev(pg,()=>startCx('c1'));await pg.waitForSelector('#woGo');await mark(pg);await pg.waitForSelector('#seOk,#rest.on');if(await pg.isVisible('#seOk'))await pg.click('#seOk');
+ ok(await ev(pg,()=>S.active.rs&&S.active.rs.i===0&&S.active.rs.j===0),'отсчёт отдыха не начался');
+ /* 95 секунд отдыха, конец по кнопке окна отдыха */
+ await ev(pg,()=>{S.active.rs.t-=95000});await pg.click('#rSkip');ok(await ev(pg,()=>S.active.rs.e>0),'кнопка окна отдыха не отметила конец');
+ await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');let r=await ev(pg,()=>S.active.ex[0].sets[0].rs);ok(r>=94&&r<=97,'отдых по кнопке окна: '+r);
+ /* 60 секунд, конец по «Начать подход» */
+ await ev(pg,()=>{S.active.rs.t-=60000;stopRest();const n=nextSet();setRun(n[0],n[1]);srGo()});r=await ev(pg,()=>S.active.ex[0].sets[1].rs);ok(r>=59&&r<=62&&!(await ev(pg,()=>S.active.rs)),'отдых до «Начать подход»: '+r);
+ await ev(pg,()=>srFinish(true));
+ /* простой дольше 20 минут отдыхом не считается */
+ await ev(pg,()=>{S.active.rs.t-=1500000;stopRest()});await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');ok(await ev(pg,()=>S.active.ex[0].sets[2].rs===undefined),'простой записан как отдых');
+ await ev(pg,()=>{stopRest();return finishWorkout()});await pg.waitForTimeout(1200);
+ const e=await ev(pg,()=>S.hist[S.hist.length-1].ex[0]);ok(e.sets[0].rs>=94&&e.sets[1].rs>=59&&e.rp>0,'в истории нет отдыха: '+JSON.stringify(e));
+ await ev(pg,()=>{closeSheet();woFinal(S.hist[S.hist.length-1],[],true)});ok(await pg.isVisible('#hvRs')&&/1:3\d/.test(await pg.innerText('#hvRs'))&&(await pg.innerText('#hvRs')).includes('по плану'),'нет блока отдыха в итогах');
+ /* три тренировки подряд отдых дольше плана: предложение поправить план */
+ const id=e.id;await ev(pg,id=>{const c=S.cx.find(x=>x.id==='c1'),it=c.items.find(i=>i.ex===id);it.rest=90;const h=S.hist[S.hist.length-1];h.ex[0].rp=90;h.ex[0].sets.forEach(s=>s.rs=125);for(let k=0;k<2;k++)S.hist.splice(S.hist.length-1,0,JSON.parse(JSON.stringify(h)));closeSheet();woFinal(S.hist[S.hist.length-1],[],true)},id);
+ ok(await pg.isVisible('#rsTip [data-rsset]')&&(await pg.innerText('#rsTip [data-rsset]')).includes('2:00'),'нет предложения поставить 2:00');await pg.click('#rsTip [data-rsset]');
+ ok(await ev(pg,id=>S.cx.find(x=>x.id==='c1').items.find(i=>i.ex===id).rest===120,id)&&await pg.locator('#rsTip').count()===0,'отдых в плане не поменялся');
+ await ev(pg,()=>{closeSheet();openSettings()});await pg.click('#stRestLog .tg');ok(await ev(pg,()=>S.settings.restLog===false),'выключатель не выключил');
+ await ev(pg,()=>{closeFull('stg');woFinal(S.hist[S.hist.length-1],[],true)});ok(await pg.locator('#hvRs').count()===0,'блок отдыха виден при выключенной настройке');
+ await ev(pg,()=>{closeSheet();return startCx('c1')});await pg.waitForSelector('#woGo');await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');ok(!(await ev(pg,()=>S.active.rs)),'отсчёт идёт при выключенной настройке')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
