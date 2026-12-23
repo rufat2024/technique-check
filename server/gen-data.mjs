@@ -4,7 +4,7 @@ const here=path.dirname(fileURLToPath(import.meta.url)),app=path.join(here,'..',
 const out=fs.readFileSync(path.join(app,'data.js'),'utf8')+'\n'+fs.readFileSync(path.join(app,'lib.js'),'utf8')+'\nconst LIB_ALL=LIB.concat(LIB_EXTRA);\nexport {LIB_ALL as LIB,MUS,EQUIP,TEMPLATES,TYPES};\n';
 fs.writeFileSync(path.join(here,'src','data.js'),out);console.log('server/src/data.js готов');
 
-/* ===== Общие справочники для приложения (5.97): server/src/cat.js =====
+/* ===== Общие справочники для приложения (5.98): server/src/cat.js =====
    Собираются из тех же файлов приложения, что зашиты в APK: питание (fooddb.js + nutdb.js), упражнения (data.js + lib.js),
    готовые комплексы (data.js). Телефон сверяет отпечаток (v) и скачивает справочник, только когда он изменился.
    Запись: устойчивый id; необязательные src (источник или автор, нет поля = общий справочник NookFit) и v (версия записи)
