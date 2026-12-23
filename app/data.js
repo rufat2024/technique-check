@@ -8,9 +8,9 @@ const MUS={
  abs:{n:'Пресс',h:48},obliques:{n:'Косые',h:48},glutes:{n:'Ягодицы',h:72},quads:{n:'Квадрицепсы',h:72},
  hams:{n:'Задняя пов. бедра',h:72},calves:{n:'Икры',h:48}
 };
-const EQUIP={db:'Гантели',bb:'Штанга',ez:'EZ-гриф',kb:'Гиря',bench:'Скамья',none:'Свой вес',bike:'Велотренажёр',bar:'Турник',grav:'Гравитрон',cable:'Блоки',mach:'Тренажёры',smith:'Смит',dipbar:'Брусья',tread:'Дорожка',ellip:'Эллипс',rower:'Гребля'};
+const EQUIP={db:'Гантели',bb:'Штанга',ez:'EZ-гриф',kb:'Гиря',bench:'Скамья',none:'Свой вес',bike:'Велотренажёр',bar:'Турник',grav:'Гравитрон',cable:'Блоки',mach:'Тренажёры',smith:'Смит',dipbar:'Брусья',tread:'Дорожка',ellip:'Эллипс',rower:'Гребля',stair:'Лестница',band:'Резинки',ball:'Фитбол',trx:'Петли',rope:'Скакалка',roller:'Ролик'};
 /* оборудование зала: одна кнопка в инвентаре отмечает всё сразу */
-const EQ_GYM=['bb','ez','db','kb','bench','bar','grav','cable','mach','smith','dipbar','tread','ellip','rower','bike'];
+const EQ_GYM=['bb','ez','db','kb','bench','bar','grav','cable','mach','smith','dipbar','tread','ellip','rower','bike','stair','band','ball','trx','rope','roller'];
 const TYPES={strength:'Силовое',cardio:'Кардио',core:'Пресс и кор'};
 const LEVELS=['','Новичок','Средний','Опытный'];
 

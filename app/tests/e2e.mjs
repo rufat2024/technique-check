@@ -2676,5 +2676,16 @@ await test('Картинки 6.00: анимация нового упражне�
  await ev(pg,()=>{closeFull('exd');show('me');meOpen('upd')});await pg.click('#mediaWifiTg');ok(await ev(pg,()=>S.settings.mediaWifi===false),'«Только Wi-Fi» не выключилось');
  await ev(pg,()=>openEx('zz_two'));a=await shown();ok(a&&a.src==='blob:'&&hits.length===2&&hits[1].endsWith('/img/an/zz_two.webp'),'после выключения «Только Wi-Fi» не скачалось: '+JSON.stringify(a))});
 
+await test('6.04: вторая партия упражнений: фото, новое оборудование, поиск',async pg=>{
+ const r=await ev(pg,()=>({n:allEx().length,noimg:LIB_EXTRA.slice(139).filter(e=>!e.img).map(e=>e.id),badEq:allEx().filter(e=>e.eq.some(x=>!EQUIP[x])).map(e=>e.id),badM:allEx().filter(e=>e.m.concat(e.m2||[]).some(x=>!MUS[x])||!TYPES[e.t]).map(e=>e.id),
+  dupN:allEx().map(e=>e.n).filter((x,i,a)=>a.indexOf(x)!==i),eqs:['band','ball','trx','rope','roller','stair'].map(q=>allEx().filter(e=>e.eq.includes(q)).length),gym:EQ_GYM.includes('band')&&EQ_GYM.includes('stair'),
+  band:libFilter(allEx(),{q:'резинка',fav:false,mine:false,t:[],m:[],eq:[]}).length,sumo:libFilter(allEx(),{q:'сумо',fav:false,mine:false,t:[],m:[],eq:[]}).map(e=>e.id),imgs:LIB_EXTRA.map(e=>e.img).filter(Boolean)}));
+ ok(r.n>=435,'упражнений мало: '+r.n);ok(!r.noimg.length,'без фото: '+r.noimg);ok(!r.badEq.length&&!r.badM.length,'незнакомое оборудование или мышца: '+r.badEq+' '+r.badM);ok(!r.dupN.length,'повтор названий: '+r.dupN);
+ ok(r.eqs.every(x=>x>0)&&r.eqs[0]>=20&&r.gym,'новое оборудование без упражнений: '+r.eqs);ok(r.band>=20,'поиск «резинка»: '+r.band);ok(r.sumo.includes('x_sumo_deadlift'),'поиск «сумо»: '+r.sumo);
+ for(const id of r.imgs)ok(fs.existsSync(path.join(ROOT,'app/img',id,'0.jpg'))&&fs.existsSync(path.join(ROOT,'app/img',id,'1.jpg')),'нет файла фото '+id);
+ /* без резинок упражнения с ними в план не идут, с резинками идут; карточка нового упражнения открывается с фото */
+ const p=await ev(pg,()=>{const E=EX('x_band_pull_apart');S.profile.equip=['none'];const a=planOk(E,3);S.profile.equip=['none','band'];return{a,b:planOk(E,3),st:invStart(EX('x_sumo_deadlift'),1)>=0}});ok(!p.a&&p.b&&p.st,'подбор по оборудованию: '+JSON.stringify(p));
+ await ev(pg,()=>openEx('x_sumo_deadlift'));await pg.waitForTimeout(300);ok((await pg.textContent('#exd')).includes('Становая тяга сумо')&&await pg.locator('#exd img[src*="Sumo_Deadlift"]').count()>0,'карточка нового упражнения без фото')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
