@@ -289,7 +289,7 @@ await test('Калории и кардиобаллы: по пульсу, без 
  await ev(pg,()=>{closeSheet();show('me');meOpen('all')});ok((await pg.innerText('#doneBox')).includes('ккал'),'в истории нет калорий')});
 
 await test('Аккаунт: в меню только свои разделы, дубли открываются с других вкладок и возвращают туда же',async pg=>{
- await pg.click('nav [data-v=me]');ok(await pg.isVisible('#profBox')&&await pg.locator('#meTiles [data-meg]').count()===6,'плиток не шесть');
+ await pg.click('nav [data-v=me]');ok(await pg.isVisible('#profBox')&&await pg.locator('#meTiles [data-meg]').count()===7,'плиток не семь (шесть разделов и «Обновления»)');
  for(const g of ['body','photo','hist','stg'])ok(!(await pg.locator(`#meTiles [data-meg=${g}]`).count()),'в меню остался дубль: '+g);
  for(const id of ['measBox','doneBox','cloudBox','invBox','photoBox'])ok(!(await pg.isVisible('#'+id)),'в меню виден раздел '+id);
  const h=await ev(pg,()=>document.getElementById('v-me').scrollHeight);ok(h<1500,'вкладка всё ещё длинная: '+h);
@@ -2521,6 +2521,55 @@ await test('Отдых 5.95: фактический отдых пишется в
  await ev(pg,()=>{closeSheet();openSettings()});await pg.click('#stRestLog .tg');ok(await ev(pg,()=>S.settings.restLog===false),'выключатель не выключил');
  await ev(pg,()=>{closeFull('stg');woFinal(S.hist[S.hist.length-1],[],true)});ok(await pg.locator('#hvRs').count()===0,'блок отдыха виден при выключенной настройке');
  await ev(pg,()=>{closeSheet();return startCx('c1')});await pg.waitForSelector('#woGo');await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');ok(!(await ev(pg,()=>S.active.rs)),'отсчёт идёт при выключенной настройке')});
+await test('Обновления 5.96: новая версия видна в «Аккаунте» и на «Сводке», файл ставится только после проверки, чужой адрес не принимается',async pg=>{
+ const REL={code:9000,ver:'9.99',url:'https://github.com/rufat2024/technique-check/releases/download/podhod-9000/podhod.apk',sha256:'ab'.repeat(32),size:58e6,notes:['NookFit 9.99: Гравитрон в упражнениях']};let rel=REL;
+ await pg.route('https://podhod.rufat2005.workers.dev/**',rt=>new URL(rt.request().url()).pathname==='/api/app/latest'?rt.fulfill({contentType:'application/json',body:JSON.stringify({rel})}):rt.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await pg.click('nav [data-v=me]');ok((await pg.innerText('[data-meg=upd]')).includes('свежая'),'плитка «Обновления» не показывает свежую версию');
+ await pg.click('[data-meg=upd]');ok(await pg.isVisible('#updChk'),'нет кнопки «Проверить»');
+ rel={...REL,url:'https://evil.example/podhod.apk'};await pg.click('#updChk');await pg.waitForTimeout(400);ok(await pg.isVisible('#updChk')&&!(await pg.isVisible('#updGo')),'запись с чужим адресом принята');
+ rel=REL;await pg.click('#updChk');await pg.waitForSelector('#updGo');const tx=await pg.innerText('#updApp');ok(tx.includes('NookFit 9.99')&&tx.includes('Гравитрон в упражнениях')&&!tx.includes('NookFit 9.99:')&&tx.includes('55 МБ'),'карточка новой версии: '+tx);
+ await pg.click('nav [data-v=sum]');await pg.waitForSelector('#updCard');ok((await pg.innerText('#updCard')).includes('Вышла NookFit 9.99'),'на «Сводке» нет карточки');
+ await pg.click('#updCard [data-upd=skip]');ok(!(await pg.isVisible('#updCard')),'«Позже» не убрало карточку');await ev(pg,()=>renderSum());ok(!(await pg.isVisible('#updCard')),'карточка вернулась после «Позже»');
+ /* сборка вне магазина: скачать, сверить, открыть установку */
+ await ev(pg,()=>{window.__u={get:[],inst:0,open:[],fail:''};UPD_ME={code:224,ver:APP_VER,canInstall:true,store:false,native:true};
+  window.Capacitor={Plugins:{NfUpdate:{ready:async()=>({ok:false}),addListener:async(n,f)=>{window.__u.prog=f;return{remove(){}}},cancel:async()=>{},clean:async()=>{},
+   get:async a=>{window.__u.get.push(a);window.__u.prog({done:29e6,total:58e6});if(window.__u.fail)throw new Error(window.__u.fail);return{size:58e6}},install:async()=>{window.__u.inst++}}}};window.open=u=>{window.__u.open.push(u)}});
+ await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');ok((await pg.innerText('#meTitle')).includes('Обновления'),'заголовок раздела');
+ await ev(pg,()=>{window.__u.fail='hash'});await pg.click('#updGo');await pg.waitForTimeout(300);ok((await pg.innerText('#sheetIn')).includes('не прошёл проверку'),'нет сообщения о плохом файле');ok(await ev(pg,()=>window.__u.inst===0),'установка открылась для файла с чужим отпечатком');await pg.click('#sheetIn [data-close]');
+ await ev(pg,()=>{window.__u.fail=''});await pg.click('#updGo');await pg.waitForTimeout(300);const u=await ev(pg,()=>window.__u);ok(u.get.length===2&&u.get[1].url===REL.url&&u.get[1].sha256===REL.sha256,'в модуль ушли не те адрес и отпечаток');ok(u.inst===1,'установка не открылась');
+ ok((await pg.innerText('#sheetIn')).includes('Файл проверен'),'нет подсказки после проверки');await pg.click('#sheetIn [data-close]');
+ /* сборка из магазина: сама не качает, открывает страницу магазина */
+ await ev(pg,()=>{UPD_ME={code:224,ver:APP_VER,canInstall:false,store:true,native:true}});await pg.click('#updGo');await pg.waitForTimeout(200);const u2=await ev(pg,()=>window.__u);
+ ok(u2.get.length===2&&u2.open.length===1&&u2.open[0].includes('play.google.com/store/apps/details?id=com.rufat.podhod'),'сборка из магазина должна открывать магазин');
+ /* версия не новее установленной: обновления нет */
+ await ev(pg,()=>{UPD_ME={code:9000,ver:APP_VER,canInstall:true,store:false,native:true};updDraw()});ok(await pg.isVisible('#updChk')&&!(await pg.isVisible('#updGo')),'та же сборка предложена как новая')});
+await test('Доступы 5.97: без доступа кнопки «Голос», «Камера» и пульс выключены и помечены замком, нажатие даёт доступ и включает их',async pg=>{
+ await ev(pg,()=>{window.PM_ST={cam:'prompt',mic:'denied',ntf:'prompt',bt:'prompt'};window.PM_ASKED=[];window.PM_SET=0;
+  window.PM_FAKE={check:async()=>({...PM_ST}),ask:async o=>{PM_ASKED.push(o.name);if(o.name!=='mic')PM_ST[o.name]='granted';return{...PM_ST}},settings:async()=>{PM_SET++}};
+  window.VC_TEST=true;S.settings.vc=true;S.settings.camIn=true;S.settings.hrDevice='x';window.hrConnect=async()=>{window.HR_TRY=(window.HR_TRY||0)+1}});
+ await ev(pg,async()=>{startCx(S.cx[0].id);await pmCheck()});await pg.waitForTimeout(300);
+ const q=s=>ev(pg,s=>{const b=document.querySelector(s);return b?{nop:b.classList.contains('nop'),l:b.dataset.l||'',lock:!!b.querySelector('.pmb'),act:b.classList.contains('act'),t:b.textContent}:null},s);
+ let m=await q('#wo .wic.vcp'),c=await q('#srCamT'),h=await q('#wo .wohr');
+ ok(m.nop&&m.lock&&m.l==='Доступ','микрофон не помечен');ok(c&&c.nop&&c.lock&&!c.act,'камера не помечена');ok(h.nop&&h.lock&&/доступ/.test(h.t),'пульс не помечен');ok(await pg.isVisible('#pmBar'),'нет строки про уведомления');
+ ok(await ev(pg,()=>!vcWant()),'микрофон слушает без доступа');
+ /* подход без доступа к камере идёт без камеры, а настройка камеры не меняется */
+ await pg.click('#woGo');await pg.waitForTimeout(200);ok(await ev(pg,()=>SR&&!SR.cam&&S.settings.camIn===true),'подход открыл камеру без доступа или сбил настройку');await ev(pg,()=>srCancel());
+ /* камера: нажатие спрашивает доступ, настройку не выключает, замок пропадает */
+ await pg.click('#srCamT');await pg.waitForTimeout(200);c=await q('#srCamT');ok(await ev(pg,()=>PM_ASKED.includes('cam')&&S.settings.camIn===true),'камера не запросила доступ или выключилась');ok(!c.nop&&!c.lock&&c.act&&c.l==='Камера','замок с камеры не снят');
+ /* микрофон запрещён окончательно: открывается окно с переходом в настройки, голос в настройках остаётся включён */
+ await pg.click('#wo .wic.vcp');await pg.waitForTimeout(200);ok(/Открыть настройки/.test(await pg.innerText('#sheetIn'))&&await ev(pg,()=>S.settings.vc===true),'нет окна про настройки телефона');
+ await pg.click('#pmSet');await pg.waitForTimeout(100);ok(await ev(pg,()=>PM_SET===1),'настройки не открылись');
+ /* вернулся из настроек с доступом: кнопка оживает сама */
+ await ev(pg,async()=>{PM_ST.mic='granted';await pmCheck()});m=await q('#wo .wic.vcp');ok(!m.nop&&!m.lock&&m.l==='Голос','микрофон не ожил после возврата');ok(await ev(pg,()=>vcWant()),'голос не слушает после доступа');
+ await pg.click('#wo .wohr');await pg.waitForTimeout(200);h=await q('#wo .wohr');ok(!h.nop&&await ev(pg,()=>window.HR_TRY>0),'пульс не подключается после доступа');
+ await pg.click('#pmBar');await pg.waitForTimeout(200);ok(!(await pg.locator('#pmBar').count()),'строка про уведомления осталась');
+ /* выключенное самим человеком замком не помечается */
+ await ev(pg,async()=>{PM_ST.mic='prompt';S.settings.vc=false;await pmCheck();renderWo()});m=await q('#wo .wic.vcp');ok(!m.nop&&!m.lock,'выключенный голос помечен замком');
+ /* карточка в настройках */
+ await ev(pg,()=>{finishWorkout&&0;openFull('stg');renderSet()});const tx=await pg.innerText('#pmCard');ok(/Камера/.test(tx)&&/Микрофон/.test(tx)&&/Уведомления/.test(tx),'нет карточки доступов');
+ ok(await pg.locator('#pmCard [data-pmr]').count()===1&&await pg.locator('#pmCard .pmok').count()===3,'состояния в карточке неверны');
+ /* в браузере без модуля ничего не помечаем */
+ await ev(pg,()=>{window.PM_FAKE=null;PM.st={}});ok(await ev(pg,()=>!pmNo('cam')&&pmCard()===''),'без модуля появились пометки')});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
