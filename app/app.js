@@ -33,7 +33,7 @@ function demoDefaults(){
       c('c4','Велотренажёр',[{ex:'bike',sets:1,reps:35,w:0,rest:0}])],
   week:{0:'c1',1:'c4',2:'c2',3:'c4',4:'c3',5:'c4',6:null},
   hist:[],meas:[],fav:[],recent:[],custom:[],notes:{},flags:{ach:[]},active:null,recOv:{},sync:{url:'',token:'',base:0},updated:0,
-  settings:{sound:true,vibro:true,voice:false,rest:90,theme:'light',accent:'#bf8068',skin:'sandS',awake:true,duck:'duck',camSet:false,camDelay:5,rate:true,quickSet:true,remind:{on:false,time:'18:00'},goalWeight:null}}}
+  settings:{sound:true,vibro:true,voice:false,rest:90,theme:'light',accent:'#bf8068',skin:'sandS',awake:true,duck:'duck',camSet:false,camDelay:5,rate:true,quickSet:true,warm:true,cool:true,remind:{on:false,time:'18:00'},goalWeight:null}}}
 let S=load();
 const BOOT_EMPTY=!localStorage.getItem(KEY);
 function hydrate(s){const d=defaults();for(const k in d)if(s[k]==null)s[k]=d[k];s.flags.ach=s.flags.ach||[];fixSettings(s,d);try{rvTrack(s,'base')}catch(e){}return s}
@@ -1011,7 +1011,9 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow"><div class="sp">Не гасить экран<div class="mut xs">во время тренировки</div></div>${tg('awake',s.awake)}</div>
   <div class="srow"><div class="sp">Быстрая отметка подхода<div class="mut xs">одно нажатие: подход сделан по плану и пошёл отдых; удерживай подход, чтобы изменить повторы и вес</div></div>${tg('quickSet',s.quickSet)}</div>
   <div class="srow"><div class="sp">Оценка подходов и упражнений<div class="mut xs">ползунок 1–10 после подхода</div></div>${tg('rate',s.rate)}</div>
-  <div class="srow"><div class="sp">Подстраивать подходы<div class="mut xs">тяжело: следующий легче, легко: чуть больше</div></div>${tg('coAdj',s.coAdj!==false)}</div></div>
+  <div class="srow"><div class="sp">Подстраивать подходы<div class="mut xs">тяжело: следующий легче, легко: чуть больше</div></div>${tg('coAdj',s.coAdj!==false)}</div>
+  <div class="srow"><div class="sp">Разминка<div class="mut xs">перед силовой: 3 минуты и разминочный подход</div></div>${tg('warm',s.warm!==false)}</div>
+  <div class="srow"><div class="sp">Заминка<div class="mut xs">после силовой: растяжка на 2–3 минуты</div></div>${tg('cool',s.cool!==false)}</div></div>
  <div class="card"><h3>Камера</h3>
   <div class="srow"><div class="sp">Камера при старте подхода<div class="mut xs">нажал на подход: сразу открывается анализ техники, повторы запишутся сами</div></div>${tg('camSet',s.camSet)}</div>
   <div class="srow"><div class="sp">Пауза перед анализом<div class="mut xs">обратный отсчёт, чтобы встать на место</div></div><select id="stCamD" style="width:auto">${[0,3,5,10,15,20].map(n=>`<option value="${n}" ${s.camDelay==n?'selected':''}>${n?n+' с':'без паузы'}</option>`).join('')}</select></div>
