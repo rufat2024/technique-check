@@ -1969,5 +1969,39 @@ await test('5.60: внизу вкладок нет лишней пустоты, 
     return{long:document.documentElement.scrollHeight>innerHeight+1,gap:nav-bot,hit}},v);
    const m=v+' '+(t||'')+' '+w+': ';ok(!r.long||r.gap>=8&&r.gap<=125,m+'пустота '+Math.round(r.gap));ok(!r.long||!r.hit.length,m+'«+» закрывает '+r.hit[0])}}});
 
+/* ---------- 5.61: умная тренировка ---------- */
+const CO561=pg=>ev(pg,()=>{window.T_NOASK=false;S.profile.equip=['none','db','bench','bb'];delete S.profile.lv;S.inv={dbHandle:2,dbCount:2,bbBar:5,plates:[{w:5,n:4},{w:2.5,n:4},{w:1.25,n:4}],dbFixed:[],kb:[],incline:true,note:''};S.med={limits:[],note:''};S.settings.readyLight=false;S.settings.rate=false;S.week={0:null,1:null,2:null,3:null,4:null,5:null,6:null};
+ S.cx=[{id:'z1',name:'Проба',items:[{ex:'bench',sets:3,reps:12,w:14.5,rest:60}]}];S.hist=[];S.notes={};S.active=null;
+ window.HI=(d,reps,x)=>S.hist.push({id:'h'+d,ts:Date.now()-d*864e5,date:dAgo(d),title:'Т',dur:1800,ex:[Object.assign({id:'bench',kind:'reps',target:12,full:reps.every(r=>r>=12),sets:reps.map(r=>({reps:r,w:14.5}))},x||{})]});save()});
+const SET561=(pg,i,j,reps,rpe,w)=>ev(pg,([i,j,reps,rpe,w])=>{openSet(i,j,true);ed.reps=reps;ed.rpe=rpe;if(w)ed.w=w;doneSet()},[i,j,reps,rpe,w]);
+await test('5.61: после перерыва вес ниже на один раз, план не меняется, «Как в плане» оставляет вес',async pg=>{await CO561(pg);
+ const L=await ev(pg,()=>{const o=[];for(const d of [3,13,14,28]){S.hist=[];HI(d,[12,12,12]);const b=coBack(S.cx[0].items)[0];o.push([d,b.back||0,b.w])}S.hist=[];o.push(['нет',coBack(S.cx[0].items)[0].back||0]);HI(1,[12,12,12],{back:2});o.push(['после',coBack(S.cx[0].items)[0].back]);return o});
+ ok(JSON.stringify(L)===JSON.stringify([[3,0,14.5],[13,0,14.5],[14,1,12],[28,2,12],['нет',0],['после',1]]),JSON.stringify(L));
+ await ev(pg,()=>{S.hist=[];HI(20,[12,12,12]);startCx('z1')});await pg.waitForSelector('#coY');ok((await pg.textContent('#sheetIn')).includes('Перерыв 20 дней')&&(await pg.textContent('#sheetIn')).includes('14,5 кг → 12 кг'),'текст окна');
+ await pg.click('#coY');await pg.waitForSelector('#woGoal');let r=await ev(pg,()=>({w:S.active.ex[0].sets.map(s=>s.w),t:S.active.ex[0].target,p:S.cx[0].items[0].w,sg:suggestion(S.cx[0].items[0])}));ok(r.w.join()==='12,12,12'&&r.t===12&&r.p===14.5&&!r.sg,JSON.stringify(r));
+ await ev(pg,()=>{window.T_NOASK=true;S.active.start-=20*6e4;S.active.ex[0].sets.forEach(s=>s.done=true);return finishWorkout()});
+ r=await ev(pg,()=>{const e=S.hist[S.hist.length-1].ex[0];return{b:e.back,s:e.soft,p:S.cx[0].items[0].w,again:coBack(S.cx[0].items)[0].back||0,sg:suggestion(S.cx[0].items[0])}});ok(r.b===1&&r.s===1&&r.p===14.5&&!r.again&&!r.sg,'после: '+JSON.stringify(r));
+ await ev(pg,()=>{closeSheet();window.T_NOASK=false;S.active=null;S.hist=[];HI(20,[12,12,12]);startCx('z1')});await pg.waitForSelector('#coN');await pg.click('#coN');await pg.waitForTimeout(200);ok(await ev(pg,()=>S.active.ex[0].sets[0].w===14.5&&!S.active.ex[0].back),'«Как в плане» изменил вес')});
+await test('5.61: цель на подход: на повтор больше прошлого раза, тяжёлый подход облегчает следующие, «Как было» возвращает',async pg=>{await CO561(pg);
+ await ev(pg,()=>{HI(3,[12,10,8]);return startCx('z1')});await pg.waitForSelector('#woGoal');ok(await ev(pg,()=>S.active.ex[0].sets.map(s=>s.reps).join())==='12,11,9','цели '+await ev(pg,()=>S.active.ex[0].sets.map(s=>s.reps).join()));
+ await ev(pg,()=>{S.active=null;S.hist=[];HI(3,[12,12,12]);return startCx('z1')});const st=()=>ev(pg,()=>S.active.ex[0].sets.map(s=>s.reps+'x'+s.w).join());
+ await SET561(pg,0,0,12,7);ok(await st()==='12x14.5,12x14.5,12x14.5','обычный подход поменял план');
+ await SET561(pg,0,1,8,9);ok(await st()==='12x14.5,8x14.5,12x12','тяжёлый: '+await st());ok((await pg.textContent('#woGoal')).includes('12 кг × 12')&&(await pg.textContent('#rNextBox')).includes('12 кг')&&(await pg.textContent('#rNextBox')).includes('тяжёлым'),'нет объяснения');
+ await ev(pg,()=>stopRest());await pg.click('[data-coundo]');ok(await st()==='12x14.5,8x14.5,12x14.5'&&await ev(pg,()=>!S.active.ex[0].low),'не вернулось '+await st());
+ await ev(pg,()=>{S.active=null;return startCx('z1')});await SET561(pg,0,0,12,3);ok((await st()).startsWith('12x14.5,14x14.5'),'лёгкий: '+await st());await SET561(pg,0,1,14,3);ok((await st()).endsWith('14x14.5'),'прибавил дважды '+await st());
+ await ev(pg,()=>{S.active=null;S.settings.coAdj=false;return startCx('z1')});await SET561(pg,0,0,6,10);ok((await st()).endsWith('12x14.5,12x14.5'),'настройка не выключает');
+ /* вес, сниженный по ходу, не считается чистым выполнением */
+ await ev(pg,()=>{S.active=null;S.settings.coAdj=true;return startCx('z1')});await SET561(pg,0,0,12,10);await SET561(pg,0,1,12,6);await SET561(pg,0,2,12,6);await ev(pg,()=>{window.T_NOASK=true;S.active.start-=20*6e4;return finishWorkout()});ok(await ev(pg,()=>S.hist[S.hist.length-1].ex[0].full===false),'снижение веса засчитано как чистое')});
+await test('5.61: разбор комплекса находит проблемы, «Исправить» показывает правки, «Вернуть» отменяет',async pg=>{await CO561(pg);
+ await ev(pg,()=>{S.med.limits=['shoulder'];S.cx=[{id:'z1',name:'Проба',items:[{ex:'triceps',sets:3,reps:12,w:9.5,rest:60},{ex:'bench',sets:4,reps:12,w:13,rest:60},{ex:'press',sets:4,reps:12,w:9.5,rest:60},{ex:'goblet',sets:3,reps:12,w:12,rest:60}]}];S.week[dow()]='z1';save();editCx('z1')});
+ const K=await ev(pg,()=>coReview(cxEdit).map(f=>f.k.split(':')[0]));for(const k of ['lim','w','ord','row'])ok(K.includes(k),'не найдено '+k+' в '+K);
+ const was=await ev(pg,()=>JSON.stringify(cxEdit.items));await pg.click('#coFix');ok(await pg.locator('#coD .row').count()>=3&&await ev(pg,()=>JSON.stringify(cxEdit.items))===was,'правки до подтверждения');
+ await pg.click('#coDo');const r=await ev(pg,()=>({n:coReview(cxEdit).map(f=>f.k),ids:cxEdit.items.map(i=>i.ex),lim:cxEdit.items.some(i=>invLimit(EX(i.ex)).length)}));ok(!r.n.length&&!r.lim&&r.ids.indexOf('triceps')>r.ids.indexOf('bench'),JSON.stringify(r));
+ await pg.click('#coBackB');ok(await ev(pg,()=>JSON.stringify(cxEdit.items))===was,'не вернулось');const n=K.length;await pg.click('[data-cook="0"]');ok(await ev(pg,()=>coReview(cxEdit).length)===n-1&&await ev(pg,()=>cxEdit.okRv.length)===1,'«Оставить» не запомнилось')});
+await test('5.61: мышцы после тренировки совпадают с «Восстановлением», история не меняется',async pg=>{await CO561(pg);
+ const r=await ev(pg,()=>{HI(2,[12,12,12]);const h0=JSON.stringify(S.hist),F=coForecast(S.cx[0].items),same=JSON.stringify(S.hist)===h0,c=F.find(x=>x.m==='chest');S.hist.push({ts:Date.now(),date:today(),ex:[{id:'bench',sets:[{reps:12},{reps:12},{reps:12}]}]});return{same,b:c.b,a:c.a,real:recovery().chest,ids:F.map(x=>x.m)}});
+ ok(r.same&&r.b===r.real&&r.b<r.a&&r.ids[0]==='chest',JSON.stringify(r));
+ await ev(pg,()=>{S.hist.pop();cxView('z1')});ok(await pg.locator('#sheetIn #coFc .wot').count()>=3,'нет плиток в окне плана');await ev(pg,()=>{closeSheet();editCx('z1')});ok(await pg.isVisible('#cxe #coFc'),'нет плиток в комплексе')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

@@ -72,7 +72,7 @@ function planPreview(){const a=PW,P=a.plan;const uniq=[...new Set(P.map(p=>p.c))
    if(hasWeek&&!(await ask('Заменить расписание недели новым планом? Комплексы прошлого плана заменятся новыми, веса возьму из твоих последних тренировок. Комплексы, которые ты менял сам, останутся.','Заменить')))return planPreview();
    planApply(a);
    PW=null;closeSheet();cxTab='mine';render();toast('План на неделю сохранён')}})}
-function planApply(a){const P=a.plan;const uniq=[...new Set(P.map(p=>p.c))];if(typeof cxKeepMine==='function')cxKeepMine();S.cx=S.cx.filter(c=>!c.gen);[0,1,2,3,4,5,6].forEach(d=>S.week[d]=null);
+function planApply(a){if(a.lv)S.profile.lv=a.lv;const P=a.plan;const uniq=[...new Set(P.map(p=>p.c))];if(typeof cxKeepMine==='function')cxKeepMine();S.cx=S.cx.filter(c=>!c.gen);[0,1,2,3,4,5,6].forEach(d=>S.week[d]=null);
  /* такой же комплекс уже есть в списке (например своё «Кардио»): берём его, а не плодим двойник */
  const SG=c=>JSON.stringify([c.name,(c.items||[]).map(i=>[i.ex,i.sets,i.reps])]),MAP={};
  uniq.forEach(c=>{c.items.forEach(i=>delete i.sw);const o=S.cx.find(x=>SG(x)===SG(c));if(o)MAP[c.id]=o.id;else{S.cx.forEach(x=>{if(x.name===c.name)x.name+=' (моя)'});S.cx.push(c)}});P.forEach(p=>S.week[p.day]=MAP[p.c.id]||p.c.id);
