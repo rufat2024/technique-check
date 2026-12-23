@@ -27,8 +27,8 @@ function pmSheet(k){const L=PM_L[k];sheet(`<h3>${L[0]} ${L[1]}: нет дост�
 /* какие функции включены человеком и ждут доступа */
 function pmWant(k){const s=S.settings;if(k==='mic')return!!s.vc;if(k==='cam')return s.camIn!==false;if(k==='bt')return!!s.hrDevice;return true}
 function pmBadge(b){if(!b.querySelector('.pmb')){const i=document.createElement('i');i.className='pmb';i.textContent='🔒';b.appendChild(i)}}
-function pmMark(b,k,on){if(!b)return;if(on){b.classList.add('nop');b.dataset.pm=k;if(b.dataset.l&&!b.dataset.l0){b.dataset.l0=b.dataset.l;b.dataset.l='Доступ'}b.title='нет доступа: нажми, чтобы разрешить';pmBadge(b)}
- else if(b.classList.contains('nop')){b.classList.remove('nop');delete b.dataset.pm;if(b.dataset.l0){b.dataset.l=b.dataset.l0;delete b.dataset.l0}const i=b.querySelector('.pmb');if(i)i.remove()}}
+function pmMark(b,k,on){if(!b)return;if(on){b.classList.add('nop');b.dataset.pm=k;if(b.dataset.l&&!b.dataset.l0){b.dataset.l0=b.dataset.l;b.dataset.l='Доступ'}b.title='нет доступа: нажми, чтобы разрешить';{const t=b.firstChild;if(t&&t.nodeType===3&&b.classList.contains('wic')){const e=document.createElement('span');e.className='pme';e.textContent=t.textContent;b.replaceChild(e,t)}}pmBadge(b)}
+ else if(b.classList.contains('nop')){b.classList.remove('nop');delete b.dataset.pm;if(b.dataset.l0){b.dataset.l=b.dataset.l0;delete b.dataset.l0}const i=b.querySelector('.pmb');if(i)i.remove();const e=b.querySelector('.pme');if(e)b.replaceChild(document.createTextNode(e.textContent),e)}}
 /* пометки на экране тренировки */
 function pmPaint(){const w=$('wo');if(!w||!w.classList.contains('on'))return;
  w.querySelectorAll('.wic.vcp').forEach(b=>pmMark(b,'mic',pmWant('mic')&&pmNo('mic')));
