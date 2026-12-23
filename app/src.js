@@ -47,7 +47,7 @@ function srcBody(s,sh){const on=s.on(),den=on?srcDenied(s):[],st=on?srcState(s):
  ${on?`<button class="btn ${den.length?'sec':''}" data-srca="sync" data-s="${s.id}" style="margin-top:12px">Обновить</button><div class="grid3" style="margin-top:10px">${s.more.map(m=>`<button class="btn sec s" id="${m[0]}">${m[1]}</button>`).join('')}</div><button class="btn sec" data-srca="off" data-s="${s.id}" style="margin-top:10px">Отключить</button>`
  :`<button class="btn" data-srca="go" data-s="${s.id}" style="margin-top:12px">Подключить</button>`}${sh?`<button class="btn sec" data-srca="back" data-s="${s.id}" style="margin-top:10px">Назад</button>`:''}`}
 function srcTip(s){if(s.id!=='hc'||!srcTake('hc','hr')||srcDenied(s).length)return'';const d=hcState().diag,x=d&&(d.types||{}).heartRate;if(!x)return'';
- const t=!x.n?'Пульса пока нет. Открой приложение браслета, включи в нём передачу данных и синхронизируй браслет.':x.last&&Date.now()-Date.parse(x.last)>6*36e5?'Приложение браслета давно не передавало пульс. Открой его, потяни экран вниз и нажми «Обновить» здесь.':'';
+ const t=!x.n?'Пульса пока нет. Открой приложение своего устройства, включи в нём передачу данных и синхронизируй его.':x.last&&Date.now()-Date.parse(x.last)>6*36e5?'Приложение твоего устройства давно не передавало пульс. Открой его, потяни экран вниз и нажми «Обновить» здесь.':'';
  return t?`<div class="tip" style="margin-top:10px">${t}</div>`:''}
 function openSrc(id){closeSheet();if(!$('stg').classList.contains('on'))openFull('stg');if(typeof stgWinClose==='function')stgWinClose();STG_OPEN['Сторонние данные']=true;SRC_CUR=id||'';renderSet();$('stg').scrollTop=0}
 /* перерисовать то, что открыто, не сбивая прокрутку */

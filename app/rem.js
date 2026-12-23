@@ -18,16 +18,16 @@ document.addEventListener('change',e=>{const el=e.target.closest('[data-rset]');
 async function remApply(ask){const ok=await setupRemind();if(ask&&!ok)toast(window.Capacitor?'Разреши уведомления в настройках телефона':'Напоминания работают в приложении на телефоне')}
 function remCard(){const r=remState();const tgb=(k,on)=>`<button class="tg ${on?'on':''}" data-rtg="${k}" aria-label="переключить"></button>`,ti=(k,v)=>`<input type="time" data-rset="${k}" value="${v}" style="width:110px">`,sel=(k,v,L)=>`<select data-rset="${k}" style="width:auto">${L.map(o=>`<option value="${o[0]}" ${o[0]==v?'selected':''}>${o[1]}</option>`).join('')}</select>`;
  const WD=[[1,'Понедельник'],[2,'Вторник'],[3,'Среда'],[4,'Четверг'],[5,'Пятница'],[6,'Суббота'],[0,'Воскресенье']];
- return`<div id="remCard"><div class="srow"><div class="sp">🍽 Напоминать о еде<div class="mut xs">придёт, если приём не записан к своему времени</div></div>${tgb('food',r.food.on)}</div>
+ return`<div id="remCard"><div class="srow"><div class="sp">Напоминать о еде<div class="mut xs">придёт, если приём не записан к своему времени</div></div>${tgb('food',r.food.on)}</div>
   <div class="srow"><div class="sp">Подсказка на «Питании»<div class="mut xs">карточка «приём не записан» внутри приложения</div></div>${tgb('hint',r.food.hint!==false)}</div>
   ${r.food.t.map((t,i)=>`<div class="srow"><div class="sp">${remName(t)}</div>${ti('ft.'+i,t)}<button class="ib" data-rdel="${i}" aria-label="убрать">✕</button></div>`).join('')}
   <div class="srow"><div class="sp"><button class="btn s sec" id="remAdd">+ Приём пищи</button></div>${sel('food.late',r.food.late,[[0,'сразу'],[15,'через 15 мин'],[30,'через 30 мин'],[60,'через час']])}</div>
-  <div class="srow"><div class="sp">💧 Напоминать о воде</div>${tgb('water',r.water.on)}</div>
+  <div class="srow"><div class="sp">Напоминать о воде</div>${tgb('water',r.water.on)}</div>
   <div class="srow ${r.water.on?'':'dim'}"><div class="sp">Как часто</div>${sel('water.every',r.water.every,[[60,'каждый час'],[90,'каждые 1,5 часа'],[120,'каждые 2 часа'],[180,'каждые 3 часа']])}</div>
   <div class="srow ${r.water.on?'':'dim'}"><div class="sp">С и до</div>${ti('water.from',r.water.from)}${ti('water.to',r.water.to)}</div>
-  <div class="srow"><div class="sp">⚖️ Напоминать взвеситься<div class="mut xs">раз в неделю</div></div>${tgb('weigh',r.weigh.on)}</div>
+  <div class="srow"><div class="sp">Напоминать взвеситься<div class="mut xs">раз в неделю</div></div>${tgb('weigh',r.weigh.on)}</div>
   <div class="srow ${r.weigh.on?'':'dim'}"><div class="sp">${sel('weigh.wd',r.weigh.wd,WD)}</div>${ti('weigh.time',r.weigh.time)}</div>
-  <div class="srow"><div class="sp">🙂 Напоминать отметить самочувствие<div class="mut xs">каждый день</div></div>${tgb('mood',r.mood.on)}</div>
+  <div class="srow"><div class="sp">Напоминать отметить самочувствие<div class="mut xs">каждый день</div></div>${tgb('mood',r.mood.on)}</div>
   <div class="srow ${r.mood.on?'':'dim'}"><div class="sp">Время</div>${ti('mood.time',r.mood.time)}</div></div>`}
 /* план уведомлений: 500+ еда (разовые на 14 дней, пересчёт при каждом открытии), 300+ вода, 400 вес, 410 самочувствие */
 function remPlan(now){now=now||new Date();const r=remState(),L=[];
