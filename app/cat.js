@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Общие справочники с сервера (5.99): питание, упражнения, комплексы =====
+/* ===== Общие справочники с сервера (5.99, картинки с 6.00): питание, упражнения, комплексы =====
    Справочники, зашитые в приложение (fooddb.js, nutdb.js, data.js, lib.js), остаются запасными. Сервер отдаёт их свежую
    копию (/api/cat), телефон хранит последнюю скачанную (localStorage nf-cat) и при запуске накладывает её на зашитую:
    запись с тем же id обновляется, новая добавляется. Без интернета работает последняя скачанная копия.
@@ -32,8 +32,8 @@ function catCleanEx(x){if(!x||typeof x!=='object')return null;const id=catStr(x.
  const o={id,n,t:x.t,eq,m,m2,lv:catNum(x.lv,1,3)||1,tips:catList(x.tips,400,12),bad:catList(x.bad,400,12)};
  if(x.k==='reps'||x.k==='time'||x.k==='cardio')o.k=x.k;const aka=catStr(x.aka,120);if(aka)o.aka=aka;
  if(typeof x.p==='string'&&typeof POSE!=='undefined'&&POSE[x.p])o.p=x.p;if(typeof x.w==='string'&&/^[a-z]{1,12}$/.test(x.w))o.w=x.w;if(typeof x.chk==='string'&&/^[a-z]{1,20}$/.test(x.chk))o.chk=x.chk;
- /* фото есть только у зашитых упражнений; у новых оно появится вместе с подгрузкой картинок */
- if(typeof x.img==='string'&&CAT_BAKED.img.has(x.img))o.img=x.img;if(x.one===true)o.one=true;
+ /* фото: зашитое в приложение или то, что сервер обещает отдать (ph) — тогда оно подгрузится по требованию */
+ if(typeof x.img==='string'&&(CAT_BAKED.img.has(x.img)||(x.ph===1&&/^[A-Za-z0-9_.\-]{1,80}$/.test(x.img)&&!x.img.includes('..'))))o.img=x.img;if(x.one===true)o.one=true;
  /* тренажёры зала: asst — вес это помощь тренажёра, w0 — стартовый вес, stp — шаг груза */
  if(x.asst===1||x.asst===true)o.asst=1;{const w0=catNum(x.w0,0,500),stp=catNum(x.stp,0.25,50);if(w0!=null)o.w0=w0;if(stp!=null)o.stp=stp}
  return catMeta(x,o)}
@@ -47,13 +47,38 @@ function catCleanFood(x){if(!x||typeof x!=='object')return null;const n=catStr(x
 /* наложить справочник на то, что в памяти. Возвращает, сколько записей добавлено и обновлено */
 function catApply(kind,items){const r={add:0,upd:0};if(!Array.isArray(items))return r;const put=(old,o)=>{if(old){if(JSON.stringify(Object.assign({},old,o))!==JSON.stringify(old)){Object.assign(old,o);r.upd++}return true}return false};
  if(kind==='ex'){const X=typeof LIB_EXTRA!=='undefined'?LIB_EXTRA:null,by=new Map(catAllEx().map(e=>[e.id,e]));
-  items.forEach(x=>{const o=catCleanEx(x);if(!o)return;if(put(by.get(o.id),o))return;if(!X)return;X.push(o);by.set(o.id,o);if(typeof ALLX!=='undefined')ALLX.push(o);r.add++});
+  items.forEach(x=>{const o=catCleanEx(x);if(!o)return;catMediaNote(x,o);if(put(by.get(o.id),o))return;if(!X)return;X.push(o);by.set(o.id,o);if(typeof ALLX!=='undefined')ALLX.push(o);r.add++});catMediaSync();
   if(typeof libFix==='function')try{libFix()}catch(e){}}
  else if(kind==='cx'){const ids=new Set(catAllEx().map(e=>e.id)),by=new Map(TEMPLATES.map(t=>[catCxId(t),t]));
   items.forEach(x=>{const o=catCleanCx(x,id=>ids.has(id));if(!o)return;const old=by.get(o.id);if(old){const c=Object.assign({},o);delete c.id;if(put(old,c))return}TEMPLATES.push(o);by.set(o.id,o);r.add++})}
  else if(kind==='food'&&typeof FOOD_DB!=='undefined'){const by=new Map(FOOD_DB.map(x=>[catFoodId(x),x]));
   items.forEach(x=>{const o=catCleanFood(x);if(!o)return;const id=o.id;delete o.id;const old=by.get(id);if(old){if(!old.al)delete o.al;put(old,o);CAT_FID.set(old,id);return}CAT_FID.set(o,id);FOOD_DB.push(o);by.set(id,o);r.add++})}
  return r}
+function catLate(){try{catMediaSync();const c=catRead();if(c.food&&c.food.fmt===CAT_FMT)catApply('food',c.food.items)}catch(e){}}
+
+/* ===== Картинки и анимации по требованию (6.00) =====
+   Справочник с сервера говорит, у каких упражнений есть анимация (an), рисунок (art) и фото (ph). Если такого файла
+   нет в установленном приложении (приложение старше справочника), картинка не загрузится, и мы один раз берём её
+   с нашего адреса, кладём в хранилище телефона (Cache Storage nf-media) и дальше показываем оттуда, в том числе без интернета.
+   Качается только то, что назвал справочник; настройка «Только Wi-Fi» не даёт тратить мобильный интернет. */
+const MEDIA_BASE='https://raw.githubusercontent.com/rufat2024/technique-check/main/app/';/* при переезде на свой сервис меняется только этот адрес */
+const CAT_MEDIA=new Set(),CAT_AN=new Set(),CAT_ART=new Set(),MEDIA_URL=new Map(),MEDIA_JOB=new Map();
+function catMediaNote(x,o){if(x.an===1){CAT_AN.add(o.id);CAT_MEDIA.add('img/an/'+o.id+'.webp')}if(x.art===1){CAT_ART.add(o.id);CAT_MEDIA.add('img/ex/'+o.id+'-0.webp');CAT_MEDIA.add('img/ex/'+o.id+'-1.webp')}if(x.ph===1&&o.img){CAT_MEDIA.add('img/'+o.img+'/0.jpg');CAT_MEDIA.add('img/'+o.img+'/1.jpg')}}
+/* приложение показывает анимацию и рисунок по своим спискам: дополняем их тем, что обещал сервер */
+function catMediaSync(){try{if(typeof EX_ANI!=='undefined')CAT_AN.forEach(id=>EX_ANI.add(id));if(typeof EX_ART!=='undefined')CAT_ART.forEach(id=>EX_ART.add(id))}catch(e){}}
+const mediaWifi=()=>typeof S==='undefined'||!S.settings||S.settings.mediaWifi!==false;
+const mediaNetOk=()=>!(mediaWifi()&&navigator.connection&&navigator.connection.type==='cellular');
+function mediaPath(src){try{const u=new URL(src,location.href);if(u.origin!==location.origin)return null;const base=new URL('.',location.href).pathname,p=decodeURIComponent(u.pathname);return p.startsWith(base)?p.slice(base.length):null}catch(e){return null}}
+function mediaGet(path){if(MEDIA_URL.has(path))return Promise.resolve(MEDIA_URL.get(path));if(MEDIA_JOB.has(path))return MEDIA_JOB.get(path);
+ const type=/\.webp$/.test(path)?'image/webp':'image/jpeg',url=MEDIA_BASE+path.split('/').map(encodeURIComponent).join('/');
+ const job=(async()=>{const cache=await caches.open('nf-media');let r=await cache.match(url);
+  if(!r){if(!mediaNetOk())throw new Error('wifi');const f=await fetch(url,{cache:'no-store'});if(!f.ok)throw new Error('http');const b=await f.blob();if(b.size<100||b.size>12e6)throw new Error('size');
+   r=new Response(b,{headers:{'Content-Type':type}});await cache.put(url,r.clone())}
+  const u=URL.createObjectURL(new Blob([await r.blob()],{type}));MEDIA_URL.set(path,u);return u})();
+ MEDIA_JOB.set(path,job);job.catch(()=>{}).then(()=>MEDIA_JOB.delete(path));return job}
+/* картинка из справочника не нашлась в приложении: подставляем скачанную; не вышло — срабатывает обычная замена */
+document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG'||im.dataset.mx)return;const p=mediaPath(im.getAttribute('src')||'');if(!p||!CAT_MEDIA.has(p))return;
+ e.stopImmediatePropagation();im.dataset.mx='1';im.style.visibility='hidden';
+ mediaGet(p).then(u=>{im.src=u;im.style.visibility=''}).catch(()=>{im.style.visibility='';try{im.dispatchEvent(new Event('error'))}catch(x){}})},true);
 /* при запуске: упражнения и комплексы накладываются сразу (до того, как приложение соберёт свои списки), питание — когда загрузится его база (catLate) */
 {const c=catRead();try{if(c.ex&&c.ex.fmt===CAT_FMT)catApply('ex',c.ex.items);if(c.cx&&c.cx.fmt===CAT_FMT)catApply('cx',c.cx.items)}catch(e){}}
-function catLate(){try{const c=catRead();if(c.food&&c.food.fmt===CAT_FMT)catApply('food',c.food.items)}catch(e){}}
