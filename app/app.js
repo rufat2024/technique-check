@@ -158,7 +158,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='5.96';
+const APP_VER='5.97';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -1053,6 +1053,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="mut xs" style="margin-top:8px">Данные с твоего устройства всегда важнее сторонних: если показатель есть и там, и там, берём с устройства.</div></div>
  ${typeof lifeSetCard==='function'?lifeSetCard():''}
  ${typeof vcCard==='function'?vcCard():''}
+ ${typeof pmCard==='function'?pmCard():''}
  ${typeof dbgCard==='function'?dbgCard():''}
  <div class="card" id="srcCard"><h3>Сторонние данные</h3>
   ${srcCard()}</div>

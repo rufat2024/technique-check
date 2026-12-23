@@ -16,6 +16,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NfWidgetPlugin.class);
         registerPlugin(HcPermPlugin.class);
         registerPlugin(NfUpdatePlugin.class);
+        registerPlugin(PermPlugin.class);
         super.onCreate(savedInstanceState);
         nfQuick(getIntent());
     }
