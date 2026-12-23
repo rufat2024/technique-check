@@ -218,7 +218,7 @@ async function callTool(env, name, a = {}) {
   const hidden = Object.keys(sh).filter(k => !sh[k] && k !== 'edit' && k !== 'photos');
   const need = (k) => { if (!sh[k]) throw new Error(OFF); };
   /* запись: у каждого пункта своя галочка w_<пункт>; старые версии приложения её не знают, тогда действует общая «edit» (а у личных разделов галочка чтения) */
-  const canW = k => sh['w_' + k] !== undefined ? !!sh['w_' + k] : (['mood', 'cycle', 'intimW'].includes(k) ? !!sh[k] : !!sh.edit);
+  const canW = k => sh['w_' + k] !== undefined ? !!sh['w_' + k] : k === 'ex' ? false : (['mood', 'cycle', 'intimW'].includes(k) ? !!sh[k] : !!sh.edit);
   const OFFW = 'Пользователь не разрешил ИИ менять эти данные (приложение → Аккаунт → Облако и ИИ → «Доступ ИИ», тумблер «Менять»).';
   const needW = (...ks) => { if (!ks.some(canW)) throw new Error(OFFW); };
   { const W = { save_complex: ['plan'], delete_complex: ['plan'], save_exercise: ['ex'], delete_exercise: ['ex'], set_schedule: ['plan'], add_measurement: ['meas'], import_health_history: ['steps', 'sleep', 'hr', 'hist'], log_workout: ['hist'], log_habit: ['habits'], save_food_item: ['food'], update_shopping_list: ['food'], set_food_photo: ['food'], log_mood: ['mood'], log_cycle_periods: ['cycle'], log_intimacy: ['intimW'] }[name];

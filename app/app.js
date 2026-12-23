@@ -172,7 +172,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='6.00';
+const APP_VER='6.01';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -1172,7 +1172,7 @@ const shW=k=>!!S.share['w_'+k];
 function shSetR(k,v){const x=shX(k);S.share[k]=x&&x[4]?(v?true:false):!!v;if(!v&&shCanW(k))S.share['w_'+k]=false}
 function shSetW(k,v){if(!shCanW(k))return;S.share['w_'+k]=!!v;if(v)shSetR(k,true)}
 /* один раз: запись по пунктам берёт старое общее «Разрешить ИИ менять данные» (у личных разделов — их галочку) */
-function shMig(){let ch=0;SHARE_G.forEach(g=>g[1].forEach(k=>{if(shCanW(k)&&S.share['w_'+k]===undefined){S.share['w_'+k]=k.startsWith('set_')?false:['mood','cycle','intimW'].includes(k)?shR(k):S.share.edit!==false;ch=1}}));if(ch)save()}
+function shMig(){let ch=0;SHARE_G.forEach(g=>g[1].forEach(k=>{if(shCanW(k)&&S.share['w_'+k]===undefined){S.share['w_'+k]=k.startsWith('set_')||k==='ex'?false:/* свои упражнения: «Менять» включает сам пользователь (Rufat, 23.12) */['mood','cycle','intimW'].includes(k)?shR(k):S.share.edit!==false;ch=1}}));if(ch)save()}
 function shareRows(){shMig();const tg=(on,attr,lbl,part)=>`<button class="tg tgs ${on?'on':part?'part':''}" ${attr} aria-label="${lbl}${part?': частично':''}"></button>`;
  const name=k=>SHARE[k]?SHARE[k]:shX(k)?[shX(k)[1],shX(k)[2]]:['⚙ Настройки '+(SET_W.find(q=>q[0]===k)||['',''])[1],''];
  return`<div class="row shcol"><span class="sp"></span><span>Читать</span><span>Менять</span></div>`+SHARE_G.map(([g,K],gi)=>{const L=K.filter(shVis);if(!L.length)return'';const W=L.filter(shCanW);

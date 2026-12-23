@@ -2630,7 +2630,7 @@ await test('Справочники 5.99: справочник, собранны�
  ok(!r.bad.ex.length&&!r.bad.food.length&&!r.bad.cx.length,'приложение отвергает записи своего же справочника: '+JSON.stringify(r.bad));
  ok(r.cn.ex===r.n.ex&&r.cn.food===r.n.food&&r.cn.cx===r.n.cx,'на сервере другое число записей: '+JSON.stringify([r.cn,r.n]));
  ok(r.res.ex.add===0&&r.res.food.add===0&&r.res.cx.add===0,'наложение добавило записи: '+JSON.stringify(r.res));ok(r.same,'наложение своего же справочника изменило данные: '+JSON.stringify(r.res))});
-await test('6.00: своё упражнение: создание, правка, фильтр «Свои», вес по сторонам, доступ ИИ',async pg=>{
+await test('6.01: своё упражнение: создание, правка, фильтр «Свои», вес по сторонам, доступ ИИ',async pg=>{
  await ev(pg,()=>{S.custom=[];LF.mine=false;show('lib')});ok(!(await pg.$('#libBox [data-own]')),'фильтр «Свои» виден без своих упражнений');
  await pg.click('#libBox [data-newex]');await pg.waitForSelector('#nxOk');await pg.click('#nxOk');ok(await pg.isVisible('#nxOk'),'создалось без названия');
  await pg.fill('#nxN','Тяга блока');await pg.click('#nxOk');ok(await pg.isVisible('#nxOk'),'создалось без мышц');
@@ -2654,7 +2654,7 @@ await test('6.00: своё упражнение: создание, правка,
  r=await ev(pg,()=>{S.custom.push({id:'uai1',n:'Гакк-присед',custom:true,src:'ai',t:'strength',k:'reps',eq:['none'],m:['quads'],m2:['glutes'],lv:2,p:'squat',one:true,tips:['Колени по носкам'],bad:['Отрыв пяток'],mt:Date.now()});S.cx.push({id:'cmy',name:'Свои',user:true,items:[newItem('uai1'),newItem(S.custom[0].id)]});save();openEx('uai1');return{src:document.getElementById('exSrc').textContent,line:itemLine(S.cx.find(c=>c.id==='cmy').items[0])}});ok(/ИИ/.test(r.src)&&r.line,JSON.stringify(r));
  /* доступ ИИ: отдельный пункт с «Читать» и «Менять» */
  await ev(pg,()=>{closeFull('exd');S.sync.url='https://x.invalid';S.sync.token='t';renderCloud()});await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));
- ok(await ev(pg,()=>shR('ex')&&S.share.w_ex===true&&SHARE_G[0][1].includes('ex')),'по умолчанию чтение и запись своих упражнений не включены');await pg.click('#cloudBox [data-share=ex]');ok(await ev(pg,()=>S.share.ex===false&&S.share.w_ex===false),'выключение чтения не сняло запись');await pg.click('#cloudBox [data-sharew=ex]');ok(await ev(pg,()=>S.share.ex===true&&S.share.w_ex===true),'«Менять» не включило чтение')});
+ ok(await ev(pg,()=>shR('ex')&&S.share.w_ex===false&&S.share.w_plan===true&&SHARE_G[0][1].includes('ex')),'по умолчанию у своих упражнений должно быть: читать включено, менять выключено');await pg.click('#cloudBox [data-sharew=ex]');ok(await ev(pg,()=>shR('ex')&&S.share.w_ex===true),'«Менять» не включилось');await pg.click('#cloudBox [data-share=ex]');ok(await ev(pg,()=>S.share.ex===false&&S.share.w_ex===false),'выключение чтения не сняло запись');await pg.click('#cloudBox [data-sharew=ex]');ok(await ev(pg,()=>S.share.ex===true&&S.share.w_ex===true),'«Менять» не включило чтение')});
 
 await test('Картинки 6.00: анимация нового упражнения качается по требованию один раз, работает без интернета, «Только Wi-Fi» бережёт мобильный интернет',async pg=>{
  const mk=(id,n)=>({id,n,t:'strength',eq:['db'],m:['lats'],m2:[],lv:1,tips:[],bad:[],an:1});

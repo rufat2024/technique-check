@@ -192,9 +192,12 @@ await t('справочники: читают все без входа, отда
  assert.ok(b.items.cx.every(t=>t.id&&t.items.every(i=>ids.has(i.ex))));
  const c=(await call('/api/cat?get=1&have='+encodeURIComponent('food:'+a.v.food+',ex:старое,cx:'+a.v.cx))).body;assert.deepEqual(Object.keys(c.items),['ex']);
  assert.notEqual((await call('/api/cat',{method:'POST',token:env.PODHOD_TOKEN,body:{}})).status,200)});
-await t('свои упражнения по MCP: save_exercise, list_exercises, комплекс, удаление, галочки',async()=>{const g=(await call('/api/state',{token:B.token})).body;const s=g.state;s.share={...(s.share||{}),plan:true,w_plan:true,w_hist:true,w_ex:true};delete s.share.ex;s.custom=[{id:'uold',n:'Моя тяга',custom:true,t:'strength',eq:['db'],m:['lats'],m2:[],lv:1,p:'row',tips:[],bad:[]}];s.cx=[];s.hist=[];
+await t('свои упражнения по MCP: save_exercise, list_exercises, комплекс, удаление, галочки',async()=>{const g=(await call('/api/state',{token:B.token})).body;const s=g.state;s.share={...(s.share||{}),edit:true,plan:true,w_plan:true,w_hist:true};delete s.share.ex;delete s.share.w_ex;s.custom=[{id:'uold',n:'Моя тяга',custom:true,t:'strength',eq:['db'],m:['lats'],m2:[],lv:1,p:'row',tips:[],bad:[]}];s.cx=[];s.hist=[];
  await call('/api/state',{method:'PUT',token:B.token,body:{state:s,force:true}});const J=r=>JSON.parse(r.body.result.content[0].text);
  const bad=async(args,re)=>{const r=await mcp(B.mcp,'save_exercise',args);assert.ok(r.body.result.isError,JSON.stringify(args));if(re)assert.match(r.body.result.content[0].text,re)};
+ /* пока пользователь сам не включил «Менять», ИИ свои упражнения только читает, даже при старом общем разрешении */
+ await bad({name:'Икс',muscles:['abs']},/не разрешил/);assert.ok((await mcp(B.mcp,'delete_exercise',{id:'uold'})).body.result.isError);assert.equal(J(await mcp(B.mcp,'list_exercises',{mine:true})).length,1);
+ {const q=(await call('/api/state',{token:B.token})).body.state;q.share.w_ex=true;await call('/api/state',{method:'PUT',token:B.token,body:{state:q,force:true}})}
  await bad({name:'Без мышц'},/muscles/);await bad({name:'Икс',muscles:['нос']},/не знаю/);await bad({id:'squat',name:'Икс'},/общей библиотеки/);await bad({name:'Икс',muscles:['abs'],weight_mode:'each_hand'},/гантел/);await bad({name:'Икс',muscles:['abs'],kind:'km'},/kind/);
  const lib=J(await mcp(B.mcp,'list_exercises',{}));assert.ok(lib.length>100);const mine0=lib.filter(e=>e.custom);assert.equal(mine0.length,1);assert.equal(mine0[0].added_by,'user');assert.equal(mine0[0].weight_mode,'each_hand');
  await bad({name:lib[0].name,muscles:['abs']},/уже есть в библиотеке/);
