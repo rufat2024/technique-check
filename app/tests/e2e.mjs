@@ -1191,7 +1191,7 @@ await test('«Часто ем» в настройках, оценка тела �
  await ev(pg,()=>openBody('weight'));ok(await pg.locator('#met .bd3 button').count()===3&&await pg.isVisible('#bdAdd'),'нет трёх кнопок');
  await ev(pg,()=>{closeFull('met');show('me')});if(await pg.locator('#compBox .cmpd').count()){ok(await pg.locator('#compBox .cmpg').count()>=1,'оценка тела не плитками');const w=await ev(pg,()=>{const a=document.querySelector('#compBox .cmpd'),g=a.parentElement;return a.offsetWidth<g.offsetWidth*.6});ok(w,'плитка во всю ширину')}});
 await test('Окно подхода: − и + меняют повторы ровно на 1, сколько бы окон ни открывали',async pg=>{
- await ev(pg,async()=>{S.settings.camSet=false;/* одно число: «Стороны» выключены (плитки сторон проверяет тест «Стороны 6.06») */S.settings.sides=false;await startItems('Тест',[{ex:'curl',sets:4,reps:10,w:10,rest:60}],null)});await pg.waitForTimeout(300);
+ await ev(pg,async()=>{S.settings.camSet=false;/* одно число: «Стороны» выключены (плитки сторон проверяет тест «Стороны 6.07») */S.settings.sides=false;await startItems('Тест',[{ex:'curl',sets:4,reps:10,w:10,rest:60}],null)});await pg.waitForTimeout(300);
  for(let j=0;j<4;j++){await ev(pg,j=>{closeSheet();openSet(0,j,true)},j);const a=+(await pg.innerText('#seReps'));await pg.click('#sheetIn [data-k=reps][data-d="1"]');const b=+(await pg.innerText('#seReps'));await pg.click('#sheetIn [data-k=reps][data-d="-1"]');await pg.click('#sheetIn [data-k=reps][data-d="-1"]');const c=+(await pg.innerText('#seReps'));ok(b===a+1&&c===a-1,'окно '+(j+1)+': шаг не 1 ('+a+' '+b+' '+c+')')}
  ok(await pg.locator('#sheetIn .stw [data-k=w]').count()===4,'у веса не четыре кнопки');const w0=await ev(pg,()=>ed.w);await pg.click('#sheetIn [data-k=w][data-d="0.5"]');await pg.click('#sheetIn [data-k=w][data-d="1"]');ok(await ev(pg,()=>ed.w)===w0+1.5,'шаги +0,5 и +1 не сработали');await pg.click('#sheetIn [data-k=w][data-d="-1"]');await pg.click('#sheetIn [data-k=w][data-d="-0.5"]');ok(await ev(pg,()=>ed.w)===w0,'шаги −1 и −0,5 не сработали');
  await ev(pg,()=>{closeSheet();S.active=null;closeFull('wo')})});
@@ -2521,7 +2521,7 @@ await test('Отдых 5.95: фактический отдых пишется в
  await ev(pg,()=>{closeSheet();openSettings()});await pg.click('#stRestLog .tg');ok(await ev(pg,()=>S.settings.restLog===false),'выключатель не выключил');
  await ev(pg,()=>{closeFull('stg');woFinal(S.hist[S.hist.length-1],[],true)});ok(await pg.locator('#hvRs').count()===0,'блок отдыха виден при выключенной настройке');
  await ev(pg,()=>{closeSheet();return startCx('c1')});await pg.waitForSelector('#woGo');await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');ok(!(await ev(pg,()=>S.active.rs)),'отсчёт идёт при выключенной настройке')});
-await test('Стороны 6.06: левая и правая пишутся отдельно, видны в таблице и истории, подсказка про отстающую, выключатель',async pg=>{
+await test('Стороны 6.07: левая и правая пишутся отдельно, видны в таблице и истории, подсказка про отстающую, выключатель',async pg=>{
  await ev(pg,()=>openSettings());ok(await pg.isVisible('#stSides'),'нет выключателя «Стороны»');await pg.click('#stSides .tg');ok(await ev(pg,()=>S.settings.sides===false),'выключатель не выключил');
  await pg.click('#stSides .tg');ok(await ev(pg,()=>S.settings.sides===true),'выключатель не включил обратно');await ev(pg,()=>closeFull('stg'));
  await ev(pg,()=>startItems('Тяга',[newItem('row')],null));await pg.waitForSelector('#woGo');await mark(pg);await pg.waitForSelector('#sdBox');
@@ -2550,7 +2550,7 @@ await test('Стороны 6.06: левая и правая пишутся от�
  /* упражнение двумя руками: окно подхода прежнее */
  await ev(pg,()=>{S.settings.sides=true;stopRest();closeSheet();S.active=null;return startItems('Жим',[newItem('bench')],null)});await pg.waitForSelector('#woGo');await mark(pg);await pg.waitForSelector('#seOk');ok(await pg.locator('#sdBox').count()===0&&await pg.isVisible('#seReps'),'плитки сторон у упражнения двумя руками')});
 
-await test('Дыхание 6.06: вдох и выдох под анимацией для каждого упражнения, голос в первом подходе, выключатель',async pg=>{
+await test('Дыхание 6.07: вдох и выдох под анимацией для каждого упражнения, голос в первом подходе, выключатель',async pg=>{
  const B=await ev(pg,()=>allEx().map(e=>[e.id,kindOf(e),brOf(e,kindOf(e))]));
  const bad=B.filter(([id,k,b])=>k==='cardio'?b!==null:typeof b==='string'?b.length<10:!(b&&b.length===2&&b[0]&&b[1]));ok(B.length>=200&&!bad.length,'нет дыхания у: '+JSON.stringify(bad.slice(0,5)));
  const f=id=>B.find(x=>x[0]===id)[2];ok(f('squat')[0]==='Вниз'&&f('squat')[1]==='Вверх'&&f('row')[1]==='Тянешь'&&f('deadlift')[1]==='Вверх'&&typeof f('plank')==='string','движения подобраны неверно: '+JSON.stringify([f('squat'),f('row'),f('deadlift'),f('plank')]));
