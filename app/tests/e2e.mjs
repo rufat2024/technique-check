@@ -2003,5 +2003,42 @@ await test('5.61: мышцы после тренировки совпадают 
  ok(r.same&&r.b===r.real&&r.b<r.a&&r.ids[0]==='chest',JSON.stringify(r));
  await ev(pg,()=>{S.hist.pop();cxView('z1')});ok(await pg.locator('#sheetIn #coFc .wot').count()>=3,'нет плиток в окне плана');await ev(pg,()=>{closeSheet();editCx('z1')});ok(await pg.isVisible('#cxe #coFc'),'нет плиток в комплексе')});
 
+/* ---------- 5.62: мелочи ---------- */
+await test('5.62: копия комплекса отдельная, имя не повторяется, расписание не трогает',async pg=>{
+ const r=await ev(pg,()=>{const c=S.cx[0];c.gen=true;const wk=JSON.stringify(S.week),n0=S.cx.length;editCx(c.id);document.getElementById('cxeCopy').click();const a=cxEdit;a.items[0].sets=9;const b=cxCopy(c.id);
+  return{more:S.cx.length-n0,nm:[a.name,b.name],base:c.name,own:a.user&&!a.gen&&a.id!==c.id,src:c.items[0].sets!==9,wk:JSON.stringify(S.week)===wk,pos:S.cx.indexOf(b)===S.cx.indexOf(c)+1}});
+ ok(r.more===2&&r.nm[0]===r.base+' (копия)'&&r.nm[1]===r.base+' (копия 2)'&&r.own&&r.src&&r.wk&&r.pos,JSON.stringify(r))});
+await test('5.62: прошлая тренировка: название, дата и заметка меняются, запись остаётся той же',async pg=>{
+ const r0=await ev(pg,()=>{S.hist=[{id:'q1',ts:Date.now()-5*864e5,date:dAgo(5),title:'Старая',dur:1800,ex:[{id:'bench',kind:'reps',target:12,full:true,sets:[{reps:12,w:10}]}]},{id:'q2',ts:Date.now()-2*864e5,date:dAgo(2),title:'Новая',dur:1800,ex:[{id:'curl',kind:'reps',target:12,full:true,sets:[{reps:12,w:8}]}]}];save();editHist(1);return dAgo(8)});
+ await pg.fill('#heT','Грудь дома');await pg.fill('#heD',r0);await pg.fill('#heN','Скамья на делении 3');await pg.click('#heOk');
+ let r=await ev(pg,()=>({n:S.hist.length,first:S.hist[0].id,h:S.hist[0],d8:dAgo(8),tsOk:ds(new Date(S.hist[0].ts))===dAgo(8)}));ok(r.n===2&&r.first==='q2'&&r.h.title==='Грудь дома'&&r.h.date===r.d8&&r.h.note==='Скамья на делении 3'&&r.tsOk,JSON.stringify(r));
+ await ev(pg,()=>histView(0));ok((await pg.textContent('#hvNote')).includes('делении 3'),'заметки нет в итогах');
+ await ev(pg,()=>{closeSheet();editHist(0)});await pg.fill('#heT','');await pg.fill('#heN','');await pg.click('#heOk');
+ r=await ev(pg,()=>S.hist[0]);ok(r.title==='Грудь дома'&&!('note' in r),'пустое название или заметка: '+JSON.stringify(r));
+ await ev(pg,()=>{closeSheet();editHist(0);document.getElementById('heD').value=dShift(today(),3);document.getElementById('heOk').click()});ok(await ev(pg,()=>S.hist.every(h=>h.date<=today())),'дата ушла в будущее')});
+await test('5.62: пометки «легче / сложнее» в карточке и при замене, график переключается',async pg=>{
+ const T=await ev(pg,()=>[exTag(EX('goblet'),EX('squat'))[0],exTag(EX('goblet'),EX('bbsquat'))[0],exTag(EX('bench'),EX('bench'))[0]]);ok(T.join()==='легче,сложнее,похожее',T.join());
+ await ev(pg,()=>{S.profile.equip=['none','db','bench','bb'];S.hist=[1,2,3].map(k=>({id:'g'+k,ts:Date.now()-k*864e5*3,date:dAgo(k*3),title:'Т',dur:1800,ex:[{id:'goblet',kind:'reps',target:10,full:true,sets:[{reps:10,w:16-k*2},{reps:8,w:16-k*2}]}]})).reverse();openEx('goblet')});
+ ok(await pg.locator('#exAlt .extag').count()>=2,'нет пометок в «Чем заменить»');
+ const tabs=await pg.locator('#exProg [data-exch]').allTextContents();ok(tabs.join()==='Вес,Объём,1ПМ,Повторы',tabs.join());ok((await pg.textContent('#exProg')).includes('Рост на 4 кг'),'вес: '+await pg.textContent('#exProg'));
+ await pg.click('#exProg [data-exch=rm]');let t=await pg.textContent('#exProg');ok(t.includes('расчётный вес')&&t.includes(': 18,7'),'1ПМ: '+t);
+ await pg.click('#exProg [data-exch=vol]');t=await pg.textContent('#exProg');ok(t.includes('поднято')&&t.includes(': 252'),'объём: '+t);
+ await ev(pg,()=>{closeFull('exd');S.cx.push({id:'zg',name:'Проба',items:[newItem('goblet')]});editCx('zg');const k=0;document.querySelector(`#cxe [data-sw="${k}"]`).click()});
+ ok(await pg.locator('#pick .extag').count()>=2,'нет пометок в окне замены');await ev(pg,()=>{closeFull('pick');document.getElementById('cxeAdd').click()});ok(await pg.locator('#pick .extag').count()===0,'пометки в обычном добавлении')});
+await test('5.62: звук сигнала выбирается и меняет тон, секундомер идёт при закрытом окне',async pg=>{
+ await ev(pg,()=>{window.OSC=[];const C=window.AudioContext||window.webkitAudioContext,f=C.prototype.createOscillator;C.prototype.createOscillator=function(){const o=f.call(this);OSC.push(o);return o};S.settings.sound=true;openSettings()});
+ await pg.click('#stSnd');await pg.click('#sheetIn [data-sn=bell]');await pg.click('#sheetIn [data-sv="3"]');
+ const r=await ev(pg,()=>{const n0=OSC.length;beep(1,880);return{snd:S.settings.snd,v:S.settings.sndV,osc:OSC.slice(n0).map(o=>o.type+Math.round(o.frequency.value)),row:document.getElementById('stSnd').textContent}});
+ ok(r.snd==='bell'&&r.v===3&&r.osc.join()==='sine1320,sine3643,sine7128'&&r.row.includes('Колокольчик'),JSON.stringify(r));
+ ok(await ev(pg,()=>{S.settings.snd='';const n0=OSC.length;beep(1,880);return OSC.slice(n0).map(o=>o.type+Math.round(o.frequency.value)).join()})==='sine880','обычный звук изменился');
+ await ev(pg,()=>{closeSheet();closeFull('stg');startCx(S.cx.find(c=>c.items.some(i=>kindOf(EX(i.ex))==='reps')).id)});await pg.click('#wo [data-swo]');await pg.click('#swG');await pg.waitForTimeout(1200);await pg.click('#swR');await ev(pg,()=>closeSheet());await pg.waitForTimeout(900);
+ const t=await pg.textContent('#wo [data-swo]');ok(/0:0[2-3]/.test(t),'на кнопке '+t);await pg.click('#wo [data-swo]');ok(await pg.locator('#swL .row').count()===1&&/0:0[2-3]/.test(await pg.textContent('#swT')),'круг или время');
+ await pg.click('#swG');await pg.click('#swR');ok((await pg.textContent('#swT')).startsWith('0:00')&&await pg.locator('#swL .row').count()===0,'сброс')});
+await test('5.62: фото своего упражнения ставится, видно в списке, убирается',async pg=>{
+ await ev(pg,()=>{S.custom.push({id:'utest',n:'Моё',t:'strength',eq:['db'],m:['chest'],m2:[],lv:1,p:'bench',custom:true,tips:[],bad:[]});save();openEx('utest')});
+ const [fc]=await Promise.all([pg.waitForEvent('filechooser'),pg.click('#exPhB')]);await fc.setFiles(path.join(ROOT,'app/tests/ph0.jpg'));await pg.waitForSelector('#exPhX');
+ const r=await ev(pg,()=>{const x=S.custom.find(e=>e.id==='utest');return{ok:!!exPh(x),len:x.ph.length,th:thumb(x).startsWith('<img src="data:image/jpeg'),box:!!document.querySelector('#exAnim img[src^="data:image/jpeg"]'),bad:exPh({custom:true,ph:'data:image/jpeg;base64,AA"><script>'}),lib:exPh({ph:x.ph})}});
+ ok(r.ok&&r.len<40000&&r.th&&r.box&&r.bad===''&&r.lib==='',JSON.stringify(r));await pg.click('#exPhX');ok(await ev(pg,()=>!('ph' in S.custom.find(e=>e.id==='utest'))&&!document.getElementById('exPhX')),'фото не убралось')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
