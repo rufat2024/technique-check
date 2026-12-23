@@ -2630,7 +2630,7 @@ await test('Справочники 5.99: справочник, собранны�
  ok(!r.bad.ex.length&&!r.bad.food.length&&!r.bad.cx.length,'приложение отвергает записи своего же справочника: '+JSON.stringify(r.bad));
  ok(r.cn.ex===r.n.ex&&r.cn.food===r.n.food&&r.cn.cx===r.n.cx,'на сервере другое число записей: '+JSON.stringify([r.cn,r.n]));
  ok(r.res.ex.add===0&&r.res.food.add===0&&r.res.cx.add===0,'наложение добавило записи: '+JSON.stringify(r.res));ok(r.same,'наложение своего же справочника изменило данные: '+JSON.stringify(r.res))});
-await test('6.01: своё упражнение: создание, правка, фильтр «Свои», вес по сторонам, доступ ИИ',async pg=>{
+await test('6.02: своё упражнение: создание, правка, фильтр «Свои», вес по сторонам, доступ ИИ',async pg=>{
  await ev(pg,()=>{S.custom=[];LF.mine=false;show('lib')});ok(!(await pg.$('#libBox [data-own]')),'фильтр «Свои» виден без своих упражнений');
  await pg.click('#libBox [data-newex]');await pg.waitForSelector('#nxOk');await pg.click('#nxOk');ok(await pg.isVisible('#nxOk'),'создалось без названия');
  await pg.fill('#nxN','Тяга блока');await pg.click('#nxOk');ok(await pg.isVisible('#nxOk'),'создалось без мышц');
