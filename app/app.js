@@ -158,7 +158,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='5.95';
+const APP_VER='5.98';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -446,12 +446,12 @@ function editItem(i,done){const E=EX(i.ex);const k=kindOf(E);
 
 /* ================= УПРАЖНЕНИЯ ================= */
 const LF={q:'',fav:false,t:[],eq:[],m:[]};
-function libFilter(list,f){const qt=libQt(f.q);return list.filter(e=>{const hay=libHay(e);return qt.every(t=>libTok(hay,t))}).filter(e=>(!f.fav||S.fav.includes(e.id))&&(!f.mine||e.eq.every(x=>S.profile.equip.includes(x)))&&(!f.t.length||f.t.includes(e.t))&&(!f.eq.length||e.eq.some(x=>f.eq.includes(x)))&&(!f.m.length||e.m.concat(e.m2||[]).some(x=>f.m.includes(x))))}
-function libRow(e,pickSel){return`<div class="exr" data-ex="${e.id}" ${pickSel?'data-pk="'+e.id+'"':''} style="cursor:pointer"><div class="th">${thumb(e)}</div><div class="sp"><h3>${esc(e.n)}</h3><div class="mut sm">${esc(mnames(e))}</div><div style="margin-top:3px">${lvl(e.lv)} <span class="mut xs">${e.eq.map(x=>EQUIP[x]).join(', ')}</span>${invLimit(e).length?' <span class="xs" style="color:#f5a623">⚠ '+invLimit(e).join(', ').toLowerCase()+'</span>':''}</div></div>${pickSel?`<span class="chk ${pickSel.has(e.id)?'on':''}">${pickSel.has(e.id)?'✓':''}</span>`:''}<button class="star ${S.fav.includes(e.id)?'on':''}" data-fav="${e.id}">★</button></div>`}
+function libFilter(list,f){const qt=libQt(f.q);return list.filter(e=>{const hay=libHay(e);return qt.every(t=>libTok(hay,t))}).filter(e=>(!f.fav||S.fav.includes(e.id))&&(!f.own||e.custom)&&(!f.mine||e.eq.every(x=>S.profile.equip.includes(x)))&&(!f.t.length||f.t.includes(e.t))&&(!f.eq.length||e.eq.some(x=>f.eq.includes(x)))&&(!f.m.length||e.m.concat(e.m2||[]).some(x=>f.m.includes(x))))}
+function libRow(e,pickSel){return`<div class="exr" data-ex="${e.id}" ${pickSel?'data-pk="'+e.id+'"':''} style="cursor:pointer"><div class="th">${thumb(e)}</div><div class="sp"><h3>${esc(e.n)}</h3><div class="mut sm">${esc(mnames(e))}</div><div style="margin-top:3px">${lvl(e.lv)} <span class="mut xs">${e.eq.map(x=>EQUIP[x]).join(', ')}</span>${e.custom?' <span class="xs myxt">своё</span>':''}${invLimit(e).length?' <span class="xs" style="color:#f5a623">⚠ '+invLimit(e).join(', ').toLowerCase()+'</span>':''}</div></div>${pickSel?`<span class="chk ${pickSel.has(e.id)?'on':''}">${pickSel.has(e.id)?'✓':''}</span>`:''}<button class="star ${S.fav.includes(e.id)?'on':''}" data-fav="${e.id}">★</button></div>`}
 /* выбранный фильтр называет себя («Грудь +2»), крестик снимает только его */
 function libControls(f){const nm=(k,v)=>k==='t'?TYPES[v]:k==='eq'?EQUIP[v]:(MUS[v]||{}).n;const lb=(k,d)=>f[k].length?`${esc(String(nm(k,f[k][0])||d))}${f[k].length>1?' +'+(f[k].length-1):''} <span data-fx="${k}" style="margin-left:2px;opacity:.75">×</span>`:d;
  return`<div class="row" style="margin:10px 0"><input class="lq" placeholder="Найти: «попа дома», «спина гантели»" value="${esc(f.q)}"><button class="star ${f.fav?'on':''}" data-ff>★</button></div>
- <div class="chips" style="flex-wrap:wrap;overflow:visible"><button class="chip ${f.mine?'on':''}" data-mineq>🏠 Мой инвентарь</button><button class="chip ${f.t.length?'on':''}" data-flt="t">${lb('t','Тип')}</button><button class="chip ${f.eq.length?'on':''}" data-flt="eq">${lb('eq','Оборудование')}</button><button class="chip ${f.m.length?'on':''}" data-flt="m">${lb('m','Мышцы')}</button><button class="chip" data-glos="">📖 Словарик</button>${f.t.length+f.eq.length+f.m.length||f.fav||f.mine?'<button class="chip" data-clr>Сбросить</button>':''}</div>`}
+ <div class="chips" style="flex-wrap:wrap;overflow:visible"><button class="chip ${f.mine?'on':''}" data-mineq>🏠 Мой инвентарь</button>${S.custom.length||f.own?`<button class="chip ${f.own?'on':''}" data-own>Свои</button>`:''}<button class="chip ${f.t.length?'on':''}" data-flt="t">${lb('t','Тип')}</button><button class="chip ${f.eq.length?'on':''}" data-flt="eq">${lb('eq','Оборудование')}</button><button class="chip ${f.m.length?'on':''}" data-flt="m">${lb('m','Мышцы')}</button><button class="chip" data-glos="">📖 Словарик</button>${f.t.length+f.eq.length+f.m.length||f.fav||f.mine||f.own?'<button class="chip" data-clr>Сбросить</button>':''}</div>`}
 function fltSheet(f,k,re){const opts=k==='t'?TYPES:k==='eq'?EQUIP:Object.fromEntries(Object.entries(MUS).map(([a,b])=>[a,b.n]));
  sheet(`<h2>${k==='t'?'Тип':k==='eq'?'Оборудование':'Мышцы'}</h2><div class="row wrapf" style="gap:8px">${Object.entries(opts).map(([a,b])=>`<button class="chip ${f[k].includes(a)?'on':''}" data-o="${a}">${b}</button>`).join('')}</div>
  ${k==='eq'?'<button class="btn sec" style="margin-top:12px" data-mine>Только моё оборудование</button>':''}<button class="btn" style="margin-top:12px" data-close>Готово</button>`,el=>el.addEventListener('click',e=>{const b=e.target.closest('[data-o]');
@@ -463,11 +463,12 @@ function bindLib(root,f,re){const q=root.querySelector('.lq');q.oninput=()=>{f.q
  root.addEventListener('click',e=>{const s=e.target.closest('[data-fav]');if(s){const id=s.dataset.fav;S.fav=S.fav.includes(id)?S.fav.filter(x=>x!==id):S.fav.concat(id);save();/* разбор 5.37, NF05: при фильтре «★» список пересобирается (поиск и фокус остаются), иначе все звёзды этого упражнения (и в «Недавних») меняются вместе */if(f.fav){re(true);return}const on=S.fav.includes(id);root.querySelectorAll('[data-fav]').forEach(x=>{if(x.dataset.fav===id)x.classList.toggle('on',on)});return}
   if(e.target.closest('[data-ff]')){f.fav=!f.fav;re();return}
   if(e.target.closest('[data-mineq]')){f.mine=!f.mine;re();return}
+  if(e.target.closest('[data-own]')){f.own=!f.own;re();return}
   const fx=e.target.closest('[data-fx]');if(fx){f[fx.dataset.fx]=[];re();return}
   const fl=e.target.closest('[data-flt]');if(fl){fltSheet(f,fl.dataset.flt,re);return}
-  if(e.target.closest('[data-clr]')){f.t=[];f.eq=[];f.m=[];f.fav=false;f.mine=false;re()}})}
+  if(e.target.closest('[data-clr]')){f.t=[];f.eq=[];f.m=[];f.fav=false;f.mine=false;f.own=false;re()}})}
 function renderLib(listOnly){const box=$('libBox');
- const list=libFilter(allEx(),LF);const filtered=LF.q||LF.fav||LF.t.length||LF.eq.length||LF.m.length;
+ const list=libFilter(allEx(),LF);const filtered=LF.q||LF.fav||LF.own||LF.t.length||LF.eq.length||LF.m.length;
  const rec=S.recent.map(EX).filter(e=>e&&e.m&&!e.gone&&e.n!==e.id).slice(0,3);
  const listHtml=`${!filtered?`<button class="tile wide accent" id="libChk" style="width:100%;margin:12px 0"><span style="font-size:34px">📷</span><span class="sp"><b style="font-size:17px">Проверить технику</b><div class="mut sm">Выбери упражнение, камера подскажет ошибки</div></span><span class="mut">›</span></button>`:''}${!filtered&&rec.length?`<div class="card"><div class="row"><h2 class="sp" style="margin:0">Недавние</h2><button class="pill" data-clrrec>Очистить</button></div>${rec.map(e=>libRow(e)).join('')}</div>`:''}
  <div class="card"><div class="row"><h2 class="sp" style="margin:0">${filtered?'Найдено: '+list.length:'Все упражнения'}</h2><button class="pill acc" data-newex>+ Своё</button></div>${list.map(e=>libRow(e)).join('')||`<div class="mut" style="padding:12px 0">Ничего не нашлось. Выбранные фильтры вместе не дают ни одного упражнения${LF.mine?' (включён «Мой инвентарь»)':''}.</div><button class="btn sec" data-clr>Сбросить фильтры</button>`}</div>`;
@@ -478,7 +479,7 @@ function renderLib(listOnly){const box=$('libBox');
 /* выбор упражнений для комплекса */
 const PF={q:'',fav:false,mine:true,t:[],eq:[],m:[]};let pickSel=new Set(),pickCb=null,pickOpt={};
 /* opt.one: выбрать одно (замена упражнения), opt.title/opt.ok: подписи, opt.skip: id, которые не показывать */
-function openPicker(cb,opt){pickCb=cb;pickOpt=opt||{};pickSel=new Set();Object.assign(PF,{q:'',fav:false,t:[],m:[]});openFull('pick');renderPick()}
+function openPicker(cb,opt){pickCb=cb;pickOpt=opt||{};pickSel=new Set();Object.assign(PF,{q:'',fav:false,own:false,t:[],m:[]});openFull('pick');renderPick()}
 function renderPick(listOnly){const p=$('pick');const sk=pickOpt.skip||[];let list=libFilter(allEx(),PF).filter(e=>!sk.includes(e.id));/* при замене сначала то, что подходит под ограничения и инвентарь */if(pickOpt.one){const bad=e=>(invLimit(e).length?4:0)+(e.eq.every(x=>x==='none'||S.profile.equip.includes(x))?0:2)+(pickOpt.near&&e.m[0]!==pickOpt.near?1:0);list=list.map((e,i)=>[e,i]).sort((x,y)=>bad(x[0])-bad(y[0])||x[1]-y[1]).map(x=>x[0])}const okT=()=>pickOpt.one?(pickOpt.ok||'Выбрать'):`Добавить (${pickSel.size})`;
  const lh=list.map(e=>libRow(e,pickSel)).join('')||'<div class="mut">Ничего не нашлось</div>';
  if(listOnly&&p.querySelector('.libl')){p.querySelector('.libl').innerHTML=lh;p.querySelector('#pkOk').textContent=okT();return}
@@ -518,24 +519,7 @@ function openEx(id){window.EXD_ID=id;const E=EX(id);S.recent=[id].concat(S.recen
   let c;if(r.dataset.to==='new'){c={id:uid(),name:E.n,user:true,items:[]};S.cx.push(c)}else c=S.cx.find(x=>x.id===r.dataset.to);
   c.items.push(newItem(id));save();closeSheet();toast(`Добавлено в «${c.name}»`)}))}
 
-/* своё упражнение */
-function newExercise(){const sel={m:[],eq:['db'],t:'strength',lv:1,p:'squat'};
- const pats={squat:'Присед',lunge:'Выпад',hinge:'Наклон/тяга',bridge:'Мост',calf:'Носки',pushup:'Отжимание',bench:'Жим лёжа',fly:'Разводка',row:'Тяга в наклоне',shrug:'Шраги',pullup:'Подтягивание',ohp:'Жим сидя',lateral:'Махи',curl:'Сгибание рук',tri:'Разгибание рук',crunch:'Скручивание',legraise:'Подъём ног',plank:'Планка',bike:'Велик',jack:'Прыжки'};
- const draw=()=>sheet(`<h2>Своё упражнение</h2><label class="f">Название</label><input id="nxN" value="${esc(sel.n||'')}">
- <label class="f">Тип</label><div class="row wrapf" style="gap:6px">${Object.entries(TYPES).map(([a,b])=>`<button class="chip ${sel.t===a?'on':''}" data-t="${a}">${b}</button>`).join('')}</div>
- <label class="f">Основные мышцы</label><div class="row wrapf" style="gap:6px">${Object.entries(MUS).map(([a,b])=>`<button class="chip ${sel.m.includes(a)?'on':''}" data-m="${a}">${b.n}</button>`).join('')}</div>
- <label class="f">Оборудование</label><div class="row wrapf" style="gap:6px">${Object.entries(EQUIP).map(([a,b])=>`<button class="chip ${sel.eq.includes(a)?'on':''}" data-e="${a}">${b}</button>`).join('')}</div>
- <label class="f">Уровень</label><div class="row" style="gap:6px">${[1,2,3].map(l=>`<button class="chip ${sel.lv===l?'on':''}" data-l="${l}">${LEVELS[l]}</button>`).join('')}</div>
- <label class="f">Анимация похожа на</label><select id="nxP">${Object.entries(pats).map(([a,b])=>`<option value="${a}" ${sel.p===a?'selected':''}>${b}</option>`).join('')}</select>
- <button class="btn" id="nxOk" style="margin-top:16px">Создать</button><button class="btn sec" data-close style="margin-top:10px">Отмена</button>`,el=>{
-  const keep=()=>{sel.n=el.querySelector('#nxN').value;sel.p=el.querySelector('#nxP').value};
-  el.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;keep();const d=b.dataset;
-   if(d.t)sel.t=d.t;if(d.m)sel.m=sel.m.includes(d.m)?sel.m.filter(x=>x!==d.m):sel.m.concat(d.m);if(d.e)sel.eq=sel.eq.includes(d.e)?sel.eq.filter(x=>x!==d.e):sel.eq.concat(d.e);if(d.l)sel.lv=+d.l;draw()});
-  el.querySelector('#nxOk').onclick=()=>{keep();if(!sel.n.trim()){toast('Введи название');return}if(!sel.m.length){toast('Выбери хотя бы одну мышцу');return}
-   const e={id:'u'+uid(),n:sel.n.trim(),t:sel.t,eq:sel.eq.length?sel.eq:['none'],m:sel.m,m2:[],lv:sel.lv,p:sel.p,w:sel.eq.includes('db')?'db':sel.eq.includes('bb')?'bb':undefined,custom:true,tips:[],bad:[]};
-   if(sel.p==='plank'||sel.p==='jack')e.k='time';if(sel.p==='bike')e.k='cardio';
-   S.custom.push(e);save();closeSheet();renderLib();openEx(e.id);toast('Упражнение создано')}});
- draw()}
+/* своё упражнение: создание и правка в myex.js (newExercise) */
 
 /* ================= ВОССТАНОВЛЕНИЕ ================= */
 function renderRec(){const rec=recovery();
@@ -1156,11 +1140,11 @@ async function api(path,opt={}){const r=await fetch(apiUrl(path),{...opt,headers
 function forServer(){saveFlush();const o=clone(S);delete o.sync;delete o.active;delete o.dirty;delete o.photos;delete o._rv;delete o.rev;
  if(S.share.photos&&typeof PH!=='undefined'&&PH.list.length)o.photos=PH.list.slice(-12).map(p=>({id:p.id,date:p.date,pose:p.pose,data:p.small||p.data}));return o}
 /* личные разделы и отладка: ИИ получает их только по этим галочкам; [ключ, название, пояснение, раздел должен быть включён, включено по умолчанию] */
-const SHARE_X=[['habits','Привычки','полезные и вредные привычки по дням за 30 дней','',1],['mood','Самочувствие','записи настроения и заметки; ИИ может добавлять','mood',0],['cycle','Цикл','периоды, симптомы, отметки по дням; ИИ может дописать историю месячных','cycle',0],['intimW','Близость','записи раздела; ИИ может добавлять по твоей просьбе','intim',0],['dbg','Журнал отладки','события и ошибки приложения, если ты отправил журнал в облако','',1]];
+const SHARE_X=[['ex','Свои упражнения','упражнения, которые добавил ты или ИИ','',1],['habits','Привычки','полезные и вредные привычки по дням за 30 дней','',1],['mood','Самочувствие','записи настроения и заметки; ИИ может добавлять','mood',0],['cycle','Цикл','периоды, симптомы, отметки по дням; ИИ может дописать историю месячных','cycle',0],['intimW','Близость','записи раздела; ИИ может добавлять по твоей просьбе','intim',0],['dbg','Журнал отладки','события и ошибки приложения, если ты отправил журнал в облако','',1]];
 /* доступ ИИ по группам: у каждого пункта и у группы два тумблера, «Читать» и «Менять» (w_<ключ>); тумблер группы ставит или снимает всё в группе */
 const SET_W=[['set_wo','тренировки'],['set_cam','камеры'],['set_voice','голоса'],['set_rem','напоминаний'],['set_look','внешнего вида'],['set_prof','профиля и целей'],['set_food','питания'],['set_life','личных разделов'],['set_dev','устройств']];
 const SHARE_RO=['spo2','med','photos','dbg'];
-const SHARE_G=[['Тренировки',['hist','plan','inv','set_wo','set_cam','set_voice']],['Здоровье и тело',['meas','steps','sleep','hr','spo2','med','photos','set_dev']],['Питание',['food','set_food']],['Профиль',['profile','set_prof']],['Личное',['habits','mood','cycle','intimW','set_life']],['Приложение',['set_rem','set_look','dbg']]];
+const SHARE_G=[['Тренировки',['hist','plan','ex','inv','set_wo','set_cam','set_voice']],['Здоровье и тело',['meas','steps','sleep','hr','spo2','med','photos','set_dev']],['Питание',['food','set_food']],['Профиль',['profile','set_prof']],['Личное',['habits','mood','cycle','intimW','set_life']],['Приложение',['set_rem','set_look','dbg']]];
 const shX=k=>SHARE_X.find(q=>q[0]===k);
 const shVis=k=>{const x=shX(k);return!x||!x[3]||!!(S.settings.mods&&S.settings.mods[x[3]])};
 const shR=k=>{const x=shX(k);return x&&x[4]?S.share[k]!==false:!!S.share[k]};

@@ -173,6 +173,32 @@ await t('разбор 5.37: пакет MCP идёт по очереди, ком�
 await t('разбор 5.37: сессия старше 90 дней не пускает, свежая продлевается',async()=>{const was=new Set(T.sessions.keys());const fresh=(await call('/api/auth/google',{method:'POST',body:{idToken:tk('good2')}})).body;
  assert.equal((await call('/api/state',{token:fresh.token})).status,200);for(const[k,v]of T.sessions)if(!was.has(k))v.created=Date.now()-91*864e5;
  assert.equal((await call('/api/state',{token:fresh.token})).status,401);assert.equal((await call('/api/state',{token:B.token})).status,200,'обычная сессия перестала работать')});
+await t('свои упражнения по MCP: save_exercise, list_exercises, комплекс, удаление, галочки',async()=>{const g=(await call('/api/state',{token:B.token})).body;const s=g.state;s.share={...(s.share||{}),plan:true,w_plan:true,w_hist:true,w_ex:true};delete s.share.ex;s.custom=[{id:'uold',n:'Моя тяга',custom:true,t:'strength',eq:['db'],m:['lats'],m2:[],lv:1,p:'row',tips:[],bad:[]}];s.cx=[];s.hist=[];
+ await call('/api/state',{method:'PUT',token:B.token,body:{state:s,force:true}});const J=r=>JSON.parse(r.body.result.content[0].text);
+ const bad=async(args,re)=>{const r=await mcp(B.mcp,'save_exercise',args);assert.ok(r.body.result.isError,JSON.stringify(args));if(re)assert.match(r.body.result.content[0].text,re)};
+ await bad({name:'Без мышц'},/muscles/);await bad({name:'Икс',muscles:['нос']},/не знаю/);await bad({id:'squat',name:'Икс'},/общей библиотеки/);await bad({name:'Икс',muscles:['abs'],weight_mode:'each_hand'},/гантел/);await bad({name:'Икс',muscles:['abs'],kind:'km'},/kind/);
+ const lib=J(await mcp(B.mcp,'list_exercises',{}));assert.ok(lib.length>100);const mine0=lib.filter(e=>e.custom);assert.equal(mine0.length,1);assert.equal(mine0[0].added_by,'user');assert.equal(mine0[0].weight_mode,'each_hand');
+ await bad({name:lib[0].name,muscles:['abs']},/уже есть в библиотеке/);
+ const r=J(await mcp(B.mcp,'save_exercise',{name:'Тяга верхнего блока',muscles:['Широчайшие','biceps'],secondary:['biceps','forearms'],equipment:['none'],kind:'reps',level:2,animation:'pullup',tips:['Тяни к груди',' '],mistakes:['Рывки']}));
+ assert.ok(r.created&&/^u/.test(r.exercise.id));const id=r.exercise.id;assert.deepEqual(r.exercise.muscles,['Широчайшие','Бицепс']);assert.deepEqual(r.exercise.secondary,['Предплечья']);assert.equal(r.exercise.added_by,'ai');assert.deepEqual(r.exercise.tips,['Тяни к груди']);
+ let s1=(await call('/api/state',{token:B.token})).body.state;let X=s1.custom.find(x=>x.id===id);assert.ok(X.custom&&X.src==='ai'&&X.one&&!X.alt&&X.lv===2&&X.p==='pullup'&&X.mt>0);
+ /* правка по названию и по id меняет только переданное */
+ const r2=J(await mcp(B.mcp,'save_exercise',{name:'тяга верхнего блока',kind:'time'}));assert.ok(!r2.created);assert.equal(r2.exercise.id,id);assert.equal(r2.exercise.kind,'time');
+ const r3=J(await mcp(B.mcp,'save_exercise',{id,name:'Тяга блока к груди',kind:'reps',equipment:['db','bench'],weight_mode:'per_side'}));assert.equal(r3.exercise.name,'Тяга блока к груди');assert.equal(r3.exercise.weight_mode,'per_side');assert.deepEqual(r3.exercise.tips,['Тяни к груди']);
+ s1=(await call('/api/state',{token:B.token})).body.state;X=s1.custom.find(x=>x.id===id);assert.ok(X.alt&&X.one&&X.w==='db'&&X.k==='reps');assert.equal(s1.custom.length,2);
+ await bad({name:'Моя тяга',id},/уже есть/);
+ assert.equal(J(await mcp(B.mcp,'list_exercises',{mine:true})).length,2);assert.equal(J(await mcp(B.mcp,'list_exercises',{mine:true,equipment:'bench'})).length,1);
+ /* своё упражнение работает в комплексе и в истории */
+ const c=J(await mcp(B.mcp,'save_complex',{name:'Спина',items:[{ex:id,sets:3,reps:10,w:20},{ex:'squat'}]}));assert.ok(c.ok);assert.ok(!(await mcp(B.mcp,'log_workout',{date:'2026-12-20',minutes:30,exercises:[{id,sets:[{reps:10,weight:20}]}]})).body.result.isError);
+ assert.ok(JSON.stringify(J(await mcp(B.mcp,'get_history',{days:30}))).includes('Тяга блока к груди'));
+ /* правка попала в журнал правок ИИ */
+ assert.ok(T.edits.some(e=>e.tool==='save_exercise'));
+ /* удаление: из комплекса уходит, в истории название остаётся */
+ assert.ok((await mcp(B.mcp,'delete_exercise',{id:'squat'})).body.result.isError);const d=J(await mcp(B.mcp,'delete_exercise',{id}));assert.deepEqual(d.removed_from_complexes,['Спина']);
+ s1=(await call('/api/state',{token:B.token})).body.state;assert.ok(!s1.custom.some(x=>x.id===id)&&s1.gone[id].gone&&s1.cx[0].items.length===1&&s1.hist.length===1);
+ /* галочки: «Менять» выключено = запись запрещена, «Читать» выключено = своих в списке нет */
+ s1.share.w_ex=false;await call('/api/state',{method:'PUT',token:B.token,body:{state:s1,force:true}});await bad({name:'Икс',muscles:['abs']},/не разрешил/);assert.ok((await mcp(B.mcp,'delete_exercise',{id:'uold'})).body.result.isError);assert.equal(J(await mcp(B.mcp,'list_exercises',{mine:true})).length,1);
+ s1=(await call('/api/state',{token:B.token})).body.state;s1.share.ex=false;await call('/api/state',{method:'PUT',token:B.token,body:{state:s1,force:true}});assert.equal(J(await mcp(B.mcp,'list_exercises',{mine:true})).length,0);assert.ok(J(await mcp(B.mcp,'list_exercises',{})).length>100)});
 await t('смена MCP-адреса, выход, удаление аккаунта',async()=>{const r=(await call('/api/mcp/rotate',{method:'POST',token:A.token})).body;assert.equal((await mcp(A.mcp,'get_overview')).status,401);assert.equal((await mcp(r.mcp,'get_overview')).status,200);
  assert.equal((await call('/api/auth/logout',{method:'POST',token:B.token})).status,200);assert.equal((await call('/api/state',{token:B.token})).status,401);
  assert.equal((await call('/api/account',{method:'DELETE',token:A.token})).status,200);assert.equal((await call('/api/state',{token:A.token})).status,401);assert.ok(!T.state.has('u:111')&&!T.users.has('111'));assert.ok(!T.hist.some(r=>r.sid==='u:111')&&!T.edits.some(r=>r.sid==='u:111'),'копии и правки ИИ не удалены');assert.ok(T.state.has('u:222')&&T.state.has('main'))});

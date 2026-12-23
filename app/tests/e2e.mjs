@@ -2500,5 +2500,31 @@ await test('Отдых 5.95: фактический отдых пишется в
  await ev(pg,()=>{closeFull('stg');woFinal(S.hist[S.hist.length-1],[],true)});ok(await pg.locator('#hvRs').count()===0,'блок отдыха виден при выключенной настройке');
  await ev(pg,()=>{closeSheet();return startCx('c1')});await pg.waitForSelector('#woGo');await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');ok(!(await ev(pg,()=>S.active.rs)),'отсчёт идёт при выключенной настройке')});
 
+await test('5.98: своё упражнение: создание, правка, фильтр «Свои», вес по сторонам, доступ ИИ',async pg=>{
+ await ev(pg,()=>{S.custom=[];LF.mine=false;show('lib')});ok(!(await pg.$('#libBox [data-own]')),'фильтр «Свои» виден без своих упражнений');
+ await pg.click('#libBox [data-newex]');await pg.waitForSelector('#nxOk');await pg.click('#nxOk');ok(await pg.isVisible('#nxOk'),'создалось без названия');
+ await pg.fill('#nxN','Тяга блока');await pg.click('#nxOk');ok(await pg.isVisible('#nxOk'),'создалось без мышц');
+ await pg.click('[data-g=m] [data-v=lats]');await pg.click('[data-g=m2] [data-v=biceps]');await pg.click('[data-g=m2] [data-v=lats]');
+ ok(await ev(pg,()=>!document.querySelector('[data-g=m] [data-v=lats]').classList.contains('on')&&document.querySelector('[data-g=m2] [data-v=lats]').classList.contains('on')),'мышца отмечена и основной, и помогающей');await pg.click('[data-g=m] [data-v=lats]');
+ /* гантели выбраны: «В каждой руке» видно; убрал гантели: пропало */
+ ok(await pg.isVisible('[data-g=wm] [data-v=two]'),'нет «В каждой руке» при гантелях');await pg.click('[data-g=eq] [data-v=db]');ok(!(await pg.isVisible('[data-g=wm] [data-v=two]'))&&await ev(pg,()=>document.querySelector('[data-g=wm] [data-v=one]').classList.contains('on')),'«В каждой руке» без гантелей');
+ await pg.click('[data-g=k] [data-v=time]');ok(!(await pg.isVisible('#nxWB')),'вес показан у упражнения на время');await pg.click('[data-g=k] [data-v=reps]');
+ await pg.click('[data-g=eq] [data-v=db]');await pg.click('[data-g=wm] [data-v=alt]');await pg.click('[data-g=lv] [data-v="2"]');await pg.selectOption('#nxP','row');await pg.fill('#nxT','Тяни локтем\n\nСпина прямая');await pg.click('#nxOk');
+ await pg.waitForSelector('#exEdit');let r=await ev(pg,()=>{const x=S.custom[0];return{x,mul:wMul(x.id),ps:perSide(x),kind:kindOf(x),src:document.getElementById('exSrc').textContent,tips:document.getElementById('exd').textContent.includes('Спина прямая')}});
+ ok(r.x.n==='Тяга блока'&&r.x.custom&&r.x.src==='me'&&/^u/.test(r.x.id)&&r.x.m.join()==='lats'&&r.x.m2.join()==='biceps'&&r.x.eq.join()==='db'&&r.x.lv===2&&r.x.p==='row'&&r.x.alt&&r.x.one&&r.x.tips.length===2&&r.mul===2&&r.ps&&r.kind==='reps'&&/твоё/.test(r.src)&&r.tips,JSON.stringify(r));
+ /* правка: то же окно с прежними значениями, id не меняется */
+ const id=r.x.id;await pg.click('#exEdit');await pg.waitForSelector('#nxOk');ok(await pg.inputValue('#nxN')==='Тяга блока'&&await pg.inputValue('#nxP')==='row'&&await ev(pg,()=>document.querySelector('[data-g=wm] [data-v=alt]').classList.contains('on')&&document.querySelector('[data-g=m2] [data-v=biceps]').classList.contains('on')),'правка открылась не с прежними значениями');
+ await pg.fill('#nxN','Тяга блока к поясу');await pg.click('[data-g=wm] [data-v=two]');await pg.click('[data-g=k] [data-v=reps]');await pg.click('#nxOk');await pg.waitForSelector('#exEdit');
+ r=await ev(pg,i=>{const x=S.custom[0];return{n:S.custom.length,id:x.id===i,nm:x.n,one:!!x.one,alt:!!x.alt,mul:wMul(x.id),h:document.querySelector('#exd h2').textContent}},id);ok(r.n===1&&r.id&&r.nm==='Тяга блока к поясу'&&!r.one&&!r.alt&&r.mul===2&&r.h==='Тяга блока к поясу',JSON.stringify(r));
+ /* повтор названия не создаётся */
+ await ev(pg,()=>{closeFull('exd');newExercise()});await pg.fill('#nxN','тяга блока к поясу');await pg.click('[data-g=m] [data-v=abs]');await pg.click('#nxOk');ok(await pg.isVisible('#nxOk')&&await ev(pg,()=>S.custom.length===1),'создался дубль по названию');await ev(pg,()=>closeSheet());
+ /* фильтр «Свои» и пометка в списке */
+ await pg.click('#libBox [data-own]');r=await ev(pg,()=>({n:document.querySelectorAll('#libBox .libl .card:last-child .exr').length,tag:!!document.querySelector('#libBox .exr .myxt')}));ok(r.n===1&&r.tag,JSON.stringify(r));await pg.click('#libBox [data-clr]');ok(await ev(pg,()=>!LF.own),'сброс не снял «Свои»');
+ /* своё упражнение, добавленное ИИ: подпись и работа в комплексе */
+ r=await ev(pg,()=>{S.custom.push({id:'uai1',n:'Гакк-присед',custom:true,src:'ai',t:'strength',k:'reps',eq:['none'],m:['quads'],m2:['glutes'],lv:2,p:'squat',one:true,tips:['Колени по носкам'],bad:['Отрыв пяток'],mt:Date.now()});S.cx.push({id:'cmy',name:'Свои',user:true,items:[newItem('uai1'),newItem(S.custom[0].id)]});save();openEx('uai1');return{src:document.getElementById('exSrc').textContent,line:itemLine(S.cx.find(c=>c.id==='cmy').items[0])}});ok(/ИИ/.test(r.src)&&r.line,JSON.stringify(r));
+ /* доступ ИИ: отдельный пункт с «Читать» и «Менять» */
+ await ev(pg,()=>{closeFull('exd');S.sync.url='https://x.invalid';S.sync.token='t';renderCloud()});await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));
+ ok(await ev(pg,()=>shR('ex')&&S.share.w_ex===true&&SHARE_G[0][1].includes('ex')),'по умолчанию чтение и запись своих упражнений не включены');await pg.click('#cloudBox [data-share=ex]');ok(await ev(pg,()=>S.share.ex===false&&S.share.w_ex===false),'выключение чтения не сняло запись');await pg.click('#cloudBox [data-sharew=ex]');ok(await ev(pg,()=>S.share.ex===true&&S.share.w_ex===true),'«Менять» не включило чтение')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
