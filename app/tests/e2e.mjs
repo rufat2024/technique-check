@@ -15,7 +15,7 @@ async function fresh(){const ctx=await browser.newContext({viewport:{width:390,h
 /* SHARD=1/4: каждый четвёртый тест, чтобы гонять части параллельно */
 let sh=0;const SHARD=(process.env.SHARD||'').split('/').map(Number);
 async function test(name,fn){if(process.env.ONLY&&!name.includes(process.env.ONLY))return;if(SHARD[1]&&sh++%SHARD[1]!==SHARD[0]-1)return;n++;const pg=await fresh();try{await fn(pg);ok(!pg.errs.length,'ошибки JS: '+pg.errs.join(' | '));console.log('✓',name)}
- catch(e){fails++;console.log('✗',name,'\n   ',e.message.split('\n')[0]);try{fs.mkdirSync('test-shots',{recursive:true});await pg.screenshot({path:`test-shots/${n}.png`})}catch(x){}}
+ catch(e){fails++;console.log('✗',name,'\n   ',e.message.split('\n').slice(0,process.env.VERBOSE?4:1).join(' | '));try{fs.mkdirSync('test-shots',{recursive:true});await pg.screenshot({path:`test-shots/${n}.png`})}catch(x){}}
  await pg.context().close()}
 const ev=(pg,f,a)=>pg.evaluate(f,a);
 /* кнопки «Уже сделан» больше нет: тесты отмечают текущий подход тем же обработчиком */
@@ -2576,9 +2576,41 @@ await test('зал 5.98: тренажёры в каталоге, кнопка «
  ok(r.ids>=36&&!r.noimg.length,'мало тренажёров или нет фото: '+r.ids+' '+r.noimg);ok(r.found.includes('x_m_latpull')&&r.found.includes('x_m_cablerow'),'поиск «блок»: '+r.found);
  ok(r.it.w===60&&r.it.step===10,'жим ногами: старт и шаг '+JSON.stringify(r.it));ok(r.run==='cardio','бег на дорожке не кардио');ok(r.mine===0,'тренажёры зала видны в «Моём инвентаре» без отметки');
  for(const id of await ev(pg,()=>allEx().filter(e=>e.id.startsWith('x_m_')).map(e=>e.img)))ok(fs.existsSync(path.join(ROOT,'app/img',id,'0.jpg')),'нет файла фото '+id);
- await ev(pg,()=>editInv());await pg.waitForTimeout(200);await pg.click('#sheetIn [data-gymall]');ok(await pg.locator('#ivE .chip.on[data-e=cable]').count()===1&&await pg.locator('#ivE .chip.on[data-e=grav]').count()===1,'«Хожу в зал» не отметила блоки и гравитрон');
+ await ev(pg,()=>editInv());await pg.waitForTimeout(200);await pg.click('#sheetIn #ivP [data-v=gym]');ok(await pg.locator('#ivE .eqt.on[data-e=cable]').count()===1&&await pg.locator('#ivE .eqt.on[data-e=grav]').count()===1,'«Хожу в зал» не отметила блоки и гравитрон');
  await pg.click('#ivOk');await pg.waitForTimeout(300);const m=await ev(pg,()=>({eq:S.profile.equip,mine:libFilter(allEx(),{q:'',fav:false,mine:true,t:[],m:[],eq:[]}).filter(e=>e.id.startsWith('x_m_')).length,sg:(S.hist.push({date:today(),ts:Date.now(),title:'т',dur:600,ex:[{id:'x_m_legpress',kind:'reps',target:12,full:true,sets:[{reps:12,w:60}]}]}),suggestion({ex:'x_m_legpress',sets:1,reps:12,w:60,rest:90,step:10}))}));
  ok(m.eq.includes('mach')&&m.eq.includes('rower'),'оборудование зала не сохранилось: '+m.eq);ok(m.mine>=36,'после отметки тренажёры не появились в «Моём инвентаре»: '+m.mine);ok(m.sg&&m.sg.nw===70,'подсказка прибавки для тренажёра: '+JSON.stringify(m.sg))});
+await test('зал 6.05: место тренировок, тренажёры по отдельности, план под зал, отбор по тренажёру',async pg=>{
+ const r=await ev(pg,()=>{S.hist=[];S.profile.equip=['db','bb','bench','none','bike'];delete S.profile.place;S.inv.mach=null;S.inv.sets={};S.inv.bbBar=5;S.inv.plates=[{w:5,n:4}];const H=S.profile.equip.slice();
+  const ids=a=>planBuild(a).filter(p=>p.c.name!=='Кардио').flatMap(p=>p.c.items).map(i=>EX(i.ex)),gy=e=>e.eq.some(x=>['mach','cable','smith','grav'].includes(x));
+  const a=planDefaults();a.freq=3;const home=ids(a),p0=placeNow(),optH=!!invOptions(EX('bbbench'));
+  placeSet('gym');const b=planDefaults();b.freq=3;const gym=ids(b),optG=invOptions(EX('bbbench')),eqG=S.profile.equip.slice();
+  const c=Object.assign(planDefaults(),{freq:4,lv:2}),gym2=ids(c);
+  S.inv.mach=['legpress'];const one=ids(b).filter(e=>e.mc).map(e=>e.mc),okH=eqOk(EX('x_m_hack')),okL=eqOk(EX('x_m_legpress')),miss=invMissing([{ex:'x_m_hack'}]),sum=invSummary();
+  placeSet('home');const back=JSON.stringify(S.profile.equip)===JSON.stringify(H)&&S.inv.mach===null&&placeNow()==='home';placeSet('gym');const again=JSON.stringify(S.inv.mach);placeSet('home');
+  return{p0,optH,optG,home:home.filter(gy).length,gymN:gym.length,gymG:gym.filter(gy).length,bw:gym.filter(e=>e.t!=='core'&&e.eq.every(x=>x==='none')).map(e=>e.n),g2:gym2.filter(gy).length/gym2.length,one,okH,okL,miss,sum,back,again,eqG,
+   nomc:allEx().filter(e=>e.eq.includes('mach')&&!e.custom&&!MACH[e.mc]).map(e=>e.id),names:eqNames(EX('x_m_legpress')),flt:libFilter(allEx(),{q:'',fav:false,mine:false,t:[],m:[],eq:[],mc:['legcurl']}).map(e=>e.id),q:libFilter(allEx(),{q:'гакк',fav:false,mine:false,t:[],m:[],eq:[]}).map(e=>e.id)}});
+ ok(r.p0==='home'&&r.home===0,'дома в плане тренажёры: '+r.home);ok(r.optH&&r.optG===null,'в зале веса ограничены домашними блинами');
+ ok(r.gymG/r.gymN>=.7,'в зале мало тренажёров в плане: '+r.gymG+' из '+r.gymN);ok(!r.bw.length,'в зале в плане упражнения со своим весом: '+r.bw);ok(r.g2>=.6,'средний уровень, 4 дня: тренажёров '+r.g2);
+ ok(r.eqG.includes('mach')&&r.eqG.includes('cable')&&r.eqG.includes('none'),'набор зала: '+r.eqG);ok(r.one.every(m=>m==='legpress'),'в план попал тренажёр, которого нет: '+r.one);ok(!r.okH&&r.okL,'eqOk не смотрит на тренажёр');
+ ok(r.miss.includes('Гакк'),'«Не хватает» не называет тренажёр: '+r.miss);ok(/Зал/.test(r.sum)&&/4 из 16/.test(r.sum),'сводка: '+r.sum);ok(r.back,'домашний набор не вернулся');ok(r.again==='["legpress"]','набор зала не запомнился: '+r.again);
+ ok(!r.nomc.length,'упражнения без тренажёра: '+r.nomc);for(const [k,f] of Object.entries(await ev(pg,()=>EQ_PH))){ok(fs.existsSync(path.join(ROOT,'app',f))&&!f.startsWith('img/an/'),'нет фото оборудования '+k+': '+f)}ok((await ev(pg,()=>MACH_REF.concat(EQ_SIMPLE.map(id=>({id})),EQ_CARDIO.map(id=>({id}))).filter(m=>!EQ_PH[m.id]).map(m=>m.id))).length===0,'оборудование без фото');ok(r.names[0]==='Жим ногами','название оборудования: '+r.names);ok(r.flt.length===2&&r.flt.every(i=>/legcurl/.test(i)),'отбор по тренажёру: '+r.flt);ok(r.q.includes('x_m_hack'),'поиск «гакк»');
+ /* окно инвентаря: переключатель места, снять один тренажёр */
+ await ev(pg,()=>{S.inv.sets={};editInv()});await pg.waitForTimeout(200);ok(await pg.isVisible('#sheetIn #ivW')&&!(await pg.isVisible('#sheetIn #ivGymT')),'дома нет блока блинов');
+ await pg.click('#sheetIn #ivP [data-v=gym]');ok(!(await pg.isVisible('#sheetIn #ivW'))&&await pg.locator('#ivE .eqt.on[data-m]').count()===13&&await pg.locator('#ivE .eqt.on img').count()===27,'в зале не отмечены все тренажёры');
+ await pg.click('#ivMD summary');await pg.click('#ivE [data-m=hack]');await pg.click('#ivE [data-e=smith]');ok((await pg.textContent('#ivMc')).includes('14 из 16'),'счётчик тренажёров: '+await pg.textContent('#ivMc'));await pg.click('#ivOk');await pg.waitForTimeout(300);
+ const m=await ev(pg,()=>({pl:S.profile.place,mach:S.inv.mach,eq:S.profile.equip,home:S.inv.sets.home,mine:libFilter(allEx(),{q:'',fav:false,mine:true,t:[],m:[],eq:[]}).map(e=>e.id)}));
+ ok(m.pl==='gym'&&m.mach.length===12&&!m.mach.includes('hack')&&!m.eq.includes('smith'),'зал не сохранился: '+JSON.stringify(m));ok(m.home&&m.home.eq.includes('bike')&&!m.home.eq.includes('mach'),'домашний набор не запомнен');
+ ok(!m.mine.includes('x_m_hack')&&!m.mine.includes('x_m_smsquat')&&m.mine.includes('x_m_legpress'),'«Мой зал» показывает лишнее');
+ /* упражнения: чип «Мой зал», тренажёр в строке и карточке, отбор по тренажёру */
+ await pg.click('nav [data-v=home]');await pg.click('#v-home .trTabs [data-v=lib]');ok((await pg.textContent('#libBox [data-mineq]')).includes('Мой зал'),'чип не «Мой зал»');
+ await pg.click('#libBox [data-flt=eq]');ok(!(await pg.isVisible('#sheetIn [data-om=legpress]')),'тренажёры в отборе не свёрнуты');await pg.click('#sheetIn #fltM summary');await pg.click('#sheetIn [data-om=legpress]');await pg.click('#sheetIn [data-close]');await pg.waitForTimeout(200);
+ ok(await pg.locator('#libBox .libl [data-ex]').count()===1&&(await pg.textContent('#libBox .libl [data-ex=x_m_legpress]')).includes('Жим ногами'),'отбор по тренажёру в списке');ok((await pg.textContent('#libBox [data-flt=eq]')).includes('Жим ногами'),'чип отбора не назвал тренажёр');
+ await pg.click('#libBox [data-fx=eq]');await pg.waitForTimeout(150);ok(await pg.locator('#libBox .libl [data-ex]').count()>100,'крестик не снял отбор');
+ /* готовые программы: в зале первыми идут программы зала; мастер плана меняет место */
+ await pg.click('.trTabs:visible [data-v=cx]');const t=await ev(pg,()=>{cxTab='tpl';renderCx();return[...document.querySelectorAll('#cxTpl h3')].map(x=>x.textContent)});ok(/^Зал/.test(t[0])&&t.filter(x=>/^Зал/.test(x)).length===3,'программы зала не первые: '+t.slice(0,4));
+ await ev(pg,()=>{PW=null;planWizard()});await pg.waitForTimeout(200);ok((await pg.getAttribute('#pwP [data-v=gym]','class')).includes('on'),'мастер не показывает зал');
+ await pg.click('#pwP [data-v=home]');await pg.waitForTimeout(200);const h=await ev(pg,()=>({pl:placeNow(),eq:S.profile.equip,inv:document.getElementById('pwInv').textContent}));ok(h.pl==='home'&&h.eq.includes('bike')&&!h.eq.includes('mach')&&!/Зал/.test(h.inv),'мастер не вернул дом: '+JSON.stringify(h));
+ await pg.click('#pwP [data-v=gym]');await pg.waitForTimeout(200);await pg.click('#sheetIn #pwGo');await pg.waitForTimeout(200);const pv=await pg.textContent('#sheetIn');ok(!/Гакк/.test(pv)&&!/Смит/.test(pv)&&/блок|тренажёр|Жим ногами/i.test(pv),'план в мастере не под зал')});
 await test('Справочники 5.99: скачиваются с сервера, работают без интернета, своё не трогают, чужое и незнакомое не принимают',async pg=>{
  const EXN={id:'zz_test',n:'Тестовая тяга',t:'strength',eq:['db'],m:['lats'],m2:['biceps'],lv:2,tips:['Спина ровная'],bad:[],evil:'<script>',img:'Нет_такой_папки'};
  let cat={fmt:1,v:{food:'aaaaaaaaaaa1',ex:'bbbbbbbbbbb1',cx:'ccccccccccc1'},items:{

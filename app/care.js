@@ -11,7 +11,7 @@ const CARE_NJ=/прыж|выпрыг|б[её]рпи|скалолаз|сприн�
 function careNj(E){return!!(S.settings.noJump&&E&&CARE_NJ.test(E.n||''))}
 {const f=window.invLimit;if(typeof f==='function')window.invLimit=function(E){const L=f.apply(this,arguments);return careNj(E)?L.concat('Без прыжков'):L}}
 /* замена одному упражнению комплекса: такое же по виду и мышце, без пометок; для прыжкового кардио запасной вариант — ходьба */
-function careNjSwap(items,k){const i=items[k],E=EX(i.ex),kd=kindOf(E),busy=items.map(x=>x.ex),own=e=>e.eq.every(q=>q==='none'||S.profile.equip.includes(q));let n=null;
+function careNjSwap(items,k){const i=items[k],E=EX(i.ex),kd=kindOf(E),busy=items.map(x=>x.ex),own=e=>e.eq.every(q=>q==='none'||S.profile.equip.includes(q))&&machOk(e);let n=null;
  if(E.t!=='cardio'){if(/^отжим/i.test(E.n)&&!busy.includes('kneepush'))n=EX('kneepush');
   if(!n)n=planCands(E.m[0],Math.max(S.profile.lv||2,E.lv||1),1).find(e=>!busy.includes(e.id)&&kindOf(e)===kd);
   if(!n)n=allEx().find(e=>e.t===E.t&&kindOf(e)===kd&&!busy.includes(e.id)&&own(e)&&!invLimit(e).length&&(e.lv||1)<=(E.lv||2))}

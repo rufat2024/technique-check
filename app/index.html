@@ -279,6 +279,11 @@ button.mchip{border:0;color:var(--tx);padding:6px 11px;font-size:12.5px}button.m
 .bm svg{width:100%;height:auto;display:block;margin-bottom:4px}
 .bm polygon{stroke:var(--card);stroke-width:.5;cursor:pointer;transition:opacity .2s}
 .bm polygon.nm{fill:var(--card2);cursor:default}
+.eqg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.eqt{position:relative;border-radius:14px;border:2px solid var(--line);background:var(--card);overflow:hidden;padding:0;text-align:center;color:var(--tx)}
+.eqt img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block;opacity:.55;filter:grayscale(.7)}.eqt.on img{opacity:1;filter:none}
+.eqt span{display:block;padding:5px 4px 7px;font-size:12px;line-height:1.15}
+.eqt.on{border-color:var(--acc)}.eqt.on::after{content:'✓';position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#fff;font-size:13px;line-height:20px;font-weight:700}
 .srow{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
 .card>h3+.srow{border-top:0}
 .srow.dim{opacity:.45}
