@@ -2466,7 +2466,7 @@ await test('Сводка о здоровье 5.92: «требуют вниман
  await pg.click('#met [data-trf=bad]');await pg.click('#trfAll');ok(await pg.locator('#met .trc:visible').count()===all,'«Показать все» не вернуло ленту');
  await pg.click('#met [data-trf=bad]');await pg.click('#met .trc:visible');ok(!(await pg.innerText('#met')).includes('Сводка о здоровье'),'из отобранной строки показатель не открылся')});
 
-await test('Запись 5.93: плитка в «+» пишет упражнение в историю без тренировки, выключатель прячет плитку',async pg=>{
+await test('Запись 5.95: плитка в «+» пишет упражнение в историю без тренировки, выключатель прячет плитку',async pg=>{
  await ev(pg,()=>qaOpen());ok(await pg.isVisible('#sheet [data-qa=log]'),'нет плитки «Запись»');await pg.click('#sheet [data-qa=log]');await pg.waitForSelector('#qlOk');
  const n0=await ev(pg,()=>S.hist.length);await ev(pg,()=>{qlPick('pushup');qlOpen(true)});
  await pg.fill('#ql_sets','2');await pg.fill('#ql_reps','19');await pg.click('#sheet [data-ql="reps,1"]');ok(await pg.inputValue('#ql_reps')==='20','«+» не прибавил повтор');
@@ -2478,7 +2478,7 @@ await test('Запись 5.93: плитка в «+» пишет упражнен
  await ev(pg,()=>{closeSheet();openSettings()});ok(await pg.isVisible('#stQlog'),'нет выключателя «Запись»');await pg.click('#stQlog .tg');ok(await ev(pg,()=>S.settings.qlog===false),'выключатель не выключил');
  await ev(pg,()=>{closeFull('stg');qaOpen()});ok(await pg.locator('#sheet [data-qa=log]').count()===0&&await pg.locator('#sheet [data-qa=wo]').count()===1,'плитка осталась после выключения')});
 
-await test('Отдых 5.93: фактический отдых пишется в подход, виден в итогах, подсказка меняет отдых в плане, выключатель',async pg=>{
+await test('Отдых 5.95: фактический отдых пишется в подход, виден в итогах, подсказка меняет отдых в плане, выключатель',async pg=>{
  await ev(pg,()=>startCx('c1'));await pg.waitForSelector('#woGo');await mark(pg);await pg.waitForSelector('#seOk,#rest.on');if(await pg.isVisible('#seOk'))await pg.click('#seOk');
  ok(await ev(pg,()=>S.active.rs&&S.active.rs.i===0&&S.active.rs.j===0),'отсчёт отдыха не начался');
  /* 95 секунд отдыха, конец по кнопке окна отдыха */
