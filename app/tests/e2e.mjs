@@ -403,6 +403,64 @@ await test('Мелочи: время 24 ч, фильтры переносятс�
  await ev(pg,()=>{LF.eq=['kb'];LF.t=['cardio'];renderLib()});ok(await pg.isVisible('#libBox .libl [data-clr]'),'нет кнопки сброса при пустом результате');
  await ev(pg,()=>{onbStart();OB.i=1;onbDraw()});ok(await pg.locator('#obSkip').count()===0,'на шаге профиля осталась кнопка пропуска')});
 
+await test('Жим лёжа 5.90: счёт по размаху (журнал Rufat 23.12): завышенный максимум, разные верхние точки, пропуски кадров',async pg=>{
+ await ev(pg,()=>{localStorage.setItem('fitai-ex','incline');localStorage.setItem('fitai-seen-incline','1')});await pg.goto(BASE.replace('/app/index.html','/index.html'));await pg.waitForTimeout(500);
+ const run=o=>ev(pg,async o=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));
+   /* вид со стороны ног: d = вылет кисти от плеча в долях кадра; gone = кадр, где кисть не видна */
+   const fr=(d,gone)=>{const L=[];for(let i=0;i<33;i++)L.push({x:.5,y:.6,z:0,visibility:.1});
+    for(const[s,e,w,sg]of[[11,13,15,1],[12,14,16,-1]]){L[s]={x:.5+sg*.18,y:.8,z:0,visibility:.7};L[e]={x:.5+sg*.3,y:.8-d/2,z:0,visibility:.6};L[w]={x:.5+sg*.18,y:.8-d,z:0,visibility:gone?.05:.6}}
+    L[23]={x:.55,y:.95,z:0,visibility:.4};L[24]={x:.45,y:.95,z:0,visibility:.4};__chk.frame(L,null,720,1280)};
+   const r0=__chk.state().reps;let n=0;const f=async d=>{n++;fr(d,o.flick&&n%2===0);await sl(35)};
+   if(o.pre)for(let i=0;i<14;i++)await f(o.pre);/* до подхода руки ближе к камере: вылет в кадре больше, чем будет лёжа */
+   for(let i=0;i<14;i++)await f(o.tops[0]);
+   for(const top of o.tops){for(let k=0;k<=12;k++)await f(top+(o.bot-top)*k/12);for(let k=0;k<=12;k++)await f(o.bot+(top-o.bot)*k/12);for(let i=0;i<4;i++)await f(top)}
+   return __chk.state().reps-r0},o);
+ const tops=[.3,.27,.255,.285,.265,.3];
+ let r=await run({tops,bot:.12});ok(r===6,'разные верхние точки: '+r+' из 6');
+ r=await run({tops,bot:.12,pre:.48});ok(r===6,'завышенный максимум перед подходом: '+r+' из 6');
+ r=await run({tops,bot:.12,flick:true});ok(r===6,'пропуски кадров: '+r+' из 6');
+ r=await run({tops:[.3,.3,.3],bot:.27});ok(r===0,'дрожание руки посчитано как повторы: '+r)});
+
+await test('Трицепс из-за головы 5.90: счёт по размаху на настоящем журнале Rufat 23.12 (угол 98–145°, раньше 0 повторов)',async pg=>{
+ await ev(pg,()=>{localStorage.setItem('fitai-ex','triceps');localStorage.setItem('fitai-seen-triceps','1')});await pg.goto(BASE.replace('/app/index.html','/index.html'));await pg.waitForTimeout(500);
+ /* [сек, угол локтя] из журнала отладки, 2 замера в секунду; проигрываем вдвое быстрее */
+ const D=[[15.1,142],[15.4,141],[15.6,143],[15.9,146],[16.1,146],[16.4,148],[16.6,145],[16.9,146],[17.1,141],[17.4,141],[17.7,133],[17.9,139],[18.2,143],[18.5,136],[18.7,119],[19,106],[19.2,110],[19.5,114],[19.8,133],[20.1,146],[20.3,144],[20.6,139],[20.9,130],[21.1,126],[21.4,111],[21.6,104],[21.9,102],[22.1,116],[22.4,128],[22.6,141],[22.9,143],[23.2,138],[23.4,141],[23.7,134],[23.9,125],[24.2,100],[24.5,103],[24.7,101],[25,116],[25.3,131],[25.5,143],[25.8,144],[26.1,144],[26.3,141],[26.6,123],[26.8,109],[27.1,100],[27.4,102],[27.6,108],[27.9,115],[28.1,131],[28.4,139],[28.6,138],[28.9,135],[29.1,128],[29.4,114],[29.7,103],[29.9,102],[30.1,103],[30.4,111],[30.6,124],[30.9,135],[31.2,141],[31.4,139],[31.7,138],[31.9,127],[32.2,112],[32.4,105],[32.7,99],[32.9,101],[33.2,107],[33.5,112],[33.7,130],[34,141],[34.3,140],[34.5,137],[34.7,131],[35,118],[35.2,102],[35.5,98],[35.8,103],[36,107],[36.3,117],[36.5,138],[36.8,139],[37,138],[37.3,137],[37.5,134],[37.8,124],[38,110],[38.3,98],[38.6,95],[38.8,100],[39,110],[39.3,122],[39.6,133],[39.8,138],[40.1,137],[40.3,131],[40.6,121],[40.8,113],[41.1,95],[41.4,92],[41.7,101],[41.9,108],[42.2,125],[42.4,138],[42.7,139],[42.9,133],[43.2,130],[43.5,124],[43.7,110],[44,101],[44.2,99],[44.5,96],[44.7,95],[45,101],[45.2,111],[45.5,128],[45.7,134],[46,136],[46.2,131],[46.5,124],[46.7,115],[47,104],[47.2,100],[47.5,98],[47.8,100],[48,104],[48.3,106],[48.5,127],[48.8,141],[49,136],[49.3,136],[49.5,127],[49.8,130],[50,132],[50.3,111],[50.5,136]];
+ const r=await ev(pg,async D=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));const W=720,H=1280,U=150;
+  const fr=a=>{const L=[];for(let i=0;i<33;i++)L.push({x:.5,y:.3,z:0,visibility:.9});const px=(i,x,y)=>L[i]={x:x/W,y:y/H,z:0,visibility:.9};const t=a*Math.PI/180;
+   /* вид сбоку: плечо над тазом, локоть над плечом, кисть под углом a к плечу */
+   for(const[s,e,w,h]of[[11,13,15,23],[12,14,16,24]]){px(s,360,500);px(h,360,900);px(e,360,500-U);px(w,360-U*Math.sin(t),500-U+U*Math.cos(t))}px(0,400,400);__chk.frame(L,null,W,H)};
+  const at=t=>{let i=0;while(i<D.length-2&&D[i+1][0]<t)i++;const[a,b]=[D[i],D[i+1]];return a[1]+(b[1]-a[1])*Math.min(1,Math.max(0,(t-a[0])/(b[0]-a[0])))};
+  for(let i=0;i<12;i++){fr(D[0][1]);await sl(30)}
+  const t0=performance.now(),T0=D[0][0],T1=D[D.length-1][0];let t;while((t=T0+(performance.now()-t0)/1000*2)<T1){fr(at(t));await sl(30)}
+  const still0=__chk.state().reps;for(let i=0;i<40;i++){fr(140+(i%2)*6);await sl(30)}
+  return{reps:still0,still:__chk.state().reps-still0,log:__chk.log().map(x=>x.o[0][0]).join('')}},D);
+ ok(r.reps>=11&&r.reps<=13,'трицепс: повторов '+r.reps+', в записи около 12');ok(r.still===0,'дрожание посчитано: '+r.still);ok(!/r/.test(r.log),'глубина красная на каждом повторе: '+r.log)});
+
+await test('Тренер голосом 5.90: в тренировке говорит приложение, называет чего не видно, замечание только уверенное и не частит',async pg=>{
+ const r=await ev(pg,async()=>{const L=[];const h=e=>{if(e.data&&e.data.say)L.push(e.data.say)};window.addEventListener('message',h);const f=document.createElement('iframe');f.src='../index.html?embed=1&ex=triceps';document.body.appendChild(f);
+  await new Promise(r=>f.onload=r);const C=f.contentWindow.__chk,sl=ms=>new Promise(r=>setTimeout(r,ms)),W=720,H=1280,U=150;
+  /* вид сбоку; tilt = насколько плечо (верх руки) ушло вперёд от вертикали, vis = уверенность точек */
+  const fr=(a,tilt,vis)=>{const P=[];for(let i=0;i<33;i++)P.push({x:.5,y:.3,z:0,visibility:vis});const px=(i,x,y)=>P[i]={x:x/W,y:y/H,z:0,visibility:vis};const t=a*Math.PI/180,u=tilt*Math.PI/180;
+   const ex=360+U*Math.sin(u),ey=500-U*Math.cos(u);for(const[s,e,w,hp]of[[11,13,15,23],[12,14,16,24]]){px(s,360,500);px(hp,360,900);px(e,ex,ey);px(w,ex+U*Math.sin(u+Math.PI-t),ey-U*Math.cos(u+Math.PI-t))}px(0,400,400);C.frame(P,null,W,H)};
+  const reps=async(n,tilt,vis)=>{for(let i=0;i<10;i++){fr(160,tilt,vis);await sl(30)}for(let k=0;k<n;k++){for(let a=160;a>=70;a-=6){fr(a,tilt,vis);await sl(30)}for(let a=70;a<=160;a+=6){fr(a,tilt,vis);await sl(30)}for(let i=0;i<5;i++){fr(160,tilt,vis);await sl(30)}}};
+  await reps(3,45,.9);await sl(100);const before=L.slice();/* до старта подхода тренер молчит */
+  C.warn('');await reps(4,45,.52);await sl(100);const weak=L.slice();/* точки видны неуверенно: замечаний по повторам нет, только живая подсказка не чаще раза в 8 с */
+  C.warn('Не видно: кисть. Отодвинь телефон дальше (2,5–3 м), чтобы тело было целиком в кадре.',5000);await sl(100);const lost=L.slice(weak.length);C.warn('');
+  window.removeEventListener('message',h);const n=C.state().reps;f.remove();return{before,weak,lost,n}});
+ ok(r.before.length===0,'тренер говорит до старта подхода: '+JSON.stringify(r.before));ok(r.n>=6,'повторы не посчитаны: '+r.n);
+ ok(r.weak.length<=1&&r.weak.every(x=>/Локти к голове/.test(x)),'при неуверенных точках тренер частит или судит повторы: '+JSON.stringify(r.weak));
+ ok(r.lost.length===1&&r.lost[0]==='Не вижу: кисть. Отодвинь телефон дальше','не назвал, чего не видно: '+JSON.stringify(r.lost));
+ /* уверенные точки, одна и та же ошибка два повтора подряд: замечание звучит, но не на каждом повторе */
+ const q=await ev(pg,async()=>{const L=[];const h=e=>{if(e.data&&e.data.say)L.push(e.data.say)};window.addEventListener('message',h);const f=document.createElement('iframe');f.src='../index.html?embed=1&ex=triceps';document.body.appendChild(f);
+  await new Promise(r=>f.onload=r);const C=f.contentWindow.__chk,sl=ms=>new Promise(r=>setTimeout(r,ms)),W=720,H=1280,U=150;
+  const fr=(a,tilt)=>{const P=[];for(let i=0;i<33;i++)P.push({x:.5,y:.3,z:0,visibility:.9});const px=(i,x,y)=>P[i]={x:x/W,y:y/H,z:0,visibility:.9};const t=a*Math.PI/180,u=tilt*Math.PI/180;
+   const ex=360+U*Math.sin(u),ey=500-U*Math.cos(u);for(const[s,e,w,hp]of[[11,13,15,23],[12,14,16,24]]){px(s,360,500);px(hp,360,900);px(e,ex,ey);px(w,ex+U*Math.sin(u+Math.PI-t),ey-U*Math.cos(u+Math.PI-t))}px(0,400,400);C.frame(P,null,W,H)};
+  C.warn('');for(let i=0;i<10;i++){fr(160,0);await sl(30)}
+  /* плечо уходит вперёд только в нижней точке: живая подсказка не успевает, замечание даёт разбор повтора */
+  for(let k=0;k<5;k++){for(let a=160;a>=70;a-=6){fr(a,a<90?45:0);await sl(30)}for(let a=70;a<=160;a+=6){fr(a,a<90?45:0);await sl(30)}for(let i=0;i<5;i++){fr(160,0);await sl(30)}}
+  await sl(100);window.removeEventListener('message',h);const n=C.state().reps;f.remove();return{L,n}});
+ ok(q.n===5,'повторов '+q.n);ok(q.L.length>=1&&q.L.length<=2&&q.L.every(x=>/Плечо гуляет/.test(x)),'замечание по технике: '+JSON.stringify(q.L))});
+
 await test('Умная камера: ракурс спереди, завал коленей, темп опускания',async pg=>{
  await ev(pg,()=>{localStorage.setItem('fitai-ex','squat');localStorage.setItem('fitai-seen-squat','1')});await pg.goto(BASE.replace('/app/index.html','/index.html'));await pg.waitForTimeout(500);
  /* синтетический человек: 33 точки, вид спереди (kx=1) или сбоку (kx=.15); cave = завал коленей; dn/up = секунды вниз и вверх */
