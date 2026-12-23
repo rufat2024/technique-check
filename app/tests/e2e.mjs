@@ -2306,5 +2306,19 @@ await test('Бережный режим 5.83: лёгкая неделя пред
  r=await ev(pg,()=>{S.active=null;save();show('home');document.querySelector('#careBox_home [data-care=dloff]').click();const off=!careLight()&&!careDlOffer();S.settings.care={};S.settings.careDl=false;save();return{off,sw:!careDlOffer()}});
  ok(r.off,'после отмены снова предлагает на этой же неделе');ok(r.sw,'выключатель в настройках не действует')});
 
+/* ---------- 5.85: подробная справка ---------- */
+await test('Справка 5.85: разделы нажимаются, внутри описание, шаги и кнопки перехода',async pg=>{
+ await ev(pg,()=>sumHelp());ok(await pg.locator('#sheetIn [data-hlp]').count()===8,'разделов справки не 8');
+ const bad=await ev(pg,()=>HELP.filter(t=>!t.d||t.h.length<3||!t.a.length||t.a.some(a=>typeof a[1]!=='function')).map(t=>t.k));ok(!bad.length,'неполные разделы: '+bad);
+ await pg.click('#sheetIn [data-hlp=eat]');let tx=await pg.innerText('#sheetIn');ok(tx.includes('Как пользоваться')&&tx.includes('Справочник')&&!tx.includes('названия и калорий'),'нет страницы «Питание»');
+ await pg.click('#hlpBack');ok((await pg.innerText('#sheetIn')).includes('Как всё устроено'),'назад к разделам не работает');
+ for(const[k,v]of[['sum','sum'],['hl','hl'],['home','home'],['eat','eat'],['me','me']]){await ev(pg,k=>{show(k==='sum'?'home':'sum');sumHelp();helpOpen(k)},k);await pg.click('#sheetIn [data-hla="0"]');ok(await pg.isVisible('#v-'+v)&&!(await ev(pg,()=>$('sheet').classList.contains('on'))),'кнопка не открыла раздел '+k)}
+ await ev(pg,()=>{sumHelp();helpOpen('home')});await pg.click('#sheetIn [data-hla="1"]');ok((await pg.innerText('#sheetIn')).length>20&&await ev(pg,()=>$('sheet').classList.contains('on')),'мастер плана не открылся');
+ await ev(pg,()=>{sumHelp();helpOpen('cam')});await pg.click('#sheetIn [data-hla="0"]');ok((await pg.innerText('#sheetIn')).includes('Что проверяем'),'выбор упражнения для камеры не открылся');
+ await ev(pg,()=>{sumHelp();helpOpen('ai')});await pg.click('#sheetIn [data-hla="0"]');ok(await pg.isVisible('#cloudBox'),'«Облако и ИИ» не открылось');
+ await ev(pg,()=>{sumHelp();helpOpen('hl')});await pg.click('#sheetIn [data-hla="1"]');ok(await pg.isVisible('#v-me')&&await ev(pg,()=>meGrp==='dev'),'«Устройства» не открылись');
+ await ev(pg,()=>{sumHelp();helpOpen('lay')});await pg.click('#sheetIn [data-hla="0"]');ok((await pg.innerText('#sheetIn')).includes('Страница «Сводка»'),'настройка страницы не открылась');
+ await ev(pg,()=>{closeSheet();sumHelp();helpOpen('me')});await pg.click('#sheetIn [data-hla="1"]');ok(await ev(pg,()=>$('stg').classList.contains('on')),'настройки не открылись')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
