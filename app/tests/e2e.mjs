@@ -304,7 +304,11 @@ await test('Новый пользователь: чистый старт и ма
  await pg.fill('[data-ob=name]','Аня');await pg.click('#obSex [data-v=f]');await pg.fill('[data-ob=age]','29');await pg.fill('[data-ob=height]','166');await pg.fill('[data-ob=weight]','64.5');await pg.click('#obGoal [data-v=muscle]');await pg.click('#obNext');
  await pg.click('#obEq [data-v=db]');await pg.click('#obEq [data-v=bench]');await pg.click('#obNext');await pg.click('#obMed [data-v=knee]');await pg.click('#obNext');
  ok(await pg.isVisible('#obHc')&&await pg.isVisible('#obDev'),'нет шага устройств');await pg.click('#obSkip');await pg.fill('[data-ob=waist]','72');await pg.fill('[data-ob=goalW]','68');await pg.click('#obNext');
- await pg.click('#obFr [data-v="3"]');await pg.click('#obDu [data-v="30"]');await pg.click('#obNext');ok((await pg.innerText('#onb')).includes('План на неделю собран'),'план не собран: '+(await pg.innerText('#onb')).slice(0,200));await pg.click('#obNext');
+ /* 5.73: шаг «Что показывать»: цель про вес, поэтому питание включено, остальное выключено; здоровье включаем сами */
+ ok(await pg.isVisible('#obSect')&&(await pg.getAttribute('#obSect [data-sct=eat]','class')).includes('on')&&!(await pg.getAttribute('#obSect [data-sct=hl]','class')).includes('on'),'нет шага разделов или не те умолчания');await pg.click('#obSect [data-sct=hab]');await pg.click('#obNext');
+ await pg.click('#obFr [data-v="3"]');await pg.click('#obDu [data-v="30"]');await pg.click('#obNext');ok((await pg.innerText('#onb')).includes('План на неделю собран'),'план не собран: '+(await pg.innerText('#onb')).slice(0,200));
+ {const t=await pg.innerText('#obRes');ok(t.includes('68 кг')&&t.includes('осталось 3,5 кг')&&t.includes('+0,3 кг')&&t.includes('через 14 нед.'),'нет прогноза цели на итоговом шаге: '+t.replace(/\n/g,' '))}await pg.click('#obNext');
+ {const v=await ev(pg,()=>({s:S.settings.sect,nav:[...document.querySelectorAll('nav button')].filter(x=>getComputedStyle(x).display!=='none').map(x=>x.dataset.v).join()}));ok(v.s.eat&&v.s.hab&&!v.s.hl&&!v.s.ana&&v.nav==='sum,home,eat,me','разделы после мастера: '+JSON.stringify(v))}
  const r=await ev(pg,()=>({p:S.profile,w:curWeight(),waist:S.meas[0].waist,g:S.settings.goalWeight,med:S.med.limits,cx:S.cx.length,days:Object.values(S.week).filter(Boolean).length,onb:S.onb,bad:S.cx.flatMap(c=>c.items).filter(i=>!EX(i.ex).eq.every(x=>S.profile.equip.includes(x))||invLimit(EX(i.ex)).length).length,vis:document.getElementById('onb').classList.contains('on')}));
  ok(r.p.name==='Аня'&&r.p.sex==='f'&&r.p.age===29&&r.p.height===166&&r.p.goal==='muscle'&&r.w===64.5&&r.waist===72&&r.g===68&&r.med.join()==='knee'&&r.cx>=3&&r.days===3&&r.onb&&!r.bad&&!r.vis,'итог мастера: '+JSON.stringify(r));
  await pg.reload();await pg.waitForTimeout(400);ok(!(await pg.isVisible('#onb #obNext')),'мастер открылся повторно');await ev(pg,()=>show('home'));ok((await pg.innerText('#hello')).includes('Аня'),'нет приветствия по имени')});
@@ -2153,6 +2157,19 @@ await test('5.71: «Поделиться» рисует картинку без 
  ok(r.w===1080&&r.h===1350&&r.png&&r.all.includes('Верх тела')&&r.all.includes('Жим штанги лёжа')&&r.all.includes('Рекорды')&&!r.all.includes('секрет')&&!r.all.includes('Имярек')&&!r.all.includes('150'),JSON.stringify(r.all));
  ok(r.how==='web'&&r.shared.n==='nookfit-x.png'&&r.shared.ty==='image/png'&&r.shared.sz>1000&&r.how2==='file'&&r.dl==='nookfit-y.png'&&r.how3==='app'&&r.nat.p==='nookfit-z.png'&&r.nat.d==='CACHE'&&r.nat.b==='iVBORw0K'&&r.nat.f[0]==='file:///c/nookfit-z.png',JSON.stringify([r.how,r.shared,r.how2,r.dl,r.how3,r.nat]));
  await ev(pg,()=>histView(0));await pg.click('#sheetIn #wfShare');ok(await pg.isVisible('#sheetIn #slSend'),'кнопка «Поделиться» в итогах не работает')});
+
+await test('Простой режим 5.73: разделы скрываются и возвращаются, данные целы, у прежних пользователей всё показано',async pg=>{
+ const nav=()=>ev(pg,()=>[...document.querySelectorAll('nav button')].filter(x=>getComputedStyle(x).display!=='none').map(x=>x.dataset.v).join());
+ ok(await ev(pg,()=>!S.settings.sect)&&(await nav())==='sum,hl,home,eat,me','у прежнего пользователя что-то скрыто');
+ const food0=await ev(pg,()=>JSON.stringify(foodState().days).length);
+ await pg.click('nav [data-v=eat]');await ev(pg,()=>sectSet('eat',false));await pg.waitForTimeout(100);ok(await pg.isVisible('#v-sum')&&(await nav())==='sum,hl,home,me','выключенное питание осталось на экране');
+ ok(await ev(pg,()=>{renderSum();const b=document.querySelector('#sumPage [data-blk=food]');return!b||getComputedStyle(b).display==='none'}),'блок питания остался на «Сводке»');
+ await ev(pg,()=>qaOpen());ok(!(await pg.isVisible('#sheetIn [data-qa=food]'))&&await pg.isVisible('#sheetIn [data-qa=wo]'),'в окне «+» осталась еда');await ev(pg,()=>closeSheet());
+ await pg.click('nav [data-v=me]');await pg.click('#meTiles [data-meg=stg]');ok((await pg.innerText('#stSect')).includes('скрыто: 1 из 5'),'в настройках нет строки разделов');
+ await pg.click('#stSect');await pg.click('#sheetIn [data-sct=eat]');await pg.click('#sheetIn [data-sct=ana]');await pg.click('#sheetIn #sctOk');
+ ok(await ev(pg,()=>S.settings.sect.eat===true&&S.settings.sect.ana===false)&&(await nav())==='sum,hl,home,eat,me','раздел не вернулся');
+ ok(await ev(pg,()=>JSON.stringify(foodState().days).length)===food0,'данные питания изменились');
+ await ev(pg,()=>sectSheet());await pg.click('#sheetIn #sctAll');ok(await ev(pg,()=>!S.settings.sect),'«Показать всё» не сбросило выбор')});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

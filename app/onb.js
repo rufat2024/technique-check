@@ -1,7 +1,7 @@
 /* ===== Мастер первого запуска: за руку по шагам ===== */
-const ONB_STEPS=['hi','prof','inv','med','dev','meas','plan','done'];
+const ONB_STEPS=['hi','prof','inv','med','dev','meas','sect','plan','done'];
 let OB={i:0,d:null};
-function onbStart(){OB={i:0,d:{name:S.profile.name||'',sex:S.onb?S.profile.sex||'':'',age:S.profile.age||'',height:S.profile.height||'',weight:curWeight()||'',goal:S.onb?S.profile.goal||'':'',equip:new Set(S.profile.equip&&S.profile.equip.length?S.profile.equip:['none']),limits:new Set(S.med.limits||[]),waist:'',goalW:S.settings.goalWeight||'',freq:3,dur:45,lv:1}};$('onb').classList.add('on');onbDraw()}
+function onbStart(){OB={i:0,d:{name:S.profile.name||'',sex:S.onb?S.profile.sex||'':'',age:S.profile.age||'',height:S.profile.height||'',weight:curWeight()||'',goal:S.onb?S.profile.goal||'':'',equip:new Set(S.profile.equip&&S.profile.equip.length?S.profile.equip:['none']),limits:new Set(S.med.limits||[]),waist:'',goalW:S.settings.goalWeight||'',freq:3,dur:45,lv:1,sect:null}};$('onb').classList.add('on');onbDraw()}
 /* выход из мастера без прохождения: уже сохранённые данные не трогаются */
 async function onbClose(){if(!S.onb&&!(await ask('Выйти из настройки? Её можно пройти позже: Настройки, «Профиль и цели».','Выйти','Продолжить настройку')))return;S.onb=true;save();$('onb').classList.remove('on');render()}
 function onbEnd(){S.onb=true;save();$('onb').classList.remove('on');show('sum');render()}
@@ -10,8 +10,10 @@ const ONB_KEYS={prof:['name','sex','age','height','weight','goal'],inv:['equip']
 const onbNum=v=>{const x=parseFloat(String(v).replace(',','.'));return x>0?x:null};
 /* черновик шага из сохранённого профиля: так «Пропустить шаг» ничего не меняет */
 function onbFrom(k){const d=OB.d;if(k==='inv')d.equip=new Set(S.profile.equip&&S.profile.equip.length?S.profile.equip:['none']);if(k==='med')d.limits=new Set(S.med.limits||[]);
- if(k==='meas'){d.weight=curWeight()||'';d.waist='';d.goalW=S.settings.goalWeight||''}}
-function onbSave(k){const d=OB.d,p=S.profile,n=onbNum,K=ONB_KEYS[k];if(!K)return;
+ if(k==='meas'){d.weight=curWeight()||'';d.waist='';d.goalW=S.settings.goalWeight||''}if(k==='sect')d.sect=null}
+function onbSave(k){const d=OB.d,p=S.profile,n=onbNum,K=ONB_KEYS[k];
+ /* разделы: записываем только выбор, сделанный кнопкой «Дальше»; пропуск шага оставляет всё показанным */if(k==='sect'&&d.sect){S.settings.sect=Object.fromEntries(SECTS.map(q=>[q[0],d.sect.has(q[0])]));save();sectApply();return}
+ if(!K)return;
  if(k==='prof'){p.name=String(d.name).trim()||p.name||'';if(d.sex)p.sex=d.sex;if(n(d.age))p.age=Math.round(n(d.age));if(n(d.height))p.height=Math.round(n(d.height));
   if(d.goal&&d.goal!==p.goal){p.goal=d.goal;/* цель сменила направление: старый целевой вес с ней не сходится, иначе «цель достигнута» без повода */
    const G=S.settings.goalWeight,cw=n(d.weight)||curWeight();if(G&&cw&&((d.goal==='muscle'&&G<=cw)||(d.goal==='lose'&&G>=cw))){delete S.settings.goalWeight;d.goalW=''}}}
@@ -49,13 +51,14 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  if(k==='meas')h=`<h2>Первые замеры</h2><div class="mut sm">Точка отсчёта, с которой будем сравнивать прогресс. Талию меряй на уровне пупка.</div>
   <div class="grid2">${inp('weight','Вес, кг','кг')}${inp('waist','Талия, см','необязательно')}</div>${inp('goalW','Целевой вес, кг','необязательно')}
   <div class="mut xs" style="margin-top:10px">Фото «до» можно добавить позже: Аккаунт → Фото прогресса.</div>`;
+ if(k==='sect'){if(!d.sect)d.sect=S.settings.sect?new Set(SECTS.map(q=>q[0]).filter(sectOn)):sectStart(S.profile.goal);h=`<h2>Что показывать</h2><div class="mut sm">Начни с малого. Остальное включишь, когда понадобится: Настройки, «Разделы».</div><div class="card" style="margin-top:12px" id="obSect">${SECT_FIX}${sectRows(a=>d.sect.has(a))}</div><button class="btn out" id="obAll" style="margin-top:12px">Показать всё сразу</button><div class="mut xs" style="margin-top:8px;text-align:center">Выключенный раздел только скрыт, данные не удаляются.</div>`}
  if(k==='plan'){next='Собрать план';h=`<h2>План на неделю</h2><div class="mut sm">Соберу комплексы под твою цель, инвентарь и ограничения. Потом любое упражнение меняется в один тап.</div>
   <label class="f">Сколько тренировок в неделю</label>${chips('obFr',{2:'2',3:'3',4:'4',5:'5'},a=>String(d.freq)===a)}
   <label class="f">В какие дни</label>${(()=>{if(!d.days||d.daysFor!==d.freq){d.days=new Set(PLAN_DAYS[d.freq].map(String));d.daysFor=d.freq}return chips('obDays',Object.fromEntries(DAYN.map((n,i)=>[i,n])),a=>d.days.has(a))})()}${er('days')}<div class="mut xs" style="margin-top:4px">Дни можно поменять. Сколько дней отмечено, столько и будет тренировок.</div>
   <label class="f">Опыт</label>${chips('obLv',{1:'Новичок',2:'Средний',3:'Опытный'},a=>String(d.lv)===a)}
   <label class="f">Сколько длится тренировка</label>${chips('obDu',{20:'20 мин',30:'30 мин',45:'45 мин',60:'60 мин'},a=>String(d.dur)===a)}<div class="mut xs" style="margin-top:4px">Время примерное, вместе с разминкой и отдыхом. Сам план покажу на следующем шаге, его можно править.</div>`}
- if(k==='done'){skip=false;next='Поехали!';const isC=x=>{const c=S.cx.find(q=>q.id===S.week[x]);return!!c&&c.items.length>0&&c.items.every(i=>kindOf(EX(i.ex))==='cardio')},dk=Object.keys(S.week).filter(x=>S.week[x]),days=dk.filter(x=>!isC(x)).map(x=>DAYN[x]),cds=dk.filter(isC).map(x=>DAYN[x]);if(!days.length)days.push(...cds.splice(0));h=`<div style="text-align:center;padding:30px 0 10px"><div style="font-size:64px">🎉</div><h1 style="margin:10px 0 6px">Всё готово${S.profile.name?', '+esc(S.profile.name):''}!</h1>
-  <div class="mut">${days.length?'План на неделю собран: '+days.join(', ')+'.'+(cds.length?' Лёгкое кардио по желанию: '+cds.join(', ')+'.':''):'План можно собрать позже: Комплексы → «Собрать план на неделю».'}</div></div>${days.length?`<div class="card" id="obPlan" style="margin-top:14px"><b>Твой план</b>${Object.keys(S.week).filter(x=>S.week[x]).map(x=>{const c=S.cx.find(q=>q.id===S.week[x]);return c?`<div style="margin-top:8px"><b>${DAYN[x]}: ${esc(c.name)}</b><div class="mut sm">${c.items.map(i=>esc(EX(i.ex).n)+invLimMark(EX(i.ex))).join(', ')}</div></div>`:''}).join('')}<div class="mut xs" style="margin-top:8px">Любое упражнение можно заменить: Тренировки → Комплексы.</div></div>`:''}
+ if(k==='done'){skip=false;next='Начать';const isC=x=>{const c=S.cx.find(q=>q.id===S.week[x]);return!!c&&c.items.length>0&&c.items.every(i=>kindOf(EX(i.ex))==='cardio')},dk=Object.keys(S.week).filter(x=>S.week[x]),days=dk.filter(x=>!isC(x)).map(x=>DAYN[x]),cds=dk.filter(isC).map(x=>DAYN[x]);if(!days.length)days.push(...cds.splice(0));h=`<div style="text-align:center;padding:30px 0 10px"><div style="font-size:64px">🎉</div><h1 style="margin:10px 0 6px">${S.profile.name?esc(S.profile.name)+', твой':'Твой'} план готов</h1>
+  <div class="mut">${days.length?'План на неделю собран: '+days.join(', ')+'.'+(cds.length?' Лёгкое кардио по желанию: '+cds.join(', ')+'.':''):'План можно собрать позже: Комплексы → «Собрать план на неделю».'}</div></div>${onbResHtml()}${days.length?`<div class="card" id="obPlan" style="margin-top:14px"><b>Твой план</b>${Object.keys(S.week).filter(x=>S.week[x]).map(x=>{const c=S.cx.find(q=>q.id===S.week[x]);return c?`<div style="margin-top:8px"><b>${DAYN[x]}: ${esc(c.name)}</b><div class="mut sm">${c.items.map(i=>esc(EX(i.ex).n)+invLimMark(EX(i.ex))).join(', ')}</div></div>`:''}).join('')}<div class="mut xs" style="margin-top:8px">Любое упражнение можно заменить: Тренировки → Комплексы.</div></div>`:''}
   <div class="card" style="margin-top:14px"><b>С чего начать</b><ul style="margin:8px 0 0;padding-left:18px"><li>Вкладка «Тренировки»: в день по плану там кнопка «Начать тренировку».</li><li>В карточке упражнения есть анимация и проверка техники камерой.</li><li>Все настройки мастера лежат в «Аккаунте», их можно менять.</li></ul></div>`}
  $('onb').innerHTML=`<div class="wrap" style="padding-bottom:calc(130px + var(--sab))">${k!=='done'?`<div style="text-align:right"><button class="pill" id="obClose">✕ Закрыть</button></div>`:''}${OB.i>0&&k!=='done'?`<div class="row" style="margin:6px 0 14px"><button class="ib" id="obBack" aria-label="Назад" style="background:var(--card)">←</button><div class="sp" style="display:flex;gap:4px">${ONB_STEPS.slice(1,-1).map((_,j)=>`<i style="flex:1;height:4px;border-radius:2px;background:${j<OB.i?'var(--acc)':'rgba(128,128,128,.3)'}"></i>`).join('')}</div><span class="mut xs">${OB.i} из ${N}</span></div>`:''}${h}</div>
  <div style="position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(18px + max(var(--sab),28px));background:var(--bg,#0e1013)"><button class="btn" id="obNext">${next}</button>${skip?'<button class="btn sec" id="obSkip" style="margin-top:8px">Пропустить шаг</button>':''}</div>`;
@@ -75,6 +78,8 @@ function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  if(q('#obHc'))q('#obHc').onclick=daSrc;
  if(q('#obDev'))q('#obDev').onclick=devFind;
  if(q('#obScale'))q('#obScale').onclick=()=>scaleStart();
+ if(q('#obSect'))q('#obSect').onclick=e=>{const b=e.target.closest('[data-sct]');if(!b)return;const a=b.dataset.sct;d.sect.has(a)?d.sect.delete(a):d.sect.add(a);b.classList.toggle('on',d.sect.has(a));b.setAttribute('aria-checked',d.sect.has(a))};
+ if(q('#obAll'))q('#obAll').onclick=()=>{d.sect=new Set(SECTS.map(x=>x[0]));onbDraw()};
  const n2=v=>{const x=parseFloat(String(v).replace(',','.'));return x>0?x:0};
  q('#obNext').onclick=()=>{if(k==='done'){onbEnd();return}
   /* сначала проверка всего шага, потом запись: отклонённое не сохраняется */

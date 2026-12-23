@@ -319,6 +319,8 @@ button.mchip{border:0;color:var(--tx);padding:6px 11px;font-size:12.5px}button.m
 /* оформления */
 [data-skin^=air]{--nav:rgba(255,255,255,.97);--bg:#fafbfc;--card:#fff;--card2:#f1f3f6;--line:#eceef2;--tx:#15171c;--mut:#6b7280;--acc2:#2f7fd0;--onacc:#fff}
 .oberr{color:var(--bad);font-size:13px;margin-top:4px}
+/* простой режим: выключенные разделы скрыты */
+body.no-eat nav [data-v=eat],body.no-eat #sumPage [data-blk=food],body.no-eat [data-qa=food],body.no-eat [data-qa=water],body.no-eat [data-qa=scan],body.no-eat .qarc,body.no-eat .qawl,body.no-hl nav [data-v=hl],body.no-hl #sumPage [data-blk=nums],body.no-hl #sumPage [data-sm="go:hl"],body.no-hab [data-blk=habits],body.no-hab [data-blk=c_hab],body.no-hab [data-qa=habit],body.no-life [data-blk=mood],body.no-life [data-blk=life],body.no-life [data-blk=cyask],body.no-life [data-blk=c_cycle],body.no-life [data-blk=c_intim],body.no-life [data-qa=mood],body.no-life [data-qa=cycle],body.no-ana [data-blk=ana],body.no-hab.no-life [data-hlt=life]{display:none!important}
 /* 5.44: отступ снизу у экрана тренировки и таймера кардио уже есть в .wobar, двойной поднимал кнопки на текст */
 #wo,#bk{padding-bottom:0}
 #bk .wobar{background:var(--bg)}
@@ -591,6 +593,7 @@ satFix();[400,1500,4000].forEach(function(t){setTimeout(satFix,t)});addEventList
 <script src="m3d.js"></script>
 <script src="pagetabs.js"></script><script src="swipe.js"></script><script src="guard.js"></script><script src="fem.js"></script><script src="cyc.js"></script>
 <script src="bak.js"></script>
+<script src="simple.js"></script>
 <script src="onb.js"></script>
 <script src="today.js"></script>
 <script src="wox.js"></script>
