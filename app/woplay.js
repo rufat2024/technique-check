@@ -3,14 +3,14 @@ const WOP={cue:0,t:null};
 function curSet(){const a=S.active;if(!a)return null;if(a.cur!=null&&a.ex[a.cur]){const j=a.ex[a.cur].sets.findIndex(s=>!s.done);if(j>=0)return[a.cur,j]}return nextSet()}
 function woCues(E){const L=[];(E.tips||[]).forEach(t=>L.push(['💡',t]));(E.bad||[]).forEach(t=>L.push(['⚠️','Ошибка: '+String(t).charAt(0).toLowerCase()+String(t).slice(1)]));return L}
 function woCueHtml(E){const L=woCues(E);if(!L.length)return'';const c=L[WOP.cue%L.length];return`<span>${c[0]}</span> ${esc(c[1])}`}
-function woPrev(id,j){const l=lastFor(id);const s=l&&l.sets&&l.sets[j];return s?(s.w?`${s.reps}×${num(s.w)}`:String(s.reps)):'—'}
+function woPrev(id,j){const l=lastFor(id);const s=l&&l.sets&&l.sets[j];return s?(s.w?`${s.reps}×${wn(s.w)}`:String(s.reps)):'—'}
 function woAnim(E){return EX_ANI.has(E.id)?`<img class="exani" src="img/an/${E.id}.webp" alt="">`:EX_ART.has(E.id)?artAnim(E):`<div class="woth">${thumb(E)}</div>`}
 function woHero(a,nx){const sr=typeof SR==='object'&&SR?SR:null;const di=sr?sr.i:a.cur!=null&&a.ex[a.cur]?a.cur:nx?nx[0]:a.ex.length-1;const e=a.ex[di],E=EX(e.id);
  const cj=sr?sr.j:nx&&nx[0]===di?nx[1]:-1;const hr=typeof hrLive==='function'?hrLive():0,z=hr?hrZone(hr):null;const cid=typeof srCamId==='function'?srCamId(E,e):null;
  const stage=sr&&sr.cam?`<iframe id="srFr" allow="camera; microphone" src="${CHECK_URL}?embed=1&ex=${encodeURIComponent(sr.cid)}&name=${encodeURIComponent(E.n)}&delay=${S.settings.camDelay||0}&auto=1"></iframe>`:woAnim(E);
  const isT=e.kind==='time',isC=e.kind==='cardio';
  const rows=e.sets.map((s,j)=>{const cur=j===cj;return`<div class="wor ${s.done?'done':''} ${cur?'cur':''}">${s.done||isC?`<span class="won">${s.done?'✓':j+1}</span>`:`<button class="won" data-i="${di}" data-j="${j}" aria-label="отметить подход ${j+1}">${j+1}</button>`}<span class="wop0">${woPrev(e.id,j)}</span>
-  <button class="wov" data-wed="${di},${j}"><b>${s.reps}</b></button>${isC?`<button class="wov" data-wed="${di},${j}"><b>${e.km?num(e.km):'—'}</b></button>`:isT?'':`<button class="wov" data-wed="${di},${j}"><b>${s.w?num(s.w):'—'}</b></button>`}
+  <button class="wov" data-wed="${di},${j}"><b>${s.reps}</b></button>${isC?`<button class="wov" data-wed="${di},${j}"><b>${e.km?num(e.km):'—'}</b></button>`:isT?'':`<button class="wov" data-wed="${di},${j}"><b>${s.w?num(Math.abs(s.w)):'—'}</b></button>`}
   <span class="wogo">${s.done?(s.rpe?rateDot(s.rpe):''):isC?`<button class="ib" data-bike="${di}" aria-label="таймер">${bike.item===di&&(bike.run||bike.paused)?'⏱':'▶'}</button>`:''}</span></div>`}).join('');
  const allDone=!nx;
  return`<div class="wohero wop ${sr?'srun':''}">
@@ -24,7 +24,7 @@ function woHero(a,nx){const sr=typeof SR==='object'&&SR?SR:null;const di=sr?sr.i
   <div class="mut sm"><span class="wolv">${[1,2,3].map(k=>`<i class="${k<=(E.lv||1)?'on':''}"></i>`).join('')}</span> ⏱ ${e.rest?e.rest+' с':'без отдыха'} · упр. ${di+1}/${a.ex.length}${cj>=0&&!isC?` · подход ${cj+1}/${e.sets.length}`:''}</div>
   <div class="mut xs" id="woHrL" style="min-height:14px;margin-top:2px">${typeof hrLine==='function'?hrLine():''}</div>
   ${sr?`<div class="wotr srt"><div class="wot"><span class="mut xs">⏱ ${isT?'осталось':'время подхода'}</span><b id="srT">${isT?fmt(e.sets[sr.j].reps):'0:00'}</b></div>${sr.cam?`<div class="wot"><span class="mut xs">повторы</span><b id="srR">0 из ${e.sets[sr.j].reps}</b></div>`:''}</div><div class="tip" id="srTip" style="margin-top:8px"></div>`:''}
-  <div class="wotb"><div class="wor head"><span>Подход</span><span>Ранее</span><span>${isC?'Мин':isT?'Сек':'Повт'}</span>${isC?'<span>Км</span>':isT?'':'<span>Кг</span>'}<span></span></div>${rows}</div>
+  <div class="wotb"><div class="wor head"><span>Подход</span><span>Ранее</span><span>${isC?'Мин':isT?'Сек':'Повт'}</span>${isC?'<span>Км</span>':isT?'':isAsst(EX(e.id))?'<span>Помощь</span>':'<span>Кг</span>'}<span></span></div>${rows}</div>
   ${isC?'':`<button class="btn sec s" data-add="${di}" style="margin-top:10px">＋ Добавить подход</button><button class="btn sec s" data-swo style="margin:10px 0 0 8px">⏱ <span class="swL">${typeof swTxt==='function'?swTxt():'Секундомер'}</span></button>`}
  </div>
  <div class="wobar">${sr?`<button class="btn sec" id="srCancel" style="flex:none;width:auto;padding:0 18px">Отмена</button><button class="btn" id="srDone">✓ Записать подход</button>`

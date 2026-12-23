@@ -8,7 +8,9 @@ const MUS={
  abs:{n:'Пресс',h:48},obliques:{n:'Косые',h:48},glutes:{n:'Ягодицы',h:72},quads:{n:'Квадрицепсы',h:72},
  hams:{n:'Задняя пов. бедра',h:72},calves:{n:'Икры',h:48}
 };
-const EQUIP={db:'Гантели',bb:'Штанга',ez:'EZ-гриф',kb:'Гиря',bench:'Скамья',none:'Свой вес',bike:'Велотренажёр',bar:'Турник'};
+const EQUIP={db:'Гантели',bb:'Штанга',ez:'EZ-гриф',kb:'Гиря',bench:'Скамья',none:'Свой вес',bike:'Велотренажёр',bar:'Турник',grav:'Гравитрон',cable:'Блоки',mach:'Тренажёры',smith:'Смит',dipbar:'Брусья',tread:'Дорожка',ellip:'Эллипс',rower:'Гребля'};
+/* оборудование зала: одна кнопка в инвентаре отмечает всё сразу */
+const EQ_GYM=['bb','ez','db','kb','bench','bar','grav','cable','mach','smith','dipbar','tread','ellip','rower','bike'];
 const TYPES={strength:'Силовое',cardio:'Кардио',core:'Пресс и кор'};
 const LEVELS=['','Новичок','Средний','Опытный'];
 
@@ -56,6 +58,13 @@ const LIB=[
   tips:['Поднимай плечи вверх к ушам','Не вращай плечами'],bad:['Сгибаешь руки']},
  {id:'pullup',n:'Подтягивания',t:'strength',eq:['bar'],m:['lats'],m2:['biceps','forearms','traps'],lv:3,p:'pullup',
   tips:['Начинай с опускания лопаток','Подбородок выше перекладины','Опускайся до прямых рук'],bad:['Раскачка','Неполная амплитуда']},
+ /* гравитрон: вес = помощь тренажёра, хранится со знаком минус (−30 = помогает на 30 кг); ближе к нулю = тяжелее */
+ {id:'gpull',n:'Подтягивания в гравитроне',t:'strength',eq:['grav'],m:['lats'],m2:['biceps','forearms','traps'],lv:1,p:'pullup',asst:1,img:'Pullups',
+  tips:['Встань коленями на платформу, хват чуть шире плеч','Начинай с опускания лопаток, тянись грудью к рукояткам','Опускайся медленно до прямых рук','Чем меньше помощь, тем тяжелее: убавляй её, когда все подходы чистые'],bad:['Бросаешь тело вниз','Тянешь только руками, плечи у ушей']},
+ {id:'gchin',n:'Подтягивания обратным хватом в гравитроне',t:'strength',eq:['grav'],m:['lats'],m2:['biceps','forearms'],lv:1,p:'pullup',asst:1,img:'Chin-Up',
+  tips:['Ладони к себе, хват на ширине плеч','Подбородок выше рукояток','Опускайся до прямых рук'],bad:['Бросаешь тело вниз','Подбородок не доходит до рукояток']},
+ {id:'gdips',n:'Отжимания на брусьях в гравитроне',t:'strength',eq:['grav'],m:['chest','triceps'],m2:['shoulders'],lv:1,p:'dips',asst:1,img:'Dips_-_Chest_Version',
+  tips:['Плечи опущены, грудь раскрыта','Опускайся до угла 90° в локтях, не глубже','Небольшой наклон вперёд нагружает грудь, ровный корпус — трицепс'],bad:['Плечи поднимаются к ушам','Проваливаешься слишком глубоко']},
  {id:'press',n:'Жим гантелей сидя',t:'strength',eq:['db','bench'],m:['shoulders'],m2:['triceps','traps'],lv:2,p:'ohp',w:'db',chk:'press',
   tips:['Спина прижата к спинке','Гантели опускай до уровня ушей','Предплечья вертикальны'],bad:['Прогиб назад','Гантели уходят вперёд']},
  {id:'standpress',n:'Жим штанги стоя',aka:'Армейский жим',t:'strength',eq:['bb'],m:['shoulders'],m2:['triceps','abs','traps'],lv:3,p:'ohpstand',w:'bb',chk:'press',
@@ -88,6 +97,82 @@ const LIB=[
   tips:['Седло на высоте, чтобы нога внизу была почти прямой','Пульс в рабочей части 120–150','Интервалы сжигают больше за то же время'],bad:['Седло слишком низко: болят колени']},
  {id:'jacks',n:'Прыжки «звёздочка»',t:'cardio',eq:['none'],m:['calves'],m2:['shoulders','quads'],lv:1,p:'jack',k:'time',
   tips:['Приземляйся мягко на носки','Держи темп'],bad:['Жёсткое приземление на пятки']}
+];
+/* отдельным списком: у них главным идёт фото, а не фигурка */
+const LIB_GYM=[
+ /* тренажёры зала: показываются тем, кто отметил их в инвентаре; w0 — осторожный стартовый вес, stp — шаг груза */
+ {id:'x_m_latpull',n:'Тяга верхнего блока к груди',t:'strength',eq:['cable'],m:['lats'],m2:['biceps','forearms'],lv:1,p:'jack',img:'Wide-Grip_Lat_Pulldown',w0:25,stp:5,
+  tips:['Хват шире плеч, грудь вперёд','Тяни рукоять к верху груди, локти вниз','Возвращай медленно до прямых рук'],bad:[]},
+ {id:'x_m_latclose',n:'Тяга верхнего блока узким хватом',t:'strength',eq:['cable'],m:['lats'],m2:['biceps','forearms'],lv:1,p:'jack',img:'Close-Grip_Front_Lat_Pulldown',w0:25,stp:5,
+  tips:['Ладони друг к другу, локти вдоль корпуса','Тяни к груди, своди лопатки'],bad:[]},
+ {id:'x_m_cablerow',n:'Тяга нижнего блока сидя',t:'strength',eq:['cable'],m:['lats','traps'],m2:['biceps','forearms'],lv:1,p:'jack',img:'Seated_Cable_Rows',w0:25,stp:5,
+  tips:['Спина прямая, колени чуть согнуты','Тяни рукоять к животу, своди лопатки','Не откидывайся назад'],bad:[]},
+ {id:'x_m_armpull',n:'Пуловер на блоке стоя',t:'strength',eq:['cable'],m:['lats'],m2:['triceps','chest'],lv:1,p:'jack',img:'Straight-Arm_Pulldown',w0:15,stp:2.5,
+  tips:['Руки почти прямые','Опускай рукоять по дуге к бёдрам'],bad:[]},
+ {id:'x_m_facepull',n:'Тяга каната к лицу',t:'strength',eq:['cable'],m:['shoulders'],m2:['traps'],lv:2,p:'jack',img:'Face_Pull',w0:10,stp:2.5,
+  tips:['Блок на уровне глаз','Тяни канат к лицу, локти выше кистей','Разводи концы каната в стороны'],bad:[]},
+ {id:'x_m_cross',n:'Кроссовер',t:'strength',eq:['cable'],m:['chest'],m2:['shoulders'],lv:1,p:'jack',img:'Cable_Crossover',w0:10,stp:2.5,
+  tips:['Шаг вперёд, корпус чуть наклонён','Руки слегка согнуты, своди перед собой по дуге','Возвращай до растяжения груди'],bad:[]},
+ {id:'x_m_pushdown',n:'Разгибание рук на блоке',t:'strength',eq:['cable'],m:['triceps'],m2:[],lv:1,p:'jack',img:'Triceps_Pushdown',w0:15,stp:2.5,
+  tips:['Локти прижаты к корпусу и неподвижны','Разгибай до прямых рук'],bad:[]},
+ {id:'x_m_pushrope',n:'Разгибание рук с канатом',t:'strength',eq:['cable'],m:['triceps'],m2:[],lv:1,p:'jack',img:'Triceps_Pushdown_-_Rope_Attachment',w0:12.5,stp:2.5,
+  tips:['Локти прижаты','Внизу разведи концы каната в стороны'],bad:[]},
+ {id:'x_m_cablecurl',n:'Сгибание рук на нижнем блоке',t:'strength',eq:['cable'],m:['biceps'],m2:['forearms'],lv:1,p:'jack',img:'Standing_Biceps_Cable_Curl',w0:15,stp:2.5,
+  tips:['Локти прижаты к корпусу','Опускай медленно, блок тянет всю дорогу'],bad:[]},
+ {id:'x_m_cablelat',n:'Мах в сторону на нижнем блоке',t:'strength',eq:['cable'],m:['shoulders'],m2:[],lv:1,p:'jack',img:'Standing_Low-Pulley_Deltoid_Raise',w0:5,stp:2.5,one:1,
+  tips:['Стой боком к блоку, рукоять в дальней руке','Поднимай до уровня плеча'],bad:[]},
+ {id:'x_m_cablecrunch',n:'Скручивания на блоке',t:'core',eq:['cable'],m:['abs'],m2:[],lv:1,p:'jack',img:'Cable_Crunch',w0:20,stp:5,
+  tips:['На коленях, канат у головы','Скручивай корпус, таз неподвижен'],bad:[]},
+ {id:'x_m_kickback',n:'Отведение ноги назад на блоке',t:'strength',eq:['cable'],m:['glutes'],m2:['hams'],lv:2,p:'jack',img:'One-Legged_Cable_Kickback',w0:10,stp:2.5,one:1,
+  tips:['Манжета на щиколотке, держись за стойку','Отводи ногу назад, спина ровная'],bad:[]},
+ {id:'x_m_legpress',n:'Жим ногами',t:'strength',eq:['mach'],m:['quads'],m2:['glutes','hams','calves'],lv:1,p:'jack',img:'Leg_Press',w0:60,stp:10,
+  tips:['Стопы на ширине плеч посередине платформы','Опускай до угла 90° в коленях','Поясница прижата, колени до конца не выпрямляй'],bad:[]},
+ {id:'x_m_legext',n:'Разгибание ног в тренажёре',t:'strength',eq:['mach'],m:['quads'],m2:[],lv:1,p:'jack',img:'Leg_Extensions',w0:25,stp:5,
+  tips:['Валик на щиколотках, спина прижата','Наверху задержись на секунду','Опускай медленно'],bad:[]},
+ {id:'x_m_legcurl',n:'Сгибание ног лёжа',t:'strength',eq:['mach'],m:['hams'],m2:['calves'],lv:1,p:'jack',img:'Lying_Leg_Curls',w0:20,stp:5,
+  tips:['Валик чуть выше пяток','Таз прижат к скамье','Опускай медленно'],bad:[]},
+ {id:'x_m_legcurlsit',n:'Сгибание ног сидя',t:'strength',eq:['mach'],m:['hams'],m2:['calves'],lv:1,p:'jack',img:'Seated_Leg_Curl',w0:25,stp:5,
+  tips:['Колени на оси тренажёра','Сгибай до конца, возвращай медленно'],bad:[]},
+ {id:'x_m_hack',n:'Гакк-присед',t:'strength',eq:['mach'],m:['quads'],m2:['glutes','hams'],lv:2,p:'jack',img:'Hack_Squat',w0:40,stp:10,
+  tips:['Спина и таз прижаты к спинке','Опускайся до параллели бёдер','Колени идут по линии носков'],bad:[]},
+ {id:'x_m_fly',n:'Бабочка',t:'strength',eq:['mach'],m:['chest'],m2:['shoulders'],lv:1,p:'jack',img:'Butterfly',w0:25,stp:5,
+  tips:['Спина прижата, локти на уровне плеч','Своди руки перед грудью, задержись на секунду'],bad:[]},
+ {id:'x_m_revfly',n:'Обратная бабочка',t:'strength',eq:['mach'],m:['shoulders'],m2:['traps'],lv:1,p:'jack',img:'Reverse_Machine_Flyes',w0:15,stp:5,
+  tips:['Сядь лицом к спинке','Разводи руки назад, своди лопатки'],bad:[]},
+ {id:'x_m_chest',n:'Жим от груди в тренажёре',t:'strength',eq:['mach'],m:['chest'],m2:['triceps','shoulders'],lv:1,p:'jack',img:'Machine_Bench_Press',w0:30,stp:5,
+  tips:['Рукояти на уровне середины груди','Лопатки сведены, локти до конца не выпрямляй'],bad:[]},
+ {id:'x_m_shoulder',n:'Жим вверх в тренажёре',t:'strength',eq:['mach'],m:['shoulders'],m2:['triceps'],lv:1,p:'jack',img:'Machine_Shoulder_Military_Press',w0:20,stp:5,
+  tips:['Спина прижата к спинке','Опускай рукояти до уровня ушей'],bad:[]},
+ {id:'x_m_row',n:'Рычажная тяга',t:'strength',eq:['mach'],m:['lats'],m2:['biceps','traps'],lv:1,p:'jack',img:'Leverage_Iso_Row',w0:30,stp:5,
+  tips:['Грудь упирается в подушку','Тяни локти назад, своди лопатки'],bad:[]},
+ {id:'x_m_calf',n:'Подъём на носки в тренажёре',t:'strength',eq:['mach'],m:['calves'],m2:[],lv:1,p:'jack',img:'Standing_Calf_Raises',w0:40,stp:10,
+  tips:['Пятки свисают с платформы','Поднимайся высоко на носки, опускайся до растяжения'],bad:[]},
+ {id:'x_m_abd',n:'Разведение ног в тренажёре',t:'strength',eq:['mach'],m:['glutes'],m2:[],lv:1,p:'jack',img:'Thigh_Abductor',w0:30,stp:5,
+  tips:['Спина прижата','Разводи ноги плавно, возвращай медленно'],bad:[]},
+ {id:'x_m_add',n:'Сведение ног в тренажёре',t:'strength',eq:['mach'],m:['glutes'],m2:['hams'],lv:1,p:'jack',img:'Thigh_Adductor',w0:30,stp:5,
+  tips:['Спина прижата','Своди ноги плавно, без удара грузов'],bad:[]},
+ {id:'x_m_hyper',n:'Гиперэкстензия',t:'strength',eq:['mach'],m:['lowback'],m2:['glutes','hams'],lv:1,p:'jack',img:'Hyperextensions_Back_Extensions',stp:2.5,
+  tips:['Валик под бёдрами, таз свободен','Поднимайся до прямой линии тела, не выше','Спина ровная на всём пути'],bad:[]},
+ {id:'x_m_abmach',n:'Скручивания в тренажёре',t:'core',eq:['mach'],m:['abs'],m2:[],lv:1,p:'jack',img:'Ab_Crunch_Machine',w0:20,stp:5,
+  tips:['Скручивай корпус силой пресса','Не тяни руками'],bad:[]},
+ {id:'x_m_smsquat',n:'Присед в Смите',t:'strength',eq:['smith'],m:['quads'],m2:['glutes','hams','lowback'],lv:2,p:'jack',img:'Smith_Machine_Squat',w0:30,stp:5,
+  tips:['Стопы чуть впереди грифа','Опускайся до параллели бёдер','Колени по линии носков'],bad:[]},
+ {id:'x_m_smbench',n:'Жим лёжа в Смите',t:'strength',eq:['smith','bench'],m:['chest'],m2:['triceps','shoulders'],lv:1,p:'jack',img:'Smith_Machine_Bench_Press',w0:30,stp:5,
+  tips:['Гриф опускается к середине груди','Лопатки сведены, стопы на полу'],bad:[]},
+ {id:'x_m_smpress',n:'Жим вверх в Смите',t:'strength',eq:['smith','bench'],m:['shoulders'],m2:['triceps'],lv:2,p:'jack',img:'Smith_Machine_Overhead_Shoulder_Press',w0:20,stp:5,
+  tips:['Сядь так, чтобы гриф шёл перед лицом','Опускай до подбородка'],bad:[]},
+ {id:'x_m_dips',n:'Отжимания на брусьях',t:'strength',eq:['dipbar'],m:['chest','triceps'],m2:['shoulders'],lv:3,p:'jack',img:'Dips_-_Chest_Version',stp:2.5,
+  tips:['Плечи опущены, грудь раскрыта','Опускайся до угла 90° в локтях','Наклон вперёд нагружает грудь, ровный корпус — трицепс'],bad:[]},
+ {id:'x_m_kneeraise',n:'Подъём коленей на брусьях',t:'core',eq:['dipbar'],m:['abs'],m2:[],lv:2,p:'jack',img:'Knee_Hip_Raise_On_Parallel_Bars',stp:2.5,
+  tips:['Упор на предплечья, спина прижата','Поднимай колени к груди, подкручивая таз','Опускай без раскачки'],bad:[]},
+ {id:'x_m_run',n:'Бег на дорожке',t:'cardio',eq:['tread'],m:['quads'],m2:['calves','hams','glutes'],lv:1,p:'jack',img:'Running_Treadmill',k:'cardio',
+  tips:['Начни с ходьбы 3–5 минут','Темп, при котором можешь говорить короткими фразами','Не держись за поручни'],bad:[]},
+ {id:'x_m_treadwalk',n:'Ходьба на дорожке',t:'cardio',eq:['tread'],m:['quads'],m2:['calves','glutes'],lv:1,p:'jack',img:'Walking_Treadmill',k:'cardio',
+  tips:['Скорость 5–6 км/ч, наклон 3–8% делает ходьбу тяжелее','Руки работают, за поручни не держись'],bad:[]},
+ {id:'x_m_ellip',n:'Эллипс',t:'cardio',eq:['ellip'],m:['quads'],m2:['glutes','hams','calves'],lv:1,p:'jack',img:'Elliptical_Trainer',k:'cardio',
+  tips:['Стопа стоит на педали целиком','Спина прямая, руки работают вместе с ногами'],bad:[]},
+ {id:'x_m_rower',n:'Гребной тренажёр',t:'cardio',eq:['rower'],m:['lats'],m2:['quads','hams','biceps','lowback'],lv:2,p:'jack',img:'Rowing_Stationary',k:'cardio',
+  tips:['Сначала толкайся ногами, потом тяни руками','Рукоять к низу груди, спина прямая','Возврат: руки, корпус, колени'],bad:[]}
 ];
 
 /* ================= анимация: позы (вид сбоку, смотрит вправо). A → B ================= */
