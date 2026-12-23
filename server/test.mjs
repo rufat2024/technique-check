@@ -219,7 +219,12 @@ await t('свои упражнения по MCP: save_exercise, list_exercises, 
  await bad({name:'Моя тяга',id},/уже есть/);
  assert.equal(J(await mcp(B.mcp,'list_exercises',{mine:true})).length,2);assert.equal(J(await mcp(B.mcp,'list_exercises',{mine:true,equipment:'bench'})).length,1);
  /* своё упражнение работает в комплексе и в истории */
- const c=J(await mcp(B.mcp,'save_complex',{name:'Спина',items:[{ex:id,sets:3,reps:10,w:20},{ex:'squat'}]}));assert.ok(c.ok);assert.ok(!(await mcp(B.mcp,'log_workout',{date:'2026-12-20',minutes:30,exercises:[{id,sets:[{reps:10,weight:20}]}]})).body.result.isError);
+ const c=J(await mcp(B.mcp,'save_complex',{name:'Спина',items:[{ex:id,sets:3,reps:10,w:20},{ex:'squat'}]}));assert.ok(c.ok);
+ /* круговая: пометка и отдых после круга записываются, без поля circuit не меняются, false снимает */
+ {const q=J(await mcp(B.mcp,'save_complex',{id:c.id,name:'Спина',items:[{ex:id,sets:3,reps:10,w:20},{ex:'squat'}],circuit:true,round_rest:120}));assert.ok(q.ok);
+  const st=x=>JSON.stringify(x);const o1=J(await mcp(B.mcp,'get_overview',{})).complexes.find(x=>x.id===c.id);assert.ok(o1.circuit===true&&o1.round_rest===120,st(o1));
+  await mcp(B.mcp,'save_complex',{id:c.id,name:'Спина',items:[{ex:id,sets:3,reps:10,w:20},{ex:'squat'}]});const o2=J(await mcp(B.mcp,'get_overview',{})).complexes.find(x=>x.id===c.id);assert.ok(o2.circuit===true&&o2.round_rest===120,st(o2));
+  await mcp(B.mcp,'save_complex',{id:c.id,name:'Спина',items:[{ex:id,sets:3,reps:10,w:20},{ex:'squat'}],circuit:false});const o3=J(await mcp(B.mcp,'get_overview',{})).complexes.find(x=>x.id===c.id);assert.ok(o3.circuit===undefined,st(o3));}assert.ok(!(await mcp(B.mcp,'log_workout',{date:'2026-12-20',minutes:30,exercises:[{id,sets:[{reps:10,weight:20}]}]})).body.result.isError);
  assert.ok(JSON.stringify(J(await mcp(B.mcp,'get_history',{days:30}))).includes('Тяга блока к груди'));
  /* правка попала в журнал правок ИИ */
  assert.ok(T.edits.some(e=>e.tool==='save_exercise'));
