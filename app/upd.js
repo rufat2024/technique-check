@@ -47,7 +47,8 @@ function catBoxHtml(){const c=catRead(),stale=catStale();
   return`<div class="srow" data-cat="${k}"><span class="sgi" style="--c:${N[2]}">${N[0]}</span><div class="sp"><b>${N[1]}</b><div class="mut xs">${catCount(k)}${at?' · '+catDay(at):''}</div></div><span class="pill" style="${old?'color:var(--acc);font-weight:700':''}">${old?'новое':'свежие'}</span></div>`}).join('')}</div>
  ${stale.length?`<button class="btn" id="catGet" style="margin-top:12px">Обновить справочники</button>`:''}</div>
  <button class="btn sec" id="updChk">Проверить</button>
- <div class="card" style="margin-top:12px"><div class="srow" style="border-top:0;padding:0"><div class="sp"><b>Сами</b><div class="mut xs">Справочники обновляются без вопросов</div></div><button class="tg ${catAuto()?'on':''}" id="catAutoTg" aria-label="переключить"></button></div></div>`}
+ <div class="card" style="margin-top:12px"><div class="srow" style="border-top:0;padding-top:0"><div class="sp"><b>Сами</b><div class="mut xs">Справочники обновляются без вопросов</div></div><button class="tg ${catAuto()?'on':''}" id="catAutoTg" aria-label="переключить"></button></div>
+ <div class="srow" style="padding-bottom:0"><div class="sp"><b>Только Wi-Fi</b><div class="mut xs">Картинки новых упражнений не тратят мобильный интернет</div></div><button class="tg ${mediaWifi()?'on':''}" id="mediaWifiTg" aria-label="переключить"></button></div></div>`}
 /* спросить сервер. get=true: скачать новое; иначе качаем сами только при включённом «Сами» */
 async function catCheck(get){const c=catRead();let j;
  try{const have=CAT_KINDS.map(k=>k+':'+((c[k]&&c[k].v)||'')).join(',');const r=await fetch(SERVER+'/api/cat?have='+encodeURIComponent(have)+'&get='+(get||catAuto()?1:0),{cache:'no-store'});if(!r.ok)throw new Error('http');j=await r.json()}catch(e){return null}
@@ -95,7 +96,8 @@ async function updInstall(n){const P=updP();
   if(k==='perm')updSheet(n,`<div class="mut sm" style="margin-top:6px">Android спрашивает разрешение один раз: включи «Разрешить установку из этого источника» для NookFit и вернись сюда.</div><button class="btn" id="updAgain" style="margin-top:12px">Установить</button><button class="btn sec" data-close style="margin-top:8px">Закрыть</button>`);
   else{updSheet(n,`<div class="mut sm" style="margin-top:6px">${UPD_ERR[k]||UPD_ERR.fail}</div><button class="btn sec" data-close style="margin-top:12px">Закрыть</button>`);return}}
  const b=$('updAgain');if(b)b.onclick=()=>updInstall(n)}
-document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('#updGo,#updChk,#catGet,#catAutoTg,[data-upd]');if(!t)return;
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('#updGo,#updChk,#catGet,#catAutoTg,#mediaWifiTg,[data-upd]');if(!t)return;
+ if(t.id==='mediaWifiTg'){S.settings.mediaWifi=!mediaWifi();save();updDraw();return}
  if(t.id==='catGet'||t.dataset.upd==='catget'){catCheck(true).then(r=>{toast(r&&r.got?'Справочники обновлены':r?'Справочники уже свежие':'Нет связи с сервером');updDraw()});return}
  if(t.id==='catAutoTg'){S.settings.catAuto=!catAuto();save();updDraw();if(catAuto()&&catStale().length)catCheck(true).then(()=>updDraw());return}
  if(t.dataset.upd==='catskip'){const st=updSt(),sk=catRead().srv;st.catSkip=catStale().map(k=>sk.v[k]).join();updPut(st);updSumCard();return}
