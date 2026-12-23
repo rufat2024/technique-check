@@ -289,11 +289,11 @@ await test('Калории и кардиобаллы: по пульсу, без 
  await ev(pg,()=>{closeSheet();show('me');meOpen('all')});ok((await pg.innerText('#doneBox')).includes('ккал'),'в истории нет калорий')});
 
 await test('Аккаунт: в меню только свои разделы, дубли открываются с других вкладок и возвращают туда же',async pg=>{
- await pg.click('nav [data-v=me]');ok(await pg.isVisible('#profBox')&&await pg.locator('#meTiles [data-meg]').count()===4,'плиток не четыре');
+ await pg.click('nav [data-v=me]');ok(await pg.isVisible('#profBox')&&await pg.locator('#meTiles [data-meg]').count()===6,'плиток не шесть');
  for(const g of ['body','photo','hist','stg'])ok(!(await pg.locator(`#meTiles [data-meg=${g}]`).count()),'в меню остался дубль: '+g);
  for(const id of ['measBox','doneBox','cloudBox','invBox','photoBox'])ok(!(await pg.isVisible('#'+id)),'в меню виден раздел '+id);
  const h=await ev(pg,()=>document.getElementById('v-me').scrollHeight);ok(h<1500,'вкладка всё ещё длинная: '+h);
- for(const [g,id] of [['inv','invBox'],['cloud','cloudBox']]){await pg.click(`#meTiles [data-meg=${g}]`);ok(await pg.isVisible('#'+id)&&!(await pg.isVisible('#profBox'))&&await pg.isVisible('#meBack'),'раздел не открылся: '+g);await pg.click('#meBack');ok(await pg.isVisible('#meTiles'),'назад не вернул меню')}
+ for(const [g,id] of [['inv','invBox'],['cloud','cloudBox'],['data','dataBox'],['help','helpBox']]){await pg.click(`#meTiles [data-meg=${g}]`);ok(await pg.isVisible('#'+id)&&!(await pg.isVisible('#profBox'))&&await pg.isVisible('#meBack'),'раздел не открылся: '+g);await pg.click('#meBack');ok(await pg.isVisible('#meTiles'),'назад не вернул меню')}
  await pg.click('#meTiles [data-meg=inv]');await pg.click('#invEdit');await pg.click('#ivOk');ok(await pg.isVisible('#invBox')&&!(await pg.isVisible('#meTiles')),'после сохранения раздел закрылся');
  await pg.click('nav [data-v=home]');await pg.click('nav [data-v=me]');ok(await pg.isVisible('#meTiles'),'вкладка не вернулась к меню');
  /* устройства и сторонние данные: отдельным окном из «Аккаунта», в списке настроек их нет */
@@ -308,6 +308,24 @@ await test('Аккаунт: в меню только свои разделы, д
  await ev(pg,()=>{show('hl');document.querySelector('#v-hl [data-hgo=photo]').click()});ok(await pg.isVisible('#photoBox'),'фото прогресса не открылись со «Здоровья»');await pg.click('#meBack');ok(await pg.isVisible('#v-hl'),'назад из фото не вернул на «Здоровье»');
  await ev(pg,()=>{show('home');document.getElementById('streakPill').click()});ok(await pg.isVisible('#doneBox'),'история не открылась с «Тренировок»');await pg.click('#meBack');ok(await pg.isVisible('#v-home'),'назад из истории не вернул на «Тренировки»');
  await ev(pg,()=>{window.STG_ALL=true})});
+await test('Аккаунт 5.76: «Данные» с выгрузкой в таблицу и удалением аккаунта, «Помощь» со справкой и «О приложении»',async pg=>{
+ await ev(pg,()=>{S.hist=[{id:'h1',ts:1,date:'2026-12-01',title:'Грудь; "тест"',dur:1800,kcal:210,ex:[{id:'squat',kind:'w',sets:[{reps:12,w:17.5,rpe:7},{reps:10,w:17.5}]}]}];S.meas=[{date:'2026-12-01',weight:97.8,waist:101}];foodState().days={'2026-12-01':{items:[{t:'08:10',n:'Овсянка',kcal:310,p:11,f:6,c:52}],water:750}};save()});
+ await pg.click('nav [data-v=me]');await pg.click('#meTiles [data-meg=data]');ok(await pg.isVisible('#exp')&&await pg.isVisible('#trashBtn')&&await pg.isVisible('#csvBtn'),'в «Данных» нет копий, корзины или таблицы');
+ ok(!(await pg.locator('#accDel').count()),'удаление аккаунта видно без входа');
+ const c=await ev(pg,()=>({h:csvMake(csvRows('hist')),m:csvRows('meas'),f:csvRows('food')}));
+ ok(c.h.startsWith('\ufeffДата;')&&c.h.includes('"Грудь; ""тест""";30;210;')&&c.h.includes(';1;12;17,5;7')&&c.h.includes(';2;10;17,5;'),'таблица тренировок: '+c.h);
+ ok(c.m.length===2&&c.m[1][0]==='2026-12-01'&&c.m[1].includes('97,8')&&c.m[1].includes('101'),'таблица замеров: '+JSON.stringify(c.m));
+ ok(c.f.length===3&&c.f[1][2]==='Овсянка'&&c.f[1][3]==='310'&&c.f[2][7]==='750','таблица питания: '+JSON.stringify(c.f));
+ await pg.click('#csvBtn');ok(await pg.locator('#sheetIn [data-csv]').count()===3&&(await pg.innerText('#sheetIn')).includes('строк: 2'),'нет выбора таблицы');
+ const [dl]=await Promise.all([pg.waitForEvent('download'),pg.click('#sheetIn [data-csv=hist]')]);ok(/^nookfit-hist-.*\.csv$/.test(dl.suggestedFilename()),'файл таблицы: '+dl.suggestedFilename());await ev(pg,()=>closeSheet());
+ await ev(pg,()=>{S.sync={url:'https://x.example',token:'t'.repeat(20),base:1,google:true,user:{name:'Тест'}};clearTimeout(pushT);renderMe()});ok(await pg.isVisible('#accDel'),'нет удаления аккаунта в «Данных»');
+ await pg.click('#accDel');await pg.waitForTimeout(200);ok((await pg.innerText('body')).includes('Удалить аккаунт и все данные на сервере'),'удаление без подтверждения');
+ await ev(pg,()=>{const b=[...document.querySelectorAll('button')].filter(x=>x.offsetParent&&/^(Отмена|Нет)$/.test(x.textContent.trim()))[0];if(b)b.click();S.sync={url:'',token:'',base:0};clearTimeout(pushT);renderMe()});
+ await pg.click('#meBack');await pg.click('#meTiles [data-meg=help]');const ht=await pg.innerText('#helpBox');ok(ht.includes('NookFit '+await ev(pg,()=>APP_VER))&&ht.includes('Лицензии'),'в «Помощи» нет «О приложении»');
+ await pg.click('#helpBox [data-help=how]');ok((await pg.innerText('#sheetIn')).includes('Как всё устроено'),'справка не открылась');await ev(pg,()=>closeSheet());
+ await pg.click('#helpBox [data-help=pp]');ok(await pg.locator('#sheetIn iframe').count()===1,'политика не открылась');await ev(pg,()=>closeSheet());
+ await ev(pg,()=>{window.STG_ALL=false});await pg.click('#helpBox [data-help=bug]');ok(await pg.isVisible('#stg.on #dbgCard')&&(await pg.innerText('#stg .topbar h2'))==='Отладка','журнал не открылся из «Помощи»');
+ await pg.click('#stBack');await pg.click('#stBack');await pg.click('#meSet');ok(!(await pg.innerText('#stg')).includes('О приложении'),'«О приложении» осталось в настройках');await ev(pg,()=>{window.STG_ALL=true})});
 
 await test('Новый пользователь: чистый старт и мастер первого запуска до готового плана',async pg=>{
  await pg.goto(BASE.replace('?demo=1',''));await pg.evaluate(async()=>{localStorage.clear();await DBS.wipe()});await pg.reload();await pg.waitForTimeout(500);
