@@ -2229,7 +2229,7 @@ await test('Простой режим 5.73: разделы скрываются 
  ok(await ev(pg,()=>JSON.stringify(foodState().days).length)===food0,'данные питания изменились');
  await ev(pg,()=>sectSheet());await pg.click('#sheetIn #sctAll');ok(await ev(pg,()=>!S.settings.sect),'«Показать всё» не сбросило выбор')});
 
-await test('Питание 5.83: «Что съесть» без алкоголя и сладкого, под приём по времени, с причиной на плитке; чип и сумма не вылезают',async pg=>{
+await test('Питание 5.84: «Что съесть» без алкоголя и сладкого, под приём по времени, с причиной на плитке; чип и сумма не вылезают',async pg=>{
  await ev(pg,()=>{window.T_HM='19:10';S.profile.goal='lose';const f=foodState();f.goals={kcal:2200,p:150};
   f.ref=[{id:'r1',n:'Пиво тест светлое',k:43,p:.5,f:0,c:3.5,g:430,kind:'n',ts:1},{id:'r2',n:'Шоколад тест молочный',k:540,p:7,f:31,c:56,g:50,kind:'p',ts:1},
    {id:'r3',n:'Птица тест с овощами',k:130,p:16,f:5,c:5,g:350,kind:'d',fb:2,ts:1},{id:'r4',n:'Манты тест',k:225,p:10,f:11,c:22,g:300,kind:'d',ts:1},

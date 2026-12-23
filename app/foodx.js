@@ -40,7 +40,7 @@ function fadText(){const f=foodState(),A=f.adapt,m=fadMode(),r=(A&&A.calc)||fadC
  el.querySelector('#fadMode').onclick=e=>{const b=e.target.closest('[data-fam]');if(!b)return;S.settings.foodAdapt=b.dataset.fam;const f=foodState();if(f.adapt)delete f.adapt.d;save();try{fadTick(true)}catch(z){}closeSheet();renderFood();foodGoalsSheet()};
  const ok=el.querySelector('#fadOk');if(ok)ok.onclick=()=>{const f=foodState(),A=f.adapt;A.from=A.kcal||fadBase();A.kcal=A.sug;A.kd=today();A.seen=1;delete A.sug;save();closeSheet();renderFood();toast('Норма: '+fxN(A.kcal)+' ккал')}}catch(e){}}}
 
-/* ---------- 2. «Что съесть»: умный подбор (5.83, Rufat 23.12: «думал, должны быть умные рекомендации») ----------
+/* ---------- 2. «Что съесть»: умный подбор (5.84, Rufat 23.12: «думал, должны быть умные рекомендации») ----------
    Раньше: всё, что влезает в остаток калорий, выше то, где больше белка. Своё пиво влезало и попадало в советы.
    Теперь подбор идёт под ближайший приём (по времени и по тому, что уже съедено): своя доля остатка калорий,
    чего не хватает за день (белок, клетчатка), что уже выбрано (жиры, углеводы, сахар, соль), цель «похудеть»
