@@ -308,7 +308,7 @@ await test('Аккаунт: в меню только свои разделы, д
  await ev(pg,()=>{show('hl');document.querySelector('#v-hl [data-hgo=photo]').click()});ok(await pg.isVisible('#photoBox'),'фото прогресса не открылись со «Здоровья»');await pg.click('#meBack');ok(await pg.isVisible('#v-hl'),'назад из фото не вернул на «Здоровье»');
  await ev(pg,()=>{show('home');document.getElementById('streakPill').click()});ok(await pg.isVisible('#doneBox'),'история не открылась с «Тренировок»');await pg.click('#meBack');ok(await pg.isVisible('#v-home'),'назад из истории не вернул на «Тренировки»');
  await ev(pg,()=>{window.STG_ALL=true})});
-await test('Аккаунт 5.79: «Данные» с выгрузкой в таблицу и удалением аккаунта, «Помощь» со справкой и «О приложении»',async pg=>{
+await test('Аккаунт 5.80: «Данные» с выгрузкой в таблицу и удалением аккаунта, «Помощь» со справкой и «О приложении»',async pg=>{
  await ev(pg,()=>{S.hist=[{id:'h1',ts:1,date:'2026-12-01',title:'Грудь; "тест"',dur:1800,kcal:210,ex:[{id:'squat',kind:'w',sets:[{reps:12,w:17.5,rpe:7},{reps:10,w:17.5}]}]}];S.meas=[{date:'2026-12-01',weight:97.8,waist:101}];foodState().days={'2026-12-01':{items:[{t:'08:10',n:'Овсянка',kcal:310,p:11,f:6,c:52}],water:750}};save()});
  await pg.click('nav [data-v=me]');await pg.click('#meTiles [data-meg=data]');ok(await pg.isVisible('#exp')&&await pg.isVisible('#trashBtn')&&await pg.isVisible('#csvBtn'),'в «Данных» нет копий, корзины или таблицы');
  ok(!(await pg.locator('#accDel').count()),'удаление аккаунта видно без входа');
@@ -1097,7 +1097,7 @@ await test('Настройки окном и оборудование: один 
  ok(await pg.locator('#stg .wrap.one').count()===0,'раздел открыт сразу');await pg.click('#stg details.fold:visible>summary >> nth=0');await pg.waitForTimeout(150);ok(await pg.locator('#stg .wrap.one').count()===1,'раздел настроек не открылся окном');
  await pg.click('#stBack');ok(await pg.isVisible('#stg.on')&&await pg.locator('#stg .wrap.one').count()===0&&await pg.locator('#stg details.fold[open]').count()===0,'назад не вернул к плиткам');
  await pg.click('#stBack');ok(!(await pg.isVisible('#stg.on')),'настройки не закрылись');
- /* 5.79: устройства открываются из «Аккаунта» своим окном */
+ /* 5.80: устройства открываются из «Аккаунта» своим окном */
  await ev(pg,()=>{show('me');document.querySelector('#meTiles [data-meg=dev]').click()});await pg.waitForTimeout(150);
  ok(await pg.locator('#stg .wrap.one').count()===1&&await pg.locator('#stg .wrap>details.fold:visible').count()===1,'раздел не открылся окном');ok((await pg.innerText('#stg .topbar h2'))==='Мои устройства','заголовок окна: '+await pg.innerText('#stg .topbar h2'));
  const dv=await ev(pg,()=>S.devices.map(x=>x.type+':'+x.model).join('|'));ok(dv==='band:Smart Band 10 1212|scale:|bike:Велик','дубли не склеились: '+dv);
