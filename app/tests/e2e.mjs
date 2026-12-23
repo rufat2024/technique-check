@@ -2390,5 +2390,15 @@ await test('Справка 5.87: разделы нажимаются, внутр
  await ev(pg,()=>hrHelp());ok(await pg.locator('#sheetIn .hlpL').count()===3&&await pg.isVisible('#hrGo'),'шаги подключения пульса не показаны');
  await ev(pg,()=>{closeSheet();sumHelp();helpOpen('me')});await pg.click('#sheetIn [data-hla="1"]');ok(await ev(pg,()=>$('stg').classList.contains('on')),'настройки не открылись')});
 
+await test('Сводка о здоровье 5.92: «требуют внимания» и «в норме» нажимаются и оставляют в ленте свою группу',async pg=>{
+ await ev(pg,()=>{const h=hcState();h.on=true;h.steps=[];h.sleep=[];for(let i=0;i<14;i++){h.steps.push({d:dAgo(i),v:i<7?4000:9000});h.sleep.push({d:dAgo(i),min:i<7?470:400})}openTrends()});
+ const all=await pg.locator('#met .trc').count(),bad=await pg.locator('#met .trc[data-trg=bad]').count(),good=all-bad;ok(bad>0&&good>0,'нет обеих групп: '+bad+'/'+good);
+ ok((await pg.innerText('#met [data-trf=bad]')).startsWith(bad+' ')&&(await pg.innerText('#met [data-trf=good]')).startsWith(good+' '),'числа на кнопках не совпали с лентой');
+ await pg.click('#met [data-trf=bad]');ok(await pg.locator('#met .trc:visible').count()===bad&&await pg.locator('#met .trc[data-trg=good]:visible').count()===0,'группа «требуют внимания» не отобрана');ok(await pg.isVisible('#trfAll'),'нет «Показать все»');
+ await pg.click('#met [data-trf=good]');ok(await pg.locator('#met .trc:visible').count()===good&&await pg.locator('#met .trc[data-trg=bad]:visible').count()===0,'группа «в норме» не отобрана');
+ await pg.click('#met [data-trf=good]');ok(await pg.locator('#met .trc:visible').count()===all&&!(await pg.isVisible('#trfAll')),'повторное нажатие не вернуло все');
+ await pg.click('#met [data-trf=bad]');await pg.click('#trfAll');ok(await pg.locator('#met .trc:visible').count()===all,'«Показать все» не вернуло ленту');
+ await pg.click('#met [data-trf=bad]');await pg.click('#met .trc:visible');ok(!(await pg.innerText('#met')).includes('Сводка о здоровье'),'из отобранной строки показатель не открылся')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
