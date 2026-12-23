@@ -6,10 +6,10 @@ const SPLIT_N={full:'Всё тело',upper:'Верх тела',lower:'Низ т
 const FOCUS={all:'Всё тело равномерно',upper:'Больше верх',lower:'Больше ноги и ягодицы',core:'Больше пресс'};
 const SCHEME={lose:{sets:3,reps:15,rest:60},muscle:{sets:4,reps:10,rest:90},strength:{sets:5,reps:6,rest:150},keep:{sets:3,reps:12,rest:75}};
 let PW=null;
-function planDefaults(){const p=S.profile;return{goal:p.goal||'keep',freq:Math.min(6,Math.max(2,p.freq||3)),days:null,dur:45,lv:1,focus:'all',cardio:S.profile.equip.includes('bike')?'rest':'none',time:(S.settings.remind&&S.settings.remind.time)||'19:00',seed:1}}
-function planOk(e,lv){return e.t!=='cardio'&&e.lv<=lv&&e.eq.every(x=>S.profile.equip.includes(x))&&!invLimit(e).length&&(S.inv.incline||!/на наклонной|вниз головой/i.test(e.n))}
+function planDefaults(){const p=S.profile;return{goal:p.goal||'keep',freq:Math.min(6,Math.max(2,p.freq||3)),days:null,dur:45,lv:1,focus:'all',cardio:S.profile.equip.some(x=>['bike','tread','ellip','rower'].includes(x))?'rest':'none',time:(S.settings.remind&&S.settings.remind.time)||'19:00',seed:1}}
+function planOk(e,lv){return e.t!=='cardio'&&e.lv<=lv&&eqOk(e)&&!invLimit(e).length&&(S.inv.incline||!/на наклонной|вниз головой/i.test(e.n))}
 function planScore(e,seed){let h=0;const s=e.id+seed;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;
- const lv=planScore.lv||1;/* опытному сначала упражнения с весом и своего уровня, а не «с колен» */return(lv>=2?(e.eq.some(x=>x!=='none'&&x!=='bench')?5:0)+(e.lv>=2?3:0)-(lv===3&&e.lv===1&&!e.eq.some(x=>x!=='none'&&x!=='bench')?6:0):0)+(hasAnim(e)?3:0)+(e.chk?2:0)+(S.fav.includes(e.id)?2:0)+(lastFor(e.id)?1:0)+((e.m2||[]).length?1:0)+(h%1000)/1000*(seed>1?4:.5)}
+ const lv=planScore.lv||1;/* опытному сначала упражнения с весом и своего уровня, а не «с колен» */return(lv>=2?(e.eq.some(x=>x!=='none'&&x!=='bench')?5:0)+(e.lv>=2?3:0)-(lv===3&&e.lv===1&&!e.eq.some(x=>x!=='none'&&x!=='bench')?6:0):0)+gymPref(e)+(hasAnim(e)?3:0)+(e.chk?2:0)+(S.fav.includes(e.id)?2:0)+(lastFor(e.id)?1:0)+((e.m2||[]).length?1:0)+(h%1000)/1000*(seed>1?4:.5)}
 function planCands(m,lv,seed){return allEx().filter(e=>e.m[0]===m&&planOk(e,lv)).sort((a,b)=>planScore(b,seed)-planScore(a,seed))}
 function planItem(e,a){const it=newItem(e.id);const sc=SCHEME[a.goal]||SCHEME.keep;if(kindOf(e)==='reps'){it.sets=a.lv===1?Math.min(sc.sets,4):sc.sets;it.reps=e.t==='core'?15:(a.goal==='strength'&&a.lv===1?8:sc.reps);it.rest=e.t==='core'?45:sc.rest;/* новичку упражнения со своим весом на грудь, плечи и трицепс даём короче; после 50 лет тоже */if(a.lv===1&&!e.eq.some(x=>x!=='none'&&x!=='bench')&&['chest','triceps','shoulders'].includes(e.m[0]))it.reps=Math.min(it.reps,8);if((S.profile.age||0)>=50&&a.lv===1)it.sets=Math.min(it.sets,3);
   {const L=lastFor(e.id);if(!L)it.w=invStart(e,a.lv);else{/* вес берём из последней тренировки с этим упражнением, а не из старого комплекса */const mw=topW(L.sets.filter(s=>s.done!==false).map(s=>s.w||0));if(mw>0||mw<0)it.w=mw}}const o=invOptions(e);if(o&&it.w&&!o.includes(it.w)){const lo=o.filter(v=>v<=it.w);it.w=lo.length?lo[lo.length-1]:o[0]}}return it}
@@ -41,6 +41,7 @@ function planSwap(items,k,lv){const E=EX(items[k].ex);if(kindOf(E)==='cardio')re
 function planWizard(){PW=PW||planDefaults();const a=PW;const days=a.days||PLAN_DAYS[a.freq];
  const seg=(id,opts,cur)=>`<div class="row wrapf" style="gap:6px" id="${id}">${Object.entries(opts).map(([v,n])=>`<button class="chip ${String(cur)===String(v)?'on':''}" data-v="${v}">${n}</button>`).join('')}</div>`;
  sheet(`<h2>🗓 План на неделю</h2><div class="mut sm">Ответь на вопросы, соберу комплексы под тебя. Потом всё можно поменять.</div>
+ <label class="f">Где тренируюсь</label>${seg('pwP',PLACES,placeNow())}
  <label class="f">Для чего тренируемся</label>${seg('pwG',GOALS,a.goal)}
  <label class="f">Сколько тренировок в неделю</label>${seg('pwF',{2:'2',3:'3',4:'4',5:'5',6:'6'},days.length)}
  <label class="f">В какие дни</label><div class="row wrapf" style="gap:6px" id="pwD">${DAYN.map((n,d)=>`<button class="chip ${days.includes(d)?'on':''}" data-d="${d}">${n}</button>`).join('')}</div>
@@ -53,7 +54,7 @@ function planWizard(){PW=PW||planDefaults();const a=PW;const days=a.days||PLAN_D
  <label class="f">Травмы и болезни</label><div class="tip"><span>${S.med.limits.length?esc(S.med.limits.map(k=>LIMITS[k][0]).join(', ')):'Не указано'}</span><br><button class="btn s out" id="pwMedE" style="margin-top:8px">Указать</button></div>
  <button class="btn" id="pwGo" style="margin-top:16px">Собрать план</button><button class="btn sec" data-close style="margin-top:10px">Отмена</button>`,el=>{
   const bind=(id,key,num)=>el.querySelector('#'+id).onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;a[key]=num?+b.dataset.v:b.dataset.v;if(key==='freq')a.days=null;planWizard()};
-  bind('pwG','goal');bind('pwF','freq',1);bind('pwT','dur',1);bind('pwL','lv',1);bind('pwX','focus');bind('pwC','cardio');
+  el.querySelector('#pwP').onclick=e=>{const b=e.target.closest('[data-v]');if(!b||b.dataset.v===placeNow())return;placeSet(b.dataset.v);save();/* кардио по умолчанию зависит от того, есть ли кардиотренажёр */a.cardio=planDefaults().cardio;render();planWizard()};bind('pwG','goal');bind('pwF','freq',1);bind('pwT','dur',1);bind('pwL','lv',1);bind('pwX','focus');bind('pwC','cardio');
   el.querySelector('#pwD').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;const d=+b.dataset.d;let ds=(a.days||PLAN_DAYS[a.freq]).slice();ds=ds.includes(d)?ds.filter(x=>x!==d):ds.concat(d);if(!ds.length)return;a.days=ds.sort();a.freq=ds.length;planWizard()};
   el.querySelector('#pwTime').onchange=e=>a.time=e.target.value||a.time;
   el.querySelector('#pwInvE').onclick=()=>editInv();el.querySelector('#pwMedE').onclick=()=>editMed();

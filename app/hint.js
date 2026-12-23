@@ -80,7 +80,7 @@ const LIB_EW={none:'без инвентаря без оборудования б
 const LIB_STOP=new Set(['для','на','с','со','и','в','без','упражнение','упражнения','упражнений','тренировка','хочу','накачать','качать','прокачать','подкачать','мне']);
 function libStem(t){return t.length>=7?t.slice(0,-3):t.length>=4?t.slice(0,-1):t}
 function libHay(e){const ms=(e.m||[]).concat(e.m2||[]);
- return[e.n,e.aka||'',ms.map(m=>MUS[m]?MUS[m].n:'').join(' '),(e.m||[]).map(m=>LIB_MW[m]||'').join(' '),(e.eq||[]).map(x=>(EQUIP[x]||'')+' '+(LIB_EW[x]||'')).join(' '),TYPES[e.t]||'',e.t==='cardio'?'выносливость похудение жир':e.t==='core'?'живот':'сила',
+ return[e.n,e.aka||'',ms.map(m=>MUS[m]?MUS[m].n:'').join(' '),(e.m||[]).map(m=>LIB_MW[m]||'').join(' '),(e.eq||[]).map(x=>(EQUIP[x]||'')+' '+(LIB_EW[x]||'')).join(' ')+(e.mc&&MACH[e.mc]?' '+MACH[e.mc]:''),TYPES[e.t]||'',e.t==='cardio'?'выносливость похудение жир':e.t==='core'?'живот':'сила',
   e.lv===1?'новичок новичку новичка лёгкое простое начинающим':e.lv===3?'сложное опытным':'средний',typeof perSide==='function'&&perSide(e)?'одной на одну сторону':''].join(' ').toLowerCase().replace(/ё/g,'е')}
 function libQt(q){return String(q||'').toLowerCase().replace(/ё/g,'е').split(/[\s,.;]+/).filter(t=>t&&!LIB_STOP.has(t))}
 function libTok(hay,t){return hay.includes(t)||hay.includes(libStem(t))}

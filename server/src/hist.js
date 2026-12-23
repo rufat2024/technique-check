@@ -106,7 +106,7 @@ export function undoChanges(s, changes, now) {
 }
 
 /* понятные строки для экрана «Правки ИИ» */
-const PROF = { name: 'имя', age: 'возраст', height: 'рост', sex: 'пол', goal: 'цель', freq: 'тренировок в неделю', equip: 'оборудование' };
+const PROF = { name: 'имя', age: 'возраст', height: 'рост', sex: 'пол', goal: 'цель', freq: 'тренировок в неделю', equip: 'оборудование', place: 'место тренировок' };
 const DN = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
 const short = v => { const t = Array.isArray(v) ? v.join(', ') : v && typeof v === 'object' ? '…' : String(v == null ? '—' : v); return t.length > 40 ? t.slice(0, 39) + '…' : t; };
 function what(t, k, v) {

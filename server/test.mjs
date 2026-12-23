@@ -45,6 +45,14 @@ await t('данные пользователей раздельные, влад�
  assert.equal((await call('/api/state',{method:'PUT',token:A.token,body:{state:st('Аня'),base:0}})).status,200);assert.equal((await call('/api/state',{method:'PUT',token:B.token,body:{state:st('Боря'),base:0}})).status,200);
  assert.equal((await call('/api/state',{method:'PUT',token:env.PODHOD_TOKEN,body:{state:st('Руфат'),base:0}})).status,200);
  assert.equal((await call('/api/state',{token:A.token})).body.state.profile.name,'Аня');assert.equal((await call('/api/state',{token:B.token})).body.state.profile.name,'Боря');assert.equal((await call('/api/state',{token:env.PODHOD_TOKEN})).body.state.profile.name,'Руфат');assert.equal(T.state.size,3)});
+await t('MCP 6.05: место тренировок и тренажёры в профиле, тренажёр в упражнении',async()=>{const J=r=>JSON.parse(r.body.result.content[0].text);
+ let r=await mcp(B.mcp,'update_profile',{equip:['db','none']});r=await mcp(B.mcp,'update_profile',{place:'gym'});assert.ok(!r.body.result.isError,JSON.stringify(r.body));let p=J(r);
+ assert.equal(p.profile.place,'gym');assert.ok(p.profile.equip.includes('mach')&&p.profile.equip.includes('cable')&&p.machines==='все');
+ r=await mcp(B.mcp,'update_profile',{machines:['legpress','nope']});assert.ok(r.body.result.isError&&/nope/.test(r.body.result.content[0].text));
+ r=await mcp(B.mcp,'update_profile',{machines:['legpress','pec']});assert.deepEqual(J(r).machines,['legpress','pec']);
+ const L=J(await mcp(B.mcp,'list_exercises',{equipment:'mach'}));const ex=(L.exercises||L).find(e=>e.id==='x_m_legpress');assert.equal(ex.machine,'Жим ногами');
+ r=await mcp(B.mcp,'update_profile',{place:'home'});p=J(r);assert.deepEqual(p.profile.equip,['db','none']);assert.equal(p.machines,'все');
+ r=await mcp(B.mcp,'update_profile',{place:'gym'});assert.deepEqual(J(r).machines,['legpress','pec']);await mcp(B.mcp,'update_profile',{place:'home'})});
 await t('MCP: у каждого свой адрес и только свои данные',async()=>{const a=await mcp(A.mcp,'get_measurements'),b=await mcp(B.mcp,'update_profile',{age:41});assert.ok(a.body.result.content[0].text.includes('70'));assert.ok(!b.body.result.isError,JSON.stringify(b.body));
  assert.equal((await call('/api/state',{token:B.token})).body.state.profile.age,41);assert.equal((await call('/api/state',{token:A.token})).body.state.profile.age,30);
  const o=await mcp(env.PODHOD_TOKEN,'get_overview');assert.ok(o.body.result.content[0].text.includes('Руфат'))});

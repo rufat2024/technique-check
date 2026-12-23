@@ -64,10 +64,11 @@ function coAdd(items,ms,need){const busy=items.map(x=>x.ex);for(const m of ms){c
  let p=items.length;while(p>0&&EX(items[p-1].ex).t!=='strength')p--;return items.slice(0,p).concat(it,items.slice(p))}}return null}
 /* советы по списку упражнений: k ключ (его помнит «Оставить»), t текст, fix новый список или null */
 function coFind(items,c){const F=[],eq=S.profile.equip,st=coStr(items);if(!st.length)return F;const nm=i=>'«'+EX(i.ex).n+'»';
- items.forEach((i,k)=>{const E=EX(i.ex);if(kindOf(E)==='cardio')return;const lim=invLimit(E),miss=E.eq.filter(q=>!eq.includes(q)&&q!=='none');
+ items.forEach((i,k)=>{const E=EX(i.ex);if(kindOf(E)==='cardio')return;const lim=invLimit(E),miss=E.eq.filter(q=>!eq.includes(q)&&q!=='none'),noM=!miss.length&&!machOk(E);
   const add=(key,t)=>{const fix=coSwap(items,k);F.push({k:key+':'+i.ex,t:t+(fix?'':'. Замены под твой инвентарь нет'),fix})};
   if(lim.length)add('lim',`${nm(i)}: осторожно, ты указал ${lim.join(', ').toLowerCase()}`);
   else if(miss.length)add('eq',`${nm(i)}: в инвентаре нет (${miss.map(q=>EQUIP[q].toLowerCase()).join(', ')})`);
+  else if(noM)add('eq',`${nm(i)}: в твоём зале нет тренажёра «${MACH[E.mc]}»`);
   else if(S.profile.lv&&E.lv>S.profile.lv)add('lv',`${nm(i)}: сложнее твоего уровня`);
   else if(kindOf(E)==='reps'&&i.w>0){const o=(invOptions(E)||[]).filter(v=>v>0);if(o.length>1&&!o.some(v=>Math.abs(v-i.w)<.01)){const w=invSnap(E,i.w);F.push({k:'w:'+i.ex,t:`${nm(i)}: ${kg(i.w)} из инвентаря не собрать, ближе всего ${kg(w)}`,fix:items.map((x,q)=>q===k?Object.assign({},x,{w}):x)})}}});
  /* сначала маленькая мышца, потом упражнение, где она помогает: она уже устала */
