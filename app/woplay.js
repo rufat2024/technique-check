@@ -32,7 +32,7 @@ function woHero(a,nx){const sr=typeof SR==='object'&&SR?SR:null;const di=sr?sr.i
   :cj<0?`<button class="btn" data-cur="">▶ К следующему: ${esc(EX(a.ex[nx[0]].id).n)}</button>`
   :isC?(bike.item===di&&(bike.run||bike.paused)?`<button class="btn" data-bike="${di}" id="woBkOpen">⏱ <span id="woBkLive">${bike.run?'Идёт':'Пауза'}</span> · открыть таймер</button>`:`<button class="btn" data-bike="${di}">▶ Запустить таймер</button>`)
   :`<button class="btn" id="woGo" data-go="${di},${cj}">▶ Начать подход</button>`}</div></div>`}
-function woAfter(){const st=$('woStage');if(!st)return;const r=$('rest');if(r&&r.parentNode!==st)st.appendChild(r);
+function woAfter(){const st=$('woStage');if(!st)return;const r=$('rest');if(r&&r.parentNode!==st)st.appendChild(r);/* подпись «Дальше» в окне отдыха: вес и повторы могли поменять во время отдыха */{const nb=$('rNextBox');if(r&&nb&&r.classList.contains('on')&&nb.innerHTML)nb.innerHTML=restNextCard()}
  const b=id=>$(id);if(b('woTip'))b('woTip').onclick=()=>{WOP.cue++;woCueTick(true)};
  if(b('woRestGo'))b('woRestGo').onclick=()=>{const nx=curSet();const e=nx?S.active.ex[nx[0]]:null;startRest(e&&e.rest||60,nx?`Дальше: ${EX(e.id).n}, подход ${nx[1]+1}`:'')};
  if(b('woAdd2'))b('woAdd2').onclick=()=>$('woAddEx').click();if(b('woFin2'))b('woFin2').onclick=finishWorkout;

@@ -158,7 +158,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='5.84';
+const APP_VER='5.86';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -904,8 +904,8 @@ function restNextCard(){const nx=S.active&&(typeof curSet==='function'?curSet():
  return`<div class="rnx"><div class="row"><span class="pill acc">Дальше</span><span class="mut sm sp" style="text-align:right">упражнение ${i+1} из ${S.active.ex.length}${e.kind==='cardio'?'':` · подход ${j+1} из ${e.sets.length}`}</span></div><div class="woan" data-ex="${E.id}">${an}</div><h2 style="margin:8px 0 2px">${esc(E.n)}</h2><div class="wotg">${tg}</div></div>`}
 function startRest(sec,next){runTimer(sec,'Отдых',null,next);/* отдых переживает перезагрузку страницы */if(S.active){S.active.rest={end:rest.end,total:sec,next:next||''};save()}$('rNextBox').innerHTML=restNextCard();if($('rNextBox').innerHTML)$('rNext').textContent=''}
 function runTimer(sec,title,cb,next){rest.t0=Date.now();rest.total=sec;rest.end=Date.now()+sec*1000;rest.warned=false;rest.cnt=0;rest.over=false;rest.cb=cb;$('rNextBox').innerHTML='';$('rCheer').innerHTML='';if(typeof hrPaint==='function')setTimeout(hrPaint,0);$('rLeft').style.color='';$('rTitle').textContent=title;$('rNext').textContent=next||'';$('rSkip').textContent=cb?'Готово':'⏭ Пропустить';try{$('wo').scrollTop=0}catch(e){}
- $('rArc').style.stroke=cb?'#7cc4ff':'#c8f04a';$('rest').classList.add('on');clearInterval(rest.t);rest.t=setInterval(tickRest,250);tickRest();if(!cb)restNotify(sec,next);else{restNotify.title='Время вышло';restNotify(sec,title)}if(cb){beep(1,660,.1);say('Поехали')}}
-function tickRest(){const left=(rest.end-Date.now())/1000;/* фон под отдыхом светлеет к концу: тренировка видна всё время */$('rest').style.setProperty('--rd',(.08+.42*Math.max(0,Math.min(1,left/(rest.total||1)))).toFixed(2));$('rLeft').textContent=fmt(Math.ceil(left));$('rArc').style.strokeDashoffset=615.8*(1-Math.max(0,left)/rest.total);
+ $('rArc').style.stroke=cb?'#7cc4ff':'#c8f04a';$('rest').classList.add('on');clearInterval(rest.t);rest.t=setInterval(tickRest,250);tickRest();rest.nText=cb?title:next;if(!cb)restNotify(sec,next);else{restNotify.title='Время вышло';restNotify(sec,title)}if(cb){beep(1,660,.1);say('Поехали')}}
+function tickRest(){const left=(rest.end-Date.now())/1000;/* отдых светлеет к концу: и фон, и само окно, иначе окно закрывает анимацию и перемены не видно (Rufat 23.12) */{const p=Math.max(0,Math.min(1,left/(rest.total||1))),R=$('rest');R.style.setProperty('--rd',(.5*p).toFixed(2));R.style.setProperty('--rb',(.45+.47*p).toFixed(2))}$('rLeft').textContent=fmt(Math.ceil(left));$('rArc').style.strokeDashoffset=615.8*(1-Math.max(0,left)/rest.total);
  {const c=Math.ceil(left);if(left>0&&c<=5&&c!==rest.cnt&&rest.total>=8){rest.cnt=c;beep(1,c===1?784:660,.1)}}
  /* время вышло: только сигнал. Ничего не закрывается и не начинается само, таймер считает сверх плана до нажатия кнопки */
  if(left<=0){if(!rest.over){rest.over=true;restNotify(0);beep(3,988);buzz([300,120,300]);$('rLeft').style.color='#ef4444';if(rest.cb){say('Время вышло');$('rTitle').textContent='Время вышло, нажми «Готово»'}else{say('Отдых закончен');$('rTitle').textContent='Отдых закончен, нажми «Дальше»';$('rSkip').textContent='Дальше ▶'}}
@@ -914,8 +914,13 @@ function tickRest(){const left=(rest.end-Date.now())/1000;/* фон под от�
 function restoreRest(){try{const r=S.active&&S.active.rest;if(!r||!r.end||$('rest').classList.contains('on'))return;const tot=r.total,end=r.end;startRest(Math.max(1,Math.round((end-Date.now())/1000)),r.next);rest.total=tot||rest.total;rest.end=end;S.active.rest.end=end;S.active.rest.total=rest.total;save();if(end<=Date.now())restNotify(0);tickRest()}catch(e){}}
 function stopRest(){if(S.active&&S.active.rest){delete S.active.rest;save()}restNotify(0);clearInterval(rest.t);$('rest').classList.remove('on')}
 $('rSkip').onclick=()=>{const cb=rest.cb;const el=rest.t0?Math.round((Date.now()-rest.t0)/1000):Math.round(rest.total-(rest.end-Date.now())/1000);stopRest();if(cb){if(typeof ed==='object'&&ed&&el>0)ed.reps=el;cb()}};
-$('rPlus').onclick=()=>{rest.end+=15000;rest.total+=15;if(S.active&&S.active.rest){S.active.rest.end=rest.end;S.active.rest.total=rest.total;save()}tickRest()};
-$('rMinus').onclick=()=>{rest.end=Math.max(Date.now(),rest.end-15000);if(S.active&&S.active.rest){S.active.rest.end=rest.end;save()}tickRest()};
+/* «+15» и «−15»: вместе с таймером переносится и уведомление о конце отдыха, иначе оно приходит по старому времени (Rufat 23.12) */
+function restShift(d){if(d>0){/* отдых уже вышел: добавка считается от текущего момента */rest.end=Math.max(rest.end,Date.now())+d*1000;rest.total+=d}else rest.end=Math.max(Date.now(),rest.end+d*1000);
+ if(S.active&&S.active.rest){S.active.rest.end=rest.end;S.active.rest.total=rest.total;save()}const left=Math.round((rest.end-Date.now())/1000);
+ if(left>0){if(rest.over){rest.over=false;$('rLeft').style.color='';$('rTitle').textContent=rest.cb?rest.nText||'':'Отдых';if(!rest.cb)$('rSkip').textContent='⏭ Пропустить'}rest.cnt=0;if(rest.cb)restNotify.title='Время вышло';restNotify(left,rest.nText)}
+ tickRest()}
+$('rPlus').onclick=()=>restShift(15);
+$('rMinus').onclick=()=>restShift(-15);
 
 /* велотренажёр */
 /* бережный режим нагрузки: возраст от 60 либо отмечены давление или сердце */

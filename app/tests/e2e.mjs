@@ -2327,5 +2327,27 @@ await test('Бережный режим 5.83: лёгкая неделя пред
  r=await ev(pg,()=>{S.active=null;save();show('home');document.querySelector('#careBox_home [data-care=dloff]').click();const off=!careLight()&&!careDlOffer();S.settings.care={};S.settings.careDl=false;save();return{off,sw:!careDlOffer()}});
  ok(r.off,'после отмены снова предлагает на этой же неделе');ok(r.sw,'выключатель в настройках не действует')});
 
+await test('Отдых 5.86: окно и фон светлеют к концу, подпись «Дальше» берёт новый вес, подсказка не под окном, пульс один',async pg=>{
+ await ev(pg,()=>{S.settings.rate=false;startItems('Тест',[{ex:'bench',sets:3,reps:12,w:17,rest:90,step:1}],null)});await pg.waitForTimeout(250);await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');ok(await pg.isVisible('#rest'),'отдых не пошёл');
+ const al=()=>ev(pg,()=>{tickRest();const cs=getComputedStyle(document.getElementById('rest'));return[+cs.getPropertyValue('--rd'),+cs.getPropertyValue('--rb')]});
+ const a=await al();await ev(pg,()=>{rest.end=Date.now()+45000});const b=await al();await ev(pg,()=>{rest.end=Date.now()+2000});const c=await al();
+ ok(a[0]>=.45&&a[1]>=.88,'в начале отдых не тёмный: '+a);ok(b[0]<a[0]-.15&&b[1]<a[1]-.15,'к середине не посветлело: '+b);ok(c[0]<=.05&&c[1]<=.5,'к концу не посветлело: '+c);
+ await ev(pg,()=>{S.active.ex[0].sets.forEach(s=>{if(!s.done)s.w=24});renderWo()});const t=await pg.innerText('#rNextBox');ok(/24 кг/.test(t)&&!/17/.test(t),'подпись «Дальше» со старым весом: '+t);
+ const g=await ev(pg,()=>{const q=s=>document.querySelector(s).getBoundingClientRect(),cu=q('#woCue'),bx=q('#rest .rbox');return{gap:bx.top-cu.bottom,hr:getComputedStyle(document.querySelector('#woStage .wohr')).display}});
+ ok(g.gap>=0,'подсказка заходит под окно отдыха: '+g.gap);ok(g.hr==='none'&&await pg.isVisible('#rest .hrp'),'пульс показан дважды или не показан');
+ await pg.click('#rSkip');ok(await ev(pg,()=>getComputedStyle(document.querySelector('#woStage .wohr')).display!=='none'),'после отдыха пульс не вернулся')});
+
+await test('Отдых 5.86: «+15» и «−15» переносят уведомление о конце отдыха, «Пропустить» и конец тренировки его отменяют',async pg=>{
+ await ev(pg,()=>{window.NL=[];window.Capacitor={Plugins:{LocalNotifications:{cancel:()=>{NL.push(['c']);return Promise.resolve()},schedule:o=>{const n=o.notifications[0];NL.push(['s',Math.round((n.schedule.at-Date.now())/1000),n.body]);return Promise.resolve()},createChannel:()=>Promise.resolve(),checkPermissions:()=>Promise.resolve({display:'granted'}),requestPermissions:()=>Promise.resolve({display:'granted'})}}};
+  S.settings.sound=true;S.settings.rate=false;startItems('Тест',[{ex:'bench',sets:3,reps:12,w:17,rest:90,step:1}],null)});await pg.waitForTimeout(250);await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');
+ const last=()=>ev(pg,()=>NL[NL.length-1]),near=(v,x)=>Math.abs(v-x)<=1;let l=await last();ok(l[0]==='s'&&near(l[1],90)&&/Жим/.test(l[2]),'уведомление не поставлено на 90 с: '+l);
+ await pg.click('#rPlus');await pg.click('#rPlus');l=await last();ok(l[0]==='s'&&near(l[1],120)&&/Жим/.test(l[2]),'после «+15» дважды уведомление не на 120 с: '+l);
+ ok(await ev(pg,()=>{const k=NL.length-1;return NL[k-1][0]==='c'}),'старое уведомление не отменено перед новым');
+ await pg.click('#rMinus');l=await last();ok(l[0]==='s'&&near(l[1],105),'после «−15» уведомление не на 105 с: '+l);
+ await ev(pg,()=>{rest.end=Date.now()-4000});await pg.waitForTimeout(600);ok((await pg.innerText('#rLeft')).startsWith('+'),'нет счёта сверх плана');
+ await pg.click('#rPlus');l=await last();ok(l[0]==='s'&&near(l[1],15)&&/0:1[45]/.test(await pg.innerText('#rLeft'))&&/Пропустить/.test(await pg.innerText('#rSkip')),'«+15» после конца отдыха не дал новые 15 с: '+l);
+ await pg.click('#rSkip');l=await last();ok(l[0]==='c','«Пропустить» не отменил уведомление: '+l);
+ await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');l=await last();ok(l[0]==='s','второй отдых без уведомления');await ev(pg,()=>{S.active=null;save();stopRest();closeWorkout()});l=await last();ok(l[0]==='c','конец тренировки во время отдыха не отменил уведомление: '+l)});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
