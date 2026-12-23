@@ -22,6 +22,7 @@ function planBuild(a){planScore.lv=a.lv||1;const days=(a.days&&a.days.length?a.d
   if(tp==='full'){/* A/B/C: чередуем порядок, чтобы дни отличались */const rot=k%3;if(rot===1)slots=['hams','lats','chest','shoulders','quads','abs','triceps','biceps','glutes'];if(rot===2)slots=['glutes','lats','chest','shoulders','quads','abs','biceps','triceps','hams'];
    if(a.focus==='upper')slots=slots.filter(m=>!['glutes','hams'].includes(m)||m===slots[0]).concat('traps');if(a.focus==='lower')slots=['quads','glutes','hams'].concat(slots.filter(m=>!['quads','glutes','hams','biceps'].includes(m)));if(a.focus==='core')slots.splice(3,0,'abs')}
   else if(a.focus==='core'&&!slots.includes('abs'))slots.splice(3,0,'abs');
+  if(typeof pxSlots==='function')slots=pxSlots(slots,tp,a,cnt);
   const items=[];const dayUsed=new Set();
   for(const m of slots){if(items.length>=cnt)break;const c=planCands(m,a.lv,a.seed).filter(e=>!dayUsed.has(e.id));if(!c.length)continue;const e=c.find(x=>!used.has(x.id))||c[0];used.add(e.id);dayUsed.add(e.id);items.push(planItem(e,a))}
   /* если мышц не хватило (мало инвентаря), добираем любыми подходящими */
