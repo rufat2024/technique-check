@@ -2656,5 +2656,25 @@ await test('6.00: своё упражнение: создание, правка,
  await ev(pg,()=>{closeFull('exd');S.sync.url='https://x.invalid';S.sync.token='t';renderCloud()});await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));
  ok(await ev(pg,()=>shR('ex')&&S.share.w_ex===true&&SHARE_G[0][1].includes('ex')),'по умолчанию чтение и запись своих упражнений не включены');await pg.click('#cloudBox [data-share=ex]');ok(await ev(pg,()=>S.share.ex===false&&S.share.w_ex===false),'выключение чтения не сняло запись');await pg.click('#cloudBox [data-sharew=ex]');ok(await ev(pg,()=>S.share.ex===true&&S.share.w_ex===true),'«Менять» не включило чтение')});
 
+await test('Картинки 6.00: анимация нового упражнения качается по требованию один раз, работает без интернета, «Только Wi-Fi» бережёт мобильный интернет',async pg=>{
+ const mk=(id,n)=>({id,n,t:'strength',eq:['db'],m:['lats'],m2:[],lv:1,tips:[],bad:[],an:1});
+ const cat={fmt:1,v:{food:'aaaaaaaaaaa1',ex:'bbbbbbbbbbb1',cx:'ccccccccccc1'},items:{food:[],cx:[],ex:[mk('zz_one','Первое новое'),mk('zz_two','Второе новое'),{...mk('zz_evil','Без обещания'),an:0}]}};
+ let hits=[],off=false;const webp=fs.readFileSync(path.join(ROOT,'app/img/an/squat.webp'));
+ await pg.route('https://podhod.rufat2005.workers.dev/**',rt=>{const u=new URL(rt.request().url());if(u.pathname==='/api/cat')return rt.fulfill({contentType:'application/json',body:JSON.stringify(u.searchParams.get('get')==='1'?cat:{fmt:1,v:cat.v})});return rt.fulfill({contentType:'application/json',body:'{"rel":null}'})});
+ await pg.route('https://raw.githubusercontent.com/**',rt=>{const u=rt.request().url();hits.push(u);if(off)return rt.abort();rt.fulfill({contentType:'image/webp',headers:{'Access-Control-Allow-Origin':'*'},body:webp})});
+ const shown=async()=>{await pg.waitForTimeout(700);return ev(pg,()=>{const im=document.querySelector('#exAnim img');return im?{src:im.getAttribute('src').slice(0,5),w:im.naturalWidth,vis:im.style.visibility}:null})};
+ await ev(pg,()=>catCheck(true));ok(await ev(pg,()=>EX('zz_one').n==='Первое новое'&&EX_ANI.has('zz_one')&&!EX_ANI.has('zz_evil')),'справочник не отметил анимацию нового упражнения');
+ await ev(pg,()=>openEx('zz_one'));let a=await shown();ok(a&&a.src==='blob:'&&a.w>0&&a.vis!=='hidden','анимация не подгрузилась: '+JSON.stringify(a));
+ ok(hits.length===1&&hits[0]==='https://raw.githubusercontent.com/rufat2024/technique-check/main/app/img/an/zz_one.webp','качалось не то или не оттуда: '+hits);
+ await ev(pg,()=>{closeFull('exd');openEx('zz_one')});a=await shown();ok(a.src==='blob:'&&hits.length===1,'повторный показ качает заново');
+ /* без интернета после перезапуска: из хранилища телефона */
+ off=true;await pg.reload();await pg.waitForTimeout(800);await ev(pg,()=>openEx('zz_one'));a=await shown();ok(a&&a.src==='blob:'&&a.w>0&&hits.length===1,'без интернета скачанная анимация не показалась: '+JSON.stringify(a)+' '+hits.length);
+ /* то, чего справочник не обещал, не качается никогда */
+ off=false;await ev(pg,()=>{closeFull('exd');const im=new Image();im.id='zzprobe';im.src='img/an/zz_evil.webp';document.body.appendChild(im)});await pg.waitForTimeout(400);ok(hits.length===1,'скачан файл, которого нет в справочнике');
+ /* мобильный интернет и «Только Wi-Fi»: не качаем; выключили настройку — качаем */
+ await ev(pg,()=>{Object.defineProperty(navigator,'connection',{value:{type:'cellular'},configurable:true});openEx('zz_two')});a=await shown();ok(hits.length===1&&(!a||a.src!=='blob:'),'при «Только Wi-Fi» скачано через мобильный интернет');
+ await ev(pg,()=>{closeFull('exd');show('me');meOpen('upd')});await pg.click('#mediaWifiTg');ok(await ev(pg,()=>S.settings.mediaWifi===false),'«Только Wi-Fi» не выключилось');
+ await ev(pg,()=>openEx('zz_two'));a=await shown();ok(a&&a.src==='blob:'&&hits.length===2&&hits[1].endsWith('/img/an/zz_two.webp'),'после выключения «Только Wi-Fi» не скачалось: '+JSON.stringify(a))});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

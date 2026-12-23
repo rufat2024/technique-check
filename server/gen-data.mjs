@@ -18,6 +18,12 @@ const uniq=(items,what)=>{const s=new Set();items.forEach(x=>{if(!/^[a-z][a-z0-9
 const pick=(o,keys)=>{const r={};keys.forEach(k=>{if(o[k]!==undefined&&o[k]!==''&&o[k]!==null)r[k]=o[k]});return r};
 const exKeys=['id','n','aka','t','eq','m','m2','lv','k','p','w','chk','img','one','asst','w0','stp','tips','bad','src','v'];
 const ex=uniq(D.LIB.map(e=>pick({...e,img:e.img||D.IMG[e.id]},exKeys)).concat(D.LIB_GYM.map(e=>pick(e,exKeys)),D.LIB_EXTRA.map(e=>pick(e,exKeys))),'упражнения');
+/* картинки по требованию (6.00): что из картинок упражнения лежит в репозитории и может быть отдано телефону */
+const has=f=>fs.existsSync(path.join(app,'img',f));
+/* показывать анимацию или рисунок решает само приложение (списки EX_ANI и EX_ART в app.js): берём те же списки */
+const setOf=n=>{const m=rd('app.js').match(new RegExp('\\b'+n+'=new Set\\((\\[[^\\]]*\\])\\)'));if(!m)throw new Error(n+' не найден в app/app.js');return new Set(new Function('return '+m[1])())};
+const ANI=setOf('EX_ANI'),ART=setOf('EX_ART');
+ex.forEach(e=>{if(ANI.has(e.id)&&has('an/'+e.id+'.webp'))e.an=1;if(ART.has(e.id)&&has('ex/'+e.id+'-0.webp')&&has('ex/'+e.id+'-1.webp'))e.art=1;if(e.img&&/^[A-Za-z0-9_.\-]{1,80}$/.test(e.img)&&has(e.img+'/0.jpg')&&has(e.img+'/1.jpg'))e.ph=1});
 if(ex.some(e=>/^u/.test(e.id)))throw new Error('упражнения: id на «u» заняты своими упражнениями пользователей');
 const nut=new Map();D.NUT_DB.split('\n').forEach(l=>{const a=l.split('|');if(a.length>3)nut.set(fnorm(a[0]),{fb:+a[1],sg:+a[2],sl:+a[3]})});
 const food=uniq(D.FOOD_DB.map(x=>({id:x.id||'f_'+D.catSlug(x.n),n:x.n,k:x.k,p:x.p,f:x.f,c:x.c,g:x.g,...(x.al?{al:x.al}:{}),...(nut.get(fnorm(x.n))||{})})),'питание');
