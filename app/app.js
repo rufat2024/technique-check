@@ -139,7 +139,7 @@ let AC=null;
 /* приглушить музыку других приложений на время сигнала (нативный плагин AudioFocus) */
 function duck(ms){if(!S.settings.duck)return;try{const A=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.AudioFocus;if(A)A.duck({ms:ms||2500,pause:S.settings.duck==='pause'}).catch(()=>{})}catch(e){}}
 /* сигнал конца отдыха при свёрнутом приложении или выключенном экране: уведомление со звуком */
-function restNotify(sec,text){try{const N=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications;if(!N)return;N.cancel({notifications:[{id:900}]}).catch(()=>{});
+function restNotify(sec,text){try{const N=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications;if(!N)return;N.cancel({notifications:[{id:900}]}).catch(()=>{});/* уже показанное старое уведомление убираем из шторки */try{if(N.removeDeliveredNotifications)N.removeDeliveredNotifications({notifications:[{id:900}]}).catch(()=>{})}catch(e){}
  if(sec>0&&S.settings.sound){restChan();N.schedule({notifications:[{id:900,channelId:'rest2',title:restNotify.title||'Отдых закончен',body:(text||'Следующий подход!').replace(/^Дальше: /,'Дальше: '),schedule:{at:new Date(Date.now()+sec*1000+300),allowWhileIdle:true}}]}).catch(()=>{})}restNotify.title=''}catch(e){}}
 /* канал уведомлений со звуком и вибрацией: сигнал конца отдыха слышен и при свёрнутом приложении или погашенном экране */
 function restChan(){if(restChan.ok)return;restChan.ok=true;try{const N=Capacitor.Plugins.LocalNotifications;N.createChannel({id:'rest2',name:'Таймер тренировки',description:'Конец отдыха и таймера подхода',importance:5,visibility:1,vibration:true,lights:true}).catch(()=>{});N.checkPermissions().then(p=>{if(p.display!=='granted')N.requestPermissions().catch(()=>{})}).catch(()=>{})}catch(e){}}
@@ -158,7 +158,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='5.88';
+const APP_VER='5.89';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -905,10 +905,12 @@ function restNextCard(){const nx=S.active&&(typeof curSet==='function'?curSet():
 function startRest(sec,next){runTimer(sec,'Отдых',null,next);/* отдых переживает перезагрузку страницы */if(S.active){S.active.rest={end:rest.end,total:sec,next:next||''};save()}$('rNextBox').innerHTML=restNextCard();if($('rNextBox').innerHTML)$('rNext').textContent=''}
 function runTimer(sec,title,cb,next){rest.t0=Date.now();rest.total=sec;rest.end=Date.now()+sec*1000;rest.warned=false;rest.cnt=0;rest.over=false;rest.cb=cb;$('rNextBox').innerHTML='';$('rCheer').innerHTML='';if(typeof hrPaint==='function')setTimeout(hrPaint,0);$('rLeft').style.color='';$('rTitle').textContent=title;$('rNext').textContent=next||'';$('rSkip').textContent=cb?'Готово':'⏭ Пропустить';try{$('wo').scrollTop=0}catch(e){}
  $('rArc').style.stroke=cb?'#7cc4ff':'#c8f04a';$('rest').classList.remove('min');$('rest').classList.add('on');clearInterval(rest.t);rest.t=setInterval(tickRest,250);tickRest();rest.nText=cb?title:next;if(!cb)restNotify(sec,next);else{restNotify.title='Время вышло';restNotify(sec,title)}if(cb){beep(1,660,.1);say('Поехали')}}
+/* экран тренировки сейчас перед глазами: приложение открыто и тренировка не закрыта другой вкладкой */
+function restSeen(){return!document.hidden&&(!S.active||$('wo').classList.contains('on'))}
 function tickRest(){const left=(rest.end-Date.now())/1000;if(typeof restTile==='function')restTile();/* отдых светлеет к концу: и фон, и само окно, иначе окно закрывает анимацию и перемены не видно (Rufat 23.12) */{const p=Math.max(0,Math.min(1,left/(rest.total||1))),R=$('rest');R.style.setProperty('--rd',(.5*p).toFixed(2));R.style.setProperty('--rb',(left<=0?.92:.45+.47*p).toFixed(2))}$('rLeft').textContent=fmt(Math.ceil(left));$('rArc').style.strokeDashoffset=615.8*(1-Math.max(0,left)/rest.total);
  {const c=Math.ceil(left);if(left>0&&c<=5&&c!==rest.cnt&&rest.total>=8){rest.cnt=c;beep(1,c===1?784:660,.1)}}
  /* время вышло: только сигнал. Ничего не закрывается и не начинается само, таймер считает сверх плана до нажатия кнопки */
- if(left<=0){if(!rest.over){rest.over=true;restNotify(0);beep(3,988);buzz([300,120,300]);$('rLeft').style.color='#ff6b6b';if(rest.cb){say('Время вышло');$('rTitle').textContent='Время вышло, нажми «Готово»'}else{say('Отдых закончен');$('rTitle').textContent='Пора дальше';$('rSkip').textContent='Дальше ▶'}}
+ if(left<=0){if(!rest.over){rest.over=true;/* уведомление отменяем, только если человек сейчас смотрит на тренировку: на другой вкладке и в другом приложении оно должно прийти (Rufat 23.12) */if(restSeen())restNotify(0);else if(!document.hidden)toast(rest.cb?'⏱ Время вышло':'⏱ Отдых закончен, пора дальше');beep(3,988);buzz([300,120,300]);$('rLeft').style.color='#ff6b6b';if(rest.cb){say('Время вышло');$('rTitle').textContent='Время вышло, нажми «Готово»'}else{say('Отдых закончен');$('rTitle').textContent='Пора дальше';$('rSkip').textContent='Дальше ▶'}}
   $('rLeft').textContent='+'+fmt(Math.floor(-left));$('rArc').style.strokeDashoffset=0}}
 /* вернуть отдых, который идёт в фоне (после «Назад», сворачивания или перезагрузки) */
 function restoreRest(){try{const r=S.active&&S.active.rest;if(!r||!r.end||$('rest').classList.contains('on'))return;const tot=r.total,end=r.end;startRest(Math.max(1,Math.round((end-Date.now())/1000)),r.next);rest.total=tot||rest.total;rest.end=end;S.active.rest.end=end;S.active.rest.total=rest.total;save();if(end<=Date.now())restNotify(0);tickRest()}catch(e){}}

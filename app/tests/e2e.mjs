@@ -2327,7 +2327,7 @@ await test('Бережный режим 5.83: лёгкая неделя пред
  r=await ev(pg,()=>{S.active=null;save();show('home');document.querySelector('#careBox_home [data-care=dloff]').click();const off=!careLight()&&!careDlOffer();S.settings.care={};S.settings.careDl=false;save();return{off,sw:!careDlOffer()}});
  ok(r.off,'после отмены снова предлагает на этой же неделе');ok(r.sw,'выключатель в настройках не действует')});
 
-await test('Отдых 5.88: окно и фон светлеют к концу, подпись «Дальше» берёт новый вес, подсказка не под окном, пульс один',async pg=>{
+await test('Отдых 5.89: окно и фон светлеют к концу, подпись «Дальше» берёт новый вес, подсказка не под окном, пульс один',async pg=>{
  await ev(pg,()=>{S.settings.rate=false;startItems('Тест',[{ex:'bench',sets:3,reps:12,w:17,rest:90,step:1}],null)});await pg.waitForTimeout(250);await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');ok(await pg.isVisible('#rest'),'отдых не пошёл');
  const al=()=>ev(pg,()=>{tickRest();const cs=getComputedStyle(document.getElementById('rest'));return[+cs.getPropertyValue('--rd'),+cs.getPropertyValue('--rb')]});
  const a=await al();await ev(pg,()=>{rest.end=Date.now()+45000});const b=await al();await ev(pg,()=>{rest.end=Date.now()+2000});const c=await al();
@@ -2337,7 +2337,7 @@ await test('Отдых 5.88: окно и фон светлеют к концу, 
  ok(g.gap>=0,'подсказка заходит под окно отдыха: '+g.gap);ok(g.hr==='none'&&await pg.isVisible('#rest .hrp'),'пульс показан дважды или не показан');
  await pg.click('#rSkip');ok(await ev(pg,()=>getComputedStyle(document.querySelector('#woStage .wohr')).display!=='none'),'после отдыха пульс не вернулся')});
 
-await test('Отдых 5.88: «+15» и «−15» переносят уведомление о конце отдыха, «Пропустить» и конец тренировки его отменяют',async pg=>{
+await test('Отдых 5.89: «+15» и «−15» переносят уведомление о конце отдыха, «Пропустить» и конец тренировки его отменяют',async pg=>{
  await ev(pg,()=>{window.NL=[];window.Capacitor={Plugins:{LocalNotifications:{cancel:()=>{NL.push(['c']);return Promise.resolve()},schedule:o=>{const n=o.notifications[0];NL.push(['s',Math.round((n.schedule.at-Date.now())/1000),n.body]);return Promise.resolve()},createChannel:()=>Promise.resolve(),checkPermissions:()=>Promise.resolve({display:'granted'}),requestPermissions:()=>Promise.resolve({display:'granted'})}}};
   S.settings.sound=true;S.settings.rate=false;startItems('Тест',[{ex:'bench',sets:3,reps:12,w:17,rest:90,step:1}],null)});await pg.waitForTimeout(250);await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');
  const last=()=>ev(pg,()=>NL[NL.length-1]),near=(v,x)=>Math.abs(v-x)<=1;let l=await last();ok(l[0]==='s'&&near(l[1],90)&&/Жим/.test(l[2]),'уведомление не поставлено на 90 с: '+l);
@@ -2349,7 +2349,7 @@ await test('Отдых 5.88: «+15» и «−15» переносят уведо�
  await pg.click('#rSkip');l=await last();ok(l[0]==='c','«Пропустить» не отменил уведомление: '+l);
  await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');l=await last();ok(l[0]==='s','второй отдых без уведомления');await ev(pg,()=>{S.active=null;save();stopRest();closeWorkout()});l=await last();ok(l[0]==='c','конец тренировки во время отдыха не отменил уведомление: '+l)});
 
-await test('Отдых 5.88: плитка отдыха первой в ленте, окно сворачивается и не блокирует кнопки, по плитке открывается обратно',async pg=>{
+await test('Отдых 5.89: плитка отдыха первой в ленте, окно сворачивается и не блокирует кнопки, по плитке открывается обратно',async pg=>{
  await ev(pg,()=>{S.settings.rate=false;startItems('Тест',[{ex:'bench',sets:3,reps:12,w:17,rest:90,step:1},{ex:'triceps',sets:2,reps:10,w:12,rest:60,step:1}],null)});await pg.waitForTimeout(250);
  ok(!(await pg.isVisible('#woRestT')),'плитка отдыха видна без отдыха');await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');await pg.waitForTimeout(300);
  ok(await pg.isVisible('#rest .rbox')&&await pg.isVisible('#woRestT'),'нет окна или плитки отдыха');ok(await ev(pg,()=>document.querySelector('#woStage .worgt').firstElementChild.id==='woRestT'),'плитка отдыха не первая в ленте');ok(/1:[23]\d/.test(await pg.innerText('#woRestT')),'на плитке нет таймера: '+await pg.innerText('#woRestT'));
@@ -2363,6 +2363,15 @@ await test('Отдых 5.88: плитка отдыха первой в лент�
  await ev(pg,()=>{rest.end=Date.now()-3000});await pg.waitForTimeout(600);ok(await ev(pg,()=>document.getElementById('woRestT').classList.contains('over'))&&(await pg.innerText('#woRestT')).includes('+'),'плитка не показывает, что отдых вышел');
  await pg.click('#woRestT');await pg.click('#rSkip');ok(!(await pg.isVisible('#woRestT'))&&!(await pg.isVisible('#rest')),'после «Дальше» плитка осталась');
  await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');await pg.waitForTimeout(300);ok(await pg.isVisible('#rest .rbox'),'новый отдых не открылся окном')});
+await test('Отдых 5.89: ушёл на другую вкладку во время отдыха, уведомление о конце не отменяется, а на экране тренировки отменяется',async pg=>{
+ await ev(pg,()=>{window.NL=[];window.Capacitor={Plugins:{LocalNotifications:{cancel:()=>{NL.push('c');return Promise.resolve()},schedule:()=>{NL.push('s');return Promise.resolve()},createChannel:()=>Promise.resolve(),checkPermissions:()=>Promise.resolve({display:'granted'}),requestPermissions:()=>Promise.resolve({display:'granted'})}}};
+  S.settings.sound=true;S.settings.rate=false;startItems('Тест',[{ex:'bench',sets:3,reps:12,w:17,rest:90,step:1}],null)});await pg.waitForTimeout(250);await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');
+ ok(await ev(pg,()=>NL[NL.length-1]==='s'),'уведомление не поставлено');await pg.click('#woClose');await pg.click('nav [data-v=eat]');ok(await pg.isVisible('#v-eat')&&!(await pg.isVisible('#wo')),'не ушли на вкладку питания');
+ await ev(pg,()=>{rest.end=Date.now()-500});await pg.waitForTimeout(700);ok(await ev(pg,()=>rest.over&&NL[NL.length-1]==='s'),'на другой вкладке уведомление о конце отдыха отменено');ok(/Отдых закончен/.test(await pg.innerText('.toast')),'на другой вкладке нет подсказки, что отдых закончен');
+ await ev(pg,()=>openWorkout());await pg.waitForTimeout(300);ok(await pg.isVisible('#rest .rbox')&&(await pg.innerText('#rLeft')).startsWith('+'),'после возврата нет окна отдыха со счётом сверх плана');await pg.click('#rSkip');
+ await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');await ev(pg,()=>{rest.end=Date.now()-500});await pg.waitForTimeout(700);ok(await ev(pg,()=>NL[NL.length-1]==='c'),'на экране тренировки лишнее уведомление не отменено');
+ await ev(pg,()=>{S.active=null;save();stopRest();closeWorkout()});ok(await ev(pg,()=>NL[NL.length-1]==='c'),'после конца тренировки уведомление осталось')});
+
 /* ---------- 5.87: подробная справка ---------- */
 await test('Справка 5.87: разделы нажимаются, внутри описание, шаги и кнопки перехода',async pg=>{
  await ev(pg,()=>sumHelp());ok(await pg.locator('#sheetIn [data-hlp]').count()===8,'разделов справки не 8');
