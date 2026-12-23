@@ -54,7 +54,8 @@ function catApply(kind,items){const r={add:0,upd:0};if(!Array.isArray(items))ret
  else if(kind==='food'&&typeof FOOD_DB!=='undefined'){const by=new Map(FOOD_DB.map(x=>[catFoodId(x),x]));
   items.forEach(x=>{const o=catCleanFood(x);if(!o)return;const id=o.id;delete o.id;const old=by.get(id);if(old){if(!old.al)delete o.al;put(old,o);CAT_FID.set(old,id);return}CAT_FID.set(o,id);FOOD_DB.push(o);by.set(id,o);r.add++})}
  return r}
-function catLate(){try{catMediaSync();const c=catRead();if(c.food&&c.food.fmt===CAT_FMT)catApply('food',c.food.items)}catch(e){}}
+function catLate(){try{mediaPrefetch();document.addEventListener('visibilitychange',()=>{if(!document.hidden)mediaPrefetch()});if(typeof save==='function'){const sv=save;save=function(){const r=sv.apply(this,arguments);mediaPrefetch(5000);return r}}}catch(e){}
+ try{catMediaSync();const c=catRead();if(c.food&&c.food.fmt===CAT_FMT)catApply('food',c.food.items)}catch(e){}}
 
 /* ===== Картинки и анимации по требованию (6.00) =====
    Справочник с сервера говорит, у каких упражнений есть анимация (an), рисунок (art) и фото (ph). Если такого файла
@@ -69,16 +70,32 @@ function catMediaSync(){try{if(typeof EX_ANI!=='undefined')CAT_AN.forEach(id=>EX
 const mediaWifi=()=>typeof S==='undefined'||!S.settings||S.settings.mediaWifi!==false;
 const mediaNetOk=()=>!(mediaWifi()&&navigator.connection&&navigator.connection.type==='cellular');
 function mediaPath(src){try{const u=new URL(src,location.href);if(u.origin!==location.origin)return null;const base=new URL('.',location.href).pathname,p=decodeURIComponent(u.pathname);return p.startsWith(base)?p.slice(base.length):null}catch(e){return null}}
-function mediaGet(path){if(MEDIA_URL.has(path))return Promise.resolve(MEDIA_URL.get(path));if(MEDIA_JOB.has(path))return MEDIA_JOB.get(path);
+/* only=true: взять только из хранилища телефона, из сети не качать */
+function mediaGet(path,only){if(MEDIA_URL.has(path))return Promise.resolve(MEDIA_URL.get(path));if(MEDIA_JOB.has(path)&&!only)return MEDIA_JOB.get(path);
  const type=/\.webp$/.test(path)?'image/webp':'image/jpeg',url=MEDIA_BASE+path.split('/').map(encodeURIComponent).join('/');
  const job=(async()=>{const cache=await caches.open('nf-media');let r=await cache.match(url);
-  if(!r){if(!mediaNetOk())throw new Error('wifi');const f=await fetch(url,{cache:'no-store'});if(!f.ok)throw new Error('http');const b=await f.blob();if(b.size<100||b.size>12e6)throw new Error('size');
+  if(!r){if(only)throw new Error('nocache');if(!mediaNetOk())throw new Error('wifi');const f=await fetch(url,{cache:'no-store'});if(!f.ok)throw new Error('http');const b=await f.blob();if(b.size<100||b.size>12e6)throw new Error('size');
    r=new Response(b,{headers:{'Content-Type':type}});await cache.put(url,r.clone())}
   const u=URL.createObjectURL(new Blob([await r.blob()],{type}));MEDIA_URL.set(path,u);return u})();
- MEDIA_JOB.set(path,job);job.catch(()=>{}).then(()=>MEDIA_JOB.delete(path));return job}
-/* картинка из справочника не нашлась в приложении: подставляем скачанную; не вышло — срабатывает обычная замена */
-document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG'||im.dataset.mx)return;const p=mediaPath(im.getAttribute('src')||'');if(!p||!CAT_MEDIA.has(p))return;
+ if(!only){MEDIA_JOB.set(path,job);job.catch(()=>{}).then(()=>MEDIA_JOB.delete(path))}return job}
+/* ===== Анимации вынесены из приложения (6.04, решение Rufat 23.12: «Вынести, свои качать заранее») =====
+   Файлов img/an в APK больше нет. Анимации упражнений из своих комплексов скачиваются заранее, остальные — когда
+   упражнение открыли (карточка, экран тренировки). В списках показывается уже скачанная анимация, а пока её нет —
+   рисунок, фото или фигурка упражнения. */
+const mediaAnId=p=>{const m=/^img\/an\/([a-z0-9_]+)\.webp$/.exec(p);return m?m[1]:null};
+const mediaIsAn=id=>!!id&&typeof EX_ANI!=='undefined'&&EX_ANI.has(id);
+function mediaMine(){const ids=new Set();try{(S.cx||[]).forEach(c=>(c.items||[]).forEach(i=>ids.add(i.ex)));if(S.active&&S.active.ex)S.active.ex.forEach(e=>ids.add(e.id))}catch(e){}return ids}
+function mediaFallback(im,id){try{if(typeof EX_ART!=='undefined'&&EX_ART.has(id)){im.src='img/ex/'+id+'-1.webp';return}const E=EX(id);if(E&&E.img){im.src='img/'+E.img+'/0.jpg';return}if(typeof svgFig==='function'){im.outerHTML=svgFig(E);return}}catch(e){}try{im.dispatchEvent(new Event('error'))}catch(x){}}
+/* картинка не нашлась в приложении: подставляем скачанную; не вышло — рисунок, фото или обычная замена */
+document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG'||im.dataset.mx)return;const p=mediaPath(im.getAttribute('src')||'');if(!p)return;const id=mediaAnId(p),an=mediaIsAn(id);if(!an&&!CAT_MEDIA.has(p))return;
  e.stopImmediatePropagation();im.dataset.mx='1';im.style.visibility='hidden';
- mediaGet(p).then(u=>{im.src=u;im.style.visibility=''}).catch(()=>{im.style.visibility='';try{im.dispatchEvent(new Event('error'))}catch(x){}})},true);
+ /* анимацию качаем, когда упражнение открыто (карточка, тренировка) или стоит в своём комплексе; в списках берём только скачанное */
+ const only=an&&!(im.classList.contains('exani')||mediaMine().has(id));
+ mediaGet(p,only).then(u=>{im.src=u;im.style.visibility=''}).catch(()=>{im.style.visibility='';if(an)mediaFallback(im,id);else try{im.dispatchEvent(new Event('error'))}catch(x){}})},true);
+/* анимации своих комплексов качаем заранее, по одной, с учётом «Только Wi-Fi». Если анимации лежат в самом приложении (браузер, старая сборка), ничего не качаем */
+let MEDIA_LOCAL=null,MEDIA_PF=0,MEDIA_RUN=false;const MEDIA_SKIP=new Set();
+function mediaProbe(){return new Promise(res=>{if(MEDIA_LOCAL!==null)return res(MEDIA_LOCAL);try{const id=[...EX_ANI][0],im=new Image();im.onload=()=>res(MEDIA_LOCAL=true);im.onerror=()=>res(MEDIA_LOCAL=false);im.src='img/an/'+id+'.webp'}catch(e){res(MEDIA_LOCAL=true)}})}
+function mediaPrefetch(ms){clearTimeout(MEDIA_PF);MEDIA_PF=setTimeout(async()=>{if(MEDIA_RUN)return;MEDIA_RUN=true;try{if(await mediaProbe())return;
+  for(const id of mediaMine()){if(!mediaIsAn(id))continue;const p='img/an/'+id+'.webp';if(MEDIA_URL.has(p)||MEDIA_SKIP.has(p))continue;try{await mediaGet(p)}catch(e){if(e&&e.message==='wifi')return;MEDIA_SKIP.add(p)}}}catch(e){}finally{MEDIA_RUN=false}},ms==null?4000:ms)}
 /* при запуске: упражнения и комплексы накладываются сразу (до того, как приложение соберёт свои списки), питание — когда загрузится его база (catLate) */
 {const c=catRead();try{if(c.ex&&c.ex.fmt===CAT_FMT)catApply('ex',c.ex.items);if(c.cx&&c.cx.fmt===CAT_FMT)catApply('cx',c.cx.items)}catch(e){}}
