@@ -153,7 +153,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='5.60';
+const APP_VER='5.61';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -222,7 +222,7 @@ const ONE_DB=/^(goblet|pullover|row|triceps)$/;
 function perSide(X){return!!(X&&(X.alt||X.id==='row'||/поперемен|одной рук|одной ног/i.test((X.n||'')+' '+(X.aka||''))))}
 function wMul(id){const X=EX(id);if(perSide(X))return 2;return X&&X.eq&&X.eq.includes('db')&&!X.one&&!ONE_DB.test(X.id)&&!/одной|гоблет|пуловер/i.test(X.n||'')?2:1}
 function lastFor(id){for(let i=S.hist.length-1;i>=0;i--){const e=(S.hist[i].ex||[]).find(x=>x.id===id);if(e)return e}return null}
-function suggestion(item){const E=EX(item.ex);if(kindOf(E)!=='reps')return null;const e=lastFor(item.ex);if(!e||!e.full)return null;
+function suggestion(item){const E=EX(item.ex);if(kindOf(E)!=='reps')return null;/* после перерыва прибавлять рано */if(typeof coGap==='function'&&coGap(item.ex)>=CO_GAP[0])return null;const e=lastFor(item.ex);if(!e||!e.full)return null;
  const used=Math.max(0,...e.sets.map(s=>s.w||0));const rt=exRate(e);
  if(rt>=9&&item.w)return{t:`Прошлый раз было на пределе (${rt} из 10). Вес ${kg(item.w)} пока не прибавляй, закрепи.`};
  if(!item.w){if(item.ex==='squat')return{t:'Все подходы чистые. Проверь технику камерой; если зелёная, переходи на гоблет-присед с гантелью.'};{const n=Math.max(1,Math.min(5,Math.round(item.reps*.2)));return{up:1,nw:0,nr:item.reps+n,t:`Все подходы чистые: добавь ${n} ${plur(n,'повторение','повторения','повторений')} (${item.reps} → ${item.reps+n}) или вес.`}}}
@@ -831,8 +831,8 @@ document.addEventListener('click',e=>{const o=e.target.closest('#seW');if(!o||o.
 /* простой: перерыв дольше 20 минут между отметками в длительность и расход не идёт */
 function woMark(){const a=S.active;if(!a)return;const n=Date.now(),l=a.last||a.start;if(n-l>20*60000)a.idle=(a.idle||0)+(n-l);a.last=n}
 function woIdle(a){const n=Date.now(),l=a.last||a.start;return(a.idle||0)+(n-l>20*60000&&!(bike.run||bike.paused>0)?n-l:0)}
-function doneSet(){woMark();if(!(ed.reps>0)){toast('Поставь число больше нуля: подход с нулём не засчитывается');return}const E=S.active.ex[ed.i];const s=E.sets[ed.j];const was=s.done;s.reps=ed.reps;s.w=ed.w;if(ed.rpe)s.rpe=ed.rpe;s.done=true;
- E.sets.forEach((x,k)=>{if(k>ed.j&&!x.done)x.w=ed.w});save();closeSheet();renderWo();
+function doneSet(){woMark();if(!(ed.reps>0)){toast('Поставь число больше нуля: подход с нулём не засчитывается');return}const E=S.active.ex[ed.i];const s=E.sets[ed.j];const was=s.done,g0=s.reps,w0=s.w||0;s.reps=ed.reps;s.w=ed.w;if(ed.rpe)s.rpe=ed.rpe;s.done=true;
+ E.sets.forEach((x,k)=>{if(k>ed.j&&!x.done)x.w=ed.w});if(!was&&typeof coAdjust==='function')coAdjust(E,ed.j,g0,w0);save();closeSheet();renderWo();
  const exDone=!was&&S.settings.rate&&E.sets.every(x=>x.done);
  if(!was){const nx=nextSet();if(nx){const n=S.active.ex[nx[0]];{const c=cheerFor(ed.i,ed.j);if(E.rest>0){startRest(E.rest,`Дальше: ${EX(n.id).n}, подход ${nx[1]+1}`);$('rCheer').innerHTML=`<span>${c[0]}</span> ${esc(c[1])}`;if(c[0]==='🏆'){beep(2,1175,.12);buzz([120,60,120])}}else toast(c[0]+' '+c[1])}if(E.rest>0){say(`Отдых ${E.rest} секунд. Дальше ${EX(n.id).n}`)}}else{beep(3,988);buzz([200,100,200]);say('Все подходы сделаны. Отличная работа!');toast('Все подходы сделаны! Нажми «Закончить»')}}
  if(exDone)setTimeout(()=>rateExSheet(ed.i),350)}
@@ -841,7 +841,7 @@ async function finishWorkout(){const a=S.active;if(!a)return;const woFull=a.ex.e
  {const all=a.ex.reduce((q,e)=>q+e.sets.length,0),dnN=a.ex.reduce((q,e)=>q+e.sets.filter(s=>s.done).length,0);if(dnN<all&&!window.T_NOASK&&!(await ask(`Сделано ${dnN} из ${all} подходов. Закончить тренировку?`,'Закончить','Продолжить')))return}
  /* только кардио: время и пульс считаем по самому таймеру, а не от кнопки «Начать тренировку» */
  const dn=a.ex.filter(e=>e.sets.some(s=>s.done)),onlyC=dn.length&&dn.every(e=>e.kind==='cardio'&&e.sec>0),cSec=onlyC?dn.reduce((q,e)=>q+e.sec,0):0,cFrom=onlyC?Math.min(...dn.map(e=>e.t0||a.start)):a.start;
- const rec={...(typeof hrSummary==='function'?hrSummary(cFrom):{}),date:a.date,ts:Date.now(),cx:a.cx,title:a.title,dur:onlyC?cSec:Math.max(60,Math.round((Date.now()-a.start)/1000)-Math.round(woIdle(a)/1000)),kcal:undefined,ex:a.ex.map(e=>({id:e.id,kind:e.kind,target:e.target,km:e.km,full:e.sets.every(s=>s.done&&s.reps>=e.target),rate:exRate({rate:e.rate,sets:e.sets.filter(s=>s.done)})||undefined,sets:e.sets.filter(s=>s.done).map(s=>({reps:s.reps,w:s.w,rpe:s.rpe}))})).filter(e=>e.sets.length)};
+ const rec={...(typeof hrSummary==='function'?hrSummary(cFrom):{}),date:a.date,ts:Date.now(),cx:a.cx,title:a.title,dur:onlyC?cSec:Math.max(60,Math.round((Date.now()-a.start)/1000)-Math.round(woIdle(a)/1000)),kcal:undefined,ex:a.ex.map(e=>({id:e.id,kind:e.kind,target:e.target,km:e.km,full:!e.low&&e.sets.every(s=>s.done&&s.reps>=e.target),back:e.back||undefined,soft:a.light||e.back?1:undefined,rate:exRate({rate:e.rate,sets:e.sets.filter(s=>s.done)})||undefined,sets:e.sets.filter(s=>s.done).map(s=>({reps:s.reps,w:s.w,rpe:s.rpe}))})).filter(e=>e.sets.length)};
  {const all=a.ex.reduce((q,e)=>q+e.sets.length,0),dnN=a.ex.reduce((q,e)=>q+e.sets.filter(s=>s.done).length,0);if(all>=4&&dnN<all/2)rec.part=1}
  rec.kcal=kcalEst(rec)||undefined;S.hist.push(rec);S.active=null;save();stopRest();closeWorkout();wake(false);
  const c=S.cx.find(x=>x.id===rec.cx);
@@ -995,7 +995,8 @@ function renderSet(){const s=S.settings;const r=s.remind;
   <div class="srow"><div class="sp">Вибрация</div>${tg('vibro',s.vibro)}</div>
   <div class="srow"><div class="sp">Не гасить экран<div class="mut xs">во время тренировки</div></div>${tg('awake',s.awake)}</div>
   <div class="srow"><div class="sp">Быстрая отметка подхода<div class="mut xs">одно нажатие: подход сделан по плану и пошёл отдых; удерживай подход, чтобы изменить повторы и вес</div></div>${tg('quickSet',s.quickSet)}</div>
-  <div class="srow"><div class="sp">Оценка подходов и упражнений<div class="mut xs">ползунок 1–10 после подхода</div></div>${tg('rate',s.rate)}</div></div>
+  <div class="srow"><div class="sp">Оценка подходов и упражнений<div class="mut xs">ползунок 1–10 после подхода</div></div>${tg('rate',s.rate)}</div>
+  <div class="srow"><div class="sp">Подстраивать подходы<div class="mut xs">тяжело: следующий легче, легко: чуть больше</div></div>${tg('coAdj',s.coAdj!==false)}</div></div>
  <div class="card"><h3>Камера</h3>
   <div class="srow"><div class="sp">Камера при старте подхода<div class="mut xs">нажал на подход: сразу открывается анализ техники, повторы запишутся сами</div></div>${tg('camSet',s.camSet)}</div>
   <div class="srow"><div class="sp">Пауза перед анализом<div class="mut xs">обратный отсчёт, чтобы встать на место</div></div><select id="stCamD" style="width:auto">${[0,3,5,10,15,20].map(n=>`<option value="${n}" ${s.camDelay==n?'selected':''}>${n?n+' с':'без паузы'}</option>`).join('')}</select></div>
@@ -1027,7 +1028,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go],[data-dev]');if(!b)return;const d=b.dataset;
  if(b.id==='devAdd'){devEdit();return}if(d.devdel){if(await ask('Убрать устройство из списка? Уже полученные данные останутся.','Убрать')){const x=devList().find(q=>q.id===d.devdel);const mine=x&&(x.type==='hr'||x.type==='band')&&dvMine(x);S.devices=devList().filter(q=>q.id!==d.devdel);if(mine){s.hrDevice='';s.hrName='';if(typeof hrDisconnect==='function')hrDisconnect()}save();renderSet()}return}if(d.devedit){devEdit(d.devedit);return}
  if(d.tg){if(d.tg==='remind'){s.remind.on=!s.remind.on;save();const ok=await setupRemind();if(s.remind.on&&!ok)toast(window.Capacitor?'Разреши уведомления для NookFit в настройках телефона':'Напоминания работают в приложении на телефоне')}
-  else{if(d.tg==='camVoice'&&s.camVoice==null)s.camVoice=true;s[d.tg]=!s[d.tg];save();if(d.tg==='voice'&&s.voice)say('Голосовые подсказки включены');if(d.tg==='sound'&&s.sound)beep(1,880);if(d.tg==='vibro'&&s.vibro)buzz(80)}
+  else{if(d.tg==='camVoice'&&s.camVoice==null)s.camVoice=true;if(d.tg==='coAdj'&&s.coAdj==null)s.coAdj=true;s[d.tg]=!s[d.tg];save();if(d.tg==='voice'&&s.voice)say('Голосовые подсказки включены');if(d.tg==='sound'&&s.sound)beep(1,880);if(d.tg==='vibro'&&s.vibro)buzz(80)}
   renderSet();return}
  if(d.rest){s.rest=+d.rest;save();renderSet()}
  else if(d.th){s.mode=d.th;save();applyTheme();renderSet()}
