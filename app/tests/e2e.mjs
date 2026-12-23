@@ -2132,5 +2132,27 @@ await test('5.70: суперсет в тренировке: подходы по 
   ed={i:0,j:0,reps:10,w:10};doneSet();const nx=curSet();return{tip:t1&&t1.textContent,lone:a.ex[2].ss||'',cur:a.cur,nx:nx.join(''),tip2:!!document.getElementById('woSS')}});
  ok(h.tip&&h.tip.includes('Суперсет')&&h.lone===''&&h.cur===null&&h.nx==='10'&&h.tip2,JSON.stringify(h))});
 
+await test('5.71: итоги слайдами: листаются, считают поднятое и мышцы, открываются из итогов тренировки',async pg=>{
+ const r=await ev(pg,()=>{const t=today(),s=(n,w)=>Array.from({length:n},()=>({reps:10,w}));S.hist=[{date:dShift(t,-3),ts:Date.now()-3*864e5,dur:1800,cx:'c9',title:'Верх',ex:[{id:'bbbench',kind:'reps',sets:s(3,20)}]},
+   {date:t,ts:Date.now(),dur:2400,cx:'c9',title:'Верх',note:'секрет',ex:[{id:'bbbench',kind:'reps',sets:s(4,20)},{id:'curl',kind:'reps',sets:s(3,10)},{id:'bike',kind:'cardio',km:5,sets:[{reps:20}]}]}];save();
+  const rec=S.hist[1],D=slData(rec,[{n:'Жим штанги лёжа',t:'20 кг'}]),L=slList(D),L0=slList(slData({date:t,ts:Date.now(),dur:600,title:'Вело',ex:[{id:'bike',kind:'cardio',sets:[{reps:10}]}]},[]));
+  return{v:D.V.v,vr:recVol(rec).v,best:D.best.n,bt:D.best.t,cmp:D.cmp,wk:D.wk,mus:D.mus[0][0],n:L.length,n0:L0.length,car:D.L[2].t,list:D.L.length}});
+ ok(r.v===r.vr&&r.v>0&&r.best==='Жим штанги лёжа'&&r.bt==='10 × 20 кг'&&r.cmp>0&&r.wk===2&&r.mus==='chest'&&r.n===5&&r.n0===2&&r.car.includes('20 мин')&&r.car.includes('5 км')&&r.list===3,JSON.stringify(r));
+ await ev(pg,()=>histView(1));await pg.click('#sheetIn #wfSl');await pg.waitForSelector('#sld.on');ok(await pg.locator('#sld .slp i.on').count()===1,'не первый слайд');
+ const tap=x=>pg.mouse.click(x,700);await tap(300);await tap(300);ok(await pg.getAttribute('#sld .sls','data-sli')==='2','не листается вперёд');ok((await pg.textContent('#sld')).includes('Жим штанги лёжа'),'нет главного упражнения');
+ await tap(90);ok(await pg.getAttribute('#sld .sls','data-sli')==='1','не листается назад');ok((await pg.textContent('#sld')).includes('Поднято всего'),'нет слайда «поднято»');
+ await tap(300);await tap(300);await tap(300);await tap(300);ok(await pg.getAttribute('#sld .sls','data-sli')==='4'&&await pg.isVisible('#sld #slShare'),'нет последнего слайда');
+ await pg.click('#sld #slShare');ok(await pg.isVisible('#sheetIn #slPrev'),'нет окна с картинкой');await ev(pg,()=>closeSheet());await pg.click('#sld #slDone');ok(!(await pg.isVisible('#sld')),'слайды не закрылись')});
+await test('5.71: «Поделиться» рисует картинку без личного и отдаёт её системному окну или файлом',async pg=>{
+ const r=await ev(pg,async()=>{const t=today(),s=(n,w)=>Array.from({length:n},()=>({reps:10,w}));const rec={date:t,ts:Date.now(),dur:2400,title:'Верх тела',note:'секрет',hrAvg:150,ex:[{id:'bbbench',kind:'reps',sets:s(4,20)}]};S.hist=[rec];S.profile.name='Имярек';save();
+  const texts=[];const ft=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(x){texts.push(String(x));return ft.apply(this,arguments)};const c=slCanvas(rec,[{n:'Жим',t:'20 кг'}]);CanvasRenderingContext2D.prototype.fillText=ft;
+  const url=c.toDataURL('image/png');let shared=null;navigator.canShare=()=>true;navigator.share=async d=>{shared={n:d.files[0].name,ty:d.files[0].type,sz:d.files[0].size}};const how=await shImg(url,'nookfit-x.png','t');
+  navigator.canShare=undefined;let dl='';const oc=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){dl=this.download};const how2=await shImg(url,'nookfit-y.png','t');HTMLAnchorElement.prototype.click=oc;
+  let nat=null;window.Capacitor={isNativePlatform:()=>true,Plugins:{Filesystem:{writeFile:async o=>{nat={p:o.path,d:o.directory,b:o.data.slice(0,8)};return{uri:'file:///c/'+o.path}}},Share:{share:async o=>{nat.f=o.files}}}};const how3=await shImg(url,'nookfit-z.png','t');delete window.Capacitor;
+  const all=texts.join('|');return{w:c.width,h:c.height,png:url.startsWith('data:image/png'),all,how,shared,how2,dl,how3,nat}});
+ ok(r.w===1080&&r.h===1350&&r.png&&r.all.includes('Верх тела')&&r.all.includes('Жим штанги лёжа')&&r.all.includes('Рекорды')&&!r.all.includes('секрет')&&!r.all.includes('Имярек')&&!r.all.includes('150'),JSON.stringify(r.all));
+ ok(r.how==='web'&&r.shared.n==='nookfit-x.png'&&r.shared.ty==='image/png'&&r.shared.sz>1000&&r.how2==='file'&&r.dl==='nookfit-y.png'&&r.how3==='app'&&r.nat.p==='nookfit-z.png'&&r.nat.d==='CACHE'&&r.nat.b==='iVBORw0K'&&r.nat.f[0]==='file:///c/nookfit-z.png',JSON.stringify([r.how,r.shared,r.how2,r.dl,r.how3,r.nat]));
+ await ev(pg,()=>histView(0));await pg.click('#sheetIn #wfShare');ok(await pg.isVisible('#sheetIn #slSend'),'кнопка «Поделиться» в итогах не работает')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
