@@ -25,7 +25,7 @@ function woHero(a,nx){const sr=typeof SR==='object'&&SR?SR:null;const di=sr?sr.i
   <div class="mut xs" id="woHrL" style="min-height:14px;margin-top:2px">${typeof hrLine==='function'?hrLine():''}</div>
   ${sr?`<div class="wotr srt"><div class="wot"><span class="mut xs">⏱ ${isT?'осталось':'время подхода'}</span><b id="srT">${isT?fmt(e.sets[sr.j].reps):'0:00'}</b></div>${sr.cam?`<div class="wot"><span class="mut xs">повторы</span><b id="srR">0 из ${e.sets[sr.j].reps}</b></div>`:''}</div><div class="tip" id="srTip" style="margin-top:8px"></div>`:''}
   <div class="wotb"><div class="wor head"><span>Подход</span><span>Ранее</span><span>${isC?'Мин':isT?'Сек':'Повт'}</span>${isC?'<span>Км</span>':isT?'':'<span>Кг</span>'}<span></span></div>${rows}</div>
-  ${isC?'':`<button class="btn sec s" data-add="${di}" style="margin-top:10px">＋ Добавить подход</button>`}
+  ${isC?'':`<button class="btn sec s" data-add="${di}" style="margin-top:10px">＋ Добавить подход</button><button class="btn sec s" data-swo style="margin:10px 0 0 8px">⏱ <span class="swL">${typeof swTxt==='function'?swTxt():'Секундомер'}</span></button>`}
  </div>
  <div class="wobar">${sr?`<button class="btn sec" id="srCancel" style="flex:none;width:auto;padding:0 18px">Отмена</button><button class="btn" id="srDone">✓ Записать подход</button>`
   :allDone?`<button class="btn" id="woFin2">🏁 Все подходы сделаны · Закончить</button>`
@@ -51,7 +51,7 @@ window.addEventListener('load',()=>setTimeout(()=>{try{if(S.active&&$('wo').clas
 document.addEventListener('click',e=>{const b=e.target.closest('[data-wsw]');if(!b||!S.active)return;const di=+b.dataset.wsw,old=S.active.ex[di];if(!old)return;
  openPicker(async ids=>{const id=ids[0];{const lm=typeof invLimit==='function'?invLimit(EX(id)):[];if(lm.length&&!(await ask('«'+esc(EX(id).n)+'» отмечено ⚠ при твоих ограничениях. Всё равно взять?','Взять')))return}const i=newItem(id),k=kindOf(EX(id)),dn=old.sets.filter(q=>q.done);
   const ne={id,kind:k,rest:i.rest,target:i.reps,sets:[...Array(k==='cardio'?1:Math.max(1,old.kind==='cardio'?i.sets:old.sets.length-dn.length))].map(()=>({reps:i.reps,w:i.w,done:false}))};
-  if(dn.length){old.sets=dn;S.active.ex.splice(di+1,0,ne);S.active.cur=di+1}else S.active.ex[di]=ne;save();renderWo();toast(dn.length?'Сделанные подходы остались за прежним упражнением, оставшиеся перешли к «'+EX(id).n+'»':'Заменено: '+EX(id).n)},{one:1,title:'Заменить: '+EX(old.id).n,ok:'Заменить',skip:S.active.ex.map(q=>q.id),near:EX(old.id).m[0]})});
+  if(dn.length){old.sets=dn;S.active.ex.splice(di+1,0,ne);S.active.cur=di+1}else S.active.ex[di]=ne;save();renderWo();toast(dn.length?'Сделанные подходы остались за прежним упражнением, оставшиеся перешли к «'+EX(id).n+'»':'Заменено: '+EX(id).n)},{one:1,base:old.id,title:'Заменить: '+EX(old.id).n,ok:'Заменить',skip:S.active.ex.map(q=>q.id),near:EX(old.id).m[0]})});
 /* таймер велотренажёра идёт: экран тренировки показывает его время, а не предлагает запустить заново */
 setInterval(()=>{const o=$('woBkLive');if(!o)return;const t=id=>{const x=$(id);return x?x.textContent.trim():''};o.textContent=bike.run?(t('bkPhase')+' '+t('bkLeft')):'Пауза '+t('bkLeft')},500);
 
