@@ -46,10 +46,21 @@ function helpRow(t){return`<button class="srow hlpR" data-hlp="${t.k}"><span cla
 function sumHelp(){sheet(`<h2>Как всё устроено</h2><div class="mut sm" style="margin-top:2px">Нажми на раздел: внутри описание и шаги.</div><div class="list" style="margin-top:8px">${HELP.map(helpRow).join('')}</div>
  <div class="grid2" style="margin-top:14px"><button class="btn sec" id="shOnb">Мастер настройки</button><button class="btn" data-close>Понятно</button></div>`,el=>{el.querySelector('#shOnb').onclick=()=>{closeSheet();if(typeof onbStart==='function')onbStart()};
  el.addEventListener('click',e=>{const b=e.target.closest('[data-hlp]');if(b)helpOpen(b.dataset.hlp)})})}
-function helpOpen(k){const t=HELP.find(x=>x.k===k);if(!t)return;
- sheet(`<div class="row hlpH" style="--c:${t.c}"><span class="sgi" style="--c:${t.c}">${t.i}</span><h2 class="sp" style="margin:0">${t.n}</h2></div><div class="sm" style="margin-top:10px">${t.d}</div>
- ${t.p.length?`<h3 style="margin-top:16px">Что внутри</h3><div class="hlpP">${t.p.map(p=>`<div class="hlpT" style="--c:${t.c}"><b>${p[0]}</b><div class="mut xs">${p[1]}</div></div>`).join('')}</div>`:''}
- <h3 style="margin-top:16px">Как пользоваться</h3><div class="hlpS">${t.h.map((s,i)=>`<div class="hlpL"><span class="hlpN" style="background:${t.c}">${i+1}</span><div class="sp sm">${s}</div></div>`).join('')}</div>
+/* общий вид страницы-инструкции: шапка, описание, плитки «Что внутри», шаги, кнопки. back — куда ведёт «назад» */
+function guideSteps(L,c){return`<div class="hlpS">${L.map((x,i)=>`<div class="hlpL"><span class="hlpN" style="background:${c}">${i+1}</span><div class="sp sm">${x}</div></div>`).join('')}</div>`}
+function guideSheet(t,back,backN){sheet(`<div class="row hlpH"><span class="sgi" style="--c:${t.c}">${t.i}</span><h2 class="sp" style="margin:0">${t.n}</h2></div><div class="sm" style="margin-top:10px">${t.d}</div>
+ ${t.p&&t.p.length?`<h3 style="margin-top:16px">Что внутри</h3><div class="hlpP">${t.p.map(p=>`<div class="hlpT" style="--c:${t.c}"><b>${p[0]}</b><div class="mut xs">${p[1]}</div></div>`).join('')}</div>`:''}
+ <h3 style="margin-top:16px">${t.hn||'Как пользоваться'}</h3>${guideSteps(t.h,t.c)}${t.x?`<div class="mut xs" style="margin-top:12px">${t.x}</div>`:''}
  <div class="hlpA">${t.a.map((a,i)=>`<button class="btn${i?' sec':''}" data-hla="${i}">${a[0]}${i?'':' ›'}</button>`).join('')}</div>
- <button class="lnk" id="hlpBack" style="display:block;margin:14px auto 0">‹ Все разделы</button>`,el=>{el.querySelector('#hlpBack').onclick=sumHelp;
- el.addEventListener('click',e=>{const b=e.target.closest('[data-hla]');if(!b)return;const f=t.a[+b.dataset.hla][1];closeSheet();try{f()}catch(x){}})})}
+ ${back?`<button class="lnk" id="hlpBack" style="display:block;margin:14px auto 0">‹ ${backN||'Назад'}</button>`:'<button class="btn sec" data-close style="margin-top:8px">Закрыть</button>'}`,el=>{if(back)el.querySelector('#hlpBack').onclick=back;
+ el.addEventListener('click',e=>{const b=e.target.closest('[data-hla]');if(!b)return;const a=t.a[+b.dataset.hla];if(!a[2])closeSheet();try{a[1]()}catch(x){}})})}
+function helpOpen(k){const t=HELP.find(x=>x.k===k);if(t)guideSheet(t,sumHelp,'Все разделы')}
+/* «Сообщить о проблеме»: раньше сразу открывались настройки отладки без объяснений */
+function helpBug(){const on=!!S.settings.debug;
+ guideSheet({i:'🔧',c:'#8b93a1',n:'Проблема',d:'Если что-то работает не так, включи журнал. Приложение запишет свои действия, работу камеры, устройств и ошибки, и по этой записи можно найти причину. Видео, фото и звук в журнал не попадают.',
+  hn:'Что сделать',h:[on?'Журнал уже включён.':'Включи журнал кнопкой ниже.','Повтори то, что не сработало: открой тот же экран и нажми те же кнопки.','Вернись сюда и нажми «Отправить журнал». Файл можно переслать в чат, на почту или своему ИИ.','Когда проблема решена, выключи журнал в «Отладке», чтобы он не копился.'],
+  a:on?[['Отправить журнал',()=>{const b=document.createElement('button');b.dataset.dbg='share';b.style.display='none';document.body.appendChild(b);b.click();b.remove()},1],['Открыть «Отладку»',()=>openStg('Отладка')]]
+   :[['Включить журнал',()=>{S.settings.debug=true;save();if(typeof dbgSync==='function')dbgSync();toast('Журнал включён: повтори проблему');helpBug()},1],['Открыть «Отладку»',()=>openStg('Отладка')]]})}
+/* «О показателе»: первое предложение — что это, остальные отдельными пунктами */
+function aboutHtml(s,c){const P=String(s||'').split(/(?<=[.!?])\s+(?=[А-ЯЁA-Z«])/).filter(Boolean);if(P.length<2)return`<div class="mut sm" style="line-height:1.45">${s||''}</div>`;
+ return`<div class="sm" style="line-height:1.45;margin-top:8px"><b>${P[0]}</b></div><div class="hlpS" style="margin-top:10px">${P.slice(1).map(x=>`<div class="hlpL"><span class="hlpD" style="background:${c||'#3a9be8'}"></span><div class="sp mut sm">${x}</div></div>`).join('')}</div>`}

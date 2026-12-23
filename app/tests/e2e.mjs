@@ -324,7 +324,7 @@ await test('Аккаунт 5.80: «Данные» с выгрузкой в та�
  await pg.click('#meBack');await pg.click('#meTiles [data-meg=help]');const ht=await pg.innerText('#helpBox');ok(ht.includes('NookFit '+await ev(pg,()=>APP_VER))&&ht.includes('Лицензии'),'в «Помощи» нет «О приложении»');
  await pg.click('#helpBox [data-help=how]');ok((await pg.innerText('#sheetIn')).includes('Как всё устроено'),'справка не открылась');await ev(pg,()=>closeSheet());
  await pg.click('#helpBox [data-help=pp]');ok(await pg.locator('#sheetIn iframe').count()===1,'политика не открылась');await ev(pg,()=>closeSheet());
- await ev(pg,()=>{window.STG_ALL=false});await pg.click('#helpBox [data-help=bug]');ok(await pg.isVisible('#stg.on #dbgCard')&&(await pg.innerText('#stg .topbar h2'))==='Отладка','журнал не открылся из «Помощи»');
+ await ev(pg,()=>{window.STG_ALL=false});await pg.click('#helpBox [data-help=bug]');ok((await pg.innerText('#sheetIn')).includes('Включить журнал'),'нет инструкции о проблеме');await pg.click('#sheetIn [data-hla="1"]');ok(await pg.isVisible('#stg.on #dbgCard')&&(await pg.innerText('#stg .topbar h2'))==='Отладка','журнал не открылся из «Помощи»');
  await pg.click('#stBack');await pg.click('#stBack');await pg.click('#meSet');ok(!(await pg.innerText('#stg')).includes('О приложении'),'«О приложении» осталось в настройках');await ev(pg,()=>{window.STG_ALL=true})});
 
 await test('Новый пользователь: чистый старт и мастер первого запуска до готового плана',async pg=>{
@@ -2318,6 +2318,10 @@ await test('Справка 5.85: разделы нажимаются, внутр
  await ev(pg,()=>{sumHelp();helpOpen('ai')});await pg.click('#sheetIn [data-hla="0"]');ok(await pg.isVisible('#cloudBox'),'«Облако и ИИ» не открылось');
  await ev(pg,()=>{sumHelp();helpOpen('hl')});await pg.click('#sheetIn [data-hla="1"]');ok(await pg.isVisible('#v-me')&&await ev(pg,()=>meGrp==='dev'),'«Устройства» не открылись');
  await ev(pg,()=>{sumHelp();helpOpen('lay')});await pg.click('#sheetIn [data-hla="0"]');ok((await pg.innerText('#sheetIn')).includes('Страница «Сводка»'),'настройка страницы не открылась');
+ await ev(pg,()=>{S.settings.debug=false;helpBug()});await pg.click('#sheetIn [data-hla="0"]');ok(await ev(pg,()=>S.settings.debug===true)&&(await pg.innerText('#sheetIn')).includes('Отправить журнал'),'журнал не включился из инструкции');await ev(pg,()=>{S.settings.debug=false;save();dbgSync()});
+ await ev(pg,()=>{closeSheet();meGrp='help';show('me')});await pg.click('#helpBox [data-help=glos]');ok((await pg.innerText('#sheetIn')).includes('Словарик'),'словарик из «Помощи» не открылся');
+ ok(await ev(pg,()=>{const d=document.createElement('div');d.innerHTML=aboutHtml(MET_ABOUT.steps);return d.querySelectorAll('.hlpL').length>=2&&Object.keys(MET_ABOUT).every(k=>aboutHtml(MET_ABOUT[k]).length>MET_ABOUT[k].length)}),'«О показателе» не разбито на пункты');
+ await ev(pg,()=>hrHelp());ok(await pg.locator('#sheetIn .hlpL').count()===3&&await pg.isVisible('#hrGo'),'шаги подключения пульса не показаны');
  await ev(pg,()=>{closeSheet();sumHelp();helpOpen('me')});await pg.click('#sheetIn [data-hla="1"]');ok(await ev(pg,()=>$('stg').classList.contains('on')),'настройки не открылись')});
 
 await browser.close();srv.close();
