@@ -1,10 +1,10 @@
 // Собирает server/src/data.js из app/data.js и app/lib.js (библиотека упражнений для сервера). Запускается перед тестами и деплоем.
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
 const here=path.dirname(fileURLToPath(import.meta.url)),app=path.join(here,'..','app');
-const out=fs.readFileSync(path.join(app,'data.js'),'utf8')+'\n'+fs.readFileSync(path.join(app,'lib.js'),'utf8')+'\nconst LIB_ALL=LIB.concat(LIB_EXTRA);\nexport {LIB_ALL as LIB,MUS,EQUIP,TEMPLATES,TYPES};\n';
+const out=fs.readFileSync(path.join(app,'data.js'),'utf8')+'\n'+fs.readFileSync(path.join(app,'lib.js'),'utf8')+'\nconst LIB_ALL=LIB.concat(LIB_GYM,LIB_EXTRA);\nexport {LIB_ALL as LIB,MUS,EQUIP,TEMPLATES,TYPES};\n';
 fs.writeFileSync(path.join(here,'src','data.js'),out);console.log('server/src/data.js готов');
 
-/* ===== Общие справочники для приложения (5.98): server/src/cat.js =====
+/* ===== Общие справочники для приложения (5.99): server/src/cat.js =====
    Собираются из тех же файлов приложения, что зашиты в APK: питание (fooddb.js + nutdb.js), упражнения (data.js + lib.js),
    готовые комплексы (data.js). Телефон сверяет отпечаток (v) и скачивает справочник, только когда он изменился.
    Запись: устойчивый id; необязательные src (источник или автор, нет поля = общий справочник NookFit) и v (версия записи)
@@ -12,12 +12,12 @@ fs.writeFileSync(path.join(here,'src','data.js'),out);console.log('server/src/da
 import crypto from 'node:crypto';
 const rd=f=>fs.readFileSync(path.join(app,f),'utf8');
 const slugSrc=(rd('cat.js').match(/^function catSlug\(n\)\{.*\}$/m)||[])[0];if(!slugSrc)throw new Error('catSlug не найден в app/cat.js');
-const D=new Function(rd('data.js').replace("'use strict';",'')+'\n'+rd('lib.js')+'\n'+rd('fooddb.js')+'\n'+rd('nutdb.js')+'\n'+slugSrc+'\nreturn {LIB,LIB_EXTRA,IMG,TEMPLATES,FOOD_DB,NUT_DB,catSlug}')();
+const D=new Function(rd('data.js').replace("'use strict';",'')+'\n'+rd('lib.js')+'\n'+rd('fooddb.js')+'\n'+rd('nutdb.js')+'\n'+slugSrc+'\nreturn {LIB,LIB_GYM,LIB_EXTRA,IMG,TEMPLATES,FOOD_DB,NUT_DB,catSlug}')();
 const fnorm=t=>String(t).toLowerCase().replace(/ё/g,'е').trim();
 const uniq=(items,what)=>{const s=new Set();items.forEach(x=>{if(!/^[a-z][a-z0-9_]*$/.test(x.id))throw new Error(what+': плохой id «'+x.id+'»');if(s.has(x.id))throw new Error(what+': повтор id «'+x.id+'»');s.add(x.id)});return items};
 const pick=(o,keys)=>{const r={};keys.forEach(k=>{if(o[k]!==undefined&&o[k]!==''&&o[k]!==null)r[k]=o[k]});return r};
-const exKeys=['id','n','aka','t','eq','m','m2','lv','k','p','w','chk','img','one','tips','bad','src','v'];
-const ex=uniq(D.LIB.map(e=>pick({...e,img:e.img||D.IMG[e.id]},exKeys)).concat(D.LIB_EXTRA.map(e=>pick(e,exKeys))),'упражнения');
+const exKeys=['id','n','aka','t','eq','m','m2','lv','k','p','w','chk','img','one','asst','w0','stp','tips','bad','src','v'];
+const ex=uniq(D.LIB.map(e=>pick({...e,img:e.img||D.IMG[e.id]},exKeys)).concat(D.LIB_GYM.map(e=>pick(e,exKeys)),D.LIB_EXTRA.map(e=>pick(e,exKeys))),'упражнения');
 if(ex.some(e=>/^u/.test(e.id)))throw new Error('упражнения: id на «u» заняты своими упражнениями пользователей');
 const nut=new Map();D.NUT_DB.split('\n').forEach(l=>{const a=l.split('|');if(a.length>3)nut.set(fnorm(a[0]),{fb:+a[1],sg:+a[2],sl:+a[3]})});
 const food=uniq(D.FOOD_DB.map(x=>({id:x.id||'f_'+D.catSlug(x.n),n:x.n,k:x.k,p:x.p,f:x.f,c:x.c,g:x.g,...(x.al?{al:x.al}:{}),...(nut.get(fnorm(x.n))||{})})),'питание');

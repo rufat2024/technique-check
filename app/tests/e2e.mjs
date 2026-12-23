@@ -2466,6 +2466,28 @@ await test('Сводка о здоровье 5.92: «требуют вниман
  await pg.click('#met [data-trf=bad]');await pg.click('#trfAll');ok(await pg.locator('#met .trc:visible').count()===all,'«Показать все» не вернуло ленту');
  await pg.click('#met [data-trf=bad]');await pg.click('#met .trc:visible');ok(!(await pg.innerText('#met')).includes('Сводка о здоровье'),'из отобранной строки показатель не открылся')});
 
+await test('гравитрон: вес — помощь, меньше значит тяжелее',async pg=>{
+ const r=await ev(pg,()=>({eq:EQUIP.grav,found:libFilter(allEx(),{q:'гравитрон',fav:false,mine:false,t:[],m:[],eq:[]}).map(e=>e.id),it:newItem('gpull'),line:itemLine({ex:'gpull',sets:3,reps:8,w:-30,rest:90})}));
+ ok(r.eq==='Гравитрон','нет гравитрона в оборудовании');ok(['gpull','gchin','gdips'].every(x=>r.found.includes(x)),'поиск «гравитрон» не нашёл упражнения: '+r.found);
+ ok(r.it.w<0&&r.it.step===5,'новое упражнение без помощи по умолчанию: '+JSON.stringify(r.it));ok(r.line.includes('помощь 30 кг'),'строка комплекса: '+r.line);
+ /* первая тренировка: помощь 30 кг */
+ await ev(pg,()=>{S.settings.rate=false;return startItems('Грав',[{ex:'gpull',sets:1,reps:8,w:-30,rest:0,step:5}],null)});await pg.waitForTimeout(200);await pg.click('#wo .set[data-i="0"]');
+ ok((await pg.innerText('#sheetIn')).includes('Помощь тренажёра'),'в окне подхода нет подписи «Помощь тренажёра»');ok((await pg.innerText('#seW')).trim()==='30','помощь показана не числом 30: '+await pg.innerText('#seW'));
+ await pg.click('#sheetIn [data-k="w"][data-d="1"]');ok(await ev(pg,()=>ed.w)===-31,'«+1» не прибавил помощь');await pg.click('#sheetIn [data-k="w"][data-d="-1"]');
+ await pg.click('#seOk');await ev(pg,()=>finishWorkout());await pg.waitForTimeout(900);
+ const h=await ev(pg,()=>{const x=S.hist[S.hist.length-1];return{w:x.ex[0].sets[0].w,vol:recVol(x).v,tons:totals().tons,sg:suggestion({ex:'gpull',sets:1,reps:8,w:-30,rest:0,step:5}),last:lastWeight('gpull'),st:exStats('gpull')}});
+ ok(h.w===-30,'в истории помощь не с минусом: '+h.w);ok(h.vol===0,'помощь попала в поднятые килограммы: '+h.vol);
+ ok(h.sg&&h.sg.up&&h.sg.nw===-25&&/убавить помощь: 30 → 25/.test(h.sg.t),'подсказка не убавляет помощь: '+JSON.stringify(h.sg));ok(h.last===-30,'последний вес потерял помощь: '+h.last);
+ ok(h.st.as&&h.st.w===-30&&!h.st.byW,'рекорды карточки: '+JSON.stringify([h.st.w,h.st.byW]));
+ /* вторая: помощь больше (легче) рекордом не считается, меньше — считается */
+ const c=await ev(pg,async()=>{await startItems('Грав',[{ex:'gpull',sets:2,reps:8,w:-40,rest:0,step:5}],null);const a=S.active.ex[0];a.sets[0].done=true;const easy=cheerFor(0,0)[0];a.sets[1].w=-20;a.sets[1].done=true;const hard=cheerFor(0,1);return{easy,hard}});
+ ok(c.easy!=='🏆','больше помощи засчитано рекордом');ok(c.hard[0]==='🏆'&&c.hard[1].includes('20'),'меньше помощи не рекорд: '+c.hard);
+ /* правка истории не стирает знак */
+ await ev(pg,()=>{S.active=null;save();editHist(S.hist.length-1)});await pg.waitForTimeout(200);ok(await pg.inputValue('#sheetIn [data-hs="0.0.w"]')==='30','в правке истории помощь не числом 30');
+ await pg.fill('#sheetIn [data-hs="0.0.w"]','25');await pg.click('#heOk');await pg.waitForTimeout(300);ok(await ev(pg,()=>S.hist[S.hist.length-1].ex[0].sets[0].w)===-25,'правка истории потеряла минус');
+ /* быстрая «Запись» тоже пишет помощь с минусом */
+ await ev(pg,()=>{qlPick('gpull');qlOpen(true)});await pg.waitForTimeout(200);ok((await pg.innerText('#sheetIn')).includes('помощь, кг')&&await pg.inputValue('#ql_w')==='25','в «Записи» нет поля помощи: '+await pg.inputValue('#ql_w'));
+ await pg.fill('#ql_w','20');await pg.click('#qlOk');await pg.waitForTimeout(400);ok(await ev(pg,()=>S.hist[S.hist.length-1].ex[0].sets[0].w)===-20,'«Запись» сохранила помощь без минуса')});
 await test('Запись 5.95: плитка в «+» пишет упражнение в историю без тренировки, выключатель прячет плитку',async pg=>{
  await ev(pg,()=>qaOpen());ok(await pg.isVisible('#sheet [data-qa=log]'),'нет плитки «Запись»');await pg.click('#sheet [data-qa=log]');await pg.waitForSelector('#qlOk');
  const n0=await ev(pg,()=>S.hist.length);await ev(pg,()=>{qlPick('pushup');qlOpen(true)});
@@ -2549,7 +2571,15 @@ await test('Доступы 5.97: без доступа кнопки «Голос
  /* в браузере без модуля ничего не помечаем */
  await ev(pg,()=>{window.PM_FAKE=null;PM.st={}});ok(await ev(pg,()=>!pmNo('cam')&&pmCard()===''),'без модуля появились пометки')});
 
-await test('Справочники 5.98: скачиваются с сервера, работают без интернета, своё не трогают, чужое и незнакомое не принимают',async pg=>{
+await test('зал 5.98: тренажёры в каталоге, кнопка «Хожу в зал», стартовый вес и шаг',async pg=>{
+ const r=await ev(pg,()=>({ids:allEx().filter(e=>e.id.startsWith('x_m_')).length,noimg:allEx().filter(e=>e.id.startsWith('x_m_')&&!e.img).map(e=>e.id),found:libFilter(allEx(),{q:'блок',fav:false,mine:false,t:[],m:[],eq:[]}).map(e=>e.id),it:newItem('x_m_legpress'),run:kindOf(EX('x_m_run')),mine:libFilter(allEx(),{q:'',fav:false,mine:true,t:[],m:[],eq:[]}).filter(e=>e.id.startsWith('x_m_')).length}));
+ ok(r.ids>=36&&!r.noimg.length,'мало тренажёров или нет фото: '+r.ids+' '+r.noimg);ok(r.found.includes('x_m_latpull')&&r.found.includes('x_m_cablerow'),'поиск «блок»: '+r.found);
+ ok(r.it.w===60&&r.it.step===10,'жим ногами: старт и шаг '+JSON.stringify(r.it));ok(r.run==='cardio','бег на дорожке не кардио');ok(r.mine===0,'тренажёры зала видны в «Моём инвентаре» без отметки');
+ for(const id of await ev(pg,()=>allEx().filter(e=>e.id.startsWith('x_m_')).map(e=>e.img)))ok(fs.existsSync(path.join(ROOT,'app/img',id,'0.jpg')),'нет файла фото '+id);
+ await ev(pg,()=>editInv());await pg.waitForTimeout(200);await pg.click('#sheetIn [data-gymall]');ok(await pg.locator('#ivE .chip.on[data-e=cable]').count()===1&&await pg.locator('#ivE .chip.on[data-e=grav]').count()===1,'«Хожу в зал» не отметила блоки и гравитрон');
+ await pg.click('#ivOk');await pg.waitForTimeout(300);const m=await ev(pg,()=>({eq:S.profile.equip,mine:libFilter(allEx(),{q:'',fav:false,mine:true,t:[],m:[],eq:[]}).filter(e=>e.id.startsWith('x_m_')).length,sg:(S.hist.push({date:today(),ts:Date.now(),title:'т',dur:600,ex:[{id:'x_m_legpress',kind:'reps',target:12,full:true,sets:[{reps:12,w:60}]}]}),suggestion({ex:'x_m_legpress',sets:1,reps:12,w:60,rest:90,step:10}))}));
+ ok(m.eq.includes('mach')&&m.eq.includes('rower'),'оборудование зала не сохранилось: '+m.eq);ok(m.mine>=36,'после отметки тренажёры не появились в «Моём инвентаре»: '+m.mine);ok(m.sg&&m.sg.nw===70,'подсказка прибавки для тренажёра: '+JSON.stringify(m.sg))});
+await test('Справочники 5.99: скачиваются с сервера, работают без интернета, своё не трогают, чужое и незнакомое не принимают',async pg=>{
  const EXN={id:'zz_test',n:'Тестовая тяга',t:'strength',eq:['db'],m:['lats'],m2:['biceps'],lv:2,tips:['Спина ровная'],bad:[],evil:'<script>',img:'Нет_такой_папки'};
  let cat={fmt:1,v:{food:'aaaaaaaaaaa1',ex:'bbbbbbbbbbb1',cx:'ccccccccccc1'},items:{
   food:[{id:'f_grechka_varenaya',n:'Гречка варёная',k:111,p:4,f:1,c:21,g:200},{id:'f_test_eda',n:'Тестовая еда',k:123,p:10,f:5,c:7,g:150,fb:2},{n:'Плохая еда',k:'много',p:1,f:1,c:1}],
@@ -2591,6 +2621,15 @@ await test('Справочники 5.98: скачиваются с сервер�
  /* упражнение убрали из общего справочника, а оно стоит в моём комплексе: название остаётся */
  await pg.reload();await pg.waitForTimeout(800);const g=await ev(pg,()=>({n:EX('zz_test').n,all:allEx().some(e=>e.id==='zz_test'),cx:S.cx.some(c=>c.id==='c_t'),my:S.custom.some(e=>e.id==='umy1')}));
  ok(g.n==='Тестовая тяга'&&!g.all&&g.cx&&g.my,'убранное упражнение потеряло название в моём комплексе: '+JSON.stringify(g))});
+
+await test('Справочники 5.99: справочник, собранный для сервера, совпадает с зашитым (ничего не теряется и не меняется)',async pg=>{
+ await import('../../server/gen-data.mjs');const {CAT}=await import('../../server/src/cat.js?'+Date.now());
+ const r=await pg.evaluate(C=>{const n={ex:ALLX.length,food:FOOD_DB.length,cx:TEMPLATES.length};const bad={ex:C.items.ex.filter(x=>!catCleanEx(x)).map(x=>x.id),food:C.items.food.filter(x=>!catCleanFood(x)).map(x=>x.n),cx:C.items.cx.filter(x=>!catCleanCx(x,id=>ALLX.some(e=>e.id===id))).map(x=>x.name)};
+  const snap=JSON.stringify([ALLX,FOOD_DB,TEMPLATES.map(t=>({...t,id:undefined}))]);const res={ex:catApply('ex',C.items.ex),food:catApply('food',C.items.food),cx:catApply('cx',C.items.cx)};
+  return{n,bad,res,same:snap===JSON.stringify([ALLX,FOOD_DB,TEMPLATES.map(t=>({...t,id:undefined}))]),cn:C.n}},CAT);
+ ok(!r.bad.ex.length&&!r.bad.food.length&&!r.bad.cx.length,'приложение отвергает записи своего же справочника: '+JSON.stringify(r.bad));
+ ok(r.cn.ex===r.n.ex&&r.cn.food===r.n.food&&r.cn.cx===r.n.cx,'на сервере другое число записей: '+JSON.stringify([r.cn,r.n]));
+ ok(r.res.ex.add===0&&r.res.food.add===0&&r.res.cx.add===0,'наложение добавило записи: '+JSON.stringify(r.res));ok(r.same,'наложение своего же справочника изменило данные: '+JSON.stringify(r.res))});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
