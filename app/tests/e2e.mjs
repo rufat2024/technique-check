@@ -2456,6 +2456,15 @@ await test('Секунды 5.91: «+» и «−» у упражнения на �
  ok(h>=53&&h<=58,'удержание 1 с должно прибавить несколько секунд по одной: '+h);await pg.waitForTimeout(300);ok(await v()===h,'после отпускания число продолжило расти или нажатие засчиталось дважды');
  await pg.mouse.down();await pg.waitForTimeout(3000);await pg.mouse.up();const g=await v();ok(g>=h+30&&g%5===0,'долгое удержание не разогналось до шага 5: '+h+' → '+g);
  await pg.click(P);ok(await v()===g+1,'после удержания одиночное нажатие не на 1')});
+await test('Сводка о здоровье 5.92: «требуют внимания» и «в норме» нажимаются и оставляют в ленте свою группу',async pg=>{
+ await ev(pg,()=>{const h=hcState();h.on=true;h.steps=[];h.sleep=[];for(let i=0;i<14;i++){h.steps.push({d:dAgo(i),v:i<7?4000:9000});h.sleep.push({d:dAgo(i),min:i<7?470:400})}openTrends()});
+ const all=await pg.locator('#met .trc').count(),bad=await pg.locator('#met .trc[data-trg=bad]').count(),good=all-bad;ok(bad>0&&good>0,'нет обеих групп: '+bad+'/'+good);
+ ok((await pg.innerText('#met [data-trf=bad]')).startsWith(bad+' ')&&(await pg.innerText('#met [data-trf=good]')).startsWith(good+' '),'числа на кнопках не совпали с лентой');
+ await pg.click('#met [data-trf=bad]');ok(await pg.locator('#met .trc:visible').count()===bad&&await pg.locator('#met .trc[data-trg=good]:visible').count()===0,'группа «требуют внимания» не отобрана');ok(await pg.isVisible('#trfAll'),'нет «Показать все»');
+ await pg.click('#met [data-trf=good]');ok(await pg.locator('#met .trc:visible').count()===good&&await pg.locator('#met .trc[data-trg=bad]:visible').count()===0,'группа «в норме» не отобрана');
+ await pg.click('#met [data-trf=good]');ok(await pg.locator('#met .trc:visible').count()===all&&!(await pg.isVisible('#trfAll')),'повторное нажатие не вернуло все');
+ await pg.click('#met [data-trf=bad]');await pg.click('#trfAll');ok(await pg.locator('#met .trc:visible').count()===all,'«Показать все» не вернуло ленту');
+ await pg.click('#met [data-trf=bad]');await pg.click('#met .trc:visible');ok(!(await pg.innerText('#met')).includes('Сводка о здоровье'),'из отобранной строки показатель не открылся')});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
