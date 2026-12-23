@@ -2448,5 +2448,14 @@ await test('Справка 5.87: разделы нажимаются, внутр
  await ev(pg,()=>hrHelp());ok(await pg.locator('#sheetIn .hlpL').count()===3&&await pg.isVisible('#hrGo'),'шаги подключения пульса не показаны');
  await ev(pg,()=>{closeSheet();sumHelp();helpOpen('me')});await pg.click('#sheetIn [data-hla="1"]');ok(await ev(pg,()=>$('stg').classList.contains('on')),'настройки не открылись')});
 
+await test('Секунды 5.91: «+» и «−» у упражнения на время меняют по 1 секунде, при удержании число бежит само и разгоняется',async pg=>{
+ await ev(pg,()=>{S.active={date:today(),start:Date.now(),cx:null,title:'Т',ex:[{id:'plank',kind:'time',target:51,rest:0,sets:[{reps:51,w:0,done:false}]}]};openWorkout();openSet(0,0,true)});
+ const v=async()=>+(await pg.innerText('#seReps'));const P='#sheetIn [data-k=reps][data-d="1"]',M='#sheetIn [data-k=reps][data-d="-1"]';
+ await pg.click(P);ok(await v()===52,'плюс не на 1: '+await v());await pg.click(M);await pg.click(M);ok(await v()===50,'минус не на 1: '+await v());
+ const b=await pg.locator(P).boundingBox();await pg.mouse.move(b.x+b.width/2,b.y+b.height/2);await pg.mouse.down();await pg.waitForTimeout(1000);await pg.mouse.up();const h=await v();
+ ok(h>=53&&h<=58,'удержание 1 с должно прибавить несколько секунд по одной: '+h);await pg.waitForTimeout(300);ok(await v()===h,'после отпускания число продолжило расти или нажатие засчиталось дважды');
+ await pg.mouse.down();await pg.waitForTimeout(3000);await pg.mouse.up();const g=await v();ok(g>=h+30&&g%5===0,'долгое удержание не разогналось до шага 5: '+h+' → '+g);
+ await pg.click(P);ok(await v()===g+1,'после удержания одиночное нажатие не на 1')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

@@ -158,7 +158,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='5.90';
+const APP_VER='5.91';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -830,9 +830,15 @@ function openSet(i,j,noCam){const E=S.active.ex[i],s=E.sets[j];const X=EX(E.id);
  ${isT?'<button class="btn out" id="seTimer">▶ Запустить таймер</button>':''}
  <button class="btn" id="seOk" style="margin-top:10px">Подход сделан</button>
  <div class="grid2" style="margin-top:10px">${s.done?'<button class="btn sec" id="seUndo">Не сделан</button>':'<button class="btn sec" id="seDel">Удалить подход</button>'}<button class="btn sec" data-close>Отмена</button></div>`,el=>{
- el.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const d=+b.dataset.d;
-  if(b.dataset.k==='reps'){ed.reps=Math.min(isT?3600:200,Math.max(0,ed.reps+d*(isT?5:1)));el.querySelector('#seReps').textContent=ed.reps}
-  else{ed.w=Math.min(500,Math.max(0,+(ed.w+d).toFixed(2)));el.querySelector('#seW').textContent=num(ed.w);seInvHint(X)}});seInvHint(X);
+ /* шаг кнопок: повторы и секунды по 1; если кнопку держать, число бежит само, секунды через 1,5 с идут по 5 */
+ const stp=(b,m)=>{const d=+b.dataset.d;
+  if(b.dataset.k==='reps'){const o=el.querySelector('#seReps');if(o.querySelector('input'))return;let v=ed.reps+d*m;if(m>1)v=d>0?Math.floor(v/m)*m:Math.ceil(v/m)*m;ed.reps=Math.min(isT?3600:200,Math.max(0,v));o.textContent=ed.reps}
+  else{ed.w=Math.min(500,Math.max(0,+(ed.w+d).toFixed(2)));el.querySelector('#seW').textContent=num(ed.w);seInvHint(X)}};
+ let hT=0,hI=0,hHeld=0;const hStop=()=>{clearTimeout(hT);clearInterval(hI);hT=hI=0};
+ el.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-k]');if(!b)return;hStop();hHeld=0;const t0=Date.now();
+  hT=setTimeout(()=>{hHeld=1;hI=setInterval(()=>{if(!b.isConnected){hStop();return}stp(b,isT&&b.dataset.k==='reps'&&Date.now()-t0>1900?5:1)},90)},400)});
+ ['pointerup','pointercancel','pointerleave'].forEach(n=>el.addEventListener(n,hStop,true));
+ el.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;if(hHeld){hHeld=0;return}stp(b,1)});seInvHint(X);
  el.querySelector('#seOk').onclick=()=>doneSet(false);rateBind(el,'seRate',v=>ed.rpe=v);if(el.querySelector('#seCam'))el.querySelector('#seCam').onclick=()=>{closeSheet();camSetStart(i,j)};
  if(el.querySelector('#seTimer'))el.querySelector('#seTimer').onclick=()=>{closeSheet();runTimer(ed.reps,X.n,()=>doneSet(false))};
  if(el.querySelector('#seUndo'))el.querySelector('#seUndo').onclick=()=>{s.done=false;save();closeSheet();renderWo()};
