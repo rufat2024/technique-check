@@ -2093,5 +2093,25 @@ await test('5.64: несколько планов: сохранить, вклю�
  await ev(pg,()=>plSheet());await pg.click('#sheetIn [data-pl] >> nth=0 >> [data-pld]');await pg.click('#askY');const d=await ev(pg,()=>({n:plList().length,cx:S.cx.length}));ok(d.n===1&&d.cx>=2,JSON.stringify(d));
  const cap=await ev(pg,()=>{S.settings.plans=[];const wc=S.cx.find(c=>c.id===Object.values(S.week).find(Boolean));for(let i=0;i<7;i++){wc.name='К'+i;if(plSave('П'+i)===false)return{i,n:plList().length}}return null});ok(cap&&cap.i===6&&cap.n===6,JSON.stringify(cap))});
 
+await test('5.67: у каждой частой ошибки есть своё «как исправить», оно видно в карточке',async pg=>{
+ const r=await ev(pg,()=>{const all=[];allEx().forEach(e=>(e.bad||[]).forEach(b=>all.push(b)));const def=all.filter(b=>hintFix(b)===HINT_DEF);
+  return{n:all.length,def,knee:hintFix('Колени заваливаются внутрь'),el:hintFix('Локти строго в стороны под 90°'),el2:hintFix('Локти гуляют'),unk:hintFix('что-то новое')===HINT_DEF}});
+ ok(r.n>=50&&!r.def.length&&/носков/.test(r.knee)&&/45°/.test(r.el)&&/предплечье/.test(r.el2)&&r.unk,JSON.stringify(r));
+ await ev(pg,()=>openEx('squat'));ok(await pg.locator('#exd .hfix').count()===3,'нет трёх подсказок');ok((await pg.textContent('#exd .hfix >> nth=0')).includes('Как исправить'),'нет текста')});
+await test('5.67: «почему такой уровень» объясняет причины и даёт вариант проще',async pg=>{
+ const r=await ev(pg,()=>{const a=hintLevel(EX('squat')),b=hintLevel(EX('deadlift')),c=hintLevel(EX('goblet'));const t=L=>L.R.map(x=>x[1]);
+  return{a:t(a),ae:a.easy,b:t(b),be:b.easy&&[b.easy.id,b.easy.lv,b.easy.m[0]],blv:EX('deadlift').lv,bm:EX('deadlift').m[0],c:t(c),every:allEx().every(e=>!e.lv||hintLevel(e).R.length>0)}});
+ ok(r.a.includes('Без снарядов')&&!r.ae&&r.b.includes('Штанга')&&r.b.includes('Нагрузка на поясницу')&&r.c.length>0&&r.every,JSON.stringify(r));ok(r.blv===1||(r.be&&r.be[1]<r.blv&&r.be[2]===r.bm),JSON.stringify(r));
+ await ev(pg,()=>openEx('deadlift'));await pg.click('#exd [data-lvwhy]');ok(await pg.isVisible('#sheetIn #hlWhy'),'окно уровня не открылось');ok((await pg.textContent('#sheetIn #hlWhy')).includes('Штанга'),'нет причины');
+ await pg.click('#sheetIn [data-glos]');ok(await pg.locator('#sheetIn .glr').count()>=20,'словарик не открылся')});
+await test('5.67: словарик ищет слово, поиск упражнений понимает слова «попа дома», «спина с гантелями»',async pg=>{
+ await ev(pg,()=>{show('lib')});await pg.click('#libBox [data-glos]');await pg.fill('#sheetIn #glQ','суперсет');ok(await pg.locator('#sheetIn .glr').count()===1,'суперсет не найден');
+ await pg.fill('#sheetIn #glQ','ыыы');ok((await pg.textContent('#sheetIn #glL')).includes('пока нет'),'нет пустого вида');
+ const r=await ev(pg,()=>{closeSheet();const f=q=>libFilter(allEx(),Object.assign({},LF,{q,fav:false,mine:false,t:[],eq:[],m:[]}));const A=f('попа дома'),B=f('спина с гантелями'),C=f('упражнения для новичка без инвентаря на пресс'),D=f('жим'),E=f('присед'),Z=f('абракадабра');
+  return{a:A.length,aok:A.every(e=>e.m.concat(e.m2||[]).includes('glutes')&&e.eq.includes('none')),b:B.length,bok:B.every(e=>e.eq.includes('db')&&e.m.concat(e.m2||[]).some(m=>['lats','traps','lowback'].includes(m))),
+   c:C.length,cok:C.every(e=>e.lv===1&&e.eq.includes('none')&&e.m.concat(e.m2||[]).some(m=>['abs','obliques'].includes(m))),d:D.length,dok:D.every(e=>/жим/i.test(e.n+(e.aka||''))),e:E.some(x=>x.id==='squat'),z:Z.length}});
+ ok(r.a>0&&r.aok&&r.b>0&&r.bok&&r.c>0&&r.cok&&r.d>3&&r.dok&&r.e&&r.z===0,JSON.stringify(r));
+ await pg.fill('#libBox .lq','попу дома');await pg.waitForTimeout(400);ok((await pg.textContent('#libBox')).includes('Найдено'),'поиск в списке не сработал')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
