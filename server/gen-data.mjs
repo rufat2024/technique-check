@@ -16,7 +16,7 @@ const D=new Function(rd('data.js').replace("'use strict';",'')+'\n'+rd('lib.js')
 const fnorm=t=>String(t).toLowerCase().replace(/ё/g,'е').trim();
 const uniq=(items,what)=>{const s=new Set();items.forEach(x=>{if(!/^[a-z][a-z0-9_]*$/.test(x.id))throw new Error(what+': плохой id «'+x.id+'»');if(s.has(x.id))throw new Error(what+': повтор id «'+x.id+'»');s.add(x.id)});return items};
 const pick=(o,keys)=>{const r={};keys.forEach(k=>{if(o[k]!==undefined&&o[k]!==''&&o[k]!==null)r[k]=o[k]});return r};
-const exKeys=['id','n','aka','t','eq','m','m2','lv','k','p','w','chk','img','one','asst','w0','stp','tips','bad','src','v'];
+const exKeys=['id','n','aka','t','eq','m','m2','lv','k','p','w','chk','img','one','asst','w0','stp','mc','tips','bad','src','v'];
 const ex=uniq(D.LIB.map(e=>pick({...e,img:e.img||D.IMG[e.id]},exKeys)).concat(D.LIB_GYM.map(e=>pick(e,exKeys)),D.LIB_EXTRA.map(e=>pick(e,exKeys))),'упражнения');
 /* картинки по требованию (6.00): что из картинок упражнения лежит в репозитории и может быть отдано телефону */
 const has=f=>fs.existsSync(path.join(app,'img',f));

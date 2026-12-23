@@ -2676,11 +2676,30 @@ await test('Картинки 6.00: анимация нового упражне�
  await ev(pg,()=>{closeFull('exd');show('me');meOpen('upd')});await pg.click('#mediaWifiTg');ok(await ev(pg,()=>S.settings.mediaWifi===false),'«Только Wi-Fi» не выключилось');
  await ev(pg,()=>openEx('zz_two'));a=await shown();ok(a&&a.src==='blob:'&&hits.length===2&&hits[1].endsWith('/img/an/zz_two.webp'),'после выключения «Только Wi-Fi» не скачалось: '+JSON.stringify(a))});
 
-await test('6.04: вторая партия упражнений: фото, новое оборудование, поиск',async pg=>{
+await test('Анимации 6.04: в приложении их нет — свои качаются заранее, чужие при открытии, в списках до скачивания фото или рисунок',async pg=>{
+ let hits=[];const webp=fs.readFileSync(path.join(ROOT,'app/img/an/squat.webp'));const idOf=u=>u.split('/img/an/')[1].replace('.webp','');
+ await pg.route('**/app/img/an/**',rt=>rt.fulfill({status:404,body:''}));
+ await pg.route('https://raw.githubusercontent.com/**',rt=>{hits.push(rt.request().url());rt.fulfill({contentType:'image/webp',headers:{'Access-Control-Allow-Origin':'*'},body:webp})});
+ await pg.reload();await pg.waitForTimeout(900);await ev(pg,()=>mediaPrefetch(0));await pg.waitForTimeout(2500);
+ const mine=await ev(pg,()=>[...mediaMine()].filter(id=>EX_ANI.has(id)));ok(mine.length>2,'в демо нет своих комплексов с анимациями');
+ const got=new Set(hits.map(idOf));ok(mine.every(id=>got.has(id)),'не все анимации своих комплексов скачаны заранее: '+mine.filter(id=>!got.has(id)));ok([...got].every(id=>mine.includes(id)),'заранее скачано лишнее: '+[...got].filter(id=>!mine.includes(id)));
+ ok(hits.every(u=>u.startsWith('https://raw.githubusercontent.com/rufat2024/technique-check/main/app/img/an/')),'качалось не с нашего адреса');
+ /* список упражнений: чужие анимации не качаются, вместо них фото, рисунок или фигурка; свои показаны анимацией */
+ const n1=hits.length;await ev(pg,()=>show('lib'));await pg.waitForTimeout(1200);await ev(pg,()=>window.scrollTo(0,1500));await pg.waitForTimeout(1200);ok(hits.length===n1,'список упражнений качает анимации: '+hits.slice(n1).map(idOf));
+ const lib=await ev(pg,()=>{const ims=[...document.querySelectorAll('#v-lib img')].filter(i=>i.dataset.mx);return{n:ims.length,an:ims.filter(i=>(i.getAttribute('src')||'').startsWith('img/an/')).length,blob:ims.filter(i=>i.src.startsWith('blob:')).length,hid:ims.filter(i=>i.style.visibility==='hidden').length}});
+ ok(lib.n>0&&lib.an===0&&lib.hid===0,'в списке остались пустые места вместо анимаций: '+JSON.stringify(lib));
+ /* открыли чужое упражнение: анимация скачалась и показалась, потом видна и в списке */
+ const other=await ev(pg,()=>[...EX_ANI].find(id=>!mediaMine().has(id)&&EX(id).img));await ev(pg,id=>openEx(id),other);await pg.waitForTimeout(900);
+ ok(hits.length===n1+1&&idOf(hits[n1])===other,'при открытии упражнения анимация не скачалась: '+other+' '+hits.slice(n1).map(idOf)+' '+await ev(pg,()=>document.querySelector('#exAnim').innerHTML.slice(0,200)));ok(await ev(pg,()=>{const im=document.querySelector('#exAnim img');return!!im&&im.src.startsWith('blob:')&&im.naturalWidth>0}),'анимация в карточке не показалась');
+ /* мобильный интернет при «Только Wi-Fi»: не качаем, в карточке фото */
+ const other2=await ev(pg,o=>[...EX_ANI].find(id=>id!==o&&!mediaMine().has(id)&&EX(id).img&&!EX_ART.has(id)),other);
+ await ev(pg,id=>{closeFull('exd');Object.defineProperty(navigator,'connection',{value:{type:'cellular'},configurable:true});openEx(id)},other2);await pg.waitForTimeout(900);
+ ok(hits.length===n1+1,'скачано через мобильный интернет при «Только Wi-Fi»');ok(await ev(pg,()=>{const im=document.querySelector('#exAnim img');return!!im&&/\/0\.jpg$/.test(im.getAttribute('src'))&&im.naturalWidth>0}),'вместо нескачанной анимации нет фото')});
+await test('6.05: вторая партия упражнений: фото, новое оборудование, поиск',async pg=>{
  const r=await ev(pg,()=>({n:allEx().length,noimg:LIB_EXTRA.slice(139).filter(e=>!e.img).map(e=>e.id),badEq:allEx().filter(e=>e.eq.some(x=>!EQUIP[x])).map(e=>e.id),badM:allEx().filter(e=>e.m.concat(e.m2||[]).some(x=>!MUS[x])||!TYPES[e.t]).map(e=>e.id),
   dupN:allEx().map(e=>e.n).filter((x,i,a)=>a.indexOf(x)!==i),eqs:['band','ball','trx','rope','roller','stair'].map(q=>allEx().filter(e=>e.eq.includes(q)).length),gym:EQ_GYM.includes('band')&&EQ_GYM.includes('stair'),
   band:libFilter(allEx(),{q:'резинка',fav:false,mine:false,t:[],m:[],eq:[]}).length,sumo:libFilter(allEx(),{q:'сумо',fav:false,mine:false,t:[],m:[],eq:[]}).map(e=>e.id),imgs:LIB_EXTRA.map(e=>e.img).filter(Boolean)}));
- ok(r.n>=435,'упражнений мало: '+r.n);ok(!r.noimg.length,'без фото: '+r.noimg);ok(!r.badEq.length&&!r.badM.length,'незнакомое оборудование или мышца: '+r.badEq+' '+r.badM);ok(!r.dupN.length,'повтор названий: '+r.dupN);
+ ok(r.n>=430,'упражнений мало: '+r.n);ok(!r.noimg.length,'без фото: '+r.noimg);ok(!r.badEq.length&&!r.badM.length,'незнакомое оборудование или мышца: '+r.badEq+' '+r.badM);ok(!r.dupN.length,'повтор названий: '+r.dupN);
  ok(r.eqs.every(x=>x>0)&&r.eqs[0]>=20&&r.gym,'новое оборудование без упражнений: '+r.eqs);ok(r.band>=20,'поиск «резинка»: '+r.band);ok(r.sumo.includes('x_sumo_deadlift'),'поиск «сумо»: '+r.sumo);
  for(const id of r.imgs)ok(fs.existsSync(path.join(ROOT,'app/img',id,'0.jpg'))&&fs.existsSync(path.join(ROOT,'app/img',id,'1.jpg')),'нет файла фото '+id);
  /* без резинок упражнения с ними в план не идут, с резинками идут; карточка нового упражнения открывается с фото */

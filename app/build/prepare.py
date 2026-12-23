@@ -6,6 +6,9 @@ for f in (root / 'app').iterdir():
     if f.is_file():
         shutil.copy(f, out / f.name)
 shutil.copytree(root / 'app' / 'img', out / 'img', dirs_exist_ok=True)
+# анимации упражнений в APK не кладём (6.04): приложение качает их по требованию и хранит в телефоне (cat.js, MEDIA_BASE)
+shutil.rmtree(out / 'img' / 'an', ignore_errors=True)
+assert not (out / 'img' / 'an').exists()
 shutil.copytree(root / 'app' / 'lib', out / 'lib', dirs_exist_ok=True)
 assert (out / 'lib' / 'three.module.min.js').exists() and (out / 'img' / '3d' / 'male.bin').exists()
 chk = out / 'check'; chk.mkdir(exist_ok=True)
