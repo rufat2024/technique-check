@@ -2349,5 +2349,20 @@ await test('Отдых 5.86: «+15» и «−15» переносят уведо�
  await pg.click('#rSkip');l=await last();ok(l[0]==='c','«Пропустить» не отменил уведомление: '+l);
  await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');l=await last();ok(l[0]==='s','второй отдых без уведомления');await ev(pg,()=>{S.active=null;save();stopRest();closeWorkout()});l=await last();ok(l[0]==='c','конец тренировки во время отдыха не отменил уведомление: '+l)});
 
+await test('Отдых 5.86: плитка отдыха первой в ленте, окно сворачивается и не блокирует кнопки, по плитке открывается обратно',async pg=>{
+ await ev(pg,()=>{S.settings.rate=false;startItems('Тест',[{ex:'bench',sets:3,reps:12,w:17,rest:90,step:1},{ex:'triceps',sets:2,reps:10,w:12,rest:60,step:1}],null)});await pg.waitForTimeout(250);
+ ok(!(await pg.isVisible('#woRestT')),'плитка отдыха видна без отдыха');await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');await pg.waitForTimeout(300);
+ ok(await pg.isVisible('#rest .rbox')&&await pg.isVisible('#woRestT'),'нет окна или плитки отдыха');ok(await ev(pg,()=>document.querySelector('#woStage .worgt').firstElementChild.id==='woRestT'),'плитка отдыха не первая в ленте');ok(/1:[23]\d/.test(await pg.innerText('#woRestT')),'на плитке нет таймера: '+await pg.innerText('#woRestT'));
+ /* окно не закрывает кнопки слева и ленту справа, и они нажимаются при открытом окне */
+ const g=await ev(pg,()=>{const q=s=>document.querySelector(s).getBoundingClientRect(),b=q('#rest .rbox');return{l:b.left-q('#woStage .wolft').right,r:q('#woStage .worgt').left-b.right}});ok(g.l>=0&&g.r>=0,'окно отдыха закрывает боковые кнопки: '+JSON.stringify(g));
+ const c0=await pg.innerText('#woCue');await pg.click('#woTip');ok(await pg.innerText('#woCue')!==c0,'«Совет» не нажимается при открытом отдыхе');
+ await pg.click('#rMin');ok(!(await pg.isVisible('#rest .rbox'))&&await pg.isVisible('#woRestT')&&await pg.isVisible('#woGo'),'окно не свернулось в плитку или нет кнопки «Начать подход»');
+ await pg.click('#woStage .wth[data-cur="1"]');await pg.waitForTimeout(200);ok(/Трицепс|трицепс|Француз|разгиб/i.test(await pg.innerText('#wo .woinf h2'))&&await pg.isVisible('#woRestT')&&await ev(pg,()=>rest.end>Date.now()&&!!S.active.rest),'переход к другому упражнению сбил отдых');
+ await pg.click('#woStage .wth[data-cur="0"]');await pg.waitForTimeout(200);await pg.click('#wo .wor.cur [data-wed]');ok(await pg.isVisible('#sheet'),'при свёрнутом отдыхе не открывается правка подхода');await ev(pg,()=>closeSheet());
+ await pg.click('#woRestT');ok(await pg.isVisible('#rest .rbox'),'плитка не открыла окно отдыха');await pg.click('#woRestT');ok(!(await pg.isVisible('#rest .rbox')),'плитка не свернула окно');
+ await ev(pg,()=>{rest.end=Date.now()-3000});await pg.waitForTimeout(600);ok(await ev(pg,()=>document.getElementById('woRestT').classList.contains('over'))&&(await pg.innerText('#woRestT')).includes('+'),'плитка не показывает, что отдых вышел');
+ await pg.click('#woRestT');await pg.click('#rSkip');ok(!(await pg.isVisible('#woRestT'))&&!(await pg.isVisible('#rest')),'после «Дальше» плитка осталась');
+ await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');await pg.waitForTimeout(300);ok(await pg.isVisible('#rest .rbox'),'новый отдых не открылся окном')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

@@ -29,4 +29,4 @@ let SR_NC=0;function srFinish(direct,nSay){if(!SR)return;SR_NC=SR.nocam||0;const
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const[i,j]=b.dataset.go.split(',').map(Number);setRun(i,j)});
 
 /* пока идёт отдых, нижние кнопки «Начать подход» и «Уже сделан» спрятаны: на экране отдыха есть свой «Пропустить» */
-new MutationObserver(()=>{$('wo').classList.toggle('resting',$('rest').classList.contains('on'))}).observe($('rest'),{attributes:true,attributeFilter:['class']});
+new MutationObserver(()=>{const c=$('rest').classList;$('wo').classList.toggle('resting',c.contains('on')&&!c.contains('min'))}).observe($('rest'),{attributes:true,attributeFilter:['class']});
