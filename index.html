@@ -100,7 +100,7 @@ input[type=file]{display:none}
  <label class="opt">Скорость видео <select id="oSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option></select></label>
 </div>
 <div id="demo" role="dialog" aria-modal="true" aria-labelledby="dTitle"><div class="box">
- <h2 id="dTitle"></h2><canvas id="dcv" width="400" height="400"></canvas>
+ <h2 id="dTitle"></h2><img id="dimg" alt="" style="display:none;width:100%;border-radius:12px"><canvas id="dcv" width="400" height="400"></canvas>
  <h3>Как правильно</h3><ul id="dGood"></ul>
  <h3>Частые ошибки</h3><ul id="dBad" class="bad"></ul>
  <div class="act"><button id="dSlow">Медленнее</button><button class="main" id="dClose" style="background:var(--acc);border-color:var(--acc);color:#fff">Понятно, начать</button></div>
@@ -282,7 +282,7 @@ let wsm=null,okStreak=0,loFrames=0,repStart=0,lastRep=0,hist=[],lm=null,smooth=n
 const cv=$('cv'),cx=cv.getContext('2d');
 
 function renderChips(){$('chips').innerHTML=EX.map(e=>`<button data-id="${e.id}" aria-pressed="${e===ex}">${e.name}</button>`).join('');$('exName').textContent=autoName||ex.name;$('chips').style.display=autoName||LOCK?'none':'';$('exHow').textContent=ex.how}
-$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ex=EX.find(x=>x.id===b.dataset.id);autoName='';try{localStorage.setItem('fitai-ex',ex.id)}catch(e){}renderChips();resetReps();maybeDemo()});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ex=EX.find(x=>x.id===b.dataset.id);autoName='';try{localStorage.setItem('fitai-ex',ex.id);localStorage.removeItem('podhod-chk-ani')}catch(e){}renderChips();resetReps();maybeDemo()});
 renderChips();
 
 function resetReps(){VW.sp=null;reps=0;acc=null;phase=null;st={};hist=[];okStreak=0;logItems=[];$('reps').textContent='0';{const e=$('repsAlt');if(e)e.remove()}renderLog()}
@@ -359,14 +359,20 @@ function demoDraw(t){
  if(d.bar){dcx.strokeStyle=C.n;dcx.lineWidth=4;dcx.beginPath();dcx.arc(P.wr[0],P.wr[1],13,0,7);dcx.stroke()}
  requestAnimationFrame(demoDraw);
 }
+/* та же 3D-анимация, что в карточке упражнения; нет файла (или «Любое упражнение») — прежняя схема */
+const DEMO_AN=['squat','press','row','incline','triceps','deadlift','curl','bike','lunge','pushup','bridge'];
+function demoImg(){let a='';try{a=localStorage.getItem('podhod-chk-ani')||''}catch(e){}if(!/^\w+$/.test(a))a=DEMO_AN.includes(ex.id)?ex.id:'';const m=$('dimg');
+ const v=on=>{m.style.display=on?'block':'none';$('dcv').style.display=on?'none':'';$('dSlow').style.display=on?'none':''};
+ if(!a){m.removeAttribute('src');v(false);return}
+ m.onerror=()=>v(false);v(true);m.src=(location.pathname.includes('/check/')?'../':'app/')+'img/an/'+a+'.webp'}
 function openDemo(){const d=DEMO[ex.id];$('dTitle').textContent=ex.name+': как делать';$('dGood').innerHTML=d.good.map(x=>`<li>${x}</li>`).join('');$('dBad').innerHTML=d.bad.map(x=>`<li>${x}</li>`).join('');
- $('demo').style.display='flex';if(!demoOn){demoOn=true;demoT0=performance.now();requestAnimationFrame(demoDraw)}
+ demoImg();$('demo').style.display='flex';if(!demoOn){demoOn=true;demoT0=performance.now();requestAnimationFrame(demoDraw)}
  try{localStorage.setItem('fitai-seen-'+ex.id,'1')}catch(e){}}
 function closeDemo(){demoOn=false;$('demo').style.display='none'}
 $('bHow').onclick=openDemo;$('dClose').onclick=closeDemo;
 $('demo').addEventListener('click',e=>{if(e.target.id==='demo')closeDemo()});
 $('dSlow').onclick=()=>{demoSpeed=demoSpeed===1?.5:1;$('dSlow').textContent=demoSpeed===1?'Медленнее':'Обычная скорость'};
-/* режим «подход из тренировки» и пауза перед анализом (настройки приложения «Подход») */
+/* режим «подход из тренировки» и пауза перед анализом (настройки приложения) */
 let SETM=null,cdSec=0,cdEnd=0,goodReps=0;try{SETM=JSON.parse(localStorage.getItem('podhod-set'));cdSec=+localStorage.getItem('podhod-chk-delay')||0}catch(e){}
 window.__chk={setReps:v=>{reps=v},warn:(t,ago)=>{started=true;running=true;if(ago!=null)warnSince=Date.now()-ago;showWarn(t)},state:()=>({ex:ex.id,cd:cdSec,view:VW.v,reps}),frame:(L,WL,W,H)=>analyse(L,W||720,H||1280,WL),log:()=>logItems,tempo:(a,b,id)=>{const e0=ex;if(id)ex=EX.find(x=>x.id===id);const r=tempoJudge(a,b);ex=e0;return r}};
 const QP=new URLSearchParams(location.search),EMBED=QP.get('embed')==='1';
