@@ -2040,5 +2040,28 @@ await test('5.62: фото своего упражнения ставится, �
  const r=await ev(pg,()=>{const x=S.custom.find(e=>e.id==='utest');return{ok:!!exPh(x),len:x.ph.length,th:thumb(x).startsWith('<img src="data:image/jpeg'),box:!!document.querySelector('#exAnim img[src^="data:image/jpeg"]'),bad:exPh({custom:true,ph:'data:image/jpeg;base64,AA"><script>'}),lib:exPh({ph:x.ph})}});
  ok(r.ok&&r.len<40000&&r.th&&r.box&&r.bad===''&&r.lib==='',JSON.stringify(r));await pg.click('#exPhX');ok(await ev(pg,()=>!('ph' in S.custom.find(e=>e.id==='utest'))&&!document.getElementById('exPhX')),'фото не убралось')});
 
+await test('5.63: подходы по мышцам считаются за 7 и 30 дней, вспомогательная мышца за половину',async pg=>{
+ const r=await ev(pg,()=>{const t=today(),mk=(d,ex)=>({date:d,ts:new Date(d+'T10:00').getTime(),dur:1800,name:'T',ex});const s=(n,o)=>Array.from({length:n},()=>Object.assign({reps:10,w:10},o||{}));
+  S.hist=[mk(dShift(t,-20),[{id:'bench',kind:'reps',sets:s(4)}]),mk(dShift(t,-9),[{id:'squat',kind:'reps',sets:s(3)}]),mk(dShift(t,-2),[{id:'squat',kind:'reps',sets:s(5).concat(s(1,{done:false}))},{id:'bike',kind:'cardio',sets:[{reps:20}]}]),mk(t,[{id:'bench',kind:'reps',sets:s(12)}])];save();
+  const A=stMus(7),B=stMus(30),g=(R,m)=>R.L.find(x=>x.m===m);
+  return{n7:A.n,p7:A.pn,q:g(A,'quads').v,h:g(A,'hams').v,qp:g(A,'quads').p,c:g(A,'chest'),c30:g(B,'chest').v,n30:B.n,bi:g(A,'biceps').st,top:A.L[0].m}});
+ ok(r.n7===17&&r.p7===3&&r.q===5&&r.h===2.5&&r.qp===3&&r.c.v===12&&r.c.st==='ok'&&r.c30===16&&r.n30===24&&r.bi==='no'&&r.top==='chest',JSON.stringify(r));
+ await ev(pg,()=>openAna('mus'));ok(await pg.locator('#ana #stMus .strow').count()===14,'нет 14 мышц');ok((await pg.textContent('#ana #stMus')).includes('в норме'),'нет отметки нормы');
+ await pg.click('#ana [data-stmp="30"]');ok((await pg.textContent('#ana #stMus')).includes('в неделю'),'нет пересчёта на неделю');
+ await pg.click('#ana #stMus [data-msh=chest]');ok(await pg.isVisible('#sheetIn'),'мышца не открылась');
+ await ev(pg,()=>{closeSheet();S.hist=[];save();renderAna()});ok((await pg.textContent('#ana')).includes('силовых тренировок нет'),'нет пустого вида')});
+await test('5.63: топ упражнений по периоду и «Ещё не пробовал» под инвентарь',async pg=>{
+ const r=await ev(pg,()=>{const t=today(),mk=(d,ex)=>({date:d,ts:new Date(d+'T10:00').getTime(),dur:1800,name:'T',ex});const s=n=>Array.from({length:n},()=>({reps:10,w:10}));
+  S.hist=[mk(dShift(t,-100),[{id:'bench',kind:'reps',sets:s(3)}]),mk(dShift(t,-50),[{id:'bench',kind:'reps',sets:s(3)}]),mk(dShift(t,-40),[{id:'bench',kind:'reps',sets:s(3)}]),mk(dShift(t,-5),[{id:'squat',kind:'reps',sets:s(3)},{id:'bike',kind:'cardio',sets:[{reps:20}]}]),mk(t,[{id:'squat',kind:'reps',sets:s(4)}])];save();
+  const a=stTop(30),b=stTop(90),c=stTop(0),N=stNew(),eq=S.profile.equip;
+  return{a:a.map(x=>x.id),a0:a[0],b0:b[0].id,bn:b.find(x=>x.id==='bench').n,c0:[c[0].id,c[0].n],bike:a.find(x=>x.id==='bike'),
+   nd:N.L.some(e=>e.id==='bench'||e.id==='squat'),eqOk:N.L.every(e=>e.eq.every(q=>eq.includes(q))&&e.t!=='cardio'),len:N.L.length,sh:N.short.length,two:Object.values(N.short.reduce((m,e)=>(m[e.m[0]]=(m[e.m[0]]||0)+1,m),{})).every(v=>v<=2)}});
+ ok(r.a[0]==='squat'&&r.a0.n===2&&r.a0.sets===7&&r.a0.ton>0&&!r.a.includes('bench')&&r.b0==='squat'&&r.bn===2&&r.c0[0]==='bench'&&r.c0[1]===3&&r.bike.min===20&&!r.bike.sets,JSON.stringify(r));
+ ok(!r.nd&&r.eqOk&&r.len>6&&r.sh===6&&r.two,JSON.stringify(r));
+ await ev(pg,()=>openAna('top'));ok(await pg.locator('#ana #stTop .exr').count()===2,'топ не из двух строк');ok(await pg.locator('#ana #stNew .exr').count()===6,'не 6 новых');
+ await pg.click('#ana [data-sttp="0"]');ok(await pg.locator('#ana #stTop .exr').count()===3,'за всё время не 3');
+ await pg.click('#ana #stAll');ok(await pg.locator('#ana #stNew .exr').count()===r.len,'не все новые');
+ await pg.click('#ana #stNew .exr >> nth=0');ok(await pg.isVisible('#exd'),'карточка упражнения не открылась')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
