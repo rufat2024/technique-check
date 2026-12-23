@@ -2229,6 +2229,27 @@ await test('Простой режим 5.73: разделы скрываются 
  ok(await ev(pg,()=>JSON.stringify(foodState().days).length)===food0,'данные питания изменились');
  await ev(pg,()=>sectSheet());await pg.click('#sheetIn #sctAll');ok(await ev(pg,()=>!S.settings.sect),'«Показать всё» не сбросило выбор')});
 
+await test('Питание 5.83: «Что съесть» без алкоголя и сладкого, под приём по времени, с причиной на плитке; чип и сумма не вылезают',async pg=>{
+ await ev(pg,()=>{window.T_HM='19:10';S.profile.goal='lose';const f=foodState();f.goals={kcal:2200,p:150};
+  f.ref=[{id:'r1',n:'Пиво тест светлое',k:43,p:.5,f:0,c:3.5,g:430,kind:'n',ts:1},{id:'r2',n:'Шоколад тест молочный',k:540,p:7,f:31,c:56,g:50,kind:'p',ts:1},
+   {id:'r3',n:'Птица тест с овощами',k:130,p:16,f:5,c:5,g:350,kind:'d',fb:2,ts:1},{id:'r4',n:'Манты тест',k:225,p:10,f:11,c:22,g:300,kind:'d',ts:1},
+   {id:'r5',n:'Гречка тест отварная',k:110,p:4,f:1,c:21,g:200,kind:'p',fb:3.7,ts:1},{id:'r6',n:'Йогурт греческий тест winter edition очень длинное название',k:110,p:10,f:3,c:11,g:130,kind:'p',ts:1}];
+  f.star=[{id:'s1',t:'p',n:'Пиво тест светлое',k:43,p:.5,f:0,c:3.5,g:430},{id:'s2',t:'p',n:'Йогурт греческий тест winter edition очень длинное название',k:110,p:10,f:3,c:11,g:130}];
+  f.days[today()]={items:[{id:'i1',n:'Плов тест',kcal:1000,p:40,f:45,c:90,g:400,t:'13:00'}],water:0};
+  [2,3,4].forEach(n=>{f.days[dAgo(n)]={items:[{id:'h'+n,n:'Гречка тест отварная',kcal:220,p:8,f:2,c:42,g:200,t:'19:00'}],water:0}});
+  FD=today();FT='today';save();show('eat');renderFood()});
+ const tx=await pg.innerText('#fxPick'),T=await pg.$$eval('#fxPick [data-fxp]',L=>L.map(b=>b.innerText));
+ ok(!/Пиво|Шоколад/.test(tx),'алкоголь или сладкое в советах: '+tx);ok(/На ужин: до [\d\s]+ккал/.test(tx)&&/Не хватает белка 110 г/.test(tx),'нет строки про приём и нехватку: '+tx);
+ ok(/Птица тест/.test(T[0])&&/Белок \+56 г/.test(T[0]),'первой должна быть птица с причиной про белок: '+T[0]);
+ await pg.click('#fxMore');T.push(...await pg.$$eval('#fxPick [data-fxp]',L=>L.map(b=>b.innerText)));await ev(pg,()=>{FX_OFF=0});
+ ok(T.some(t=>/Гречка тест/.test(t)&&/Часто на ужин/.test(t)),'нет причины «Часто на ужин»: '+T.join(' | ').replace(/\n/g,' / '));ok(T.every(t=>/\n[^\n]*[а-я]$/i.test(t.trim())),'плитка без причины');
+ /* поздно вечером: меньше калорий и своя подпись */
+ await ev(pg,()=>{window.T_HM='22:30';renderFood()});const t2=await pg.innerText('#fxPick');ok(/Поздний вечер: до 330 ккал/.test(t2)&&!/Манты/.test(t2),'поздний вечер: '+t2.replace(/\n/g,' / '));
+ /* обед уже записан: в 13:30 советуем на полдник */
+ await ev(pg,()=>{window.T_HM='13:30';renderFood()});ok(/На полдник/.test(await pg.innerText('#fxWhy')),'после обеда не полдник: '+await pg.innerText('#fxWhy'));
+ /* длинный чип избранного не шире карточки, сумма «Съедено» слева, не под кнопкой «+» */
+ const G=await ev(pg,()=>{const c=document.querySelector('[data-blk=star]').getBoundingClientRect(),L=[...document.querySelectorAll('[data-blk=star] .chip')].map(b=>b.getBoundingClientRect().right),s=document.querySelector('#fdEatSum').getBoundingClientRect();return{c:c.right,m:Math.max(...L),s:s.left}});
+ ok(G.m<=G.c-8,'чип избранного вылез за карточку: '+JSON.stringify(G));ok(G.s<200,'сумма «Съедено» справа, под кнопкой «+»: '+G.s)});
 await test('Питание 5.82: клетчатка, сахар и соль выключены по умолчанию, включаются в настройках, считаются из справочника',async pg=>{
  await ev(pg,()=>{const f=foodState();f.days[today()]={items:[{id:'a1',n:'Чечевица варёная',g:200,kcal:224,p:16,f:1,c:40,t:'13:00'},{id:'a2',n:'Кола',g:500,kcal:210,p:0,f:0,c:53,t:'13:10'},{id:'a3',n:'Блюдо без данных',g:300,kcal:450,p:20,f:15,c:50,t:'19:00'},{id:'a4',n:'Вода',g:250,kcal:0,p:0,t:'19:05'}],water:0};save();FD=today();FT='today';show('eat');renderFood()});
  ok(await pg.locator('#nutBox').count()===0&&await ev(pg,()=>foodSum(today()).fb===undefined&&!FN.fb),'плитки видны без включения');

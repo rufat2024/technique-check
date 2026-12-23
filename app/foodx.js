@@ -40,21 +40,63 @@ function fadText(){const f=foodState(),A=f.adapt,m=fadMode(),r=(A&&A.calc)||fadC
  el.querySelector('#fadMode').onclick=e=>{const b=e.target.closest('[data-fam]');if(!b)return;S.settings.foodAdapt=b.dataset.fam;const f=foodState();if(f.adapt)delete f.adapt.d;save();try{fadTick(true)}catch(z){}closeSheet();renderFood();foodGoalsSheet()};
  const ok=el.querySelector('#fadOk');if(ok)ok.onclick=()=>{const f=foodState(),A=f.adapt;A.from=A.kcal||fadBase();A.kcal=A.sug;A.kd=today();A.seen=1;delete A.sug;save();closeSheet();renderFood();toast('Норма: '+fxN(A.kcal)+' ккал')}}catch(e){}}}
 
-/* ---------- 2. «Что съесть» под остаток калорий и белка ---------- */
-const FX_SKIP=/(сух(ой|ая|ое|ие)|сыр(ой|ая|ое|ые)\b|мука|сахар|соль|масло|уксус|соус|майонез|кетчуп|специ|дрожж|крахмал|желатин|мёд|варенье|вода|водка|пиво|вино|коньяк)/i;
+/* ---------- 2. «Что съесть»: умный подбор (5.83, Rufat 23.12: «думал, должны быть умные рекомендации») ----------
+   Раньше: всё, что влезает в остаток калорий, выше то, где больше белка. Своё пиво влезало и попадало в советы.
+   Теперь подбор идёт под ближайший приём (по времени и по тому, что уже съедено): своя доля остатка калорий,
+   чего не хватает за день (белок, клетчатка), что уже выбрано (жиры, углеводы, сахар, соль), цель «похудеть»
+   (сытное с малой калорийностью выше), что обычно ешь в этот приём и что уже ел сегодня и вчера.
+   Алкоголь, сладкое, газировка и энергетики не советуются никогда, фастфуд не советуется при похудении.
+   На плитке одна короткая причина. Клетчатка, сахар и соль: пустое значение = неизвестно, а не ноль. */
+const FX_SKIP=/(сух(ой|ая|ое|ие)(?![а-яё])|сыр(ой|ая|ое|ые)(?![а-яё])|мука|сахар|соль|масло|уксус|соус|майонез|кетчуп|специ|дрожж|крахмал|желатин|мёд|варенье|вода|водка|пиво|вино|коньяк)/i;
+const FX_BAD=['alc','energy','soda','sweet'],FX_ORD=['b','s','l','af','d'],FX_SH={b:.25,s:.06,l:.33,af:.1,d:.26};
+const FX_SN={b:'На завтрак',s:'На перекус',l:'На обед',af:'На полдник',d:'На ужин'},FX_SL={b:'на завтрак',s:'на перекус',l:'на обед',af:'на полдник',d:'на ужин'};
+const FX_MORN=/каш|овсян|мюсли|гранол|яйц|яичниц|омлет|творог|сырник|йогурт|запеканк|блин|бутерброд|тост/i;
 let FX_OFF=0;
-function fxPick(){const g=foodGoals(),s=foodSum(FD),K=g.kcal-s.kcal;if(K<150)return{K,L:[]};const P=Math.max(0,g.p-s.p),Fl=Math.max(0,g.f-s.f),Cl=Math.max(0,g.c-s.c);
+const fxHM=()=>window.T_HM||hhmm(new Date());
+/* что известно о дне: остатки, ближайший приём и его доля калорий, нехватка и перебор, история за 30 дней */
+function fxCtx(){const g=foodGoals(),s=foodSum(FD),K=g.kcal-s.kcal,f=foodState(),its=((f.days[FD]||{}).items)||[];
+ const P=Math.max(0,g.p-s.p),Fl=Math.max(0,g.f-s.f),Cl=Math.max(0,g.c-s.c),hm=fxHM(),late=remMin(hm)>=1260;let sl=foodMlAuto(hm);
+ /* этот приём уже записан: советуем на следующий */
+ const got=m=>its.reduce((a,i)=>a+(foodMl(i)===m?(+i.kcal||0):0),0);while(sl!=='d'&&got(sl)>=FX_SH[sl]*g.kcal*.6)sl=FX_ORD[FX_ORD.indexOf(sl)+1];
+ const rest=FX_ORD.slice(FX_ORD.indexOf(sl)).reduce((a,m)=>a+FX_SH[m],0);let T=Math.min(K,g.kcal*.45,Math.max(150,K*FX_SH[sl]/rest));if(late)T=Math.min(T,Math.max(150,g.kcal*.15));
+ let fbNeed=0,sgOver=false,slOver=false;try{const ng=nutGoals(g.kcal);let fb=0,sg=0,sa=0,un=0;its.forEach(i=>{const v=nutOf(i);if(v.un)un++;fb+=v.fb||0;sg+=v.sg||0;sa+=v.sl||0});
+  if(un<=its.length/2)fbNeed=Math.max(0,ng.fb-fb);sgOver=sg>ng.sg;slOver=sa>ng.sl}catch(e){}
+ const hist=new Map(),d0=dAgo(30),yd=dAgo(1);Object.keys(f.days).forEach(d=>{if(d<d0||d>=FD)return;(f.days[d].items||[]).forEach(i=>{const k=fnorm(i.n),h=hist.get(k)||{n:0,sl:0,y:0};h.n++;if(foodMl(i)===sl)h.sl++;if(d===yd)h.y=1;hist.set(k,h)})});
+ return{g,K,P,Fl,Cl,T,sl,late,fbNeed,sgOver,slOver,hist,eaten:new Set(its.map(i=>fnorm(i.n))),lose:S.profile.goal==='lose',lag:P>10&&P/g.p>K/g.kcal+.1}}
+function fxPick(){const X=fxCtx(),{g,K,P,Fl,Cl,T,sl}=X;if(K<150)return{K,L:[],X};
  const f=foodState(),pref=new Map();refState().forEach(x=>pref.set(fnorm(x.n),1));f.fav.forEach(x=>pref.set(fnorm(x.n),2));f.star.forEach(x=>pref.set(fnorm(x.n),3));
- const eaten=new Set(((f.days[FD]||{}).items||[]).map(i=>fnorm(i.n)));const out=[];
- refAll().forEach(R=>{const key=fnorm(R.n),pr=pref.get(key)||0;if(!pr&&(R.kind==='n'||FX_SKIP.test(R.n)))return;if(R.kind==='n'&&!pr)return;
-  let u,a,V;if(R.auto){if(!(R.k>=60&&R.k<=K*1.05))return;u='por';a=1;V={kcal:R.k,p:R.p,f:R.f||0,c:R.c||0,g:0}}
-  else{const g0=R.g||100,k0=R.k*g0/100;if(!(k0>=60))return;let gg=k0<=K*1.05?g0:g0*K/k0;if(gg<g0*.5)return;gg=Math.max(10,Math.round(gg/10)*10);u=R.kind==='n'?'ml':'g';a=gg;const m=gg/100;V={kcal:R.k*m,p:R.p*m,f:(R.f||0)*m,c:(R.c||0)*m,g:gg}}
-  let sc=(P>0?Math.min(V.p,P)/Math.max(P,15)*2:0)+Math.min(1,V.kcal/K)*.8+pr*.6-(eaten.has(key)?.8:0);if(V.f>Fl+5)sc-=(V.f-Fl)/Math.max(Fl,15)*.6;if(V.c>Cl+10)sc-=(V.c-Cl)/Math.max(Cl,30)*.4;
-  out.push({R,u,a,V,sc})});
- out.sort((a,b)=>b.sc-a.sc);const top=out.slice(0,24),L=[];for(let i=0;i<top.length&&L.length<4;i++){const q=top[(i+FX_OFF*4)%top.length];if(!L.includes(q))L.push(q)}return{K,P,L}}
-function fxPickHtml(){if(FD!==today())return'';const r=fxPick();if(!r.L.length)return'';
- return`<div class="card" data-blk="pick" data-bn="Что съесть" id="fxPick" style="--c:#35c26b"><div class="row"><h3 class="sp" style="margin:0">Что съесть</h3><button class="ib" id="fxMore" aria-label="Другие" style="font-size:18px">↻</button></div><div class="mut xs" style="margin:2px 0 8px">Осталось ${fxN(r.K)} ккал${r.P>0?', белка '+fxN(r.P)+' г':''}. Из справочника, нажми, чтобы записать.</div>
- <div class="tlg">${r.L.map((q,i)=>`<button class="tl" data-fxp="${i}" style="--c:${(FR_KIND[q.R.kind]||FR_KIND.d)[2]};text-align:left">${recPic(q.R,36)}<b style="display:block;font-size:14px;margin-top:6px;line-height:1.2">${esc(q.R.n)}</b><span class="mut xs">${q.u==='por'?'1 порция':fxW(q.a,q.u==='ml')} · ${fxN(q.V.kcal)} ккал</span><span class="mut xs" style="display:block">Б ${Math.round(q.V.p)} · Ж ${Math.round(q.V.f)} · У ${Math.round(q.V.c)}</span></button>`).join('')}</div></div>`}
+ const Pcap=Math.min(50,Math.max(20,P*T/K)),out=[];
+ refAll().forEach(R=>{const key=fnorm(R.n),pr=pref.get(key)||0;if(pr<3&&FX_SKIP.test(R.n.replace(/без сахара/i,'')))return;
+  let hb=[];try{hb=hbOf(R)}catch(e){}if(hb.some(q=>FX_BAD.includes(q))||(X.lose&&hb.includes('fast')))return;
+  /* напитки только белковые (кефир, коктейль): остальное не еда */
+  if(R.kind==='n'&&!(R.k>0&&(R.p||0)*4/R.k>=.24))return;
+  let u,a,m,V;if(R.auto){if(!(R.k>=60&&R.k<=T*1.25))return;u='por';a=1;m=1;V={kcal:R.k,p:R.p||0,f:R.f||0,c:R.c||0,g:0}}
+  else{const g0=R.g||100,k0=R.k*g0/100;if(!(k0>=40))return;let gg=k0<=T*1.05?g0:g0*T/k0;if(gg<g0*.5)return;gg=Math.max(10,Math.round(gg/10)*10);u=R.kind==='n'?'ml':'g';a=gg;m=gg/100;V={kcal:R.k*m,p:(R.p||0)*m,f:(R.f||0)*m,c:(R.c||0)*m,g:gg}}
+  let nv=null;try{nv=nutRef(R.n)}catch(e){}['fb','sg','sl'].forEach(q=>V[q]=nv&&nv[q]!=null?nv[q]*m:null);
+  const why=[];let sc=V.kcal<=T?.4+.6*V.kcal/T:Math.max(0,1-(V.kcal-T)/T*2);
+  if(P>10){const q=Math.min(V.p,Pcap)/Pcap;sc+=q*2;if(V.p>=12)why.push([q*2+(X.lag?.5:0),'Белок +'+Math.round(V.p)+' г'])}
+  if(X.lose||X.lag)sc+=(V.kcal?V.p*4/V.kcal:0)*1.5;
+  if(X.fbNeed>3&&V.fb!=null){const q=Math.min(V.fb,8)/8;sc+=q*.9;if(V.fb>=3)why.push([q*1.6,'Клетчатка +'+num(V.fb<10?Math.round(V.fb*10)/10:Math.round(V.fb))+' г'])}
+  if(V.f>Fl+3)sc-=Math.min(1.5,(V.f-Fl)/Math.max(Fl,15));if(V.c>Cl+8)sc-=Math.min(1,(V.c-Cl)/Math.max(Cl,30))*.7;
+  if(X.sgOver&&V.sg>5)sc-=.5;if(X.slOver&&V.sl>1)sc-=.4;
+  if(X.lose&&!R.auto){if(R.k>300)sc-=.5;else if(R.k<=130&&R.kind!=='n'){sc+=.3;why.push([.7,'Сытно, мало калорий'])}}
+  const h=X.hist.get(key);if(h){const q=Math.min(h.sl,4)/4;sc+=q*.7+Math.min(h.n,6)/6*.3;if(h.sl>=2)why.push([.6+q*.5,'Часто '+FX_SL[sl]]);if(h.y)sc-=.3}
+  if(sl==='b'&&FX_MORN.test(R.n))sc+=.4;sc+=pr*.3;if(pr===3)why.push([.5,'Из избранного']);
+  if(X.late&&V.kcal<=250)why.push([.9,'Лёгкое на вечер']);if(X.eaten.has(key))sc-=1.2;
+  /* общая база без истории: запасной вариант, своё и привычное выше */
+  const base=!pr&&!h;if(base)sc-=.5;
+  why.sort((x,y)=>y[0]-x[0]);out.push({R,u,a,V,sc,base,why:why.length?why[0][1]:'Влезает в остаток'})});
+ out.sort((a,b)=>b.sc-a.sc);
+ /* страница из 4: не две позиции с одним первым словом (три йогурта подряд) и не больше одной из общей базы, пока есть свои */
+ const pool=out.slice(),top=[];while(pool.length&&top.length<24){const pg=[],ws=new Set();let nb=0;const own=pool.some(q=>!q.base);
+  for(let i=0;i<pool.length&&pg.length<4;){const q=pool[i],w=fnorm(q.R.n).split(' ')[0];if(ws.has(w)||(q.base&&own&&nb>=1&&pool.slice(i).some(z=>!z.base))){i++;continue}ws.add(w);if(q.base)nb++;pg.push(pool.splice(i,1)[0])}
+  if(!pg.length)pg.push(pool.shift());top.push(...pg)}
+ const L=[];for(let i=0;i<top.length&&L.length<4;i++){const q=top[(i+FX_OFF*4)%top.length];if(!L.includes(q))L.push(q)}return{K,P,L,X}}
+function fxPickHtml(){if(FD!==today())return'';const r=fxPick();if(!r.L.length)return'';const X=r.X,need=[],over=[];
+ if(X.P>10)need.push('белка '+fxN(X.P)+' г');if(X.fbNeed>3&&typeof nutOn==='function'&&nutOn())need.push('клетчатки '+fxN(X.fbNeed)+' г');
+ if(X.Fl<=0)over.push('жиры');if(X.Cl<=0)over.push('углеводы');if(X.sgOver&&typeof nutOn==='function'&&nutOn())over.push('сахар');
+ return`<div class="card" data-blk="pick" data-bn="Что съесть" id="fxPick" style="--c:#35c26b"><div class="row"><h3 class="sp" style="margin:0">Что съесть</h3><button class="ib" id="fxMore" aria-label="Другие" style="font-size:18px">↻</button></div><div class="mut xs" id="fxWhy" style="margin:2px 0 8px">${X.late?'Поздний вечер':FX_SN[X.sl]}: до ${fxN(Math.round(X.T/10)*10)} ккал.${need.length?' Не хватает '+need.join(' и ')+'.':''}${over.length?' Уже выбраны: '+over.join(', ')+'.':''}</div>
+ <div class="tlg">${r.L.map((q,i)=>`<button class="tl" data-fxp="${i}" style="--c:${(FR_KIND[q.R.kind]||FR_KIND.d)[2]};text-align:left">${recPic(q.R,36)}<b style="display:block;font-size:14px;margin-top:6px;line-height:1.2">${esc(q.R.n)}</b><span class="mut xs">${q.u==='por'?'1 порция':fxW(q.a,q.u==='ml')} · ${fxN(q.V.kcal)} ккал</span><span class="mut xs" style="display:block">Б ${Math.round(q.V.p)} · Ж ${Math.round(q.V.f)} · У ${Math.round(q.V.c)}</span><span class="fxw">${q.why}</span></button>`).join('')}</div></div>`}
 
 /* ---------- 3. Рецепты: блюдо из продуктов справочника ---------- */
 /* r.rc=[{n,g,k,p,f,c}] (снимок значений на 100 г), r.out вес готового, r.por порций; КБЖУ блюда считается на 100 г готового */
