@@ -2521,6 +2521,33 @@ await test('Обновления 5.96: новая версия видна в «�
  ok(u2.get.length===2&&u2.open.length===1&&u2.open[0].includes('play.google.com/store/apps/details?id=com.rufat.podhod'),'сборка из магазина должна открывать магазин');
  /* версия не новее установленной: обновления нет */
  await ev(pg,()=>{UPD_ME={code:9000,ver:APP_VER,canInstall:true,store:false,native:true};updDraw()});ok(await pg.isVisible('#updChk')&&!(await pg.isVisible('#updGo')),'та же сборка предложена как новая')});
+await test('Доступы 5.97: без доступа кнопки «Голос», «Камера» и пульс выключены и помечены замком, нажатие даёт доступ и включает их',async pg=>{
+ await ev(pg,()=>{window.PM_ST={cam:'prompt',mic:'denied',ntf:'prompt',bt:'prompt'};window.PM_ASKED=[];window.PM_SET=0;
+  window.PM_FAKE={check:async()=>({...PM_ST}),ask:async o=>{PM_ASKED.push(o.name);if(o.name!=='mic')PM_ST[o.name]='granted';return{...PM_ST}},settings:async()=>{PM_SET++}};
+  window.VC_TEST=true;S.settings.vc=true;S.settings.camIn=true;S.settings.hrDevice='x';window.hrConnect=async()=>{window.HR_TRY=(window.HR_TRY||0)+1}});
+ await ev(pg,async()=>{startCx(S.cx[0].id);await pmCheck()});await pg.waitForTimeout(300);
+ const q=s=>ev(pg,s=>{const b=document.querySelector(s);return b?{nop:b.classList.contains('nop'),l:b.dataset.l||'',lock:!!b.querySelector('.pmb'),act:b.classList.contains('act'),t:b.textContent}:null},s);
+ let m=await q('#wo .wic.vcp'),c=await q('#srCamT'),h=await q('#wo .wohr');
+ ok(m.nop&&m.lock&&m.l==='Доступ','микрофон не помечен');ok(c&&c.nop&&c.lock&&!c.act,'камера не помечена');ok(h.nop&&h.lock&&/доступ/.test(h.t),'пульс не помечен');ok(await pg.isVisible('#pmBar'),'нет строки про уведомления');
+ ok(await ev(pg,()=>!vcWant()),'микрофон слушает без доступа');
+ /* подход без доступа к камере идёт без камеры, а настройка камеры не меняется */
+ await pg.click('#woGo');await pg.waitForTimeout(200);ok(await ev(pg,()=>SR&&!SR.cam&&S.settings.camIn===true),'подход открыл камеру без доступа или сбил настройку');await ev(pg,()=>srCancel());
+ /* камера: нажатие спрашивает доступ, настройку не выключает, замок пропадает */
+ await pg.click('#srCamT');await pg.waitForTimeout(200);c=await q('#srCamT');ok(await ev(pg,()=>PM_ASKED.includes('cam')&&S.settings.camIn===true),'камера не запросила доступ или выключилась');ok(!c.nop&&!c.lock&&c.act&&c.l==='Камера','замок с камеры не снят');
+ /* микрофон запрещён окончательно: открывается окно с переходом в настройки, голос в настройках остаётся включён */
+ await pg.click('#wo .wic.vcp');await pg.waitForTimeout(200);ok(/Открыть настройки/.test(await pg.innerText('#sheetIn'))&&await ev(pg,()=>S.settings.vc===true),'нет окна про настройки телефона');
+ await pg.click('#pmSet');await pg.waitForTimeout(100);ok(await ev(pg,()=>PM_SET===1),'настройки не открылись');
+ /* вернулся из настроек с доступом: кнопка оживает сама */
+ await ev(pg,async()=>{PM_ST.mic='granted';await pmCheck()});m=await q('#wo .wic.vcp');ok(!m.nop&&!m.lock&&m.l==='Голос','микрофон не ожил после возврата');ok(await ev(pg,()=>vcWant()),'голос не слушает после доступа');
+ await pg.click('#wo .wohr');await pg.waitForTimeout(200);h=await q('#wo .wohr');ok(!h.nop&&await ev(pg,()=>window.HR_TRY>0),'пульс не подключается после доступа');
+ await pg.click('#pmBar');await pg.waitForTimeout(200);ok(!(await pg.locator('#pmBar').count()),'строка про уведомления осталась');
+ /* выключенное самим человеком замком не помечается */
+ await ev(pg,async()=>{PM_ST.mic='prompt';S.settings.vc=false;await pmCheck();renderWo()});m=await q('#wo .wic.vcp');ok(!m.nop&&!m.lock,'выключенный голос помечен замком');
+ /* карточка в настройках */
+ await ev(pg,()=>{finishWorkout&&0;openFull('stg');renderSet()});const tx=await pg.innerText('#pmCard');ok(/Камера/.test(tx)&&/Микрофон/.test(tx)&&/Уведомления/.test(tx),'нет карточки доступов');
+ ok(await pg.locator('#pmCard [data-pmr]').count()===1&&await pg.locator('#pmCard .pmok').count()===3,'состояния в карточке неверны');
+ /* в браузере без модуля ничего не помечаем */
+ await ev(pg,()=>{window.PM_FAKE=null;PM.st={}});ok(await ev(pg,()=>!pmNo('cam')&&pmCard()===''),'без модуля появились пометки')});
 
 await test('Справочники 5.97: скачиваются с сервера, работают без интернета, своё не трогают, чужое и незнакомое не принимают',async pg=>{
  const EXN={id:'zz_test',n:'Тестовая тяга',t:'strength',eq:['db'],m:['lats'],m2:['biceps'],lv:2,tips:['Спина ровная'],bad:[],evil:'<script>',img:'Нет_такой_папки'};
