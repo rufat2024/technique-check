@@ -504,6 +504,28 @@ async function whoByMcp(env, tok) {
   return row ? { sid: 'u:' + row.sub, sub: row.sub } : null;
 }
 
+/* ===== Свежая версия приложения (5.93) =====
+   Сборка APK после выпуска сообщает сюда номер, адрес файла и его отпечаток SHA-256 (только владелец, PODHOD_TOKEN).
+   Телефон читает запись без входа и ставит файл, только если адрес наш и отпечаток сошёлся. */
+const APK_URL = /^https:\/\/github\.com\/rufat2024\/technique-check\/releases\/download\/podhod-\d+\/podhod\.apk$/;
+function relClean(b) {
+  b = b || {}; const code = +b.code, size = +b.size;
+  if (!Number.isInteger(code) || code < 1) return { error: 'code' };
+  if (!/^\d+(\.\d+){1,2}$/.test(String(b.ver || ''))) return { error: 'ver' };
+  if (!APK_URL.test(String(b.url || ''))) return { error: 'url' };
+  if (!/^[0-9a-f]{64}$/.test(String(b.sha256 || ''))) return { error: 'sha256' };
+  if (!Number.isInteger(size) || size < 1e6 || size > 3e8) return { error: 'size' };
+  const notes = (Array.isArray(b.notes) ? b.notes : []).map(x => String(x).replace(/\s+/g, ' ').trim().slice(0, 200)).filter(Boolean).slice(0, 6);
+  return { rel: { code, ver: String(b.ver), url: String(b.url), sha256: String(b.sha256), size, notes, ts: Date.now() } };
+}
+async function relGet(env) { const r = await env.DB.prepare('SELECT json FROM pub WHERE id = ?').bind('app').first(); try { return r ? JSON.parse(r.json) : null; } catch (e) { return null; } }
+async function relPut(req, env) {
+  const c = relClean(await req.json().catch(() => null)); if (c.error) return json({ error: 'bad_' + c.error }, 400);
+  const old = await relGet(env); if (old && old.code > c.rel.code) return json({ error: 'older', code: old.code }, 409);
+  await env.DB.prepare('INSERT INTO pub (id, json, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated = excluded.updated').bind('app', JSON.stringify(c.rel), c.rel.ts).run();
+  return json({ ok: true, rel: c.rel });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -513,12 +535,14 @@ export default {
     try {
       if (m) { const w = await whoByMcp(env, m[1]); if (!w) return json({ error: 'unauthorized' }, 401); return mcp(req, withUser(env, w.sid)); }
       if (url.pathname === '/api/auth/google' && req.method === 'POST') return authGoogle(req, env);
+      if (url.pathname === '/api/app/latest' && req.method === 'GET') return json({ rel: await relGet(env) });
     } catch (e) { return json({ error: 'server', message: e.message }, 500); }
     const tok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
     let who; try { who = await whoByToken(env, tok); } catch (e) { return json({ error: 'server', message: e.message }, 500); }
     if (!who) return json({ error: 'unauthorized' }, 401);
     const top = env; env = withUser(top, who.sid);
     try {
+      if (url.pathname === '/api/app/release' && req.method === 'POST') return who.sid === 'main' ? relPut(req, top) : json({ error: 'forbidden' }, 403);
       if (url.pathname === '/api/me' && req.method === 'GET') { const u = who.sub ? await top.DB.prepare('SELECT email, name, mcp FROM users WHERE sub = ?').bind(who.sub).first() : null; return json({ user: u ? { email: u.email, name: u.name } : null, mcp: u ? u.mcp : null, owner: who.sid === 'main' }); }
       if (url.pathname === '/api/auth/logout' && req.method === 'POST') { if (who.hash) await top.DB.prepare('DELETE FROM sessions WHERE hash = ?').bind(who.hash).run(); return json({ ok: true }); }
       if (url.pathname === '/api/mcp/rotate' && req.method === 'POST' && who.sub) { const mcpTok = rnd(40); await top.DB.prepare('UPDATE users SET mcp = ? WHERE sub = ?').bind(mcpTok, who.sub).run(); return json({ mcp: mcpTok }); }

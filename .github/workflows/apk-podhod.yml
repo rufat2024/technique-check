@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 60
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -39,7 +41,7 @@ jobs:
           {"appId":"com.rufat.podhod","appName":"NookFit","webDir":"www","backgroundColor":"#0e1013","android":{"allowMixedContent":false}}
           JSON
           npx cap add android
-          sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application#' android/app/src/main/AndroidManifest.xml
           python3 ../app/build/icons.py android/app/src/main/res
           cp ../app/build/native/*.java android/app/src/main/java/com/rufat/podhod/
           sed -i 's#</application>#    <service android:name=".HrBgService" android:exported="false" android:foregroundServiceType="connectedDevice" />\n    </application>#' android/app/src/main/AndroidManifest.xml
@@ -53,6 +55,10 @@ jobs:
           grep -n "barcode_ui" android/app/src/main/AndroidManifest.xml
           sed -i -E 's#(android:name="[^"]*MainActivity")#\1 android:supportsPictureInPicture="true"#' android/app/src/main/AndroidManifest.xml
           grep -n "supportsPictureInPicture" android/app/src/main/AndroidManifest.xml
+          # обновление из приложения (5.93): скачанный APK отдаётся установщику через FileProvider из шаблона Capacitor
+          grep -n "fileprovider" android/app/src/main/AndroidManifest.xml
+          grep -n "cache-path" android/app/src/main/res/xml/file_paths.xml
+          grep -n "REQUEST_INSTALL_PACKAGES" android/app/src/main/AndroidManifest.xml
           npx cap sync android
           # размер APK (разбор 5.37): приложение сканирует штрихкоды только сканером Google (BS.scan, модуль из Play services),
           # встроенная модель ML Kit (libbarhopper_v3.so, ~20 МБ на 4 архитектуры) не используется — в APK её не кладём
@@ -113,6 +119,10 @@ jobs:
           if [ -z "$UPLOAD_KEYSTORE_B64" ]; then echo "Ключа загрузки нет в секретах: AAB не собирается"; exit 0; fi
           echo "$UPLOAD_KEYSTORE_B64" | base64 -d > /tmp/upload.jks
           cd pbuild/android
+          # Google Play запрещает приложению из магазина обновлять себя в обход магазина: в сборке для магазина
+          # права на установку нет, и кнопка «Обновить» открывает страницу магазина (NfUpdate.info → canInstall=false)
+          sed -i '/REQUEST_INSTALL_PACKAGES/d' app/src/main/AndroidManifest.xml
+          if grep -q "REQUEST_INSTALL_PACKAGES" app/src/main/AndroidManifest.xml; then echo "право на установку осталось в сборке для магазина"; exit 1; fi
           ./gradlew bundleRelease --no-daemon -Pandroid.injected.signing.store.file=/tmp/upload.jks -Pandroid.injected.signing.store.password="$UPLOAD_KEYSTORE_PASS" -Pandroid.injected.signing.key.alias="$UPLOAD_KEY_ALIAS" -Pandroid.injected.signing.key.password="$UPLOAD_KEY_PASS"
           cp app/build/outputs/bundle/release/app-release.aab ../../nookfit.aab
           rm -f /tmp/upload.jks
@@ -125,3 +135,21 @@ jobs:
           files: |
             podhod.apk
             nookfit.aab
+      # Обновление из приложения (5.93): сервер узнаёт номер сборки, адрес файла и его отпечаток SHA-256.
+      # Телефон ставит файл, только если отпечаток сошёлся. Без секрета PODHOD_TOKEN шаг пропускается.
+      - name: Сообщить серверу о свежей версии
+        env:
+          PODHOD_TOKEN: ${{ secrets.PODHOD_TOKEN }}
+          RUN_NO: ${{ github.run_number }}
+        run: |
+          if [ -z "$PODHOD_TOKEN" ]; then echo "Нет PODHOD_TOKEN: сервер о версии не узнает"; exit 0; fi
+          SRV=$(grep -o "^const SERVER='[^']*'" app/app.js | cut -d"'" -f2); test -n "$SRV"
+          VN=$(grep -o "^const APP_VER='[0-9.]*'" app/app.js | grep -o '[0-9][0-9.]*')
+          # «что нового»: заголовки коммитов этой версии («NookFit 5.93: …»)
+          git log -60 --no-merges --format=%s | grep "^NookFit $VN:" | head -5 > /tmp/notes.txt || true
+          SHA=$(sha256sum podhod.apk | cut -d' ' -f1) SIZE=$(stat -c %s podhod.apk) VN=$VN node -e '
+            const fs=require("fs"),e=process.env;
+            const notes=fs.readFileSync("/tmp/notes.txt","utf8").split("\n").map(x=>x.trim()).filter(Boolean);
+            fs.writeFileSync("/tmp/rel.json",JSON.stringify({code:+e.RUN_NO,ver:e.VN,url:"https://github.com/"+e.GITHUB_REPOSITORY+"/releases/download/podhod-"+e.RUN_NO+"/podhod.apk",sha256:e.SHA,size:+e.SIZE,notes}))'
+          cat /tmp/rel.json
+          curl -sS --fail-with-body --retry 4 --retry-delay 30 --retry-all-errors -X POST "$SRV/api/app/release" -H "Authorization: Bearer $PODHOD_TOKEN" -H "Content-Type: application/json" --data-binary @/tmp/rel.json || echo "::warning::Сервер не принял запись о версии: в приложении обновление не появится"

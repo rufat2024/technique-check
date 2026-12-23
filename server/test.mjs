@@ -1,16 +1,18 @@
 // Тесты сервера без Cloudflare: node server/test.mjs. База и Google подменяются.
 import assert from 'node:assert';
 import worker from './src/index.js';
-const T={state:new Map(),users:new Map(),sessions:new Map(),hist:[],edits:[],eid:0};
+const T={pub:new Map(),state:new Map(),users:new Map(),sessions:new Map(),hist:[],edits:[],eid:0};
 const DB={prepare(sql){return{a:[],bind(...a){this.a=a;return this},
  async all(){const a=this.a;/* копии и правки ИИ (5.32) */
   if(/FROM state_hist/.test(sql))return{results:T.hist.filter(r=>r.sid===a[0]).sort((x,y)=>y.updated-x.updated)};
   if(/FROM ai_edits/.test(sql))return{results:T.edits.filter(r=>r.sid===a[0]).sort((x,y)=>y.ts-x.ts||y.id-x.id)};throw new Error('sql? '+sql)},
  async first(){const a=this.a;if(/FROM state_hist/.test(sql))return T.hist.find(r=>r.sid===a[0]&&r.updated===a[1])||null;if(/FROM ai_edits/.test(sql))return T.edits.find(r=>r.sid===a[0]&&r.id===a[1])||null;
+  if(/FROM pub/.test(sql))return T.pub.get(a[0])||null;
   if(/FROM state/.test(sql)){const r=T.state.get(a[0]);return r||null}
   if(/FROM users WHERE sub/.test(sql))return T.users.get(a[0])||null;if(/FROM users WHERE mcp/.test(sql))return[...T.users.values()].find(u=>u.mcp===a[0])||null;
   if(/FROM sessions/.test(sql))return T.sessions.get(a[0])||null;throw new Error('sql? '+sql)},
  async run(){const a=this.a;
+  if(/INSERT INTO pub/.test(sql)){T.pub.set(a[0],{json:a[1],updated:a[2]});return{meta:{changes:1}}}
   if(/state_hist/.test(sql)){if(/^INSERT/.test(sql))T.hist.push({sid:a[0],updated:a[1],src:a[2],bucket:a[3],info:a[4],json:a[5]});else if(/bucket/.test(sql))T.hist=T.hist.filter(r=>!(r.sid===a[0]&&r.src==='app'&&r.bucket===a[1]));else if(/updated = \?/.test(sql))T.hist=T.hist.filter(r=>!(r.sid===a[0]&&r.updated===a[1]));else T.hist=T.hist.filter(r=>r.sid!==a[0]);return{meta:{changes:1}}}
   if(/ai_edits/.test(sql)){if(/^INSERT/.test(sql))T.edits.push({id:++T.eid,sid:a[0],ts:a[1],tool:a[2],changes:a[3],undone:0});else if(/^UPDATE/.test(sql)){const e=T.edits.find(r=>r.sid===a[0]&&r.id===a[1]);if(e)e.undone=1}else if(/ts </.test(sql))T.edits=T.edits.filter(r=>!(r.sid===a[0]&&r.ts<a[1]));else T.edits=T.edits.filter(r=>r.sid!==a[0]);return{meta:{changes:1}}}
   if(/state/.test(sql)&&T.delay)await new Promise(r=>setTimeout(r,T.delay));
@@ -173,6 +175,15 @@ await t('разбор 5.37: пакет MCP идёт по очереди, ком�
 await t('разбор 5.37: сессия старше 90 дней не пускает, свежая продлевается',async()=>{const was=new Set(T.sessions.keys());const fresh=(await call('/api/auth/google',{method:'POST',body:{idToken:tk('good2')}})).body;
  assert.equal((await call('/api/state',{token:fresh.token})).status,200);for(const[k,v]of T.sessions)if(!was.has(k))v.created=Date.now()-91*864e5;
  assert.equal((await call('/api/state',{token:fresh.token})).status,401);assert.equal((await call('/api/state',{token:B.token})).status,200,'обычная сессия перестала работать')});
+await t('свежая версия: записывает только владелец, читают все, чужой адрес и старый номер не проходят',async()=>{
+ const R={code:230,ver:'5.93',url:'https://github.com/rufat2024/technique-check/releases/download/podhod-230/podhod.apk',sha256:'a'.repeat(64),size:58000000,notes:['NookFit 5.93: обновление из приложения','']};
+ assert.equal((await call('/api/app/latest')).body.rel,null);
+ assert.equal((await call('/api/app/release',{method:'POST',body:R})).status,401);assert.equal((await call('/api/app/release',{method:'POST',token:B.token,body:R})).status,403);
+ for(const bad of [{url:'https://evil.example/podhod.apk'},{url:R.url+'?x=1'},{url:'https://github.com/other/technique-check/releases/download/podhod-230/podhod.apk'},{sha256:'zz'},{code:0},{ver:'x'},{size:5}])assert.equal((await call('/api/app/release',{method:'POST',token:env.PODHOD_TOKEN,body:{...R,...bad}})).status,400,JSON.stringify(bad));
+ assert.equal((await call('/api/app/latest')).body.rel,null);
+ assert.equal((await call('/api/app/release',{method:'POST',token:env.PODHOD_TOKEN,body:R})).status,200);
+ const g=(await call('/api/app/latest')).body.rel;assert.equal(g.code,230);assert.equal(g.sha256,R.sha256);assert.deepEqual(g.notes,['NookFit 5.93: обновление из приложения']);
+ assert.equal((await call('/api/app/release',{method:'POST',token:env.PODHOD_TOKEN,body:{...R,code:229}})).status,409);assert.equal((await call('/api/app/latest')).body.rel.code,230)});
 await t('смена MCP-адреса, выход, удаление аккаунта',async()=>{const r=(await call('/api/mcp/rotate',{method:'POST',token:A.token})).body;assert.equal((await mcp(A.mcp,'get_overview')).status,401);assert.equal((await mcp(r.mcp,'get_overview')).status,200);
  assert.equal((await call('/api/auth/logout',{method:'POST',token:B.token})).status,200);assert.equal((await call('/api/state',{token:B.token})).status,401);
  assert.equal((await call('/api/account',{method:'DELETE',token:A.token})).status,200);assert.equal((await call('/api/state',{token:A.token})).status,401);assert.ok(!T.state.has('u:111')&&!T.users.has('111'));assert.ok(!T.hist.some(r=>r.sid==='u:111')&&!T.edits.some(r=>r.sid==='u:111'),'копии и правки ИИ не удалены');assert.ok(T.state.has('u:222')&&T.state.has('main'))});

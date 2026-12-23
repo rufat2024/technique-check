@@ -2466,5 +2466,28 @@ await test('Сводка о здоровье 5.92: «требуют вниман
  await pg.click('#met [data-trf=bad]');await pg.click('#trfAll');ok(await pg.locator('#met .trc:visible').count()===all,'«Показать все» не вернуло ленту');
  await pg.click('#met [data-trf=bad]');await pg.click('#met .trc:visible');ok(!(await pg.innerText('#met')).includes('Сводка о здоровье'),'из отобранной строки показатель не открылся')});
 
+await test('Обновления 5.93: новая версия видна в «Аккаунте» и на «Сводке», файл ставится только после проверки, чужой адрес не принимается',async pg=>{
+ const REL={code:9000,ver:'9.99',url:'https://github.com/rufat2024/technique-check/releases/download/podhod-9000/podhod.apk',sha256:'ab'.repeat(32),size:58e6,notes:['NookFit 9.99: Гравитрон в упражнениях']};let rel=REL;
+ await pg.route('https://podhod.rufat2005.workers.dev/**',rt=>new URL(rt.request().url()).pathname==='/api/app/latest'?rt.fulfill({contentType:'application/json',body:JSON.stringify({rel})}):rt.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await pg.click('nav [data-v=me]');ok((await pg.innerText('[data-meg=upd]')).includes('свежая'),'плитка «Обновления» не показывает свежую версию');
+ await pg.click('[data-meg=upd]');ok(await pg.isVisible('#updChk'),'нет кнопки «Проверить»');
+ rel={...REL,url:'https://evil.example/podhod.apk'};await pg.click('#updChk');await pg.waitForTimeout(400);ok(await pg.isVisible('#updChk')&&!(await pg.isVisible('#updGo')),'запись с чужим адресом принята');
+ rel=REL;await pg.click('#updChk');await pg.waitForSelector('#updGo');const tx=await pg.innerText('#updApp');ok(tx.includes('NookFit 9.99')&&tx.includes('Гравитрон в упражнениях')&&!tx.includes('NookFit 9.99:')&&tx.includes('55 МБ'),'карточка новой версии: '+tx);
+ await pg.click('nav [data-v=sum]');await pg.waitForSelector('#updCard');ok((await pg.innerText('#updCard')).includes('Вышла NookFit 9.99'),'на «Сводке» нет карточки');
+ await pg.click('#updCard [data-upd=skip]');ok(!(await pg.isVisible('#updCard')),'«Позже» не убрало карточку');await ev(pg,()=>renderSum());ok(!(await pg.isVisible('#updCard')),'карточка вернулась после «Позже»');
+ /* сборка вне магазина: скачать, сверить, открыть установку */
+ await ev(pg,()=>{window.__u={get:[],inst:0,open:[],fail:''};UPD_ME={code:224,ver:APP_VER,canInstall:true,store:false,native:true};
+  window.Capacitor={Plugins:{NfUpdate:{ready:async()=>({ok:false}),addListener:async(n,f)=>{window.__u.prog=f;return{remove(){}}},cancel:async()=>{},clean:async()=>{},
+   get:async a=>{window.__u.get.push(a);window.__u.prog({done:29e6,total:58e6});if(window.__u.fail)throw new Error(window.__u.fail);return{size:58e6}},install:async()=>{window.__u.inst++}}}};window.open=u=>{window.__u.open.push(u)}});
+ await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');ok((await pg.innerText('#meTitle')).includes('Обновления'),'заголовок раздела');
+ await ev(pg,()=>{window.__u.fail='hash'});await pg.click('#updGo');await pg.waitForTimeout(300);ok((await pg.innerText('#sheetIn')).includes('не прошёл проверку'),'нет сообщения о плохом файле');ok(await ev(pg,()=>window.__u.inst===0),'установка открылась для файла с чужим отпечатком');await pg.click('#sheetIn [data-close]');
+ await ev(pg,()=>{window.__u.fail=''});await pg.click('#updGo');await pg.waitForTimeout(300);const u=await ev(pg,()=>window.__u);ok(u.get.length===2&&u.get[1].url===REL.url&&u.get[1].sha256===REL.sha256,'в модуль ушли не те адрес и отпечаток');ok(u.inst===1,'установка не открылась');
+ ok((await pg.innerText('#sheetIn')).includes('Файл проверен'),'нет подсказки после проверки');await pg.click('#sheetIn [data-close]');
+ /* сборка из магазина: сама не качает, открывает страницу магазина */
+ await ev(pg,()=>{UPD_ME={code:224,ver:APP_VER,canInstall:false,store:true,native:true}});await pg.click('#updGo');await pg.waitForTimeout(200);const u2=await ev(pg,()=>window.__u);
+ ok(u2.get.length===2&&u2.open.length===1&&u2.open[0].includes('play.google.com/store/apps/details?id=com.rufat.podhod'),'сборка из магазина должна открывать магазин');
+ /* версия не новее установленной: обновления нет */
+ await ev(pg,()=>{UPD_ME={code:9000,ver:APP_VER,canInstall:true,store:false,native:true};updDraw()});ok(await pg.isVisible('#updChk')&&!(await pg.isVisible('#updGo')),'та же сборка предложена как новая')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
