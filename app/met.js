@@ -117,7 +117,7 @@ function metExtra(k,mode,d){let x='';try{
  if(k==='steps'&&mode==='d'){const v=metVal('steps',d).v,g=hlGoals().steps;if(v)x+=`<div class="card"><h3>Активность по шагам</h3>${metScale(v,[g*.4,g*.75,g],['Мало','Ниже цели','Почти цель','Цель'],SC4)}</div>`}
  if(k==='body'){const w=curWeight(),h=S.profile.height;if(w&&h){const b=w/(h/100)**2;x+=`<div class="card"><h3>Индекс массы тела: ${num(b.toFixed(1))}</h3>${metScale(b,[18.5,25,30],['Низкий','Норма','Высокий','Очень высокий'],['#7cc4ff','#3bb273','#f5b82e','#ef6b5e'])}</div>`}}
  }catch(e){}
- return x+`<details class="card fold"><summary><span class="sp"><b>О показателе</b></span><span class="mut ch">›</span></summary><div class="mut sm" style="line-height:1.45">${MET_ABOUT[k]||''}</div></details>`}
+ return x+`<details class="card fold"><summary><span class="sp"><b>О показателе</b></span><span class="mut ch">›</span></summary>${aboutHtml(MET_ABOUT[k],MET[k]&&MET[k].c)}</details>`}
 /* ===== «Сводка о здоровье»: лента изменений и трендов ===== */
 const TR_N={steps:['Шаги','шагов',v=>nfm(v)],kcal:['Расход калорий','ккал',v=>nfm(v)],min:['Активность','мин',v=>nfm(v)],sleep:['Сон','',v=>fmH(v)],hr:['Пульс покоя','уд/мин',v=>nfm(v)]};
 function trendItems(){hcArc();const out=[];const td=today();for(const k of ['steps','sleep','hr','kcal','min'])for(const n of [7,30]){const val=x=>k==='hr'?(x.rest||0):x.v;
@@ -178,7 +178,7 @@ function renderBody(){BD.pts=bdPts();if(!BD.pts.some(p=>p.d===BD.sel))BD.sel=BD.
  <div id="bdHead" style="text-align:center">${bdHead()}</div>${bdBar()}${bdChart()}
  <div class="bd3"><button id="bdAdd" style="--c:#5b6cf0"><i>＋</i><b>Запись</b><span>вписать вручную</span></button><button id="bdScale" style="--c:#35c26b"><i>⚖</i><b>Весы</b><span>встать и взвеситься</span></button><button id="bdEdit" style="--c:#f5a623" ${BD.sel?'':'disabled'}><i>✎</i><b>Править</b><span>выбранный замер</span></button></div>
  <div id="bdInfo">${bdInfo()}</div>
- <div class="tlg tlf"><details class="tl" style="--c:#3a9be8"><summary><i>💡</i><b>О показателе</b><span>что это и как мерить</span></summary><div class="mut sm" style="line-height:1.45;margin-top:8px">${BK_ABOUT[BD.key]||'Замеряй в одно и то же время, лучше утром. Смотри на изменение за недели, а не на отдельные дни.'}</div></details>
+ <div class="tlg tlf"><details class="tl" style="--c:#3a9be8"><summary><i>💡</i><b>О показателе</b><span>что это и как мерить</span></summary>${aboutHtml(BK_ABOUT[BD.key]||'Замеряй в одно и то же время, лучше утром. Смотри на изменение за недели, а не на отдельные дни.')}</details>
  <details class="tl" id="bdAll" style="--c:#8b6cf0"><summary><i>🗂</i><b>Все записи</b><span>${all.length} шт., можно править</span></summary><div class="tlr">${all.map(m=>`<div class="row" data-bedit="${m.date}" style="cursor:pointer"><span class="sp">${dshort(m.date)}.${m.date.slice(0,4)}</span><b>${mval(m,BD.key)!=null?num(mval(m,BD.key))+' '+(MKEYS[BD.key]||CK[BD.key])[1]:'—'}</b><span class="mut">✎</span></div>`).join('')||'<div class="mut sm">Записей нет.</div>'}</div></details></div>
  <button class="pill" id="bdGoal" style="margin:4px 0 10px">🎯 ${S.settings.goalWeight?'Целевой вес '+num(S.settings.goalWeight)+' кг ✎':'Задать целевой вес'}</button></div>`;
  $('mtBack').onclick=()=>closeFull('met');$('bdAdd').onclick=()=>addMeas();$('bdScale').onclick=()=>{if(typeof scaleStart==='function')scaleStart()};$('bdEdit').onclick=()=>{if(BD.sel)addMeas(BD.sel)};$('bdGoal').onclick=()=>setGoalW(()=>{if($('met').classList.contains('on')&&MT.k==='bodypg')renderBody()})}

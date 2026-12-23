@@ -39,14 +39,7 @@ function sumAttn(){const A=[];const add=(i,bg,t,sub,go)=>A.push({i,bg,t,sub,go})
  try{const h=hcState();if(h.on&&!h.noAcc&&(h.read||h.last)&&Date.now()-(h.read||h.last)>36*36e5)add('⌚','#8b7cf6','Данные давно не обновлялись','Открой приложение своего устройства и нажми «Обновить»','go:hl')}catch(e){}
  return A}
 function sumGo(go){tipGo(go)}
-function sumHelp(){sheet(`<h2>Как всё устроено</h2><div class="list" style="margin-top:6px">
- <div class="row"><span style="font-size:22px">🧩</span><div class="sp"><b>Сводка</b><div class="mut sm">Всё главное за день. Сверху то, что требует внимания.</div></div></div>
- <div class="row"><span style="font-size:22px">❤</span><div class="sp"><b>Здоровье</b><div class="mut sm">Сон, пульс, шаги, вес. Нажми на любую карточку, чтобы увидеть график и разбор.</div></div></div>
- <div class="row"><span style="font-size:22px">🏋</span><div class="sp"><b>Тренировки</b><div class="mut sm">План дня, комплексы и упражнения. Камера проверяет технику и считает повторы.</div></div></div>
- <div class="row"><span style="font-size:22px">🥗</span><div class="sp"><b>Питание</b><div class="mut sm">Дневник еды и воды. Достаточно названия и калорий.</div></div></div>
- <div class="row"><span style="font-size:22px">👤</span><div class="sp"><b>Аккаунт</b><div class="mut sm">Профиль, устройства, история, копия данных и настройки.</div></div></div>
- <div class="row"><span style="font-size:22px">✎</span><div class="sp"><b>Свои страницы</b><div class="mut sm">Внизу каждой страницы есть «Настроить страницу»: блоки можно переставить и скрыть.</div></div></div></div>
- <div class="grid2" style="margin-top:14px"><button class="btn sec" id="shOnb">Мастер настройки</button><button class="btn" data-close>Понятно</button></div>`,el=>el.querySelector('#shOnb').onclick=()=>{closeSheet();if(typeof onbStart==='function')onbStart()})}
+/* справка «Как всё устроено»: sumHelp в help.js */
 /* своя картинка в шапке: солнце или луна, холмы и гантель */
 function sumArt(hr){const night=hr<6||hr>=21;return`<svg viewBox="0 0 160 120" width="160" height="120" aria-hidden="true"><circle cx="112" cy="38" r="22" fill="${night?'#e8e6ff':'#ffd666'}" opacity=".95"/>${night?'<circle cx="122" cy="32" r="19" fill="#6a5cf0"/>':'<circle cx="112" cy="38" r="31" fill="#ffd666" opacity=".25"/>'}<path d="M0 120V92c22-16 44-18 66-6 20 11 40 8 60-6 14-10 26-10 34-6v46z" fill="#fff" opacity=".2"/><path d="M0 120v-14c28-12 52-12 78-2 30 12 56 6 82-8v24z" fill="#fff" opacity=".28"/><g transform="translate(34 70) rotate(-18)"><rect x="12" y="9" width="46" height="6" rx="3" fill="#fff"/><rect x="2" y="0" width="9" height="24" rx="4" fill="#fff"/><rect x="59" y="0" width="9" height="24" rx="4" fill="#fff"/><rect x="-5" y="5" width="6" height="14" rx="3" fill="#fff" opacity=".8"/><rect x="69" y="5" width="6" height="14" rx="3" fill="#fff" opacity=".8"/></g></svg>`}
 function renderSum(){const box=$('sumPage');if(!box)return;const hr=new Date().getHours();const nf=n=>n.toLocaleString('ru-RU');
