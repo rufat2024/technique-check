@@ -165,7 +165,9 @@ const TOOLS = [
   { name: 'get_measurements', description: 'Замеры тела: вес, жир %, грудь, талия, бёдра, бицепс (см).', inputSchema: { type: 'object', properties: {} } },
   { name: 'get_health', description: 'Данные с браслета и весов (Health Connect, Bluetooth): шаги и км по дням за 14 дней, пульс по дням (средний, мин, макс, в покое), сон по ночам (минуты, глубокий, лёгкий, REM, пробуждения), кислород, вес и жир по дням, время последнего обновления.', inputSchema: { type: 'object', properties: {} } },
   { name: 'get_progress_photos', description: 'Фото прогресса тела (последние, уменьшенные) с датой и ракурсом. Доступно, только если пользователь включил передачу фото.', inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 12, default: 6 } } } },
-  { name: 'list_exercises', description: 'Библиотека упражнений с id, мышцами, оборудованием и уровнем. id нужны для save_complex.', inputSchema: { type: 'object', properties: { muscle: { type: 'string', description: 'id мышцы, например chest, quads' }, equipment: { type: 'string', description: 'db, bb, ez, kb, bench, none, bike, bar, grav, cable, mach, smith, dipbar, tread, ellip, rower' } } } },
+  { name: 'list_exercises', description: 'Библиотека упражнений с id, мышцами, оборудованием и уровнем. id нужны для save_complex. В конце списка свои упражнения пользователя (custom: true): их добавил он сам или ИИ через save_exercise. mine=true вернёт только свои.', inputSchema: { type: 'object', properties: { muscle: { type: 'string', description: 'id мышцы, например chest, quads' }, equipment: { type: 'string', description: 'db, bb, ez, kb, bench, none, bike, bar, grav, cable, mach, smith, dipbar, tread, ellip, rower' }, mine: { type: 'boolean', description: 'только свои упражнения пользователя' } } } },
+  { name: 'save_exercise', description: 'Добавить своё упражнение пользователя или изменить его (по id или по точному названию). Нужно, когда нужного упражнения нет в list_exercises: сначала проверь библиотеку. Упражнения общей библиотеки менять нельзя. При изменении передавай только то, что меняется. Вернёт id, его можно сразу использовать в save_complex и log_workout.', inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'id своего упражнения, чтобы изменить его' }, name: { type: 'string', description: 'название по-русски, до 60 символов; обязательно для нового' }, muscles: { type: 'array', items: { type: 'string' }, description: 'основные мышцы, обязательно для нового: chest, shoulders, triceps, biceps, forearms, lats, traps, lowback, abs, obliques, glutes, quads, hams, calves' }, secondary: { type: 'array', items: { type: 'string' }, description: 'мышцы, которые помогают' }, equipment: { type: 'array', items: { type: 'string' }, description: 'id оборудования как в list_exercises: db гантели, bb штанга, ez EZ-гриф, kb гиря, bench скамья, none свой вес, bike велотренажёр, bar турник, grav гравитрон, cable блоки, mach тренажёры, smith Смит, dipbar брусья, tread дорожка, ellip эллипс, rower гребля; по умолчанию none' }, type: { type: 'string', enum: ['strength', 'cardio', 'core'] }, kind: { type: 'string', enum: ['reps', 'time', 'minutes'], description: 'что считать в подходе: reps повторы (по умолчанию), time секунды (планка), minutes минуты (кардио)' }, weight_mode: { type: 'string', enum: ['single', 'each_hand', 'per_side'], description: 'single: один снаряд, вес как записан; each_hand: две гантели, пишется вес одной, в объём идут обе; per_side: по очереди на каждую сторону, повторы на одну сторону' }, level: { type: 'integer', minimum: 1, maximum: 3 }, animation: { type: 'string', description: 'на какое движение похожа схема: squat, lunge, hinge, bridge, calf, pushup, bench, fly, row, shrug, pullup, ohp, lateral, curl, tri, crunch, legraise, plank, bike, jack' }, tips: { type: 'array', items: { type: 'string' }, description: 'как делать, до 8 коротких советов' }, mistakes: { type: 'array', items: { type: 'string' }, description: 'частые ошибки, до 8' } } } },
+  { name: 'delete_exercise', description: 'Удалить своё упражнение пользователя по id. Оно уйдёт из комплексов, записи в истории останутся. Только по прямой просьбе пользователя.', inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } } },
   { name: 'save_complex', description: 'Создать или изменить комплекс (тренировку). Без id создаёт новый. Вес w в кг (0 = без веса); у упражнений в гравитроне (assist: true в list_exercises) w — помощь тренажёра, хранится с минусом (−30 = помогает на 30 кг, меньше помощь = тяжелее), можно передать 30 или −30. reps для планки в секундах, для велотренажёра в минутах. ss — суперсет: у соседних упражнений (2–3 подряд) одинаковый короткий код, они делаются по кругу без отдыха.', inputSchema: { type: 'object', required: ['name', 'items'], properties: { id: { type: 'string' }, name: { type: 'string' }, items: { type: 'array', items: { type: 'object', required: ['ex'], properties: { ex: { type: 'string' }, sets: { type: 'integer' }, reps: { type: 'integer' }, w: { type: 'number' }, rest: { type: 'integer' }, step: { type: 'number' }, ss: { type: 'string' } } } } } } },
   { name: 'delete_complex', description: 'Удалить комплекс по id.', inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } } },
   { name: 'set_schedule', description: 'Назначить комплекс на день недели (или null = отдых).', inputSchema: { type: 'object', required: ['day'], properties: { day: { description: '0–6 (0 = понедельник) или Пн…Вс' }, complex_id: { type: ['string', 'null'] } } } },
@@ -185,14 +187,29 @@ const TOOLS = [
   { name: 'get_health_history', description: 'Длинная история показателей по дням (до 3 лет): шаги, сон, пульс покоя и диапазон, расход, активные минуты, включая загруженное через import_health_history. Параметры from и to (YYYY-MM-DD) необязательны.', inputSchema: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } } } },
   { name: 'set_coach_note', description: 'Оставить сообщение от тренера; оно появится в приложении в карточке «ИИ-тренер». Пустой текст убирает сообщение.', inputSchema: { type: 'object', required: ['text'], properties: { text: { type: 'string' } } } },
 ];
+/* упражнение для ИИ; у своего custom: true и кто добавил */
+const mName = m => MUS[m] ? MUS[m].n : m;
+const exView = (e, own) => ({ id: e.id, name: e.n, muscles: (e.m || []).map(mName), secondary: (e.m2 || []).map(mName), equipment: (e.eq || []).map(x => EQUIP[x] || x), level: e.lv || 1, kind: own && e.k === 'cardio' ? 'minutes' : e.k || 'reps', assist: e.asst ? true : undefined,
+  ...(own ? { custom: true, added_by: e.src === 'ai' ? 'ai' : 'user', type: e.t, weight_mode: e.alt ? 'per_side' : (e.eq || []).includes('db') && !e.one ? 'each_hand' : 'single', animation: e.p, tips: e.tips && e.tips.length ? e.tips : undefined, mistakes: e.bad && e.bad.length ? e.bad : undefined } : {}) });
+const EX_PATS = ['squat', 'lunge', 'hinge', 'bridge', 'calf', 'pushup', 'bench', 'fly', 'row', 'shrug', 'pullup', 'ohp', 'lateral', 'curl', 'tri', 'crunch', 'legraise', 'plank', 'bike', 'jack'];
+const lowRu = t => String(t == null ? '' : t).toLowerCase().replace(/ё/g, 'е').trim();
+/* id или русское название из справочника (мышцы, оборудование) → id */
+function dictIds(list, dict, what) {
+  if (!Array.isArray(list)) throw new Error(`${what}: нужен список`);
+  const out = []; list.forEach(v => { const q = lowRu(v); const k = Object.keys(dict).find(k => k === q || lowRu(dict[k].n || dict[k]) === q);
+    if (!k) throw new Error(`${what}: не знаю «${v}». Можно: ${Object.keys(dict).join(', ')}.`); if (!out.includes(k)) out.push(k); }); return out;
+}
+const textList = (v, what) => { if (!Array.isArray(v)) throw new Error(`${what}: нужен список строк`); return v.map(x => String(x == null ? '' : x).trim().slice(0, 200)).filter(Boolean).slice(0, 8); };
 async function callTool(env, name, a = {}) {
   if (name === 'list_exercises') {
-    return LIB.filter(e => (!a.muscle || e.m.concat(e.m2 || []).includes(a.muscle)) && (!a.equipment || e.eq.includes(a.equipment)))
-      .map(e => ({ id: e.id, name: e.n, muscles: e.m.map(m => MUS[m].n), secondary: (e.m2 || []).map(m => MUS[m].n), equipment: e.eq.map(x => EQUIP[x]), level: e.lv, kind: e.k || 'reps', assist: e.asst ? true : undefined }));
+    /* свои упражнения пользователя идут в конце с пометкой custom, если он не выключил «Свои упражнения» → «Читать» */
+    let mine = []; try { const { state } = await loadState(env); if (state && (state.share || {}).ex !== false) mine = (Array.isArray(state.custom) ? state.custom : []).filter(e => e && e.id && e.n); } catch (e) {}
+    const f = e => (!a.muscle || (e.m || []).concat(e.m2 || []).includes(a.muscle)) && (!a.equipment || (e.eq || []).includes(a.equipment));
+    return (a.mine ? [] : LIB.filter(f).map(e => exView(e))).concat(mine.filter(f).map(e => exView(e, true)));
   }
   const s = await needState(env);
   /* что Rufat разрешил показывать Claude (галочки в приложении) */
-  const sh = Object.assign({ hist: true, plan: true, meas: true, profile: true, steps: true, sleep: true, hr: true, spo2: true, inv: true, med: false, food: true, photos: false, edit: true }, s.share || {});
+  const sh = Object.assign({ hist: true, plan: true, meas: true, profile: true, steps: true, sleep: true, hr: true, spo2: true, inv: true, ex: true, med: false, food: true, photos: false, edit: true }, s.share || {});
   const OFF = 'Пользователь отключил передачу этих данных (приложение → Аккаунт → Облако и ИИ → «Что видит ИИ»).';
   const hh = s.health || {};
   const v = { ...s, hist: sh.hist ? s.hist : [], meas: sh.meas ? s.meas : [], cx: sh.plan ? s.cx : [], week: sh.plan ? s.week : {}, profile: sh.profile ? { ...s.profile, equip: sh.inv ? (s.profile || {}).equip : undefined } : (sh.inv ? { equip: (s.profile || {}).equip } : {}), inv: sh.inv ? s.inv : undefined, med: sh.med ? s.med : undefined,
@@ -201,10 +218,10 @@ async function callTool(env, name, a = {}) {
   const hidden = Object.keys(sh).filter(k => !sh[k] && k !== 'edit' && k !== 'photos');
   const need = (k) => { if (!sh[k]) throw new Error(OFF); };
   /* запись: у каждого пункта своя галочка w_<пункт>; старые версии приложения её не знают, тогда действует общая «edit» (а у личных разделов галочка чтения) */
-  const canW = k => sh['w_' + k] !== undefined ? !!sh['w_' + k] : (['mood', 'cycle', 'intimW'].includes(k) ? !!sh[k] : !!sh.edit);
+  const canW = k => sh['w_' + k] !== undefined ? !!sh['w_' + k] : k === 'ex' ? false : (['mood', 'cycle', 'intimW'].includes(k) ? !!sh[k] : !!sh.edit);
   const OFFW = 'Пользователь не разрешил ИИ менять эти данные (приложение → Аккаунт → Облако и ИИ → «Доступ ИИ», тумблер «Менять»).';
   const needW = (...ks) => { if (!ks.some(canW)) throw new Error(OFFW); };
-  { const W = { save_complex: ['plan'], delete_complex: ['plan'], set_schedule: ['plan'], add_measurement: ['meas'], import_health_history: ['steps', 'sleep', 'hr', 'hist'], log_workout: ['hist'], log_habit: ['habits'], save_food_item: ['food'], update_shopping_list: ['food'], set_food_photo: ['food'], log_mood: ['mood'], log_cycle_periods: ['cycle'], log_intimacy: ['intimW'] }[name];
+  { const W = { save_complex: ['plan'], delete_complex: ['plan'], save_exercise: ['ex'], delete_exercise: ['ex'], set_schedule: ['plan'], add_measurement: ['meas'], import_health_history: ['steps', 'sleep', 'hr', 'hist'], log_workout: ['hist'], log_habit: ['habits'], save_food_item: ['food'], update_shopping_list: ['food'], set_food_photo: ['food'], log_mood: ['mood'], log_cycle_periods: ['cycle'], log_intimacy: ['intimW'] }[name];
     if (W) needW(...W); if (name === 'log_food' && !a.photo_id) needW('food');
     if (name === 'update_profile') { if (a.equip != null) needW('inv'); if (['goal', 'freq', 'age', 'height'].some(k => a[k] != null)) needW('profile'); } }
   switch (name) {
@@ -230,6 +247,43 @@ async function callTool(env, name, a = {}) {
       if (!nm && !c) throw new Error('name: нужно название комплекса (1–60 символов)');
       if (c) { c.name = nm || c.name; c.items = items; } else { c = { id: uid(), name: nm, user: true, items }; s.cx.push(c); }
       await saveState(env, s); return { ok: true, id: c.id, name: c.name };
+    }
+    case 'save_exercise': {
+      s.custom = Array.isArray(s.custom) ? s.custom : []; const nm = typeof a.name === 'string' ? a.name.trim().slice(0, 60) : '';
+      let X = a.id ? s.custom.find(x => x.id === a.id) : nm ? s.custom.find(x => lowRu(x.n) === lowRu(nm)) : null;
+      if (a.id && !X) throw new Error(EXMAP[a.id] ? 'Это упражнение из общей библиотеки, его менять нельзя. Чтобы сделать свой вариант, вызови save_exercise без id с другим названием.' : 'Нет своего упражнения с таким id: смотри list_exercises с mine=true.');
+      if (!X && !nm) throw new Error('name: нужно название упражнения (1–60 символов)');
+      if (nm) { const d = LIB.find(e => lowRu(e.n) === lowRu(nm)); if (d) throw new Error(`Такое упражнение уже есть в библиотеке: id ${d.id}. Используй его или дай своему другое название.`);
+        const d2 = s.custom.find(x => x !== X && lowRu(x.n) === lowRu(nm)); if (d2) throw new Error(`Своё упражнение с таким названием уже есть: id ${d2.id}.`); }
+      const N = X ? { ...X } : { id: 'u' + uid(), custom: true, src: 'ai', t: 'strength', k: 'reps', eq: ['none'], m: [], m2: [], lv: 1, p: 'squat', tips: [], bad: [] };
+      if (nm) N.n = nm;
+      if (a.type != null) { if (!['strength', 'cardio', 'core'].includes(a.type)) throw new Error('type: strength, cardio или core'); N.t = a.type; }
+      if (a.kind != null) { const k = { reps: 'reps', time: 'time', seconds: 'time', minutes: 'cardio', cardio: 'cardio' }[a.kind]; if (!k) throw new Error('kind: reps (повторы), time (секунды) или minutes (минуты)'); N.k = k; }
+      if (a.muscles != null) N.m = dictIds(a.muscles, MUS, 'muscles');
+      if (a.secondary != null) N.m2 = dictIds(a.secondary, MUS, 'secondary');
+      N.m2 = (N.m2 || []).filter(m => !N.m.includes(m));
+      if (!N.m.length) throw new Error('muscles: нужна хотя бы одна основная мышца. Можно: ' + Object.keys(MUS).join(', ') + '.');
+      if (a.equipment != null) { const q = dictIds(a.equipment, EQUIP, 'equipment'); const r = q.filter(x => x !== 'none'); N.eq = r.length ? r : ['none']; }
+      if (a.level != null) { const l = Math.round(Number(a.level)); if (!(l >= 1 && l <= 3)) throw new Error('level: 1 (новичок), 2 (средний) или 3 (опытный)'); N.lv = l; }
+      if (a.animation != null) { if (!EX_PATS.includes(a.animation)) throw new Error('animation: одно из ' + EX_PATS.join(', ')); N.p = a.animation; }
+      if (a.tips != null) N.tips = textList(a.tips, 'tips');
+      if (a.mistakes != null) N.bad = textList(a.mistakes, 'mistakes');
+      const db = N.eq.includes('db'); let wm = a.weight_mode != null ? a.weight_mode : X && a.equipment == null ? (X.alt ? 'per_side' : db && !X.one ? 'each_hand' : 'single') : (N.alt ? 'per_side' : db ? 'each_hand' : 'single');
+      if (!['single', 'each_hand', 'per_side'].includes(wm)) throw new Error('weight_mode: single, each_hand или per_side');
+      if (wm === 'each_hand' && !db) throw new Error('weight_mode each_hand подходит только для гантелей (equipment: db).');
+      delete N.one; delete N.alt; if ((N.k || 'reps') === 'reps') { if (wm !== 'each_hand') N.one = true; if (wm === 'per_side') N.alt = true; }
+      N.w = db ? 'db' : N.eq.includes('bb') ? 'bb' : undefined; N.custom = true; N.mt = Date.now();
+      if (X) Object.assign(X, N); else { if (s.custom.length >= 200) throw new Error('Своих упражнений уже 200, это предел. Удали ненужные через delete_exercise.'); s.custom.push(N); if (s.gone) delete s.gone[N.id]; }
+      if (X) { delete X.one; delete X.alt; if (N.one) X.one = true; if (N.alt) X.alt = true; if (N.w === undefined) delete X.w; }
+      await saveState(env, s); return { ok: true, created: !X, exercise: exView(X || N, true), note: 'id можно сразу ставить в save_complex и log_workout. Упражнение появится в приложении после синхронизации.' };
+    }
+    case 'delete_exercise': {
+      s.custom = Array.isArray(s.custom) ? s.custom : []; const X = s.custom.find(x => x.id === a.id);
+      if (!X) throw new Error(EXMAP[a.id] ? 'Упражнения из общей библиотеки удалить нельзя.' : 'Нет своего упражнения с таким id: смотри list_exercises с mine=true.');
+      /* как в приложении: название остаётся для истории, из комплексов упражнение уходит */
+      s.gone = s.gone || {}; s.gone[X.id] = { ...X, gone: 1 }; delete s.gone[X.id].ph; s.custom = s.custom.filter(x => x !== X); s.recent = (s.recent || []).filter(x => x !== X.id);
+      const cx = []; (s.cx || []).forEach(c => { const n = (c.items || []).length; c.items = (c.items || []).filter(i => i.ex !== X.id); if (c.items.length !== n) cx.push(c.name); });
+      await saveState(env, s); return { ok: true, removed_from_complexes: cx, note: 'Записи в истории тренировок остались.' };
     }
     case 'delete_complex': {
       const n = s.cx.length; s.cx = s.cx.filter(x => x.id !== a.id); if (n === s.cx.length) throw new Error('Нет комплекса с таким id');
@@ -390,7 +444,7 @@ async function mcp(req, env) {
         case 'initialize': return ok({
           protocolVersion: (m.params && m.params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'podhod', title: 'NookFit: тренировки', version: '1.0.0' },
-          instructions: 'Данные тренировок пользователя из приложения NookFit. Начинай с get_overview, данные браслета и весов (шаги, сон, пульс, вес) в get_health. Меняй план через save_complex и set_schedule, используя id из list_exercises. Отвечай по-русски.',
+          instructions: 'Данные тренировок пользователя из приложения NookFit. Начинай с get_overview, данные браслета и весов (шаги, сон, пульс, вес) в get_health. Меняй план через save_complex и set_schedule, используя id из list_exercises. Если нужного упражнения нет, добавь его через save_exercise. Отвечай по-русски.',
         });
         case 'ping': return ok({});
         case 'tools/list': { let extra = []; try { const s0 = await needState(env); const q = s0.share || {}; if (q.intimW) extra.push(TOOL_INTIM_R, TOOL_INTIM); if (q.mood) extra.push(TOOL_MOOD_R, TOOL_MOOD_W); if (q.cycle) extra.push(TOOL_CYCLE_R, TOOL_CYCLE_W); if (Object.keys(SET_BLK).some(b => q[b])) extra.push(TOOL_SET_R); if (Object.keys(SET_BLK).some(b => q['w_' + b]) || q.w_profile || q.w_food) extra.push(TOOL_SET_W); } catch (e) {} return ok({ tools: TOOLS.concat(extra) }); }
