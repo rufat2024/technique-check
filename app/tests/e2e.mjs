@@ -1191,12 +1191,12 @@ await test('«Часто ем» в настройках, оценка тела �
  await ev(pg,()=>openBody('weight'));ok(await pg.locator('#met .bd3 button').count()===3&&await pg.isVisible('#bdAdd'),'нет трёх кнопок');
  await ev(pg,()=>{closeFull('met');show('me')});if(await pg.locator('#compBox .cmpd').count()){ok(await pg.locator('#compBox .cmpg').count()>=1,'оценка тела не плитками');const w=await ev(pg,()=>{const a=document.querySelector('#compBox .cmpd'),g=a.parentElement;return a.offsetWidth<g.offsetWidth*.6});ok(w,'плитка во всю ширину')}});
 await test('Окно подхода: − и + меняют повторы ровно на 1, сколько бы окон ни открывали',async pg=>{
- await ev(pg,async()=>{S.settings.camSet=false;await startItems('Тест',[{ex:'curl',sets:4,reps:10,w:10,rest:60}],null)});await pg.waitForTimeout(300);
+ await ev(pg,async()=>{S.settings.camSet=false;/* одно число: «Стороны» выключены (плитки сторон проверяет тест «Стороны 6.06») */S.settings.sides=false;await startItems('Тест',[{ex:'curl',sets:4,reps:10,w:10,rest:60}],null)});await pg.waitForTimeout(300);
  for(let j=0;j<4;j++){await ev(pg,j=>{closeSheet();openSet(0,j,true)},j);const a=+(await pg.innerText('#seReps'));await pg.click('#sheetIn [data-k=reps][data-d="1"]');const b=+(await pg.innerText('#seReps'));await pg.click('#sheetIn [data-k=reps][data-d="-1"]');await pg.click('#sheetIn [data-k=reps][data-d="-1"]');const c=+(await pg.innerText('#seReps'));ok(b===a+1&&c===a-1,'окно '+(j+1)+': шаг не 1 ('+a+' '+b+' '+c+')')}
  ok(await pg.locator('#sheetIn .stw [data-k=w]').count()===4,'у веса не четыре кнопки');const w0=await ev(pg,()=>ed.w);await pg.click('#sheetIn [data-k=w][data-d="0.5"]');await pg.click('#sheetIn [data-k=w][data-d="1"]');ok(await ev(pg,()=>ed.w)===w0+1.5,'шаги +0,5 и +1 не сработали');await pg.click('#sheetIn [data-k=w][data-d="-1"]');await pg.click('#sheetIn [data-k=w][data-d="-0.5"]');ok(await ev(pg,()=>ed.w)===w0,'шаги −1 и −0,5 не сработали');
  await ev(pg,()=>{closeSheet();S.active=null;closeFull('wo')})});
 await test('Голос: сторож перезапускает зависшее распознавание; попеременное упражнение подписано',async pg=>{
- await ev(pg,async()=>{window.__st=0;window.__stop=0;window.__lis=true;window.Capacitor={Plugins:{SpeechRecognition:{addListener:async()=>({remove(){}}),start:async()=>{window.__st++},stop:async()=>{window.__stop++},isListening:async()=>({listening:window.__lis})}}};S.settings.vc=true;S.settings.camSet=false;await startItems('Тест',[{ex:'curl',sets:2,reps:12,w:10,rest:60}],null)});await pg.waitForTimeout(900);
+ await ev(pg,async()=>{window.__st=0;window.__stop=0;window.__lis=true;window.Capacitor={Plugins:{SpeechRecognition:{addListener:async()=>({remove(){}}),start:async()=>{window.__st++},stop:async()=>{window.__stop++},isListening:async()=>({listening:window.__lis})}}};S.settings.vc=true;S.settings.camSet=false;S.settings.sides=false;await startItems('Тест',[{ex:'curl',sets:2,reps:12,w:10,rest:60}],null)});await pg.waitForTimeout(900);
  const s0=await ev(pg,()=>window.__st);ok(s0>=1,'распознавание не запустилось');await ev(pg,()=>{window.__lis=false});await pg.waitForTimeout(3200);ok(await ev(pg,()=>window.__st)>s0,'сторож не перезапустил, когда микрофон перестал слушать');
  const s1=await ev(pg,()=>{window.__lis=true;VC.act=Date.now()-20000;return window.__st});await pg.waitForTimeout(3200);ok(await ev(pg,()=>window.__st>window.__s1||window.__stop>=1)&&await ev(pg,()=>window.__st)>s1,'сторож не перезапустил после долгого молчания');
  await ev(pg,()=>openSet(0,0,true));ok((await pg.innerText('#sheetIn')).includes('Повторы на каждую')&&(await pg.innerText('#seAlt')).includes('12 левой и 12 правой'),'нет подписи для попеременного');ok(await ev(pg,()=>vcNextText().includes('на каждую сторону')),'голос не говорит про каждую сторону');
@@ -2521,6 +2521,53 @@ await test('Отдых 5.95: фактический отдых пишется в
  await ev(pg,()=>{closeSheet();openSettings()});await pg.click('#stRestLog .tg');ok(await ev(pg,()=>S.settings.restLog===false),'выключатель не выключил');
  await ev(pg,()=>{closeFull('stg');woFinal(S.hist[S.hist.length-1],[],true)});ok(await pg.locator('#hvRs').count()===0,'блок отдыха виден при выключенной настройке');
  await ev(pg,()=>{closeSheet();return startCx('c1')});await pg.waitForSelector('#woGo');await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');ok(!(await ev(pg,()=>S.active.rs)),'отсчёт идёт при выключенной настройке')});
+await test('Стороны 6.06: левая и правая пишутся отдельно, видны в таблице и истории, подсказка про отстающую, выключатель',async pg=>{
+ await ev(pg,()=>openSettings());ok(await pg.isVisible('#stSides'),'нет выключателя «Стороны»');await pg.click('#stSides .tg');ok(await ev(pg,()=>S.settings.sides===false),'выключатель не выключил');
+ await pg.click('#stSides .tg');ok(await ev(pg,()=>S.settings.sides===true),'выключатель не включил обратно');await ev(pg,()=>closeFull('stg'));
+ await ev(pg,()=>startItems('Тяга',[newItem('row')],null));await pg.waitForSelector('#woGo');await mark(pg);await pg.waitForSelector('#sdBox');
+ ok(!(await pg.isVisible('#seReps'))&&!(await pg.innerText('#seAlt')).includes('на одну сторону'),'старое одно число осталось на экране');const r0=await ev(pg,()=>ed.reps);
+ await pg.click('#sdBox [data-sd="r,-1"]');await pg.click('#sdBox [data-sd="r,-1"]');ok(await pg.innerText('#sdR')===String(r0-2)&&await pg.innerText('#sdL')===String(r0),'плитки не меняют число');
+ await pg.click('#seOk');let s=await ev(pg,()=>S.active.ex[0].sets[0]);ok(s.done&&s.l===r0&&s.r===r0-2&&s.reps===r0-2,'стороны не записались: '+JSON.stringify(s));
+ ok((await pg.innerText('#wo .wor.done')).includes(r0+'/'+(r0-2)),'в таблице подходов нет «левая/правая»');
+ /* обе стороны по нулю: подход не засчитывается и стороны не пишутся */
+ await ev(pg,()=>stopRest());await mark(pg);await pg.waitForSelector('#sdBox');await ev(pg,()=>{ed.l=0;ed.r=0;sdDraw()});await pg.click('#seOk');s=await ev(pg,()=>S.active.ex[0].sets[1]);ok(!s.done&&s.l===undefined,'нулевой подход записался: '+JSON.stringify(s));
+ /* одной стороной не делал: число подхода по другой */
+ await ev(pg,()=>{ed.l=5;ed.r=0;sdDraw()});await pg.click('#seOk');s=await ev(pg,()=>S.active.ex[0].sets[1]);ok(s.done&&s.reps===5&&s.l===5&&s.r===0,'подход одной стороной: '+JSON.stringify(s));
+ /* камера или голос записали подход одним числом: обе стороны равны ему, старые l и r не остаются */
+ await ev(pg,()=>{stopRest();const n=nextSet();S.active.ex[0].sets[n[1]].l=1;S.active.ex[0].sets[n[1]].r=9;setRun(n[0],n[1]);srGo();srFinish(true,7)});s=await ev(pg,()=>S.active.ex[0].sets[2]);ok(s.done&&s.reps===7&&s.l===undefined&&s.r===undefined,'подход одним числом: '+JSON.stringify(s));
+ await ev(pg,()=>{stopRest();closeSheet();return finishWorkout()});await pg.waitForTimeout(1200);
+ const e=await ev(pg,()=>S.hist[S.hist.length-1].ex[0]);ok(e.id==='row'&&e.sets[0].l===r0&&e.sets[0].r===r0-2,'в истории нет сторон: '+JSON.stringify(e));
+ await ev(pg,()=>{closeSheet();woFinal(S.hist[S.hist.length-1],[],true)});ok((await pg.innerText('#hvEx')).includes('Л'+r0+' П'+(r0-2)),'в итогах нет «Л… П…»: '+await pg.innerText('#hvEx'));
+ const g=await ev(pg,()=>sdGap('row'));ok(g&&g.side==='r'&&g.d===7&&g.n===1,'отстающая сторона: '+JSON.stringify(g));
+ /* повторы поправили в истории: старые стороны больше не показываются */
+ ok(await ev(pg,()=>{const q=JSON.parse(JSON.stringify(S.hist[S.hist.length-1].ex[0].sets[0]));q.reps+=3;return sdRep(q)===String(q.reps)}),'устаревшие стороны показаны');
+ await ev(pg,()=>{closeSheet();return startItems('Тяга',[newItem('row')],null)});await pg.waitForSelector('#woGo');await mark(pg);await pg.waitForSelector('#sdBox');
+ ok(await pg.isVisible('#sdTip')&&/Правая отстаёт на 7 повторов/.test(await pg.innerText('#sdTip'))&&(await pg.innerText('#sdTip')).includes('Начни с правой'),'нет подсказки про отстающую сторону');
+ /* выключено: одно число, как раньше */
+ await ev(pg,()=>{closeSheet();S.settings.sides=false;save()});await mark(pg);await pg.waitForSelector('#seOk');ok(await pg.locator('#sdBox').count()===0&&await pg.isVisible('#seReps')&&(await pg.innerText('#seAlt')).includes('на одну сторону'),'плитки сторон видны при выключенной настройке');
+ await pg.click('#seOk');s=await ev(pg,()=>S.active.ex[0].sets[0]);ok(s.done&&s.l===undefined,'стороны записаны при выключенной настройке');
+ ok(await ev(pg,()=>sdRep(S.hist[S.hist.length-1].ex[0].sets[0])===String(S.hist[S.hist.length-1].ex[0].sets[0].reps)),'в истории стороны видны при выключенной настройке');
+ /* упражнение двумя руками: окно подхода прежнее */
+ await ev(pg,()=>{S.settings.sides=true;stopRest();closeSheet();S.active=null;return startItems('Жим',[newItem('bench')],null)});await pg.waitForSelector('#woGo');await mark(pg);await pg.waitForSelector('#seOk');ok(await pg.locator('#sdBox').count()===0&&await pg.isVisible('#seReps'),'плитки сторон у упражнения двумя руками')});
+
+await test('Дыхание 6.06: вдох и выдох под анимацией для каждого упражнения, голос в первом подходе, выключатель',async pg=>{
+ const B=await ev(pg,()=>allEx().map(e=>[e.id,kindOf(e),brOf(e,kindOf(e))]));
+ const bad=B.filter(([id,k,b])=>k==='cardio'?b!==null:typeof b==='string'?b.length<10:!(b&&b.length===2&&b[0]&&b[1]));ok(B.length>=200&&!bad.length,'нет дыхания у: '+JSON.stringify(bad.slice(0,5)));
+ const f=id=>B.find(x=>x[0]===id)[2];ok(f('squat')[0]==='Вниз'&&f('squat')[1]==='Вверх'&&f('row')[1]==='Тянешь'&&f('deadlift')[1]==='Вверх'&&typeof f('plank')==='string','движения подобраны неверно: '+JSON.stringify([f('squat'),f('row'),f('deadlift'),f('plank')]));
+ ok(B.filter(x=>Array.isArray(x[2])&&x[2][1]==='Усилие').length<B.length*.1,'слишком много упражнений без названного движения');
+ await ev(pg,()=>openSettings());ok(await pg.isVisible('#stBreath'),'нет выключателя «Дыхание»');await pg.click('#stBreath .tg');ok(await ev(pg,()=>S.settings.breath===false),'выключатель не выключил');
+ await pg.click('#stBreath .tg');ok(await ev(pg,()=>S.settings.breath===true),'выключатель не включил обратно');await ev(pg,()=>closeFull('stg'));
+ await ev(pg,()=>startItems('Присед',[newItem('squat'),newItem('plank'),newItem('bike')],null));await pg.waitForSelector('#woGo');
+ ok(await pg.isVisible('#woBr')&&(await pg.innerText('#woBr')).includes('Вниз: вдох')&&(await pg.innerText('#woBr')).includes('Вверх: выдох'),'нет строки дыхания');
+ const bx=await pg.locator('#woBr').boundingBox(),sx=await pg.locator('#woStage').boundingBox();ok(bx.y>=sx.y+sx.height-1&&bx.height<70,'строка дыхания не под анимацией или слишком высокая: '+JSON.stringify(bx));
+ /* голос: один раз, в первом подходе упражнения */
+ await ev(pg,()=>{window.__s=[];say=t=>window.__s.push(t);const n=nextSet();setRun(n[0],n[1]);srGo()});await pg.waitForTimeout(700);
+ ok((await ev(pg,()=>window.__s)).includes('Вниз вдох, вверх выдох')&&await pg.isVisible('#woBr'),'голос не напомнил про дыхание: '+JSON.stringify(await ev(pg,()=>window.__s)));
+ await ev(pg,()=>{srFinish(true);stopRest();window.__s=[];const n=nextSet();setRun(n[0],n[1]);srGo()});await pg.waitForTimeout(700);ok(!(await ev(pg,()=>window.__s)).some(t=>/вдох/.test(t)),'голос повторяет дыхание в каждом подходе');
+ await ev(pg,()=>{srCancel();S.active.cur=1;renderWo()});ok((await pg.innerText('#woBr')).includes('Дыши ровно'),'у планки нет строки дыхания');
+ await ev(pg,()=>{S.active.cur=2;renderWo()});ok(await pg.locator('#woBr').count()===0,'у кардио есть строка дыхания');
+ await ev(pg,()=>{S.active.cur=0;S.settings.breath=false;renderWo()});ok(await pg.locator('#woBr').count()===0,'строка дыхания видна при выключенной настройке');
+ await ev(pg,()=>{window.__s=[];S.active.ex[0].sets.forEach(q=>q.done=false);const n=nextSet();setRun(n[0],n[1]);srGo()});await pg.waitForTimeout(700);ok(!(await ev(pg,()=>window.__s)).some(t=>/вдох/.test(t)),'голос говорит про дыхание при выключенной настройке')});
 await test('Обновления 5.96: новая версия видна в «Аккаунте» и на «Сводке», файл ставится только после проверки, чужой адрес не принимается',async pg=>{
  const REL={code:9000,ver:'9.99',url:'https://github.com/rufat2024/technique-check/releases/download/podhod-9000/podhod.apk',sha256:'ab'.repeat(32),size:58e6,notes:['NookFit 9.99: Гравитрон в упражнениях']};let rel=REL;
  await pg.route('https://podhod.rufat2005.workers.dev/**',rt=>new URL(rt.request().url()).pathname==='/api/app/latest'?rt.fulfill({contentType:'application/json',body:JSON.stringify({rel})}):rt.fulfill({status:401,contentType:'application/json',body:'{}'}));
