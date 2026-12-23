@@ -2229,5 +2229,43 @@ await test('Простой режим 5.73: разделы скрываются 
  ok(await ev(pg,()=>JSON.stringify(foodState().days).length)===food0,'данные питания изменились');
  await ev(pg,()=>sectSheet());await pg.click('#sheetIn #sctAll');ok(await ev(pg,()=>!S.settings.sect),'«Показать всё» не сбросило выбор')});
 
+await test('Питание 5.82: клетчатка, сахар и соль выключены по умолчанию, включаются в настройках, считаются из справочника',async pg=>{
+ await ev(pg,()=>{const f=foodState();f.days[today()]={items:[{id:'a1',n:'Чечевица варёная',g:200,kcal:224,p:16,f:1,c:40,t:'13:00'},{id:'a2',n:'Кола',g:500,kcal:210,p:0,f:0,c:53,t:'13:10'},{id:'a3',n:'Блюдо без данных',g:300,kcal:450,p:20,f:15,c:50,t:'19:00'},{id:'a4',n:'Вода',g:250,kcal:0,p:0,t:'19:05'}],water:0};save();FD=today();FT='today';show('eat');renderFood()});
+ ok(await pg.locator('#nutBox').count()===0&&await ev(pg,()=>foodSum(today()).fb===undefined&&!FN.fb),'плитки видны без включения');
+ await ev(pg,()=>openSettings());await pg.click('#stg [data-ntg=nut]');ok(await ev(pg,()=>S.settings.nut===true),'настройка не включилась');await ev(pg,()=>{closeFull('stg');show('eat')});
+ const s=await ev(pg,()=>foodSum(today()));ok(s.fb===15.8&&s.sg===56.6&&s.sl===1&&s.un===1,'сумма дня: '+JSON.stringify(s));
+ ok(await pg.locator('#nutBox [data-fnut]').count()===3&&(await pg.textContent('#nutMiss')).includes('1 записи'),'нет трёх плиток или подсказки про записи без данных');
+ ok(await ev(pg,()=>{const x=foodState().days[today()].nx;return x&&x.fb===15.8&&x.un===1}),'итог дня не лёг в день для сервера');
+ await pg.click('#nutBox [data-fnut=sg]');ok(await pg.isVisible('#fnut')&&(await pg.textContent('#fnBig')).trim()==='57'&&(await pg.textContent('#fnList')).includes('Кола'),'экран сахара');
+ await ev(pg,()=>{FD=fxD(today(),-1);foodState().days[FD]={items:[{id:'b1',n:'Яблоко',g:100,kcal:47,p:0,c:10,t:'10:00'}],water:0};renderFnut()});ok((await pg.textContent('#fnSt')).trim()==='в норме','мало сахара считается недобором: '+await pg.textContent('#fnSt'));
+ await ev(pg,()=>{FD=today();closeFull('fnut')});
+ /* заполняем позицию без данных: значения живут в справочнике, запись их только показывает */
+ await pg.click('#nutMiss');await pg.click('#sheetIn [data-nme]');await pg.waitForSelector('#reNut');await pg.fill('#reFb','2');await pg.fill('#reSg','3');await pg.fill('#reSl','1');await pg.click('#reOk');await pg.waitForTimeout(200);
+ const r=await ev(pg,()=>refGet('Блюдо без данных'));ok(r&&r.fb===2&&r.sg===3&&r.sl===1,'справочник: '+JSON.stringify(r));
+ const s2=await ev(pg,()=>foodSum(today()));ok(s2.un===0&&s2.fb===21.8&&s2.sl===4,'после заполнения: '+JSON.stringify(s2));ok(await pg.locator('#nutMiss').count()===0,'подсказка осталась');
+ await ev(pg,()=>{closeSheet();foodEdit(2)});await pg.waitForSelector('#recNut');ok((await pg.textContent('#recNut')).includes('клетчатка 6 г')&&await pg.locator('#sheetIn #reFb').count()===0,'строка в записи: '+await pg.textContent('#recNut'));
+ await ev(pg,()=>{closeSheet();FT='anal';renderFood()});ok(await pg.locator('#nutAnal [data-fnut]').count()===3,'нет карточки в анализе');
+ /* рецепт берёт значения из продуктов */
+ ok(await ev(pg,()=>{refState().unshift({id:'rc1',n:'Суп тест',k:60,p:4,f:1,c:9,g:300,kind:'d',rc:[{n:'Чечевица варёная',g:500},{n:'Морковь',g:100}],out:1000,por:3});save();const v=nutRef('Суп тест');return v.fb===4.2&&v.sl===0.27}),'рецепт: '+await ev(pg,()=>JSON.stringify(nutRef('Суп тест'))));
+ await ev(pg,()=>{S.settings.nut=false;save();FT='today';renderFood()});ok(await pg.locator('#nutBox').count()===0,'после выключения плитки остались')});
+
+await test('Питание 5.82: штрихкод приносит клетчатку, сахар и соль из Open Food Facts',async pg=>{
+ await pg.route('https://world.openfoodfacts.org/**',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({status:1,product:{product_name_ru:'Хлопья тест',nutriments:{'energy-kcal_100g':370,proteins_100g:8,fat_100g:2,carbohydrates_100g:78,fiber_100g:6.4,sugars_100g:21,salt_100g:0.85}}})}));
+ await ev(pg,()=>{S.settings.nut=true;show('eat');fxCode('4600000000017','ref')});await pg.waitForSelector('#rcNut');
+ const r=await ev(pg,()=>refState().find(x=>x.bc==='4600000000017'));ok(r.fb===6.4&&r.sg===21&&r.sl===0.9,'позиция: '+JSON.stringify(r));ok((await pg.textContent('#rcNut')).includes('клетчатка 6,4 г'),'карточка: '+await pg.textContent('#rcNut'))});
+
+await test('Питание 5.82: голодание считается по времени записей, выключено по умолчанию и при беременности',async pg=>{
+ await pg.clock.install({time:new Date(2026,11,23,16,40)});await pg.reload();await pg.waitForTimeout(400);
+ await ev(pg,()=>{window.T_NOASK=true;window.STG_ALL=true;S.settings.quickSet=false;const f=foodState(),it=(t,k)=>({id:uid(),n:'Еда',g:100,kcal:k,p:5,t});f.days[today()]={items:[it('12:10',400),it('15:40',600),it('16:00',2)],water:0};f.days[fxD(today(),-1)]={items:[it('13:00',500),it('19:40',700)],water:0};save();FD=today();FT='today';show('eat');renderFood()});
+ ok(await pg.locator('#fastCard').count()===0,'карточка видна без включения');
+ await ev(pg,()=>openSettings());await pg.click('#stg [data-ntg=fast]');ok(await ev(pg,()=>S.settings.fast.on===true&&S.settings.fast.h===16),'настройка не включилась');await ev(pg,()=>{closeFull('stg');show('eat')});
+ let t=await pg.textContent('#fastCard');ok(t.includes('Окно еды до 20:00')&&t.includes('осталось 3 ч 20 мин')&&t.includes('без еды 1 ч'),'карточка в окне: '+t);
+ ok(await ev(pg,()=>fastDay(today())===990),'часы без еды за ночь: '+await ev(pg,()=>fastDay(today())));
+ await pg.click('#fastCard');ok((await pg.textContent('#fsW')).includes('16 ч'),'неделя в окне');await pg.click('#sheetIn [data-fsh="14"]');ok(await ev(pg,()=>S.settings.fast.h===14),'режим не сменился');ok((await pg.textContent('#fsE')).includes('22:00'),'конец окна');
+ await ev(pg,()=>{closeSheet();S.settings.fast.h=16;save()});await pg.clock.setFixedTime(new Date(2026,11,23,23,10));await ev(pg,()=>renderFood());
+ t=await pg.textContent('#fastCard');ok(t.includes('Голодание')&&t.includes('без еды 7 ч 30 мин из 16 ч')&&t.includes('окно в 12:00'),'карточка ночью: '+t);
+ await ev(pg,()=>{foodDay(today()).items.push({id:'z9',n:'Пицца',g:200,kcal:500,p:20,t:'22:30'});save();renderFood()});ok((await pg.textContent('#fastCard')).includes('вне окна: 22:30'),'еда вне окна не отмечена');
+ await ev(pg,()=>{S.profile.sex='f';const c=cycSet();c.mode='preg';c.due=fxD(today(),120);save();renderFood()});ok(await pg.locator('#fastCard').count()===0&&await ev(pg,()=>!fastOn()&&!!fastBan()),'при беременности карточка осталась')});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

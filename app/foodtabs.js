@@ -91,7 +91,7 @@ openRef=function(q){FR={q:q||'',tab:'all',kind:''};FT='ref';if(view!=='eat')show
 /* «Скопировать» приём: позиции как карточки справочника, количество кнопками и единицами, «Изменить» открывает обычное окно записи, «Убрать» убирает из копии */
 function fcDraft(i){const R=recRefOf(i)||{n:i.n,k:i.kcal||0,p:i.p||0,f:i.f||0,c:i.c||0,auto:1,kind:'d',tmp:1},U=recUnits(R);let u=i.u&&U.includes(i.u)?i.u:R.auto?'por':U[0],a;if(R.auto)a=i.q||1;else if(i.u&&i.a>0&&U.includes(i.u))a=i.a;else{u=U[0];a=i.g>0?i.g:(R.g||100)}
  const it=Object.assign({},i);['id','ph','like','full','note','t','ml'].forEach(q=>delete it[q]);return{it,R,u,a}}
-function fcItem(D,t,ml){const V=recVals(D.R,D.u,D.a),z=Object.assign({},D.it,{id:uid(),t,ml,n:D.R.n,kcal:Math.round(V.kcal),p:Math.round(V.p),f:Math.round(V.f),c:Math.round(V.c),u:D.u,a:recR1(D.a)});['g','q','k100','p100','f100','c100'].forEach(q=>delete z[q]);
+function fcItem(D,t,ml){const V=recVals(D.R,D.u,D.a),z=Object.assign({},D.it,{id:uid(),t,ml,n:D.R.n,kcal:Math.round(V.kcal),p:Math.round(V.p),f:Math.round(V.f),c:Math.round(V.c),u:D.u,a:recR1(D.a)});['g','q','k100','p100','f100','c100','fb','sg','sl'].forEach(q=>delete z[q]);
  if(D.R.auto)z.q=recR1(V.q);else Object.assign(z,{g:Math.round(V.g),k100:D.R.k,p100:D.R.p,f100:D.R.f||0,c100:D.R.c||0});return z}
 let FCP=null;
 function foodMealCopy(m){const x=foodState().days[FD]||{items:[]},L=x.items.filter(i=>foodMl(i)===m);if(!L.length)return;FCP={ml:m,d:today(),t:hhmm(new Date()),L:L.map(fcDraft)};fcOpen()}

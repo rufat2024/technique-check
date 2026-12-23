@@ -74,7 +74,7 @@ foodEdit=function(k,pre){const x=foodDay(FD);const it=k>=0?x.items[k]:null;
    el.querySelector('#feOk').textContent='Готово';const back=()=>{window.REC_DRAFT=null;closeSheet();fcOpen()};if(bk){bk.textContent='‹ Назад';bk.onclick=back}const cl=el.querySelector('#feOk').parentNode.querySelector('[data-close]');if(cl){cl.removeAttribute('data-close');cl.onclick=back}}
   el.querySelector('#feOk').onclick=()=>{const v=val();if(!(v>0)){toast('Укажи количество больше нуля');return}if(u==='pc'&&!(R.pc>0)){toast('Вес штуки не задан в справочнике');return}
    const V=recVals(R,u,v),tm=T.value||hhmm(new Date()),mlb=M.querySelector('.on'),ml=mlb?mlb.dataset.ml:foodMlAuto(tm);
-   const z=it||{id:uid()};['g','q','u','a','k100','p100','f100','c100','hb','f','c','like','full','note'].forEach(q=>delete z[q]);{const nt=el.querySelector('#recNote').value.trim().slice(0,300);if(lk)z.like=lk;if(fl)z.full=fl;if(nt)z.note=nt}
+   const z=it||{id:uid()};['g','q','u','a','k100','p100','f100','c100','hb','f','c','like','full','note','fb','sg','sl'].forEach(q=>delete z[q]);{const nt=el.querySelector('#recNote').value.trim().slice(0,300);if(lk)z.like=lk;if(fl)z.full=fl;if(nt)z.note=nt}
    Object.assign(z,{n:R.n,kcal:Math.round(V.kcal),p:Math.round(V.p),f:Math.round(V.f),c:Math.round(V.c),t:tm,ml,u,a:recR1(v)});
    if(R.auto)z.q=recR1(V.q);else Object.assign(z,{g:Math.round(V.g),k100:R.k,p100:R.p,f100:R.f||0,c100:R.c||0});
    if(phCh){if(ph){const id=z.ph&&String(z.ph).startsWith('m')?z.ph:'m'+uid();snapTh(id,ph);z.ph=id}else delete z.ph}
