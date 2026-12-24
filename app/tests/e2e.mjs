@@ -15,7 +15,7 @@ async function fresh(){const ctx=await browser.newContext({viewport:{width:390,h
 /* SHARD=1/4: каждый четвёртый тест, чтобы гонять части параллельно */
 let sh=0;const SHARD=(process.env.SHARD||'').split('/').map(Number);
 async function test(name,fn){if(process.env.ONLY&&!name.includes(process.env.ONLY))return;if(SHARD[1]&&sh++%SHARD[1]!==SHARD[0]-1)return;n++;const pg=await fresh();try{await fn(pg);ok(!pg.errs.length,'ошибки JS: '+pg.errs.join(' | '));console.log('✓',name)}
- catch(e){fails++;console.log('✗',name,'\n   ',e.message.split('\n').slice(0,process.env.VERBOSE?4:1).join(' | '));try{fs.mkdirSync('test-shots',{recursive:true});await pg.screenshot({path:`test-shots/${n}.png`})}catch(x){}}
+ catch(e){fails++;/* на GitHub имя и причина видны прямо в отчёте о сборке, без скачивания журнала */if(process.env.GITHUB_ACTIONS)console.log('::error::'+(name+' — '+e.message.split('\n').slice(0,3).join(' | ')).replace(/%/g,'%25').slice(0,900));console.log('✗',name,'\n   ',e.message.split('\n').slice(0,process.env.VERBOSE?4:1).join(' | '));try{fs.mkdirSync('test-shots',{recursive:true});await pg.screenshot({path:`test-shots/${n}.png`})}catch(x){}}
  await pg.context().close()}
 const ev=(pg,f,a)=>pg.evaluate(f,a);
 /* кнопки «Уже сделан» больше нет: тесты отмечают текущий подход тем же обработчиком */
