@@ -29,16 +29,17 @@ function coAdjust(e,j,g0,w0){if(S.settings.coAdj===false||e.noAdj||e.kind==='car
 
  /* подход записан почти сразу (меньше четверти цели): это оговорка или случайное нажатие, план по нему не режем */if(r<g0*.25)return;
  /* вес оставшихся подходов человек вписал сам: вес не трогаем, меняем только повторы, чтобы подсказка совпадала со строкой */const man=left.some(x=>x.wm);
- const g=left[0].reps,prev=e.sets.map(x=>({reps:x.reps,w:x.w})),wasLow=e.low;let nw=w,ng=g,t='';
+ const prev=e.sets.map(x=>({reps:x.reps,w:x.w})),wasLow=e.low;let nw=w,ng=left.map(x=>x.reps),t='';
+ /* подходы бывают разными (план на дату: 12×20, 10×25, 4×30): каждый меняется от своих повторов, иначе самый тяжёлый получал повторы лёгкого */const to=f=>{ng=ng.map(f)};
  if(miss>=Math.max(2,g0*.2)||rp>=9&&miss>0||rp===10){t='Подход вышел тяжёлым';
   /* человек сам взял вес больше плана: вес не трогаем, снижаем повторы */
-  const lw=!man&&e.kind==='reps'&&w>0&&w<=w0+.01?coLower(E,w,1,.75):0;if(lw){nw=lw;e.low=1}else ng=Math.max(1,Math.min(g,miss>0?r:Math.round(g*.8)))}
- else if(rp===9){t='Было на пределе';ng=Math.max(1,Math.min(g-1,Math.round(g*.9)))}
+  const lw=!man&&e.kind==='reps'&&w>0&&w<=w0+.01?coLower(E,w,1,.75):0;if(lw){nw=lw;e.low=1}else to(g=>Math.max(1,Math.min(g,Math.round(miss>0?g*r/g0:g*.8))))}
+ else if(rp===9){t='Было на пределе';to(g=>Math.max(1,Math.min(g-1,Math.round(g*.9))))}
  else if(rp&&rp<=4&&miss<=0&&e.kind==='reps'&&!e.up&&!e.back&&!S.active.light){t='Пошло легко';e.up=1;const lim=invLimit(E).length;let up=0;
   if(w>0&&!lim&&!man){const nx=invNext(E,w,1),v=nx?(nx.max?0:nx.v):w+wtStep(E);if(v>w&&v<=w*1.15+.01)up=v}
-  if(up)nw=up;else ng=Math.max(g,Math.min(30,g+Math.max(1,Math.round(g*.15))))}
- if(!t||nw===w&&ng===g)return;
- left.forEach(x=>{if(!x.wm)x.w=nw;x.reps=ng});e.adj={t:(t+'. Дальше '+(nw!==w?`${num(nw)} кг × ${ng}`:`по ${ng}${u}`)+'.').replace('..','.'),prev,low:wasLow}}
+  if(up)nw=up;else to(g=>Math.max(g,Math.min(30,g+Math.max(1,Math.round(g*.15)))))}
+ if(!t||nw===w&&left.every((x,k)=>x.reps===ng[k]))return;
+ left.forEach((x,k)=>{if(!x.wm)x.w=nw;x.reps=ng[k]});const one=ng.every(v=>v===ng[0]),nt=one?ng[0]:ng.slice(0,-1).join(', ')+' и '+ng[ng.length-1];e.adj={t:(t+'. Дальше '+(nw!==w?`${num(nw)} кг × ${nt}`:(one?'по ':'')+nt+u)+'.').replace('..','.'),prev,low:wasLow}}
 function coUndo(i){const e=S.active&&S.active.ex[i];if(!e||!e.adj)return;e.sets.forEach((s,k)=>{const p=e.adj.prev[k];if(!s.done&&p){s.reps=p.reps;s.w=p.w}});if(!e.adj.low)delete e.low;delete e.adj;e.noAdj=1;save();renderWo();
  const b=$('rNextBox');if(b&&$('rest').classList.contains('on')&&b.innerHTML)b.innerHTML=restNextCard();toast('Вернул как было, это упражнение больше не меняю')}
 function coLine(e){return e.sets.every(s=>s.done)?'':e.adj?e.adj.t:e.why&&!e.sets[0].done?e.why:e.back&&!e.sets[0].done?'После перерыва чуть легче обычного.':''}

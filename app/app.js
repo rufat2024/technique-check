@@ -296,14 +296,15 @@ function curWeight(){const ws=S.meas.filter(m=>m.weight);return ws.length?ws[ws.
 const rpeW=r=>!r?1:r<=3?.3:r<=5?.5:r<=7?1:r===8?1.15:1.3;
 /* кардио: нагрузка по минутам. Час на велотренажёре равен четырём подходам, ходьба в 2,5 раза легче, бег и скакалка тяжелее */
 function cardioLoad(E,min){const k=/ходьб/i.test(E.n)?.4:/бег|спринт|скакалк|прыж/i.test(E.n)?1.4:1;return Math.min(4,min/12)*k}
-function recovery(){const now=Date.now();const fat={};
+function recovery(){const now=Date.now();const fat={},vol={},few=[];
  S.hist.forEach(h=>{const t=h.ts||new Date(h.date+'T19:00').getTime();const age=(now-t)/36e5;if(age>24*5||age<0)return;
-  /* сколько подходов за тренировку досталось мышце: пара подходов её не утомляет (16 отжиманий с колен красили три группы), с четырёх усталость считается полностью */
-  const vol={},few=[];(h.ex||[]).forEach(e=>{const E=EX(e.id);const rs=e.sets.map(x=>x.rpe||e.rate||0);let load=rs.reduce((a,r)=>a+rpeW(r),0);const known=rs.filter(Boolean);const avg=known.length?known.reduce((a,b)=>a+b,0)/known.length:0;
+  /* сколько подходов за день досталось мышце: пара подходов её не утомляет (16 отжиманий с колен красили три группы), с четырёх усталость считается полностью.
+     За день, а не за запись: пять подходов, записанных по одному, утомляют так же, как пять подряд */
+  const V=vol[h.date]=vol[h.date]||{};(h.ex||[]).forEach(e=>{const E=EX(e.id);const rs=e.sets.map(x=>x.rpe||e.rate||0);let load=rs.reduce((a,r)=>a+rpeW(r),0);const known=rs.filter(Boolean);const avg=known.length?known.reduce((a,b)=>a+b,0)/known.length:0;
    if(kindOf(E)==='cardio')load=cardioLoad(E,e.sets.reduce((a,x)=>a+(+x.reps||0),0));const hk=avg>=8?1.3:avg&&avg<=5?.7:1;
-   const add=(m,k)=>{if(!MUS[m])return;if(S.recOv[m]&&t<=S.recOv[m])return;const left=Math.max(0,1-age/(MUS[m].h*hk));vol[m]=(vol[m]||0)+(kindOf(E)==='cardio'?4:load*k);few.push([m,Math.min(1,load*k/8)*left])};
-   E.m.forEach(m=>add(m,1));(E.m2||[]).forEach(m=>add(m,.45))});
-  few.forEach(([m,v])=>fat[m]=(fat[m]||0)+v*Math.pow(Math.min(1,vol[m]/4),1.5))});
+   const add=(m,k)=>{if(!MUS[m])return;if(S.recOv[m]&&t<=S.recOv[m])return;const left=Math.max(0,1-age/(MUS[m].h*hk));V[m]=(V[m]||0)+(kindOf(E)==='cardio'?4:load*k);few.push([m,Math.min(1,load*k/8)*left,V])};
+   E.m.forEach(m=>add(m,1));(E.m2||[]).forEach(m=>add(m,.45))})});
+ few.forEach(([m,v,V])=>fat[m]=(fat[m]||0)+v*Math.pow(Math.min(1,V[m]/4),1.5));
  const r={};for(const m in MUS)r[m]=Math.round(100*(1-Math.min(1,fat[m]||0)));return r}
 const recColor=p=>p<50?'#ef4444':p<90?'#f59e0b':'#4cc35b';
 
@@ -988,7 +989,7 @@ function openSet(i,j,noCam){const E=S.active.ex[i],s=E.sets[j];const X=EX(E.id);
   hT=setTimeout(()=>{hHeld=1;hI=setInterval(()=>{if(!b.isConnected){hStop();return}stp(b,isT&&b.dataset.k==='reps'&&Date.now()-t0>1900?5:1)},90)},400)});
  ['pointerup','pointercancel','pointerleave'].forEach(n=>el.addEventListener(n,hStop,true));
  el.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;if(hHeld){hHeld=0;return}stp(b,1)});seInvHint(X);
- el.querySelector('#seOk').onclick=()=>doneSet(false);rateBind(el,'seRate',v=>ed.rpe=v);if(el.querySelector('#seCam'))el.querySelector('#seCam').onclick=()=>{closeSheet();camSetStart(i,j)};
+ el.querySelector('#seOk').onclick=()=>doneSet(false);rateBind(el,'seRate',v=>ed.rpe=v);if(el.querySelector('#seCam'))el.querySelector('#seCam').onclick=()=>{closeSheet();camSetStart(i,j,true)};
  if(el.querySelector('#seTimer'))el.querySelector('#seTimer').onclick=()=>{closeSheet();const me=ed;/* пока таймер идёт, можно открыть другой подход: секунды пишем в тот, с которого запускали */runTimer(me.reps,X.n,sec=>{const a=S.active,i2=a?a.ex.indexOf(E):-1,j2=i2<0?-1:E.sets.indexOf(s);if(j2<0){toast('Этого подхода в тренировке уже нет');return}ed=Object.assign({},me,{i:i2,j:j2,reps:sec>0?sec:me.reps});doneSet(false)})};
  if(el.querySelector('#seUndo'))el.querySelector('#seUndo').onclick=()=>{s.done=false;save();closeSheet();renderWo()};
  if(el.querySelector('#seDel'))el.querySelector('#seDel').onclick=async()=>{/* подход уже сделан по таймеру: случайное нажатие не должно стирать его */if(s.dur&&!(await ask('Удалить подход '+(j+1)+'?','Удалить','Отмена',true)))return;if(E.sets.length>1)E.sets.splice(j,1);else if(S.active.ex.length>1){if(!(await ask('Это последний подход. Убрать упражнение «'+esc(EX(E.id).n)+'» из тренировки?','Убрать упражнение')))return;S.active.ex.splice(i,1);woShift(i,-1);S.active.cur=null}else{toast('В тренировке должно остаться хотя бы одно упражнение');return}save();closeSheet();renderWo()}})}
@@ -1128,6 +1129,8 @@ function bkNotes(on){try{const N=window.Capacitor&&Capacitor.Plugins&&Capacitor.
  if(!on||!bike.run||!S.active||!sigCh())return;const L=[],P=bike.phases;let t=bike.start;P.forEach((p,i)=>{t+=p.s*1000;const x=P[i+1];if(t>Date.now()+500&&L.length<40)L.push({id:910+L.length,channelId:restChan(),title:x?x.n.replace(/\s*\d+\/\d+/,''):'План выполнен',body:x?x.h+', '+Math.round(x.s/60)+' мин':'Можно завершать или продолжать сверх плана',schedule:{at:new Date(t+300),allowWhileIdle:true}})});
  if(L.length){bkNotes.on=true;N.schedule({notifications:L}).catch(()=>{})}}catch(e){}}
 document.addEventListener('visibilitychange',()=>bkNotes(document.hidden));
+/* Android мог выгрузить приложение в фоне: уведомления прошлого запуска остались в телефоне, а здесь о них никто не помнит. Считаем, что они стоят, и снимаем, как только приложение на экране */
+bkNotes.on=true;if(!document.hidden)bkNotes(false);
 function bkHide(){$('bk').classList.remove('on');$('bk').style.zIndex=''}
 /* таймер кардио принадлежит одной тренировке: закончилась или отменена она, обнуляется и он */
 function bkReset(){clearInterval(bike.t);bike.run=false;bike.paused=0;bike.skip=0;bike.over=false;bike.t0=0;$('bkKm').value='';bkHide();bkNotes(false)}
@@ -1283,11 +1286,14 @@ function stgRowIcons(){document.querySelectorAll('#stg details.fold .srow').forE
 async function setupRemind(quiet){const N=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications;if(!N)return false;
  try{const R=S.settings.remind;
   if(R.on){let p=await N.checkPermissions();if(p.display!=='granted'&&!quiet)p=await N.requestPermissions();if(p.display!=='granted')return false}
-  const pend=await N.getPending();const old=(pend.notifications||[]).filter(n=>n.id>=100&&n.id<107||n.id>=110&&n.id<130);if(old.length)await N.cancel({notifications:old.map(n=>({id:n.id}))});
-  if(!R.on)return true;const [hh,mm]=R.time.split(':').map(Number);const list=[];
+  const pend=await N.getPending();const old=(pend.notifications||[]).filter(n=>n.id>=100&&n.id<107||n.id>=110&&n.id<190);if(old.length)await N.cancel({notifications:old.map(n=>({id:n.id}))});
+  if(!R.on)return true;const [hh,mm]=R.time.split(':').map(Number);const list=[],DP=(typeof dpList==='function'?dpList():[]).filter(p=>p.date>=today()).sort((a,b)=>a.date<b.date?-1:1).slice(0,20);let q=130;
   for(let d=0;d<7;d++){const c=S.cx.find(x=>x.id===S.week[d]);if(!c)continue;
-   list.push({id:100+d,title:'Пора тренироваться 💪',body:`Сегодня: ${c.name}. Начни, пока есть настрой!`,schedule:{on:{weekday:(d+1)%7+1,hour:hh,minute:mm},allowWhileIdle:true}})}
-  /* 6.28: тренировка на дату: разово в её день, в своё время, если его вписали */(typeof dpList==='function'?dpList():[]).filter(p=>p.date>=today()).sort((a,b)=>a.date<b.date?-1:1).slice(0,20).forEach((p,k)=>{const at=new Date(p.date+'T'+(p.tm||R.time));if(at>new Date())list.push({id:110+k,title:'Пора тренироваться 💪',body:`Сегодня запланировано: ${p.title}`,schedule:{at,allowWhileIdle:true}})});
+   /* в день с тренировкой на дату «Сводка» предлагает её, поэтому и напоминаем только о ней. Повтор по неделям один день пропустить не умеет:
+      такой день недели ставим разовыми на 8 недель вперёд, при каждом запуске они собираются заново */const m={title:'Пора тренироваться 💪',body:`Сегодня: ${c.name}. Начни, пока есть настрой!`},W=[...Array(56)].map((_,i)=>dAgo(-i)).filter(x=>dow(x)===d);
+   if(W.some(x=>DP.some(p=>p.date===x))){W.forEach(x=>{const at=new Date(x+'T'+R.time);if(at>new Date()&&!DP.some(p=>p.date===x))list.push({id:q++,...m,schedule:{at,allowWhileIdle:true}})});continue}
+   list.push({id:100+d,...m,schedule:{on:{weekday:(d+1)%7+1,hour:hh,minute:mm},allowWhileIdle:true}})}
+  /* 6.28: тренировка на дату: разово в её день, в своё время, если его вписали */DP.forEach((p,k)=>{const at=new Date(p.date+'T'+(p.tm||R.time));if(at>new Date())list.push({id:110+k,title:'Пора тренироваться 💪',body:`Сегодня запланировано: ${p.title}`,schedule:{at,allowWhileIdle:true}})});
   if(list.length)await N.schedule({notifications:list});return true}catch(e){return false}}
 
 /* проверка техники */
