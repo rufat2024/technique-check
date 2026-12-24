@@ -740,7 +740,7 @@ document.addEventListener('click',e=>{const f=e.target.closest('.ach [data-fam]'
 /* минуты кардио в записи: по виду упражнения, а не только по велотренажёру */
 function cardioMin(h){let m=0;(h.ex||[]).forEach(e=>{const X=EX(e.id)||{};if(e.kind==='cardio'||kindOf(X)==='cardio')m+=e.sets.reduce((a,s)=>a+(+s.reps||0),0);else if(X.t==='cardio'&&(e.kind==='time'||kindOf(X)==='time'))m+=e.sets.reduce((a,s)=>a+(+s.reps||0),0)/60});return m}
 /* тренировка, записанная браслетом в то же время: её калории точнее расчёта */
-function bandKcal(h){const wo=((S.health&&S.health.wo)||[]).filter(w=>w.kcal>0);if(!wo.length)return 0;const e=h.ts||0,s=e-(h.dur||0)*1000;let best=0,bo=0;
+function bandKcal(h){const wo=((S.health&&S.health.wo)||[]).filter(w=>w.kcal>0);if(!wo.length)return 0;const[s,e]=h.ts?woSpan(h):[0,0];let best=0,bo=0;
  wo.forEach(w=>{const ws=Date.parse(w.s),we=ws+w.min*6e4;if(!ws)return;let o=0;if(e)o=Math.min(e,we)-Math.max(s,ws);else if(ds(new Date(ws))===h.date&&S.hist.filter(x=>x.date===h.date).length===1&&wo.filter(x=>ds(new Date(Date.parse(x.s)))===h.date).length===1)o=1;if(o>bo){bo=o;best=w.kcal}});
  return bo>0&&(!e||bo>=Math.min((h.dur||0)*1000,6e5)*.5)?Math.round(best):0}
 /* пересчитать калории в истории (кроме вписанных вручную), чтобы и ИИ видел верные */
