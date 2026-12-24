@@ -23,7 +23,9 @@ import com.getcapacitor.annotation.PermissionCallback;
     @Permission(alias = "cam", strings = { Manifest.permission.CAMERA }),
     @Permission(alias = "mic", strings = { Manifest.permission.RECORD_AUDIO }),
     @Permission(alias = "ntf", strings = { "android.permission.POST_NOTIFICATIONS" }),
-    @Permission(alias = "bt", strings = { "android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT" }),
+    /* на Android 12+ поиск устройств требует ещё и местоположение (точное Android даёт только вместе с примерным) */
+    @Permission(alias = "bt", strings = { "android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT", Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION }),
+    @Permission(alias = "near", strings = { "android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT" }),
     @Permission(alias = "loc", strings = { Manifest.permission.ACCESS_FINE_LOCATION })
 })
 public class PermPlugin extends Plugin {
@@ -49,6 +51,11 @@ public class PermPlugin extends Plugin {
     private JSObject all() {
         JSObject o = new JSObject();
         for (String k : KEYS) o.put(k, state(k));
+        /* чего не хватает для Bluetooth: приложение называет в подсказке именно эти пункты настроек */
+        String miss = "";
+        if (Build.VERSION.SDK_INT >= 31 && getPermissionState("near") != PermissionState.GRANTED) miss = "near";
+        if (getPermissionState("loc") != PermissionState.GRANTED) miss += miss.isEmpty() ? "loc" : ",loc";
+        o.put("btMiss", miss);
         return o;
     }
 

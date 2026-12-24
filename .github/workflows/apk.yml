@@ -1,8 +1,7 @@
-name: Build APK
+name: Build APK «Техника»
+# Отдельное приложение «Техника»: проверка техники уже есть внутри NookFit, поэтому собирается только вручную.
+# Ключ у каждой сборки новый: поверх прежней «Техники» она не встанет, прежнюю сначала надо удалить.
 on:
-  push:
-    branches: [main]
-    paths: ['index.html', 'vision_bundle.js', 'wasm/**', '*.task']
   workflow_dispatch:
 permissions:
   contents: write
@@ -48,5 +47,6 @@ jobs:
         with:
           tag_name: apk-${{ github.run_number }}
           name: Техника APK ${{ github.run_number }}
-          make_latest: true
+          prerelease: true
+          make_latest: false
           files: technique.apk

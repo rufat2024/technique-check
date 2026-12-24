@@ -6,9 +6,9 @@
    Сборка из Google Play: права на установку нет, «Обновить» открывает страницу магазина (правило магазина).
    Запись о версии хранится на телефоне (localStorage nf-upd) и в облако не уходит: у каждого телефона своя сборка. */
 const UPD_KEY='nf-upd',UPD_URL=/^https:\/\/github\.com\/rufat2024\/technique-check\/releases\/download\/podhod-\d+\/podhod\.apk$/,UPD_PKG='com.rufat.podhod';
-const UPD_ERR={net:'Нет связи. Проверь интернет и попробуй ещё раз.',http:'Файл пока недоступен. Попробуй позже.',hash:'Файл скачался с ошибкой и не прошёл проверку. Попробуй ещё раз.',sign:'Файл подписан не нами. Установка отменена.',package:'Это не NookFit. Установка отменена.',broken:'Файл повреждён. Попробуй ещё раз.',older:'На телефоне уже версия новее.',url:'Адрес файла не наш. Установка отменена.',busy:'Уже скачивается.',nofile:'Файл не найден, скачай ещё раз.',fail:'Не получилось открыть установку.'};
+const UPD_ERR={net:'Нет связи. Проверь интернет и попробуй ещё раз.',http:'Файл пока недоступен. Попробуй позже.',hash:'Файл скачался с ошибкой и не прошёл проверку. Попробуй ещё раз.',sign:'Файл подписан не нами. Установка отменена.',package:'Это не NookFit. Установка отменена.',broken:'Файл повреждён. Попробуй ещё раз.',older:'На телефоне уже версия новее.',url:'Адрес файла не наш. Установка отменена.',busy:'Уже скачивается.',nofile:'Файл не найден, скачай ещё раз.',fail:'Не получилось открыть установку.',space:'На телефоне не хватает места. Освободи память и попробуй ещё раз.'};
 /* UPD_MEM — запись о версии в памяти: проверка работает, даже если телефон не дал её сохранить; UPD_RUN — проверка идёт; UPD_RES — чем закончилась */
-let UPD_ME=null,UPD_BUSY=false,UPD_MEM=null,UPD_RUN=false,UPD_RES=null;
+let UPD_ME=null,UPD_BUSY=false,UPD_MEM=null,UPD_RUN=false,UPD_RES=null,UPD_P=null;/* UPD_P — ход загрузки: окно можно закрыть и открыть снова */
 const updLog=(k,t)=>{if(typeof dbgLog==='function')try{dbgLog(k,t)}catch(e){}};
 /* запрос к серверу с предельным временем: без него повисший запрос оставлял экран без ответа */
 async function updFetch(url){const c=typeof AbortController!=='undefined'?new AbortController():null,t=setTimeout(()=>{try{if(c)c.abort()}catch(e){}},window.UPD_TMO||15000);
@@ -111,21 +111,27 @@ function updSumCard(){const box=$('sumPage');if(!box)return;const old=$('updCard
  f0.insertAdjacentHTML('beforebegin',`<div class="tip" id="updCard" style="margin:0 0 10px;display:flex;gap:8px;align-items:center"><span class="sp">⬇️ <b>Вышла NookFit ${esc(n.ver)}</b><div class="mut xs">${esc(n.notes[0]||'есть обновление')}</div></span><button class="pill" data-upd="open">Обновить</button><button class="pill" data-upd="skip" aria-label="Позже">✕</button></div>`)}
 function updOpen(){show('me');meOpen('upd')}
 function updSheet(n,body){sheet(`<h2>NookFit ${esc(n.ver)}</h2>${body}`)}
+/* окно хода загрузки: рисуется с того места, где загрузка сейчас. updSeen — человек на него смотрит */
+const updSeen=()=>!!$('updBar')&&$('sheet').classList.contains('on');
+function updTick(){const q=UPD_P,b=$('updBar'),t=$('updTxt');if(!q||!q.done)return;if(b&&q.tot)b.style.width=Math.min(100,q.done/q.tot*100)+'%';if(t)t.textContent=updMb(q.done)+(q.tot?' из '+updMb(q.tot):'')}
+function updProg(n){updSheet(n,`<div class="mut sm" id="updTxt" style="margin-top:6px">Скачиваю…</div><div style="height:8px;border-radius:99px;background:var(--card2);margin-top:12px;overflow:hidden"><i id="updBar" style="display:block;height:100%;width:0;background:var(--acc);border-radius:99px;transition:width .3s"></i></div>
+ <div class="mut xs" style="margin-top:12px">🔒 Файл берётся только с нашего адреса и проверяется перед установкой.</div><button class="btn sec" id="updStop" style="margin-top:12px">Отмена</button>`);
+ $('updStop').onclick=()=>{updP().cancel().catch(()=>{});closeSheet()};updTick()}
 async function updGo(){const n=updNew(),me=await updMine();if(!n)return;
  if(!me.canInstall){/* из магазина или в браузере: обновляет магазин */
   if(me.store||me.native){try{window.open('https://play.google.com/store/apps/details?id='+UPD_PKG,'_system')}catch(e){}}else toast('Обновление ставится в приложении на телефоне');return}
- if(UPD_BUSY)return;const P=updP();
+ if(UPD_BUSY){if(UPD_P)updProg(UPD_P.n);return}const P=updP();
  try{const rd=await P.ready();if(rd.ok&&+rd.code===n.code)return updInstall(n)}catch(e){}
  const cell=navigator.connection&&navigator.connection.type==='cellular';
  if(cell&&!(await ask(`Сейчас мобильный интернет. Скачать ${updMb(n.size)||'обновление'}?`,'Скачать')))return;
- UPD_BUSY=true;let h=null;
- updSheet(n,`<div class="mut sm" id="updTxt" style="margin-top:6px">Скачиваю…</div><div style="height:8px;border-radius:99px;background:var(--card2);margin-top:12px;overflow:hidden"><i id="updBar" style="display:block;height:100%;width:0;background:var(--acc);border-radius:99px;transition:width .3s"></i></div>
- <div class="mut xs" style="margin-top:12px">🔒 Файл берётся только с нашего адреса и проверяется перед установкой.</div><button class="btn sec" id="updStop" style="margin-top:12px">Отмена</button>`);
- $('updStop').onclick=()=>{P.cancel().catch(()=>{});closeSheet()};
- try{h=await P.addListener('progress',p=>{const tot=+p.total>0?+p.total:n.size,b=$('updBar'),t=$('updTxt');if(b&&tot)b.style.width=Math.min(100,p.done/tot*100)+'%';if(t)t.textContent=updMb(p.done)+(tot?' из '+updMb(tot):'')});
-  await P.get({url:n.url,sha256:n.sha256});UPD_BUSY=false;updInstall(n)}
- catch(e){UPD_BUSY=false;const k=String(e&&e.message||'net');if(k==='cancel')return;if(typeof dbgLog==='function')try{dbgLog('err','Обновление: '+k)}catch(x){}
-  updSheet(n,`<div class="mut sm" style="margin-top:6px">${UPD_ERR[k]||UPD_ERR.net}</div><button class="btn sec" data-close style="margin-top:12px">Закрыть</button>`)}
+ UPD_BUSY=true;UPD_P={n,done:0,tot:n.size};let h=null;updProg(n);
+ try{h=await P.addListener('progress',p=>{if(!UPD_P)return;UPD_P.done=+p.done||0;if(+p.total>0)UPD_P.tot=+p.total;updTick()});
+  await P.get({url:n.url,sha256:n.sha256});UPD_BUSY=false;UPD_P=null;
+  /* окно закрыли и заняты другим: установку поверх не открываем, файл уже на телефоне и второй раз не качается */
+  if(updSeen())updInstall(n);else toast('Обновление скачано. Чтобы поставить, нажми «Обновить»')}
+ catch(e){const seen=updSeen();UPD_BUSY=false;UPD_P=null;const k=String(e&&e.message||'net');if(k==='cancel')return;if(typeof dbgLog==='function')try{dbgLog('err','Обновление: '+k)}catch(x){}
+  if(!seen){toast('Обновление не скачалось. '+(UPD_ERR[k]||UPD_ERR.net));return}
+  updSheet(n,`<div class="mut sm" style="margin-top:6px">${UPD_ERR[k]||UPD_ERR.net}</div>${/^(sign|package|url|older)$/.test(k)?'':'<button class="btn" id="updRetry" style="margin-top:12px">Повторить</button>'}<button class="btn sec" data-close style="margin-top:8px">Закрыть</button>`);const b=$('updRetry');if(b)b.onclick=()=>updGo()}
  finally{try{if(h&&h.remove)h.remove()}catch(e){}}}
 /* файл скачан и проверен: открываем окно установки; если Android ещё не разрешил NookFit ставить обновления, ведём в это разрешение */
 async function updInstall(n){const P=updP();

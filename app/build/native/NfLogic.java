@@ -1,0 +1,46 @@
+package com.rufat.podhod;
+
+/** Правила нативной части без Android-зависимостей, чтобы проверялись обычными JUnit-тестами. */
+public final class NfLogic {
+    /* Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY: приложение открыли из списка недавних */
+    static final int FROM_HISTORY = 0x00100000;
+
+    private NfLogic() {}
+
+    /**
+     * Число из вызова приложения. Маленькое целое приходит как Integer, большое как Long, дробное как Double,
+     * а call.getLong и call.getDouble берут не все эти виды и вместо числа молча отдают пустоту.
+     */
+    public static Long num(Object v) {
+        if (v instanceof Double || v instanceof Float) {
+            double d = ((Number) v).doubleValue();
+            return Double.isNaN(d) || Double.isInfinite(d) ? null : (Long) Math.round(d);
+        }
+        return v instanceof Number ? (Long) ((Number) v).longValue() : null;
+    }
+
+    public static long num(Object v, long def) { Long n = num(v); return n == null ? def : n; }
+
+    public static int num(Object v, int def) {
+        Long n = num(v);
+        return n == null ? def : (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, n));
+    }
+
+    /** Действие с виджета выполняем один раз: восстановленный экран и запуск из недавних приносят старое нажатие. */
+    public static boolean quickFresh(boolean restored, int intentFlags) {
+        return !restored && (intentFlags & FROM_HISTORY) == 0;
+    }
+
+    /**
+     * Приложение само открывает окно, из которого человек вернётся: камеру, выбор файла, вход, свой экран.
+     * Мини-окно тогда не нужно. Обычный переход в другое приложение (код меньше нуля, чужой пакет) сюда не входит.
+     */
+    public static boolean ownWindow(int requestCode, String targetPackage, String me) {
+        return requestCode >= 0 || (targetPackage != null && targetPackage.equals(me));
+    }
+
+    /** Положение плавающего окна: целиком на экране, даже если экран повернули. */
+    public static int inside(int pos, int size, int screen) {
+        return Math.max(0, Math.min(pos, screen - size));
+    }
+}

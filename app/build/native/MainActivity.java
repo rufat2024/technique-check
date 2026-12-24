@@ -1,9 +1,14 @@
 package com.rufat.podhod;
 
+import android.app.Activity;
 import android.content.Intent;
+import android.content.IntentSender;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import androidx.core.app.ActivityCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -18,7 +23,14 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NfUpdatePlugin.class);
         registerPlugin(PermPlugin.class);
         super.onCreate(savedInstanceState);
-        nfQuick(getIntent());
+        /* Android восстановил экран или открыл его из недавних: в Intent лежит старое нажатие на виджете, второй раз его не выполняем */
+        Intent i = getIntent();
+        if (NfLogic.quickFresh(savedInstanceState != null, i == null ? 0 : i.getFlags())) nfQuick(i);
+        /* запросы доступов идут через ActivityCompat: узнаём о них здесь, сам запрос выполняет Android как обычно */
+        ActivityCompat.setPermissionCompatDelegate(new ActivityCompat.PermissionCompatDelegate() {
+            @Override public boolean requestPermissions(Activity a, String[] p, int code) { if (a instanceof MainActivity) ((MainActivity) a).ownWindow(); return false; }
+            @Override public boolean onActivityResult(Activity a, int code, int result, Intent data) { return false; }
+        });
     }
 
     @Override
@@ -40,11 +52,41 @@ public class MainActivity extends BridgeActivity {
         } catch (Exception e) { }
     }
 
+    /* своё окно (камера, выбор файла, вход, запрос доступа): отметка живёт до возврата, но не дольше 5 секунд, если окно не открылось */
+    private final Handler ownH = new Handler(Looper.getMainLooper());
+    private final Runnable ownEnd = () -> PipPlugin.own(this, false);
+
+    private void ownWindow() {
+        ownH.removeCallbacks(ownEnd);
+        PipPlugin.own(this, true);
+        ownH.postDelayed(ownEnd, 5000);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        ownH.removeCallbacks(ownEnd);
+        ownEnd.run();
+    }
+
+    @Override
+    public void startActivityForResult(Intent intent, int requestCode, Bundle options) {
+        if (intent != null && NfLogic.ownWindow(requestCode, intent.getComponent() != null ? intent.getComponent().getPackageName() : intent.getPackage(), getPackageName())) ownWindow();
+        super.startActivityForResult(intent, requestCode, options);
+    }
+
+    /* окна сервисов Google (вход, сканер штрихкодов) */
+    @Override
+    public void startIntentSenderForResult(IntentSender s, int requestCode, Intent fill, int mask, int values, int extra, Bundle options) throws IntentSender.SendIntentException {
+        ownWindow();
+        super.startIntentSenderForResult(s, requestCode, fill, mask, values, extra, options);
+    }
+
     /* пользователь уходит в другое приложение во время тренировки: остаёмся маленьким окном */
     @Override
     public void onUserLeaveHint() {
         super.onUserLeaveHint();
-        if (PipPlugin.want && Build.VERSION.SDK_INT >= 26) {
+        if (PipPlugin.want && !PipPlugin.own && Build.VERSION.SDK_INT >= 26) {
             try { if (!isInPictureInPictureMode()) enterPictureInPictureMode(PipPlugin.params(true)); } catch (Exception e) { }
         }
     }

@@ -19,6 +19,27 @@ public class NfUpdTest {
         assertFalse(NfUpd.urlOk("https://evil.example/podhod.apk"));
     }
 
+    @Test public void signFlagsForFile() {
+        assertEquals(0x40, NfUpd.signFlags(26, 0x40, 0x08000000));
+        assertEquals(0x08000040, NfUpd.signFlags(28, 0x40, 0x08000000)); /* Android 9 */
+        assertEquals(0x08000040, NfUpd.signFlags(29, 0x40, 0x08000000)); /* Android 10 */
+        assertEquals(0x08000040, NfUpd.signFlags(35, 0x40, 0x08000000));
+    }
+
+    @Test public void errorCodes() {
+        assertEquals("space", NfUpd.errCode("write failed: ENOSPC (No space left on device)"));
+        assertEquals("space", NfUpd.errCode("space"));
+        assertEquals("hash", NfUpd.errCode("hash"));
+        assertEquals("net", NfUpd.errCode("Connection reset"));
+        assertEquals("net", NfUpd.errCode(null));
+    }
+
+    @Test public void roomOnPhone() {
+        assertTrue(NfUpd.roomOk(58000000, 90000000));
+        assertFalse(NfUpd.roomOk(58000000, 20000000));
+        assertTrue(NfUpd.roomOk(-1, 20000000)); /* сервер не назвал размер */
+    }
+
     @Test public void shaAndHex() {
         assertTrue(NfUpd.shaOk("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
         assertFalse(NfUpd.shaOk("0123"));

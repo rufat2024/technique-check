@@ -6,8 +6,16 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# выкладки идут по очереди: старая не ляжет поверх новой
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
   deploy:
+    needs: tests # сервер, справочники и картинки уходят людям только после тестов приложения и сервера
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
