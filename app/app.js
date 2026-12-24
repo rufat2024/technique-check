@@ -203,7 +203,7 @@ document.querySelectorAll('.full,.sheet').forEach(WIN.watch);
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='6.26';
+const APP_VER='6.27';
 function sheet(html,onReady){ASK_R=null;sheetGone();{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -1264,7 +1264,9 @@ async function googleLogin(){if(!syncUp)await syncGo;let id;try{id=await googleI
  /* 6.27: чьи данные лежат на телефоне. Пока человек не выбрал, что с ними делать, вход не записывается: закрытое окно = вход отменён */
  const b=r.body,was=syncOwner(),me=String((b.user&&b.user.email)||'').toLowerCase(),same=!!(was&&me&&was.email===me),other=!!(was&&me&&!same)&&!phoneEmpty();let how='';
  if(!same&&!phoneEmpty()&&(b.hasState||other)){how=await loginAsk(b,other?was:null);if(!how){try{netJson(SERVER+'/api/auth/logout',{method:'POST',headers:{Authorization:'Bearer '+b.token}},8000).catch(()=>{})}catch(e){}toast('Вход отменён');return false}
-  if(other&&how==='server')await phoneWipe()}
+  if(other&&how==='server')await phoneWipe();
+  /* удаления прежнего человека относятся к его записям: в чужом аккаунте за те же дни лежат другие */
+  if(other&&how==='merge'){saveFlush();S.tomb={};S.trash=[];if(S.life&&S.life.cycle)delete S.life.cycle.gone}}
  S.sync={url:SERVER,token:b.token,mcp:b.mcp,user:b.user,base:0,google:true};syncMsg='';if(!S.profile.name&&b.user&&b.user.name)S.profile.name=String(b.user.name).split(' ')[0];
  /* тот же человек вошёл заново: телефон помнит, до какого места дошёл, поэтому обычная синхронизация без вопросов */
  if(same&&!phoneEmpty()){S.sync.base=was.base||0;S.sync.at=was.at||0;if(!S.sync.base)S.dirty=true}persist();
@@ -1386,7 +1388,7 @@ let pushT=null,syncBusy=false,syncMsg='',pushAgain=false,syncConf=[];
 /* 6.27: первая синхронизация только после загрузки всех скриптов (слияние дополняют поздние файлы) и чтения IndexedDB.
    Кто пришёл раньше (возврат на экран, правка, вход), ждёт. syncStart зовёт последний скрипт в index.html */
 let syncUp=false,syncGoR;const syncGo=new Promise(r=>syncGoR=r);
-function syncStart(){const go=()=>{if(syncUp)return;syncUp=true;syncGoR();pull()};storeReady.then(go,go)}
+function syncStart(){const go=()=>{if(syncUp)return;try{if(!localStorage.getItem('nf-rv27')){if(S.dirty){rvFirst(S);persist()}localStorage.setItem('nf-rv27','1')}}catch(e){}syncUp=true;syncGoR();pull()};storeReady.then(go,go)}
 /* облако не принимает вход (401) или данные не помещаются (413): повторять отправку после каждой правки незачем. Почему стоим, видно на «Сводке» и в «Облако и ИИ» (sync.js).
    Вход проверяем одним чтением при открытии приложения; большую копию пробуем снова, когда она уменьшилась, через сутки или по кнопке */
 const syncOutMsg=()=>S.sync.google?'Нужно войти заново':'Неверный токен',SYNC_BIG='Данных слишком много для облака';

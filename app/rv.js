@@ -108,9 +108,17 @@ function rvHealth(w,o){if(!w||!o)return w||o;const r=Object.assign({},w);
  const have=new Set((w.hr||[]).map(x=>x&&x.d)),add=(o.hr||[]).filter(x=>x&&x.d&&!have.has(x.d));if(add.length)r.hr=(w.hr||[]).concat(add).sort((p,q)=>p.d<q.d?-1:1).slice(-15);
  ['arc','hh','hm'].forEach(k=>{if(!w[k]&&!o[k])return;const A=w[k]||{},B=o[k]||{},x=r[k]={};for(const d in B)x[d]=Object.assign({},B[d]);for(const d in A)x[d]=Object.assign(x[d]||{},A[d])});return r}
 const rvHealth2=(sh,lh)=>((lh&&lh.last)||0)>((sh&&sh.last)||0)?rvHealth(lh,sh):rvHealth(sh,lh);
+/* версии до 6.27 не ставят отметок правки привычкам, дням и периодам цикла. Если в облаке есть и такая запись, и более поздняя отметка её
+   удаления, значит, на старой версии её отметили заново уже после удаления: запись считается свежее, иначе она пропала бы на всех телефонах */
+function rvRemade(s){const T=s.tomb;if(!T)return s;const f=s.fmt=s.fmt||{},c=(s.life&&s.life.cycle)||{},up=(id,mt,set)=>{if(T[id]!=null&&T[id]>=(mt||0)){set(T[id]+1);delete T[id]}};
+ const H=(s.habits&&s.habits.days)||{};for(const d in H)for(const k in H[d]||{})if(H[d][k]){const id='hb:'+d+'|'+k;up(id,f[id],v=>f[id]=v)}
+ for(const d in c.days||{}){const id='cd:'+d;up(id,f[id],v=>f[id]=v)}(c.periods||[]).forEach(p=>{if(p&&p.s)up('cp:'+p.s,p.mt,v=>p.mt=v)});return s}
+/* разделы, которые начали получать отметки только в 6.27. Правки, не ушедшие в облако до обновления, помечаются один раз временем последнего
+   сохранения: без отметки с обеих сторон победило бы облако, и они молча пропали бы */
+function rvFirst(s){const at=s.updated||Date.now();rvList(s).forEach(([t,k,o])=>{if(['fg','cy','cd','hb','ly','pl','hc','cp'].includes(t)&&!rvMt(s,t,k,o))rvSetMt(s,t,k,o,at)})}
 /* общая точка слияния: основное merge (с дополнениями модулей) и затем правила удаления для того, что дописывают модули.
    push и pull вызывают только её (отчёт 5.26, п. 15) */
-function mergeAll(server,local,since,conf){const m=merge(server,local,since,conf);try{rvPost(m,server,local)}catch(e){}return m}
+function mergeAll(server,local,since,conf){server=rvRemade(clone(server));const m=merge(server,local,since,conf);try{rvPost(m,server,local)}catch(e){}return m}
 function rvPost(m,server,local){const tomb=m.tomb||{};const fmt=m.fmt||{};
  /* отметка правки того, что потом удалили, больше не нужна */
  for(const id in fmt)if(tomb[id]>=fmt[id])delete fmt[id];
