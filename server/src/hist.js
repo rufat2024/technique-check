@@ -4,6 +4,10 @@
 const DAY = 864e5, KEEP_DAYS = 30, KEEP_LAST = 40;
 const low = t => String(t || '').toLowerCase().replace(/ё/g, 'е').trim();
 const keyH = h => h.id || (h.ts ? String(h.ts) : h.date + '|' + h.title);
+/* день дневника: настоящая дата ГГГГ-ММ-ДД. Любая другая строка в роли ключа может задеть общие объекты сервера */
+export const okDay = d => { if (typeof d !== 'string' || !/^(19|20|21)\d{2}-\d{2}-\d{2}$/.test(d)) return false; const t = new Date(d + 'T00:00:00Z'); return !isNaN(t) && t.toISOString().slice(0, 10) === d; };
+/* разбор присланного и сохранённого JSON без служебного ключа __proto__; полный проход только если он в тексте есть (в том числе записанный кодами \\uXXXX) */
+export const safeParse = t => (/__proto__|\\u00(5f|70|72|6f|74)/i.test(t) ? JSON.parse(t, (k, v) => (k === '__proto__' ? undefined : v)) : JSON.parse(t));
 const J = x => JSON.stringify(x === undefined ? null : x);
 
 /* ---------- что считается отдельной записью ---------- */
@@ -36,13 +40,13 @@ export const SPECS = [
   {
     t: 'f', name: 'еда',
     get: s => { const o = []; const D = (s.food && s.food.days) || {}; for (const d in D) ((D[d] && D[d].items) || []).forEach(i => { if (i && i.id) o.push([i.id, { d, i }]); }); return o; },
-    put(s, k, v) { this.del(s, k); const D = food(s).days = food(s).days || {}; const y = D[v.d] = D[v.d] || { items: [], water: 0 }; (y.items = y.items || []).push(v.i); y.items.sort((a, b) => ((a.t || '') < (b.t || '') ? -1 : 1)); },
+    put(s, k, v) { if (!okDay(v.d)) return; this.del(s, k); const D = food(s).days = food(s).days || {}; const y = D[v.d] = D[v.d] || { items: [], water: 0 }; (y.items = y.items || []).push(v.i); y.items.sort((a, b) => ((a.t || '') < (b.t || '') ? -1 : 1)); },
     del(s, k) { const D = (s.food && s.food.days) || {}; for (const d in D) if (D[d] && D[d].items) D[d].items = D[d].items.filter(i => i.id !== k); },
   },
   {
     t: 'fd', name: 'вода',
     get: s => Object.entries((s.food && s.food.days) || {}).filter(([d, y]) => y && (y.water > 0 || (y.wl || []).length)).map(([d, y]) => [d, { water: y.water || 0, wl: y.wl, w0: y.w0 }]),
-    put(s, k, v) { const D = food(s).days = food(s).days || {}; const y = D[k] = D[k] || { items: [] }; y.water = v.water; if (v.wlx) y.wlx = v.wlx; if (v.wl) y.wl = v.wl; else delete y.wl; if (v.w0 != null) y.w0 = v.w0; else delete y.w0; },
+    put(s, k, v) { if (!okDay(k)) return; const D = food(s).days = food(s).days || {}; const y = D[k] = D[k] || { items: [] }; y.water = v.water; if (v.wlx) y.wlx = v.wlx; if (v.wl) y.wl = v.wl; else delete y.wl; if (v.w0 != null) y.w0 = v.w0; else delete y.w0; },
     del(s, k) { const y = ((s.food && s.food.days) || {})[k]; if (y) { y.water = 0; delete y.wl; delete y.w0; } },
   },
   listSpec('m', 'замер', (s, w) => (w ? arr(s, 'meas') : s.meas), x => x.date),
@@ -155,7 +159,7 @@ export async function listVersions(env, sid) {
 }
 export async function getVersion(env, sid, updated) {
   const r = await env.DB.prepare('SELECT json FROM state_hist WHERE sid = ? AND updated = ?').bind(sid, updated).first();
-  return r ? JSON.parse(r.json) : null;
+  return r ? safeParse(r.json) : null;
 }
 
 /* ---------- правки ИИ ---------- */
@@ -174,7 +178,7 @@ export async function listAiEdits(env, sid) {
 }
 export async function getAiEdit(env, sid, id) {
   const r = await env.DB.prepare('SELECT id, changes, undone FROM ai_edits WHERE sid = ? AND id = ?').bind(sid, id).first();
-  return r ? { id: r.id, changes: JSON.parse(r.changes || '[]'), undone: !!r.undone } : null;
+  return r ? { id: r.id, changes: safeParse(r.changes || '[]'), undone: !!r.undone } : null;
 }
 export async function markUndone(env, sid, id) { await env.DB.prepare('UPDATE ai_edits SET undone = 1 WHERE sid = ? AND id = ?').bind(sid, id).run(); }
 export async function wipeHist(env, sid) {

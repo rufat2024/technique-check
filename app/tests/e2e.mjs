@@ -3114,5 +3114,46 @@ await test('Кардио в комплексе: таймер открывает�
  ok(await ev(pg,()=>{const r=$('bkGo').getBoundingClientRect();return r.bottom<=innerHeight&&r.height>=44}),'маленький экран: «Старт» ушёл за край');await pg.click('#bkGo');await pg.waitForTimeout(350);ok(await ev(pg,()=>bike.run),'маленький экран: таймер не пошёл');
  await ev(pg,()=>{clearInterval(bike.t);bike.run=false;bike.paused=0;bkHide();S.active=null;closeFull('wo')})});
 
+/* ===== 6.26: копии и возврат данных ===== */
+await test('6.26: «Сохранить копию» в приложении пишет файл в «Документы», входа в аккаунт в нём нет; без доступа к папке открывается «Поделиться»',async pg=>{
+ await ev(pg,()=>{window.W=[];window.SH=[];window.FAIL=false;window.CANCEL=false;window.Capacitor={isNativePlatform:()=>true,Plugins:{
+   Filesystem:{writeFile:async o=>{if(FAIL&&o.directory==='DOCUMENTS')throw new Error('no permission');W.push(o);return{uri:'file:///x/'+o.path}},stat:async()=>({size:10})},Share:{share:async o=>{if(CANCEL)throw new Error('Share canceled');SH.push(o);return{}}}}};
+  S.sync={url:'https://example.invalid',token:'SECRET-TOKEN',mcp:'SECRET-MCP',base:3};S.hist=[{id:'e1',ts:1,date:'2026-12-01',title:'Моя',dur:600,ex:[]}];saveFlush();syncMsg=''});
+ await ev(pg,()=>$('exp').onclick());await pg.waitForSelector('#foSend');
+ let r=await ev(pg,()=>({n:W.length,p:W[0].path,dir:W[0].directory,d:W[0].data,t:$('sheetIn').textContent}));
+ ok(r.n===1&&r.dir==='DOCUMENTS'&&/^NookFit\/nookfit-\d{4}-\d\d-\d\d-\d{4}\.json$/.test(r.p)&&r.t.includes('Документы'),'файл: '+JSON.stringify([r.p,r.dir,r.t]));
+ const d=JSON.parse(r.d);ok(d.hist.length===1&&!/SECRET/.test(r.d)&&!d.sync&&!d._rv,'в копии лишнее или нет данных');
+ await pg.click('#foSend');await pg.waitForTimeout(100);ok(await ev(pg,()=>SH.length===1&&W[1].directory==='CACHE'),'«Отправить» не открыло окно');
+ await ev(pg,()=>{closeSheet();FAIL=true;W=[];SH=[]});
+ await ev(pg,()=>{S.hist[0].ex=[{id:'squat',sets:[{reps:5,w:10}]}]});r=await ev(pg,async()=>{SH=[];const k=await csvSave('hist');return{k,sh:SH.length,on:$('sheet').classList.contains('on')}});ok(r.k==='share'&&r.sh===1&&!r.on,'без папки: '+JSON.stringify(r));
+ r=await ev(pg,async()=>{CANCEL=true;const k=await csvSave('hist');return{k,t:$('toast').textContent}});ok(r.k==='fail'&&/не сохранён/.test(r.t),'отмена выдана за успех: '+JSON.stringify(r))});
+await test('6.26: возврат из файла с включённым облаком остаётся после синхронизации, вход и чужой токен из файла не берутся',async pg=>{
+ const h=(id,d)=>({id,ts:Date.parse(d),date:d,title:id,dur:900,ex:[],mt:1000});
+ const srv={state:{v:2,hist:[h('b','2026-12-02'),h('cloud','2026-12-05')],meas:[],cx:[{id:'q',name:'Лишний',items:[],mt:5}],tomb:{'h:a':2000}},updated:9,puts:[]};await SRVR(pg,srv);
+ await ev(pg,([b])=>{S.sync={url:SERVER,token:'t'.repeat(20),mcp:'mine',base:3};S.hist=[b];S.cx=[];S.tomb={'h:a':2000};S.settings.hrDevice='MY';save();saveFlush();clearTimeout(pushT)},[h('b','2026-12-02')]);
+ const file={v:2,sync:{url:'https://evil.example',token:'EVIL',mcp:'EVIL'},_rv:{'h:zz':1},rev:900,hist:[h('a','2026-12-01'),h('b','2026-12-02'),{bad:1}],meas:[{date:'2026-12-01',weight:80}],cx:[{id:'c9',name:'Из копии',items:[]}],week:{0:'c9'},settings:{hrDevice:'OTHER',rest:75},food:'мусор'};
+ await pg.setInputFiles('#impFile',{name:'k.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(file))});await pg.waitForSelector('#askY');ok((await pg.textContent('#sheetIn')).includes('тренировок 2'),'в вопросе нет состава файла');
+ await pg.click('#askY');await pg.waitForTimeout(500);await idle(pg);await ev(pg,()=>pull());await idle(pg);
+ const r=await ev(pg,()=>({h:S.hist.map(x=>x.id).join(),cx:S.cx.map(c=>c.id).join(),w:S.week[0],tok:S.sync.token[0],mcp:S.sync.mcp,url:S.sync.url===SERVER,hr:S.settings.hrDevice,rest:S.settings.rest,food:typeof S.food,dirty:S.dirty}));
+ ok(r.h==='a,b'&&r.cx==='c9'&&r.w==='c9','данные после синхронизации: '+JSON.stringify(r));ok(r.tok==='t'&&r.mcp==='mine'&&r.url,'вход подменился: '+JSON.stringify(r));ok(r.hr==='MY'&&r.rest===75&&!r.dirty,'настройки: '+JSON.stringify(r));
+ ok(srv.state.hist.map(x=>x.id).join()==='a,b'&&srv.state.cx.map(c=>c.id).join()==='c9','в облаке: '+srv.state.hist.map(x=>x.id));
+ /* второй телефон со старыми данными и своей правкой принимает возврат */
+ const m=await ev(pg,([st,b,c])=>{const old={v:2,hist:[b,c],meas:[],cx:[],notes:{squat:'x'},nmt:{squat:Date.now()},tomb:{'h:a':2000}};return mergeAll(st,old,0,[]).hist.map(x=>x.id).join()},[srv.state,h('b','2026-12-02'),h('cloud','2026-12-05')]);ok(m==='a,b','второй телефон отменил возврат: '+m);
+ ok(await ev(pg,async()=>(await DBS.snaps()).some(x=>x.at&&x.hist===1)),'прежние данные не сохранились в авто-копиях')});
+await test('6.26: не копия и повреждённый файл ничего не меняют',async pg=>{await ev(pg,()=>{window.checkAch=()=>{}});
+ await ev(pg,()=>{S.hist=[{id:'e1',ts:1,date:'2026-12-01',title:'Моя',dur:600,ex:[]}];save()});
+ for(const t of ['{}','[]','null','не json','{"hist":5}','{"hist":{"length":3}}']){await pg.setInputFiles('#impFile',{name:'k.json',mimeType:'application/json',buffer:Buffer.from(t)});await pg.waitForTimeout(120);
+  const r=await ev(pg,()=>({n:S.hist.length,ask:!!document.querySelector('#sheet.on #askY'),t:$('toast').textContent}));ok(r.n===1&&!r.ask&&/не файл копии/.test(r.t),t+': '+JSON.stringify(r))}});
+await test('6.26: возврат к прежнему плану не пустеет после правки из облака',async pg=>{
+ const srv={state:null,updated:4,puts:[]};await SRVR(pg,srv);
+ const r=await ev(pg,async()=>{S.sync={url:SERVER,token:'t'.repeat(20),base:4};S.settings.plans=[];const mk=(f,s)=>{PW=null;const a=planDefaults();a.freq=f;a.days=null;a.seed=s;a.plan=planBuild(a);planApply(a);saveFlush()};const wait=()=>new Promise(q=>setTimeout(q,15));
+  mk(3,1);await wait();mk(2,5);await wait();clearTimeout(pushT);const p=plList().find(x=>x.auto&&x.cx.some(c=>S.tomb['c:'+c.id]));if(!p)return{no:1};const old=JSON.parse(JSON.stringify(forServer()));
+  plUse(p.id);saveFlush();clearTimeout(pushT);old.notes=Object.assign({},old.notes,{squat:'правка ИИ'});old.nmt=Object.assign({},old.nmt,{squat:Date.now()+5});return{old,days:Object.values(S.week).filter(Boolean).length}});
+ ok(!r.no&&r.days>=2,'не собрался сценарий: '+JSON.stringify([r.no,r.days]));srv.state=r.old;srv.updated=8;
+ await ev(pg,()=>pull());await idle(pg);
+ const q=await ev(pg,()=>({n:Object.values(S.week).filter(id=>id&&S.cx.some(c=>c.id===id)).length,note:S.notes.squat}));ok(q.n===r.days&&q.note==='правка ИИ','дней с комплексом '+q.n+' из '+r.days)});
+
+/* тесты по разделам: app/tests/more/*.mjs, каждый файл отдаёт функцию, которая получает общие помощники */
+for(const f of fs.readdirSync(new URL('./more/',import.meta.url)).filter(x=>x.endsWith('.mjs')).sort())await(await import('./more/'+f)).default({test,ok,ev,mark,fresh,SRVR,idle,recAdd,browser,BASE,ROOT,fs,path});
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

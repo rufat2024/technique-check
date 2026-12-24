@@ -7,6 +7,15 @@ async function shImg(url,name,title){const P=window.Capacitor&&Capacitor.Plugins
  try{const blob=await(await fetch(url)).blob(),file=new File([blob],name,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title});return'web'}}
  catch(e){if(e&&e.name==='AbortError')return'cancel'}
  const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();toast('Картинка сохранена в «Загрузки»');return'file'}
+/* отдать файл (копия, таблица, журнал). WebView сам файлы не скачивает: в приложении пишем в «Документы» → NookFit и показываем, где он лежит.
+   На Android 8–10 туда без разрешения не записать, тогда сразу окно «Поделиться». Об успехе говорим только по факту записи */
+async function fileOut(name,text,mime,what){const P=window.Capacitor&&Capacitor.Plugins,nat=!!(P&&P.Filesystem&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+ if(!nat){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);toast('Файл в «Загрузках»: '+name);return'file'}
+ const log=(t,e)=>{if(typeof dbgLog==='function')try{dbgLog('err',t+': '+(e&&e.message||e))}catch(x){}};
+ const send=async()=>{try{const r=await P.Filesystem.writeFile({path:name,data:text,directory:'CACHE',encoding:'utf8'});await P.Share.share({title:name,files:[r.uri],dialogTitle:'Отправить файл'});return true}catch(e){if(!/cancel/i.test(String(e&&e.message))){log('Отправить файл',e);toast('Не получилось отправить файл')}return false}};
+ let ok=false;try{await P.Filesystem.writeFile({path:'NookFit/'+name,data:text,directory:'DOCUMENTS',encoding:'utf8',recursive:true});const s=await P.Filesystem.stat({path:'NookFit/'+name,directory:'DOCUMENTS'});ok=s&&s.size>0}catch(e){log('Файл в «Документы»',e)}
+ if(!ok){const r=await send();if(!r)toast(what+': файл не сохранён');return r?'share':'fail'}
+ sheet(`<h2>${esc(what)}: файл сохранён</h2><div class="mut sm" style="margin-top:6px">Папка «Документы» → NookFit</div><div class="sm" style="margin-top:6px;word-break:break-all"><b>${esc(name)}</b></div><button class="btn" id="foSend" style="margin-top:14px">Отправить</button><button class="btn sec" data-close style="margin-top:10px">Готово</button>`,el=>{el.querySelector('#foSend').onclick=()=>send()});return'saved'}
 /* из чего собраны и слайды, и картинка */
 function slData(rec,prs){const V=recVol(rec),min=Math.max(1,Math.round((rec.dur||0)/60)),kcal=histKcal(rec)||0;const mus={};let best=null;
  const L=(rec.ex||[]).map(e=>{const E=EX(e.id),dn=(e.sets||[]).filter(s=>s.done!==false),car=e.kind==='cardio';if(!car&&E&&E.m){E.m.forEach(m=>{if(MUS[m])mus[m]=(mus[m]||0)+dn.length});(E.m2||[]).forEach(m=>{if(MUS[m])mus[m]=(mus[m]||0)+dn.length*.5})}

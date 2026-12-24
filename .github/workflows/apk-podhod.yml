@@ -1,13 +1,21 @@
 name: Build Podhod APK
+# develop: APK для проверки по постоянной ссылке (выпуск podhod-develop), людям ничего не уходит.
+# main: выпуск для всех, сервер узнаёт о новой версии и приложение предлагает обновиться.
 on:
   push:
-    branches: [main]
-    paths: ['app/**', '.github/workflows/apk-podhod.yml', 'index.html', 'vision_bundle.js', 'wasm/**', '*.task']
+    branches: [main, develop]
+    paths: ['app/**', '.github/workflows/apk-podhod.yml', '.github/workflows/tests.yml', 'index.html', 'vision_bundle.js', 'wasm/**', '*.task']
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
   apk:
+    needs: tests # APK не собирается, если хоть один тест упал
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,16 +24,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Автотесты (APK не собирается, если хоть один упал)
-        run: |
-          mkdir -p /tmp/pwt && cd /tmp/pwt && npm init -y >/dev/null && npm i playwright@1.63.0 >/dev/null
-          npx playwright install --with-deps chromium >/dev/null
-          cd $GITHUB_WORKSPACE && PW_PATH=/tmp/pwt/node_modules/playwright node app/tests/e2e.mjs
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: test-shots
-          path: test-shots
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -110,6 +108,7 @@ jobs:
       # Сборка для Google Play (AAB), подписанная ключом загрузки. Выполняется, только когда в секретах репозитория есть ключ:
       # UPLOAD_KEYSTORE_B64 (файл .jks в base64), UPLOAD_KEYSTORE_PASS, UPLOAD_KEY_ALIAS, UPLOAD_KEY_PASS
       - name: Build release AAB (Google Play)
+        if: github.ref == 'refs/heads/main'
         env:
           UPLOAD_KEYSTORE_B64: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
           UPLOAD_KEYSTORE_PASS: ${{ secrets.UPLOAD_KEYSTORE_PASS }}
@@ -126,7 +125,21 @@ jobs:
           ./gradlew bundleRelease --no-daemon -Pandroid.injected.signing.store.file=/tmp/upload.jks -Pandroid.injected.signing.store.password="$UPLOAD_KEYSTORE_PASS" -Pandroid.injected.signing.key.alias="$UPLOAD_KEY_ALIAS" -Pandroid.injected.signing.key.password="$UPLOAD_KEY_PASS"
           cp app/build/outputs/bundle/release/app-release.aab ../../nookfit.aab
           rm -f /tmp/upload.jks
+      # сборка для проверки: одна и та же ссылка, файл заменяется при каждой сборке develop
+      - name: Выпуск для проверки (develop)
+        if: github.ref == 'refs/heads/develop'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: podhod-develop
+          target_commitish: ${{ github.sha }}
+          name: NookFit для проверки, сборка ${{ github.run_number }}
+          body: |
+            Сборка ${{ github.run_number }} из ветки develop, коммит ${{ github.sha }}. Ставится поверх обычной NookFit, данные остаются.
+          prerelease: true
+          make_latest: false
+          files: podhod.apk
       - name: Publish release
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: podhod-${{ github.run_number }}
@@ -139,6 +152,7 @@ jobs:
       # Обновление из приложения (5.96): сервер узнаёт номер сборки, адрес файла и его отпечаток SHA-256.
       # Телефон ставит файл, только если отпечаток сошёлся. Без секрета PODHOD_TOKEN шаг пропускается.
       - name: Сообщить серверу о свежей версии
+        if: github.ref == 'refs/heads/main'
         env:
           PODHOD_TOKEN: ${{ secrets.PODHOD_TOKEN }}
           RUN_NO: ${{ github.run_number }}

@@ -5,7 +5,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { LIB, MUS, EQUIP, EQ_GYM, MACH } from './data.js';
 import { CAT } from './cat.js';
-import { recordVersion, listVersions, getVersion, logAiEdit, listAiEdits, getAiEdit, markUndone, undoChanges, wipeHist } from './hist.js';
+import { okDay, safeParse, recordVersion, listVersions, getVersion, logAiEdit, listAiEdits, getAiEdit, markUndone, undoChanges, wipeHist } from './hist.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -24,7 +24,8 @@ function ymdIn(s, t) { const p = tzParts(s, t == null ? Date.now() : t); return 
 function tzOffMin(s, t) { const p = tzParts(s, t); return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second) - Math.floor(t / 1000) * 1000) / 6e4); }
 /* время hh:mm в дату date у пользователя, в мс */
 function localTs(s, date, hh) { const g = Date.parse(date + 'T' + hh + ':00Z'); if (isNaN(g)) return NaN; return g - tzOffMin(s, g) * 6e4; }
-const EXMAP = Object.fromEntries(LIB.map(e => [e.id, e]));
+/* без прототипа: id вида «constructor» не должен находиться */
+const EXMAP = Object.assign(Object.create(null), Object.fromEntries(LIB.map(e => [e.id, e])));
 
 function safeEq(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
@@ -42,7 +43,7 @@ const BASE = new WeakMap(), ORIG = new WeakMap(); /* ORIG: текст состо
 async function loadState(env) {
   const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind(env.SID || 'main').first();
   if (!row) return { state: null, updated: 0 };
-  const state = JSON.parse(row.json); if (state && typeof state === 'object') { BASE.set(state, row.updated); ORIG.set(state, row.json); }
+  const state = safeParse(row.json); if (state && typeof state === 'object') { BASE.set(state, row.updated); ORIG.set(state, row.json); }
   return { state, updated: row.updated };
 }
 /* base: версия, поверх которой пишем (0 = строки ещё нет); null = записать без проверки (только явный выбор пользователя) */
@@ -59,12 +60,12 @@ async function writeState(env, state, base, src) {
 }
 /* запись из MCP: поверх той версии, которую инструмент прочитал; каждая правка ИИ попадает в журнал с отменой (5.32) */
 async function saveState(env, state) {
-  let before = null; try { before = ORIG.has(state) ? JSON.parse(ORIG.get(state)) : null; } catch (e) {}
+  let before = null; try { before = ORIG.has(state) ? safeParse(ORIG.get(state)) : null; } catch (e) {}
   const u = await writeState(env, state, BASE.has(state) ? BASE.get(state) : 0, 'ai:' + (env.TOOL || ''));
   await logAiEdit(env, env.SID || 'main', env.TOOL || '', before, state); ORIG.set(state, JSON.stringify(state)); return u;
 }
 /* миниатюры фото еды (150 px): отдельная строка, чтобы не раздувать основное состояние */
-async function loadTh(env) { const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind((env.SID || 'main') + ':th').first(); let th = {}; try { th = row ? JSON.parse(row.json) || {} : {}; } catch (e) {} BASE.set(th, row ? row.updated : 0); return th; }
+async function loadTh(env) { const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind((env.SID || 'main') + ':th').first(); let th = {}; try { th = row ? safeParse(row.json) || {} : {}; } catch (e) {} BASE.set(th, row ? row.updated : 0); return th; }
 /* миниатюры тоже пишутся условно (по версии строки), иначе два телефона одновременно затирали фото друг друга */
 async function saveTh(env, th) { const K = Object.keys(th); if (K.length > 250) K.sort((a, b) => (th[a].ts || 0) - (th[b].ts || 0)).slice(0, K.length - 250).forEach(k => delete th[k]);
   const id = (env.SID || 'main') + ':th', base = BASE.get(th) || 0, updated = Math.max(Date.now(), base + 1), j = JSON.stringify(th);
@@ -155,7 +156,7 @@ const TOOL_CYCLE_W = { name: 'log_cycle_periods', description: 'Записать
 /* блоки настроек: ключ галочки → ключи S.settings; ИИ меняет только блоки, разрешённые пользователем */
 const SET_BLK = { set_wo: ['rest', 'bikeModes', 'bikeWarm', 'bikeWarmMin', 'coach', 'pip', 'pipA', 'pipKind', 'quickSet', 'qlog', 'restLog', 'sides', 'breath', 'circ', 'skl', 'sklSt', 'warm', 'cool', 'noJump', 'careDl', 'care', 'rate', 'awake', 'sound', 'vibro', 'duck', 'm3dSex'], set_cam: ['camDelay', 'camFace', 'camSet', 'camVoice', 'camIn'], set_voice: ['vc', 'voice'], set_rem: ['rem', 'remind'], set_look: ['mode', 'theme', 'swipe', 'hrLine', 'font'], set_prof: ['goalWeight', 'hgoals'], set_food: ['favN', 'nut', 'fast', 'foodAdapt'], set_life: ['mods', 'cyc', 'intimKcal'], set_dev: ['hrDevice', 'hrName', 'scaleName', 'hrBg', 'hrDay'] };
 /* w=false: блоки, разрешённые на чтение; w=true: разрешённые на запись */
-const setKeys = (sh, w) => { const o = {}; for (const b in SET_BLK) if (sh && sh[(w ? 'w_' : '') + b]) SET_BLK[b].forEach(k => o[k] = b); return o; };
+const setKeys = (sh, w) => { const o = Object.create(null); for (const b in SET_BLK) if (sh && sh[(w ? 'w_' : '') + b]) SET_BLK[b].forEach(k => o[k] = b); return o; };
 const TOOL_SET_R = { name: 'get_app_settings', description: 'Настройки приложения (settings: ключ → значение) и профиль (имя, возраст, рост, пол, цель, тренировок в неделю, опыт). Видны только блоки, которые пользователь разрешил читать.', inputSchema: { type: 'object', properties: {} } };
 const TOOL_SET_W = { name: 'set_app_settings', description: 'Поменять настройки приложения и профиль по просьбе пользователя. settings: объект ключ → новое значение (только ключи, которые вернул get_app_settings, тот же тип; у вложенного объекта меняются переданные поля). profile (блок «Профиль и цели»): name, age, height, sex (m|f), goal (lose|muscle|keep|strength), freq (1–7), lv. food_goals (блок «Питание»): kcal, p, f, c, water (0 = расчёт приложения). Доступы к данным для ИИ так поменять нельзя: их включает только сам пользователь.', inputSchema: { type: 'object', properties: { settings: { type: 'object' }, profile: { type: 'object' }, food_goals: { type: 'object' } } } };
 const TOOLS = [
@@ -318,22 +319,22 @@ async function callTool(env, name, a = {}) {
       else throw new Error('Нужна картинка: image_url или image_base64.');
       if (bytes.length > MAX) throw new Error('Картинка больше 400 КБ: дай ссылку на уменьшенную (300–600 px).'); const mime = imgMime(bytes); if (!mime) throw new Error('Это не jpeg, png, webp или gif.');
       const f = s.food = s.food || {}; f.days = f.days || {}; const old = Date.now() - 7 * 864e5; f.aiph = (Array.isArray(f.aiph) ? f.aiph : []).filter(x => x.st === 'wait' || (x.ts || 0) > old); const wait = f.aiph.filter(x => x.st === 'wait'); if (wait.length >= 4) { const drop = wait[0]; f.aiph = f.aiph.filter(x => x !== drop); }
-      const id = 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e4); f.aiph.push({ id, n: nm, d: /^\d{4}-\d{2}-\d{2}$/.test(String(a.date || '')) ? a.date : undefined, st: 'wait', ts: Date.now(), data: 'data:' + mime + ';base64,' + b64of(bytes) });
+      const id = 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e4); f.aiph.push({ id, n: nm, d: okDay(a.date) ? a.date : undefined, st: 'wait', ts: Date.now(), data: 'data:' + mime + ';base64,' + b64of(bytes) });
       await saveState(env, s); return { ok: true, name: nm, note: 'Фото принято. Оно появится у позиции после того, как приложение на телефоне синхронизируется.' }; }
     case 'log_workout': {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a.date || ''))) throw new Error('Нужна дата YYYY-MM-DD.'); const min = Number(a.minutes); if (!(min > 0 && min < 1440)) throw new Error('Нужна длительность minutes.');
+      if (!okDay(a.date)) throw new Error('Нужна дата YYYY-MM-DD.'); const min = Number(a.minutes); if (!(min > 0 && min < 1440)) throw new Error('Нужна длительность minutes.');
       const t0 = a.start && !isNaN(Date.parse(a.start)) ? Date.parse(a.start) : localTs(s, a.date, '12:00'); s.hist = s.hist || []; let ts = t0; while (s.hist.some(h => h.ts === ts)) ts++;
       const ex = (Array.isArray(a.exercises) ? a.exercises : []).map(e => { const E = EXMAP[e.id] || (s.custom || []).find(q => q.id === e.id) || (/^x_[a-z0-9_]+$/.test(String(e.id)) ? { k: 'reps' } : null); if (!E) throw new Error('Нет упражнения с id ' + e.id + ': смотри list_exercises.'); const sets = (Array.isArray(e.sets) ? e.sets : []).map(x => ({ reps: Number(x.reps) || 0, w: E.asst ? -Math.abs(Number(x.weight) || 0) || 0 : Number(x.weight) || 0, done: true })); return { id: e.id, kind: E.k || 'reps', sets: sets.length ? sets : [{ reps: 0, w: 0, done: true }], full: true }; });
       const rec = { date: a.date, ts, title: String(a.title || 'Тренировка').slice(0, 60), dur: Math.round(min * 60), ex, src: 'ai', mt: Date.now() }; if (Number(a.kcal) > 0) { rec.kcal = Math.round(Number(a.kcal)); rec.kcalMan = 1; } if (Number(a.hr_avg) > 0) rec.hrAvg = Math.round(Number(a.hr_avg)); if (Number(a.hr_max) > 0) rec.hrMax = Math.round(Number(a.hr_max)); if (Number(a.km) > 0) rec.km = Number(a.km);
       s.hist.push(rec); s.hist.sort((p, q) => (p.ts || Date.parse(p.date)) - (q.ts || Date.parse(q.date))); await saveState(env, s); return { ok: true, saved: { date: rec.date, title: rec.title, minutes: min, exercises: ex.length } };
     }
     case 'log_habit': {
-      const date = a.date || ymdIn(s); if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Дата в виде YYYY-MM-DD.'); const H = s.habits = s.habits || {}; H.days = H.days || {}; H.custom = H.custom || []; if (!H.since) H.since = date;
+      const date = a.date || ymdIn(s); if (!okDay(date)) throw new Error('Дата в виде YYYY-MM-DD.'); const H = s.habits = s.habits || {}; H.days = H.days || {}; H.custom = H.custom || []; if (!H.since) H.since = date;
       const k = String(a.habit || ''); if (!['alc', 'energy', 'smoke', 'sweet', 'fast'].includes(k) && !H.custom.some(c => c.id === k)) throw new Error('Неизвестная привычка. Можно: alc, energy, smoke, sweet, fast' + (H.custom.length ? ' или свои: ' + H.custom.map(c => c.id + ' (' + c.n + ')').join(', ') : '') + '.');
       const d = H.days[date] = H.days[date] || {}; if (a.on === false) { d[k] = 0; } else d[k] = 1; await saveState(env, s); return { ok: true, date, habit: k, on: a.on !== false };
     }
     case 'import_health_history': {
-      const I = s.himp = s.himp || {}; I.days = I.days || {}; I.wo = I.wo || []; const okD = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+      const I = s.himp = s.himp || {}; I.days = I.days || {}; I.wo = I.wo || []; const okD = okDay;
       const MAP = { steps: 'st', km: 'km', sleep_min: 'sl', hr_rest: 'rh', hr_avg: 'ha', hr_min: 'hn', hr_max: 'hx', kcal_total: 'kc', active_min: 'mn' }; let nd = 0, nw = 0, bad = 0;
       const days = Array.isArray(a.days) ? a.days : [], wos = Array.isArray(a.workouts) ? a.workouts : []; if (days.length > 400 || wos.length > 400) throw new Error('Не больше 400 дней и 400 тренировок за один вызов: раздели на части.');
       for (const x of days) { if (!x || !okD(x.date)) { bad++; continue; } const o = I.days[x.date] = I.days[x.date] || {}; let any = false; for (const k in MAP) { const v = Number(x[k]); if (x[k] != null && isFinite(v) && v >= 0) { o[MAP[k]] = Math.round(v * 100) / 100; any = true; } } if (any) nd++; else bad++; }
@@ -345,13 +346,14 @@ async function callTool(env, name, a = {}) {
       await saveState(env, s); const all = Object.keys(I.days).sort(); return { ok: true, days_saved: nd, workouts_saved: nw, skipped: bad, history_days_total: all.length, from: all[0] || null, to: all[all.length - 1] || null, note: 'Появится в графиках приложения после синхронизации (потянуть экран вниз).' };
     }
     case 'get_health_history': {
-      const A = (s.health || {}).arc || {}, I = (s.himp || {}).days || {}, out = {}; const put = (d, k, val) => { if (val == null) return; if (a.from && d < a.from) return; if (a.to && d > a.to) return; (out[d] = out[d] || { date: d })[k] = val; };
+      const A = (s.health || {}).arc || {}, I = (s.himp || {}).days || {}, out = Object.create(null); const put = (d, k, val) => { if (val == null || !okDay(d)) return; if (a.from && d < a.from) return; if (a.to && d > a.to) return; (out[d] = out[d] || { date: d })[k] = val; };
       const N = { st: ['steps', 'steps'], sl: ['sleep_min', 'sleep'], rh: ['hr_rest', 'hr'], ha: ['hr_avg', 'hr'], hn: ['hr_min', 'hr'], hx: ['hr_max', 'hr'], kc: ['kcal_total', 'steps'], mn: ['active_min', 'hist'], km: ['km', 'steps'] };
       for (const k in N) { if (!sh[N[k][1]]) continue; for (const d in (A[k] || {})) put(d, N[k][0], A[k][d]); for (const d in I) if (I[d][k] != null && (out[d] || {})[N[k][0]] == null) put(d, N[k][0], I[d][k]); }
       const L = Object.values(out).sort((p, q) => p.date < q.date ? -1 : 1); return { hidden_by_user: hidden, days: L.length, from: L[0] ? L[0].date : null, to: L.length ? L[L.length - 1].date : null, by_day: L, imported_workouts: sh.hist ? ((s.himp || {}).wo || []).filter(w => (!a.from || w.d >= a.from) && (!a.to || w.d <= a.to)).map(w => ({ date: w.d, start: w.s, type: w.t, minutes: w.min, kcal: w.kcal, km: w.km, hr_avg: w.ha, hr_max: w.hx })) : [] };
     }
     case 'add_measurement': {
-      const date = a.date || ymdIn(s); let m = s.meas.find(x => x.date === date); if (!m) { m = { date }; s.meas.push(m); }
+      const date = a.date || ymdIn(s); if (!okDay(date)) throw new Error('Дата в виде YYYY-MM-DD.');
+      s.meas = Array.isArray(s.meas) ? s.meas : []; let m = s.meas.find(x => x.date === date); if (!m) { m = { date }; s.meas.push(m); }
       for (const k of ['weight', 'fat', 'chest', 'waist', 'hips', 'arm', 'neck', 'shoulders', 'forearm', 'thigh', 'calf']) if (a[k] != null) m[k] = Number(a[k]);
       m.mt = Date.now(); /* отметка правки: при слиянии с телефоном побеждает более свежая */
       s.meas.sort((x, y) => x.date < y.date ? -1 : 1); await saveState(env, s); return { ok: true, measurement: m };
@@ -396,7 +398,7 @@ async function callTool(env, name, a = {}) {
       return { __content: content }; }
     case 'log_food': { need('food'); const f = s.food = s.food || {}; f.days = f.days || {}; let snap = null;
       if (a.photo_id) { snap = (f.snaps || []).find(q => q.id === a.photo_id); if (!snap || snap.st === 'del') throw new Error('Фото с таким photo_id нет: вызови get_food_photos.'); }
-      const date = (snap && snap.d) || a.date || ymdIn(s); const x = f.days[date] = f.days[date] || { items: [], water: 0 };
+      const date = (snap && snap.d) || a.date || ymdIn(s); if (!okDay(date)) throw new Error('Дата в виде YYYY-MM-DD.'); const x = f.days[date] = f.days[date] || { items: [], water: 0 };
       if (snap) { snap.st = 'done'; delete snap.data; snap.done = Date.now(); snap.kcal = (snap.kcal || 0) + Math.max(0, Math.round(Number(a.kcal) || 0)); snap.n = (snap.n || 0) + (a.kcal != null || a.name ? 1 : 0); if (a.note) snap.note = String(a.note).slice(0, 300); }
       if (a.water_ml) { const ml = Math.round(Number(a.water_ml)); if (!x.wl) { x.wl = []; x.w0 = Math.max(0, x.water || 0); } if (ml > 0) x.wl.push({ id: 'wai' + Date.now().toString(36), t: /^\d{1,2}:\d{2}$/.test(String(a.time || '')) ? String(a.time).padStart(5, '0') : '', ml, src: 'ai' }); else x.w0 = Math.max(0, (x.w0 || 0) + ml); x.water = Math.max(0, Math.round(x.w0 + x.wl.reduce((q, w) => q + (+w.ml || 0), 0))); }
       if (a.kcal != null || a.name) { const it = { id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: /^\d{1,2}:\d{2}$/.test(String(a.time || '')) ? String(a.time).padStart(5, '0') : '', n: String(a.name || 'Еда').slice(0, 60), kcal: Math.max(0, Math.round(Number(a.kcal) || 0)), p: Math.max(0, Math.round(Number(a.protein_g) || 0)), mt: Date.now() };
@@ -406,13 +408,13 @@ async function callTool(env, name, a = {}) {
       const from = ymdIn(s, Date.now() - (a.days || 30) * 864e5); const L = ((s.life || {}).mood || []).filter(x => x.d >= from);
       return { count: L.length, entries: L.map(x => ({ date: x.d, time: x.t || undefined, mood: x.m, note: x.note || undefined })) }; }
     case 'log_mood': { if (!(s.share && s.share.mood)) throw new Error('Неизвестный инструмент: ' + name);
-      const m = Math.round(Number(a.mood)); if (!(m >= 1 && m <= 5)) throw new Error('mood должен быть от 1 до 5'); const d = /^\d{4}-\d{2}-\d{2}$/.test(String(a.date || '')) ? a.date : ymdIn(s);
+      const m = Math.round(Number(a.mood)); if (!(m >= 1 && m <= 5)) throw new Error('mood должен быть от 1 до 5'); const d = a.date == null || a.date === '' ? ymdIn(s) : a.date; if (!okDay(d)) throw new Error('Дата в виде YYYY-MM-DD.');
       const L = s.life = s.life || {}; L.mood = L.mood || []; const t = /^\d{1,2}:\d{2}$/.test(String(a.time || '')) ? String(a.time).padStart(5, '0') : '';
       L.mood.push({ id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), d, t, m, note: a.note ? String(a.note).slice(0, 200) : '', src: 'ai', mt: Date.now() }); await saveState(env, s); return { ok: true, date: d, mood: m }; }
     case 'get_cycle': { if (!(s.share && s.share.cycle)) throw new Error('Неизвестный инструмент: ' + name);
       const c = (s.life || {}).cycle || {}; return { periods: (c.periods || []).map(p => ({ start: p.s, end: p.e || null })), days: c.days || {}, cycle_length_days: c.len || null, period_length_days: c.dur || null, note: 'Прогноз приблизительный: не медицинское заключение и не способ контрацепции.' }; }
     case 'log_cycle_periods': { if (!(s.share && s.share.cycle)) throw new Error('Неизвестный инструмент: ' + name);
-      const L = s.life = s.life || {}; const c = L.cycle = L.cycle || {}; c.periods = c.periods || []; const D = x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) && !isNaN(new Date(x)); const dd = (a, b) => Math.abs((new Date(a) - new Date(b)) / 864e5);
+      const L = s.life = s.life || {}; const c = L.cycle = L.cycle || {}; c.periods = c.periods || []; const D = okDay; const dd = (a, b) => Math.abs((new Date(a) - new Date(b)) / 864e5);
       const today = ymdIn(s); let added = 0, updated = 0, removed = 0, skipped = 0;
       for (const r of (Array.isArray(a.remove) ? a.remove.slice(0, 200) : [])) { if (!D(r)) continue; const n0 = c.periods.length; c.periods = c.periods.filter(p => p.s !== r); if (c.periods.length < n0) { removed++; c.gone = (c.gone || []).concat(r).slice(-200); } }
       for (const e of (Array.isArray(a.periods) ? a.periods.slice(0, 200) : [])) { const st = String(e && e.start || ''), en = e && e.end ? String(e.end) : null;
@@ -441,7 +443,7 @@ async function callTool(env, name, a = {}) {
       return { count: L.length, entries: L.map(x => ({ date: x.d, time: x.t || undefined, type: x.type, my_count: x.n, partner_count: x.pn, feel: x.feel, duration_min: x.dur, note: x.note || undefined })) }; }
     case 'log_intimacy': { if (!(s.share && s.share.intimW)) throw new Error('Неизвестный инструмент: ' + name);
       const L = s.life = s.life || {}; L.intim = L.intim || []; const E = Array.isArray(a.entries) ? a.entries.slice(0, 500) : []; let added = 0, skipped = 0;
-      for (const e of E) { const d = String(e.date || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { skipped++; continue; } const t = /^\d{1,2}:\d{2}$/.test(String(e.time || '')) ? String(e.time).padStart(5, '0') : '';
+      for (const e of E) { const d = String(e.date || ''); if (!okDay(d)) { skipped++; continue; } const t = /^\d{1,2}:\d{2}$/.test(String(e.time || '')) ? String(e.time).padStart(5, '0') : '';
         const type = e.type === 'solo' ? 'solo' : 'sex'; const num = (x, hi) => x == null || x === '' || isNaN(+x) ? undefined : Math.max(0, Math.min(hi, Math.round(+x)));
         const it = { id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d, t, type, src: 'ai' }; const n = num(e.my_count, 20), pn = num(e.partner_count, 20), feel = num(e.feel, 5), dur = num(e.duration_min, 600);
         if (n != null) it.n = n; if (pn != null && type === 'sex') it.pn = pn; if (feel) it.feel = feel; if (dur) it.dur = dur; if (e.note) it.note = String(e.note).slice(0, 200);
@@ -655,7 +657,7 @@ export default {
           try { const updated = await writeState(env, state, BASE.get(state), 'undo'); await markUndone(top, who.sid, ed.id); return json({ ok: true, ...res, updated }); }
           catch (e) { if (!e.conflict || i >= 4) throw e; } } } }
       if (url.pathname === '/api/state' && req.method === 'PUT') {
-        const b = await req.json(); if (!b || !b.state || typeof b.state !== 'object') return json({ error: 'bad_state' }, 400);
+        const b = safeParse(await req.text()); if (!b || !b.state || typeof b.state !== 'object') return json({ error: 'bad_state' }, 400);
         /* force: пользователь сам выбрал «заменить в аккаунте»; иначе запись только поверх той версии, что видел телефон */
         try { const updated = await writeState(env, b.state, b.force ? null : (+b.base || 0)); return json({ updated }); }
         catch (e) { if (e.tooBig) return json({ error: 'too_big', size: e.size, max: STATE_MAX, message: e.message }, 413); if (!e.conflict) throw e; return json({ error: 'conflict', ...(await loadState(env)) }, 409); }
@@ -664,7 +666,7 @@ export default {
       if (url.pathname === '/api/thumbs' && req.method === 'PUT') { const b = await req.json();
         /* при конфликте версии перечитываем строку и применяем те же изменения ещё раз; keys — какие миниатюры реально приняты */
         for (let i = 0; ; i++) { const th = await loadTh(env); const keys = [];
-          Object.entries(b.set || {}).slice(0, 60).forEach(([k, d]) => { if (/^[\w-]{1,40}$/.test(k) && typeof d === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(d) && d.length <= 40000) { th[k] = { d, ts: Date.now() }; keys.push(k); } });
+          Object.entries(b.set || {}).slice(0, 60).forEach(([k, d]) => { if (/^[\w-]{1,40}$/.test(k) && k !== '__proto__' && typeof d === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(d) && d.length <= 40000) { th[k] = { d, ts: Date.now() }; keys.push(k); } });
           (Array.isArray(b.del) ? b.del : []).forEach(k => { delete th[k]; });
           try { await saveTh(env, th); return json({ ok: true, saved: keys.length, keys, count: Object.keys(th).length }); } catch (e) { if (!e.conflict || i >= 5) throw e; } } }
       if (url.pathname === '/api/ai' && req.method === 'POST') return ai(req, env);
