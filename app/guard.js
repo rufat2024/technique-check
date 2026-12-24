@@ -18,7 +18,7 @@ function ngRange(el){if(el.dataset.ngr){const q=el.dataset.ngr.split(',');return
 function ngIsNum(el){return el&&el.tagName==='INPUT'&&(el.type==='number'||/numeric|decimal/.test(el.getAttribute('inputmode')||''))&&el.type!=='tel'&&!el.dataset.ngOff}
 function ngName(el){const t=(ngLabels(el)[0]||'Число').replace(/\(.*$/,'').replace(/[,:].*$/,'').trim();return t.length>1?t[0].toUpperCase()+t.slice(1):'Число'}
 /* проверка одного поля; пустое поле допустимо (обязательность проверяет сама форма) */
-function ngBad(el){if(!ngIsNum(el)||el.disabled)return'';if(el.validity&&el.validity.badInput)return ngName(el)+': нужно число';const raw=String(el.value).trim().replace(',','.');if(raw==='')return NG_REQ.includes(el.id)||el.dataset.req!=null?ngName(el)+': заполни поле':'';const v=parseFloat(raw);const[lo,hi]=ngRange(el);
+function ngBad(el){if(!ngIsNum(el)||el.disabled)return'';if(el.validity&&el.validity.badInput)return ngName(el)+': нужно число';const raw=String(el.value).trim().replace(',','.');if(raw==='')return(NG_REQ.includes(el.id)&&el.dataset.opt==null)||el.dataset.req!=null?ngName(el)+': заполни поле':'';const v=parseFloat(raw);const[lo,hi]=ngRange(el);
  if(isNaN(v))return ngName(el)+': нужно число';if(v<lo||v>hi)return ngName(el)+': от '+lo.toLocaleString('ru-RU')+' до '+hi.toLocaleString('ru-RU');return''}
 function ngMark(el){if(!ngIsNum(el))return'';const m=ngBad(el);el.classList.toggle('ngbad',!!m);let h=el._ngh;if(m){if(!h||!h.isConnected){h=document.createElement('div');h.className='nghint';el._ngh=h;(el.closest('.nbx')||el).insertAdjacentElement('afterend',h)}h.textContent=m}else if(h){h.remove();el._ngh=null}return m}
 document.addEventListener('input',e=>ngMark(e.target),true);

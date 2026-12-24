@@ -1856,13 +1856,13 @@ await test('Питание 5.34: штрихкод находит продукт 
 await test('Удобство 5.35: кнопка «+», вода одним нажатием, вес и самочувствие в два, недавняя еда',async pg=>{const tap=async q=>{await pg.waitForSelector(q,{timeout:8000}).catch(()=>{throw new Error('нет элемента '+q)});await pg.$eval(q,e=>e.click())};
  await ev(pg,()=>{show('sum');const f=foodState();refState().push({id:'ov1',n:'Овсянка тест',k:120,p:4,g:100});f.days[dAgo(1)]={items:[{id:'a1',t:'08:00',n:'Овсянка тест',kcal:300,p:10,u:'g',a:250,g:250}],water:0};save()});
  ok(await pg.isVisible('#qaFab'),'нет кнопки «+»');{const top=await ev(pg,()=>{const r=$('qaFab').getBoundingClientRect(),e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return e&&(e.closest('#qaFab')?'':e.outerHTML.slice(0,120))});ok(!top,'кнопку «+» закрывает: '+top)}await tap('#qaFab');ok(await pg.isVisible('#sheet [data-qa=water]'),'окно не открылось');
- ok((await pg.innerText('#sheet .qarc')).includes('Овсянка тест'),'нет недавней еды');
- await tap('[data-qa=water]');await tap('[data-qa=water]');ok(await ev(pg,()=>qaWaterNow())===500,'вода не 500');ok(await pg.isVisible('#qaWl'),'окно закрылось после воды');
- await tap('#qaWm');ok(await ev(pg,()=>qaWaterNow())===250,'отмена воды не сработала');
+ ok(await pg.locator('#sheet .qarc,#sheet #qaWl').count()===0,'в окне «+» остались «Недавнее» или полоска воды');
+ {const g=await ev(pg,()=>[...document.querySelectorAll('#sheet [data-qg]')].map(x=>x.dataset.qg+':'+[...x.querySelectorAll('[data-qa]')].map(b=>b.dataset.qa).join('.')).join(' '));ok(g.startsWith('tr:wo.cx.log.cardio eat:food.water.scan hl:weight.meas.mood.habit'),'плитки не по группам: '+g)}
+ await tap('[data-qa=water]');await tap('[data-qa=water]');ok(await ev(pg,()=>qaWaterNow())===500,'вода не 500');ok(await pg.isVisible('#sheet [data-qa=water]'),'окно закрылось после воды');
+ await tap('#qaWu');ok(await ev(pg,()=>qaWaterNow())===250,'отмена воды не сработала');
  await tap('[data-qa=mood]');await tap('#sheet [data-mood=happy]');ok(await ev(pg,()=>lifeState().mood.some(x=>x.m==='happy'&&x.d===today())),'самочувствие не записалось');
  await ev(pg,()=>{S.meas=[{date:dAgo(3),weight:90}];save();qaAction('weight')});ok(+(await pg.inputValue('#qwV'))===90,'прошлый вес не подставлен');
- await tap('[data-qw="-0.1"]');await tap('[data-qw="-1"]');await tap('#qwOk');ok(await ev(pg,()=>(S.meas.find(m=>m.date===today())||{}).weight)===88.9,'вес не 88,9');
- await ev(pg,()=>qaOpen());await tap('[data-qar="0"]');await pg.waitForSelector('#recA');ok(+(await pg.inputValue('#recA'))===250,'недавнее: количество не перенеслось')});
+ await tap('[data-qw="-0.1"]');await tap('[data-qw="-1"]');await tap('#qwOk');ok(await ev(pg,()=>(S.meas.find(m=>m.date===today())||{}).weight)===88.9,'вес не 88,9');});
 await test('Удобство 5.35: сравнение двух периодов',async pg=>{
  const r=await ev(pg,()=>{S.hist=[{date:dAgo(2),title:'A',dur:1800,ex:[]},{date:dAgo(3),title:'B',dur:1200,ex:[]},{date:dAgo(9),title:'C',dur:600,ex:[]}];S.meas=[{date:dAgo(10),weight:82},{date:dAgo(1),weight:81}];
   const f=foodState();f.days[dAgo(1)]={items:[{id:'x',t:'09:00',n:'Еда',kcal:2000,p:120}],water:0};f.days[dAgo(8)]={items:[{id:'y',t:'09:00',n:'Еда',kcal:2400,p:80}],water:0};save();openCmp('w');
@@ -2535,6 +2535,25 @@ await test('Запись 6.17: за прошедший день с вкладк�
  await pg.click('#pick [data-ex="plank"]');await pg.click('#pkOk');await pg.waitForSelector('#heOk');ok(await pg.locator('#sheetIn [data-hxe]').count()===3,'упражнение не добавилось в правку');
  await pg.click('#sheetIn [data-hxe="0"]');await pg.click('#askY');await pg.waitForSelector('#heOk');await pg.click('#heOk');await pg.waitForTimeout(300);
  const e2=await ev(pg,x=>S.hist.find(h=>h.date===x&&h.log).ex.map(e=>e.id).join(),day);ok(e2==='squat,plank','после правки в записи не те упражнения: '+e2)});
+
+await test('Комплекс 6.18: «+» → «Комплекс» → выбор → окно правки с упражнениями комплекса, в историю только после «Сохранить», время правится',async pg=>{
+ const d2=await ev(pg,()=>dAgo(2)),n0=await ev(pg,()=>S.hist.length),wk=await ev(pg,()=>JSON.stringify(S.week)),c0=await ev(pg,()=>JSON.stringify(S.cx)),c=await ev(pg,()=>{const c=S.cx.find(x=>x.items.length>1);return{id:c.id,name:c.name,ex:c.items.map(i=>i.ex).join(),sets:c.items[0].sets,reps:c.items[0].reps}});
+ await ev(pg,()=>{show('sum');qaOpen()});await pg.click('#sheet [data-qa=cx]');await pg.waitForSelector('#qlCx');await pg.click('#qlCx [data-qlc="'+c.id+'"]');await pg.waitForSelector('#heOk');
+ ok(await pg.inputValue('#heT')===c.name&&await pg.inputValue('#heD')===await ev(pg,()=>today()),'окно правки не с комплексом на сегодня: '+await pg.inputValue('#heT'));
+ ok(await pg.locator('#sheetIn [data-hxe]').count()===c.ex.split(',').length,'в окне не все упражнения комплекса');ok(await ev(pg,n=>S.hist.length===n,n0),'тренировка попала в историю до сохранения');ok(await pg.locator('#heDel').count()===0,'у несохранённой тренировки есть «Удалить»');
+ await pg.fill('#heD',d2);await pg.fill('#heTm','18:20');await pg.fill('#heDur','35');await pg.click('#heOk');await pg.waitForTimeout(300);
+ const r=await ev(pg,a=>{const L=S.hist.filter(h=>h.date===a[0]&&h.cx===a[1]),h=L[0];return{n:S.hist.length,l:L.length,ex:h&&h.ex.map(e=>e.id).join(),s:h&&h.ex[0].sets.length,r:h&&h.ex[0].sets[0].reps,dur:h&&h.dur,nw:h&&h._new,t:h&&new Date(h.ts).getHours()+':'+new Date(h.ts).getMinutes(),day:h&&ds(new Date(h.ts)),cnt:h&&woCounts(h),sorted:S.hist.every((h,i)=>!i||(S.hist[i-1].ts||0)<=(h.ts||0))}},[d2,c.id]);
+ ok(r.n===n0+1&&r.l===1&&r.ex===c.ex&&r.dur===2100&&!r.nw,'тренировка из комплекса не сохранилась как надо: '+JSON.stringify(r));ok(r.t==='18:20'&&r.day===d2&&r.sorted&&r.cnt,'время, порядок истории или зачёт тренировки: '+JSON.stringify(r));
+ ok(await ev(pg,a=>JSON.stringify(S.week)===a[0]&&JSON.stringify(S.cx)===a[1],[wk,c0]),'запись поменяла план или сам комплекс');
+ /* «Отмена» ничего не оставляет; пустая тренировка без упражнений не сохраняется; выбранный прошедший день подставляется */
+ await ev(pg,()=>qaAction('cx',true));await pg.click('#qlCx [data-qlc=""]');await pg.waitForSelector('#heOk');await pg.click('#heOk');ok(await pg.isVisible('#heOk')&&await ev(pg,n=>S.hist.length===n+1,n0),'тренировка без упражнений сохранилась');
+ await pg.click('#heAddEx');await pg.waitForSelector('#pkOk');await pg.click('#pick [data-ex="pushup"]');await pg.click('#pkOk');await pg.waitForSelector('#heOk');await pg.click('#sheetIn [data-close]');ok(await ev(pg,n=>S.hist.length===n+1,n0)&&!(await pg.isVisible('#heOk')),'«Отмена» оставила запись');
+ /* длительность можно не вписывать: считается по подходам */
+ await ev(pg,()=>qaAction('cx',true));await pg.click('#qlCx [data-qlc=""]');await pg.waitForSelector('#heOk');await pg.click('#heAddEx');await pg.waitForSelector('#pkOk');await pg.click('#pick [data-ex="pushup"]');await pg.click('#pkOk');await pg.waitForSelector('#heOk');await pg.fill('#heT','Без длительности');await pg.click('#heOk');await pg.waitForTimeout(300);
+ {const h=await ev(pg,()=>{const h=S.hist.find(x=>x.title==='Без длительности');return h&&{dur:h.dur,n:h.ex.length}});ok(h&&h.dur>0&&h.n===1,'тренировка с пустой длительностью не сохранилась: '+JSON.stringify(h))}
+ if(await ev(pg,()=>dow()>0)){await ev(pg,()=>{show('home');selDay=dow()-1;renderHome();qaAction('cx',true)});await pg.click('#qlCx [data-qlc="'+c.id+'"]');await pg.waitForSelector('#heOk');ok(await pg.inputValue('#heD')===await ev(pg,()=>weekDates()[dow()-1]),'выбранный прошедший день не подставился');await ev(pg,()=>closeSheet())}
+ await ev(pg,a=>editHist(S.hist.findIndex(h=>h.date===a[0]&&h.cx===a[1])),[d2,c.id]);await pg.fill('#heTm','06:05');await pg.click('#heOk');await pg.waitForTimeout(300);
+ const t2=await ev(pg,a=>{const h=S.hist.find(h=>h.date===a[0]&&h.cx===a[1]);return new Date(h.ts).getHours()+':'+new Date(h.ts).getMinutes()+' '+ds(new Date(h.ts))},[d2,c.id]);ok(t2==='6:5 '+d2,'время в правке не поменялось: '+t2)});
 
 await test('Отдых 5.95: фактический отдых пишется в подход, виден в итогах, подсказка меняет отдых в плане, выключатель',async pg=>{
  await ev(pg,()=>startCx('c1'));await pg.waitForSelector('#woGo');await mark(pg);await pg.waitForSelector('#seOk,#rest.on');if(await pg.isVisible('#seOk'))await pg.click('#seOk');
