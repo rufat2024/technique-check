@@ -26,7 +26,7 @@ public class AudioFocusPlugin extends Plugin {
 
     @PluginMethod
     public void duck(PluginCall call) {
-        int ms = call.getInt("ms", 2500);
+        int ms = NfLogic.num(call.getData().opt("ms"), 2500);
         boolean pause = call.getBoolean("pause", false);
         AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
         handler.removeCallbacks(release);

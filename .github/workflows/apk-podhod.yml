@@ -1,10 +1,11 @@
 name: Build Podhod APK
 # develop: APK для проверки по постоянной ссылке (выпуск podhod-develop), людям ничего не уходит.
+# Обе сборки одинаковые: выпускная (не отладочная), тот же ключ, те же настройки. Правка одних тестов и описаний сборку не запускает.
 # main: выпуск для всех, сервер узнаёт о новой версии и приложение предлагает обновиться.
 on:
   push:
     branches: [main, develop]
-    paths: ['app/**', '.github/workflows/apk-podhod.yml', '.github/workflows/tests.yml', 'index.html', 'vision_bundle.js', 'wasm/**', '*.task']
+    paths: ['app/**', '!app/tests/**', '!app/**/*.md', '.github/workflows/apk-podhod.yml', '.github/workflows/tests.yml', 'index.html', 'vision_bundle.js', 'wasm/**', '*.task']
   workflow_dispatch:
 permissions:
   contents: write
@@ -36,10 +37,16 @@ jobs:
           # версии закреплены точно, чтобы сборка повторялась (отчёт 5.20, п. 13)
           npm i @capacitor/core@9.2.0 @capacitor/cli@9.2.0 @capacitor/android@9.2.0 @capacitor/app@9.0.2 @capacitor/local-notifications@9.0.1 @capacitor-community/text-to-speech@9.0.0 @capgo/capacitor-health@9.0.1 @capacitor-community/bluetooth-le@8.4.0 @capgo/capacitor-social-login@9.0.3 @capacitor-community/speech-recognition@9.0.0 @capacitor-mlkit/barcode-scanning@9.0.0 @capacitor/status-bar@9.0.3 @capacitor/share@9.0.3 @capacitor/filesystem@9.0.0
           cat > capacitor.config.json <<'JSON'
-          {"appId":"com.rufat.podhod","appName":"NookFit","webDir":"www","backgroundColor":"#0e1013","android":{"allowMixedContent":false}}
+          {"appId":"com.rufat.podhod","appName":"NookFit","webDir":"www","backgroundColor":"#0e1013","loggingBehavior":"none","android":{"allowMixedContent":false,"webContentsDebuggingEnabled":false}}
           JSON
           npx cap add android
-          sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          # данные приложения не уходят в резервную копию Android: там вход в аккаунт и личный дневник (правила в res/xml/nf_backup.xml)
+          M=android/app/src/main/AndroidManifest.xml
+          grep -q 'xmlns:tools' $M || sed -i 's#<manifest #<manifest xmlns:tools="http://schemas.android.com/tools" #' $M
+          sed -i -E 's#[[:space:]]android:(allowBackup|fullBackupContent|dataExtractionRules)="[^"]*"##g' $M
+          sed -i 's#<application#<application android:allowBackup="false" android:dataExtractionRules="@xml/nf_backup" tools:replace="android:allowBackup,android:dataExtractionRules"#' $M
+          grep -n 'android:allowBackup="false" android:dataExtractionRules' $M
           python3 ../app/build/icons.py android/app/src/main/res
           cp ../app/build/native/*.java android/app/src/main/java/com/rufat/podhod/
           sed -i 's#</application>#    <service android:name=".HrBgService" android:exported="false" android:foregroundServiceType="connectedDevice" />\n    </application>#' android/app/src/main/AndroidManifest.xml
@@ -76,7 +83,10 @@ jobs:
       # Подпись APK: секретный ключ из секретов репозитория NF_KEYSTORE_B64 (файл .p12 в base64) и NF_KEYSTORE_PASS.
       # Без секретов сборка падает (старый открытый ключ debug.keystore удалён с 22.12, начиная с podhod-178).
       # Отпечаток нового ключа SHA-1 C4:4E:A3:E9:DE:3C:C2:4B:1A:AB:62:37:F2:2E:14:D1:70:FA:D8:18 (его же добавить в Google Cloud для входа).
-      - name: Build debug APK
+      # Людям и на проверку идёт одна и та же выпускная сборка (отладка выключена).
+      # minifyEnabled false: модули приложения Capacitor находит по именам, сжатие кода их ломает.
+      # Lint для выпуска выключен, как и раньше его не было в отладочной сборке: сборка не должна падать из-за чужих модулей.
+      - name: Build APK
         env:
           NF_KEYSTORE_B64: ${{ secrets.NF_KEYSTORE_B64 }}
           NF_KEYSTORE_PASS: ${{ secrets.NF_KEYSTORE_PASS }}
@@ -85,8 +95,13 @@ jobs:
             echo "$NF_KEYSTORE_B64" | base64 -d > /tmp/nf.p12
             cat >> pbuild/android/app/build.gradle <<'GRADLE'
           android {
-            signingConfigs { nf { storeFile file('/tmp/nf.p12'); storeType 'pkcs12'; storePassword System.getenv('NF_KEYSTORE_PASS'); keyAlias 'nookfit'; keyPassword System.getenv('NF_KEYSTORE_PASS') } }
-            buildTypes { debug { signingConfig signingConfigs.nf } }
+            lint { checkReleaseBuilds = false }
+            buildTypes { release { debuggable = false; minifyEnabled = false } }
+            // в шаге сборки для магазина этого пароля нет: там подпись задаётся ключом загрузки
+            if (System.getenv('NF_KEYSTORE_PASS')) {
+              signingConfigs { nf { storeFile file('/tmp/nf.p12'); storeType 'pkcs12'; storePassword System.getenv('NF_KEYSTORE_PASS'); keyAlias 'nookfit'; keyPassword System.getenv('NF_KEYSTORE_PASS') } }
+              buildTypes { release { signingConfig = signingConfigs.nf } }
+            }
           }
           GRADLE
             echo "Подпись: секретный ключ NookFit"
@@ -96,13 +111,18 @@ jobs:
           cd pbuild/android
           chmod +x gradlew
           # тесты Android обязательны: после последней неудачной попытки сборка падает, даже если APK уже создан
-          ok=0; for i in 1 2 3 4; do if ./gradlew assembleDebug testDebugUnitTest --no-daemon; then ok=1; break; fi; echo "retry $i (Maven 429?)"; [ $i -lt 4 ] && sleep 90; done
+          ok=0; for i in 1 2 3 4; do if ./gradlew assembleRelease testDebugUnitTest --no-daemon; then ok=1; break; fi; echo "retry $i (Maven 429?)"; [ $i -lt 4 ] && sleep 90; done
           [ "$ok" = 1 ] || { echo "Сборка или тесты Android не прошли"; exit 1; }
-          test -f app/build/outputs/apk/debug/app-debug.apk
-          cp app/build/outputs/apk/debug/app-debug.apk ../../podhod.apk
+          test -f app/build/outputs/apk/release/app-release.apk
+          cp app/build/outputs/apk/release/app-release.apk ../../podhod.apk
           if unzip -l ../../podhod.apk | grep -q libbarhopper; then echo "libbarhopper попал в APK"; exit 1; fi
-          AS=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)apksigner
-          $AS verify --print-certs ../../podhod.apk | grep -i "SHA-1\|SHA-256\|DN"
+          BT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)
+          ${BT}aapt2 dump badging ../../podhod.apk > /tmp/badging.txt
+          grep "^package: name='com.rufat.podhod'" /tmp/badging.txt
+          if grep -q "application-debuggable" /tmp/badging.txt; then echo "::error::APK отладочный"; exit 1; fi
+          unzip -p ../../podhod.apk assets/capacitor.config.json | tr -d ' \t' > /tmp/capcfg.txt
+          grep '"webContentsDebuggingEnabled":false' /tmp/capcfg.txt; grep '"loggingBehavior":"none"' /tmp/capcfg.txt
+          ${BT}apksigner verify --print-certs ../../podhod.apk | grep -i "SHA-1\|SHA-256\|DN"
           rm -f /tmp/nf.p12
           ls -la ../../podhod.apk
       # Сборка для Google Play (AAB), подписанная ключом загрузки. Выполняется, только когда в секретах репозитория есть ключ:
@@ -145,7 +165,7 @@ jobs:
           tag_name: podhod-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           name: NookFit APK ${{ github.run_number }}
-          make_latest: false
+          make_latest: true # «Последний выпуск» на странице репозитория — это NookFit
           files: |
             podhod.apk
             nookfit.aab

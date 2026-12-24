@@ -98,11 +98,12 @@ await t('фото блюда через ИИ и миниатюры на серв
  const r=await call('/api/thumbs?keys=m1,zz',{token:A.token});assert.deepEqual(r.body.th,{m1:'data:image/jpeg;base64,AAAA'});
  const o=await call('/api/thumbs?keys=m1',{token:B.token});assert.deepEqual(o.body.th,{});
  const g2=(await call('/api/state',{token:A.token})).body.state;assert.ok(!JSON.stringify(g2).includes('AAAA'))});
-await t('еда по фото: ИИ получает снимок и записывает блюда по photo_id',async()=>{const s=st('Аня',{share:{edit:false}});s.food={days:{},snaps:[{id:'ph1',ts:1,d:'2026-12-16',st:'wait',data:'data:image/jpeg;base64,/9j/4AAQ'}]};await call('/api/state',{method:'PUT',token:A.token,body:{state:s,force:true}});
+await t('еда по фото: ИИ получает снимок и записывает блюда по photo_id',async()=>{const s=st('Аня',{share:{edit:false,w_food:true}});s.food={days:{},snaps:[{id:'ph1',ts:1,d:'2026-12-16',st:'wait',data:'data:image/jpeg;base64,/9j/4AAQ'}]};await call('/api/state',{method:'PUT',token:A.token,body:{state:s,force:true}});
  const g=(await mcp(A.mcp,'get_food_photos')).body.result.content;assert.ok(g.some(c=>c.type==='image'&&c.mimeType==='image/jpeg')&&g.some(c=>/ph1/.test(c.text||'')));
  await mcp(A.mcp,'log_food',{photo_id:'ph1',name:'Плов',kcal:400,protein_g:15,fat_g:14,carbs_g:50,grams:250});await mcp(A.mcp,'log_food',{photo_id:'ph1',name:'Салат',kcal:120,note:'Оценка примерная'});
  const f=(await call('/api/state',{token:A.token})).body.state.food;assert.equal(f.snaps[0].st,'done');assert.equal(f.snaps[0].data,undefined);assert.equal(f.snaps[0].kcal,520);assert.equal(f.snaps[0].n,2);assert.equal(f.days['2026-12-16'].items.length,2);assert.equal(f.days['2026-12-16'].items[0].g,250);
- const e=await mcp(A.mcp,'log_food',{photo_id:'nope',name:'x',kcal:1});assert.ok(e.body.result.isError);const w=await mcp(A.mcp,'log_food',{name:'x',kcal:1});assert.ok(w.body.result.isError);
+ const e=await mcp(A.mcp,'log_food',{photo_id:'nope',name:'x',kcal:1});assert.ok(e.body.result.isError);{const q=(await call('/api/state',{token:A.token})).body.state;q.share.w_food=false;await call('/api/state',{method:'PUT',token:A.token,body:{state:q,force:true}})}
+ for(const x of [{name:'x',kcal:1},{photo_id:'ph1',name:'x',kcal:1}])assert.ok((await mcp(A.mcp,'log_food',x)).body.result.isError,'запись без разрешения: '+JSON.stringify(x));
  const n=JSON.parse((await mcp(A.mcp,'get_food_photos')).body.result.content[0].text);assert.ok(/нет/.test(n.note))});
 await t('здоровье для ИИ: сон не длиннее окна, REM и пульс покоя без данных = null',async()=>{const s=st('Аня',{share:{}});s.health={last:Date.now(),steps:[],hr:[{d:'2026-12-10',avg:125,min:101,max:160,rest:102,calc:102}],sleep:[{d:'2026-12-10',min:1068,deep:200,light:868,rem:0,awake:0,start:'2026-12-10T00:10:00.000Z',end:'2026-12-10T09:10:00.000Z',staged:true}]};
  await call('/api/state',{method:'PUT',token:A.token,body:{state:s,force:true}});const h=JSON.parse((await mcp(A.mcp,'get_health')).body.result.content[0].text);
@@ -260,6 +261,70 @@ await t('даты: неверная дата не записывается, сл
  /* другой человек: его вода и состояние не изменились */
  await mcp(A.mcp,'log_food',{water_ml:100,date:'2026-12-02'});const a=(await call('/api/state',{token:A.token})).body.state;assert.equal(a.food.days['2026-12-02'].water,100);
  await call('/api/state',{method:'PUT',token:A.token,body:{state:JSON.parse(txt).state,force:true}});await call('/api/state',{method:'PUT',token:B.token,body:{state:JSON.parse(keep),force:true}})});
+/* ---------- 6.27: проверка полей, отметки правок, отмена, доступ ---------- */
+const dA=n=>new Date(Date.now()-n*864e5).toISOString().slice(0,10);const Jt=r=>JSON.parse(r.body.result.content[0].text),errT=r=>r.body.result.isError?r.body.result.content[0].text:'';
+const setS=async(x)=>{await call('/api/state',{method:'PUT',token:B.token,body:{state:x,force:true}});return x};const getS=async()=>(await call('/api/state',{token:B.token})).body.state;
+const ALLW=()=>Object.fromEntries(['hist','plan','meas','profile','inv','food','habits','mood','cycle','intimW','ex','steps','sleep','hr'].flatMap(k=>[[k,true],['w_'+k,true]]));
+await t('6.27: неверные значения ИИ не записываются, ошибка называет поле, данные прежние',async()=>{
+ const base=st('Б',{share:{...ALLW(),set_rem:true,w_set_rem:true,set_prof:true,w_set_prof:true,set_look:true,w_set_look:true},settings:{remind:{on:false,time:'18:00'},goalWeight:null,mode:'auto',rem:{food:{on:false,late:30,t:['09:00']}}},cx:[{id:'c1',name:'А',items:[{ex:'squat',sets:3,reps:10}]}]});await setS(base);const was=JSON.stringify(await getS());
+ const X=[['add_measurement',{weight:'много'},'weight'],['add_measurement',{weight:NaN},''],['add_measurement',{weight:5},'weight'],['add_measurement',{waist:-3},'waist'],['add_measurement',{},'weight'],['add_measurement',{date:dA(-3),weight:80},'date'],['add_measurement',{weight:80,wieght:1},'wieght'],
+  ['update_profile',{freq:'<b>'},'freq'],['update_profile',{freq:9},'freq'],['update_profile',{age:-5},'age'],['update_profile',{height:20},'height'],['update_profile',{equip:'db'},'equip'],['update_profile',{equip:['ракета']},'equip'],['update_profile',{goal:'win'},'goal'],['update_profile',{},''],
+  ['save_complex',{name:'Х',items:[]},'items'],['save_complex',{name:'Х',items:[{ex:'squat',sets:99}]},'items[0].sets'],['save_complex',{name:'Х',items:[{ex:'squat',reps:'8-12'}]},'items[0].reps'],['set_schedule',{day:9},'day'],['set_schedule',{day:1.5},'day'],
+  ['log_food',{name:'Суп',kcal:99999},'kcal'],['log_food',{name:'Суп',kcal:1,time:'25:00'},'time'],['log_food',{water_ml:50000},'water_ml'],['log_food',{},''],['save_food_item',{name:'Суп'},'kcal_100'],['save_food_item',{name:'Суп',kcal_100:50,fat_100:300},'fat_100'],
+  ['log_workout',{date:dA(1),minutes:5000},'minutes'],['log_workout',{date:dA(1),minutes:30,start:dA(9)+'T10:00'},'start'],['log_workout',{date:dA(1),minutes:30,hr_avg:900},'hr_avg'],['log_mood',{mood:7},'mood'],['log_mood',{mood:'хорошо'},'mood'],['log_habit',{habit:{a:1}},'habit'],['set_coach_note',{},'text'],['update_shopping_list',{add:['молоко']},'add[0]']];
+ for(const[tool,args,field]of X){const e=errT(await mcp(B.mcp,tool,args));assert.ok(e&&e.includes(field),tool+' '+JSON.stringify(args)+': '+(e||'принято'))}
+ const now=await getS();assert.equal(JSON.stringify(now),was,'что-то записалось');
+ /* настройки: неверное попадает в rejected с именем поля, верное записывается, вложенное дополняется, а не заменяется */
+ const r=Jt(await mcp(B.mcp,'set_app_settings',{settings:{remind:{time:'<b>'},goalWeight:'<i>',rem:{food:{on:true}},mode:'dark'},profile:{freq:'<b>',age:40},food_goals:{kcal:'много',p:120}}));
+ assert.deepEqual(r.changed,['rem','mode','profile.age','food_goals.p']);for(const k of ['remind.time','goalWeight','profile.freq','food_goals.kcal'])assert.ok(r.rejected.some(x=>x.startsWith(k)),k+' '+r.rejected);
+ const f=await getS();assert.deepEqual(f.settings.rem,{food:{on:true,late:30,t:['09:00']}});assert.equal(f.settings.remind.time,'18:00');assert.equal(f.profile.age,40);assert.equal(f.food.goals.p,120)});
+await t('6.27: верные значения очищаются: запятая в числе, время, управляющие символы, угловые скобки в названиях',async()=>{
+ await setS(st('Б',{share:ALLW(),meas:[{date:dA(0),weight:70,waist:80}]}));
+ assert.ok(!errT(await mcp(B.mcp,'add_measurement',{date:dA(0),weight:'82,5'})));let s=await getS();assert.equal(s.meas[0].weight,82.5);assert.equal(s.meas[0].waist,80,'обхват пропал');
+ const c=Jt(await mcp(B.mcp,'save_complex',{name:'  Ноги\u0007 <b>и</b>  спина ',items:[{ex:'squat',name:'Присед'}]}));assert.equal(c.name,'Ноги bи/b спина');
+ await mcp(B.mcp,'log_food',{name:'Суп',kcal:'120.4',time:'8:05'});s=await getS();const i=Object.values(s.food.days)[0].items[0];assert.equal(i.kcal,120);assert.equal(i.t,'08:05');
+ await mcp(B.mcp,'set_schedule',{day:'Среда',complex_id:c.id});assert.equal((await getS()).week[2],c.id)});
+await t('6.27: справочник еды: меняется только переданное, белки и жиры не обнуляются',async()=>{
+ await setS(st('Б',{share:ALLW()}));await mcp(B.mcp,'save_food_item',{name:'Плов',kcal_100:200,protein_100:8,fat_100:9,carbs_100:22,portion_g:250});
+ assert.ok(!errT(await mcp(B.mcp,'save_food_item',{name:'плов',kcal_100:210})));assert.ok(!errT(await mcp(B.mcp,'save_food_item',{name:'Плов',fat_100:10})));
+ const r=(await getS()).food.ref[0];assert.deepEqual([r.k,r.p,r.f,r.c,r.g],[210,8,10,22,250])});
+await t('6.27: каждая правка ИИ оставляет отметку, чтобы телефон принял её при слиянии',async()=>{
+ const t0=Date.now(),d=dA(2);await setS(st('Б',{share:{...ALLW(),set_wo:true,w_set_wo:true},settings:{rest:90},cx:[{id:'c1',name:'А',items:[{ex:'squat'},{ex:'u1'}]},{id:'c2',name:'Б',items:[]}],week:{0:'c1',1:'c2'},custom:[{id:'u1',n:'Моё',m:['abs']}],habits:{days:{[d]:{alc:1}},custom:[]},life:{cycle:{periods:[{s:dA(60),e:null},{s:dA(30),e:null}],days:{}}},food:{days:{},goals:{kcal:2000}}}));
+ await mcp(B.mcp,'delete_exercise',{id:'u1'});let s=await getS();assert.ok(s.tomb['x:u1']>=t0);assert.ok(s.cx.find(c=>c.id==='c1').mt>=t0,'комплекс без отметки');
+ await mcp(B.mcp,'delete_complex',{id:'c1'});s=await getS();assert.ok(s.tomb['c:c1']>=t0);assert.equal(s.week[0],null);assert.ok(s.fmt['w:0']>=t0);assert.ok(!s.fmt['w:1'],'отметка у нетронутого дня');
+ await mcp(B.mcp,'save_complex',{id:'c2',name:'В',items:[{ex:'squat'}]});await mcp(B.mcp,'update_profile',{age:44,place:'gym'});await mcp(B.mcp,'set_app_settings',{settings:{rest:60},food_goals:{kcal:2500}});await mcp(B.mcp,'log_habit',{date:d,habit:'alc',on:false});await mcp(B.mcp,'log_cycle_periods',{periods:[{start:dA(30),end:dA(26)}],remove:[dA(60)]});
+ s=await getS();assert.ok(s.cx[0].mt>=t0);for(const k of ['p:age','p:place','s:rest','fg:kcal','S:inv','hb:'+d+'|alc'])assert.ok(s.fmt[k]>=t0,k);assert.ok(!s.fmt['p:height']);assert.ok(s.tomb['hb:'+d+'|alc']>=t0);
+ const c=s.life.cycle;assert.ok(c.periods[0].mt>=t0&&s.tomb['cp:'+dA(60)]>=t0&&c.gone.includes(dA(60)))});
+await t('6.27: отмена срабатывает после синхронизации телефона, а если нечего отменять, правка остаётся неотменённой с причиной',async()=>{
+ const undo=async tool=>{const e=(await call('/api/ai-edits',{token:B.token})).body.edits.find(x=>x.tool===tool&&!x.undone);assert.ok(e,'нет правки '+tool);const u=(await call('/api/ai-edits/'+e.id+'/undo',{method:'POST',token:B.token})).body;return{...u,left:!(await call('/api/ai-edits',{token:B.token})).body.edits.find(x=>x.id===e.id).undone}};
+ const d=dA(1);await setS(st('Б',{share:{...ALLW(),set_rem:true,w_set_rem:true},settings:{rem:{food:{on:false}}},custom:[],food:{days:{[d]:{items:[],water:200,wl:[{id:'w1',ml:200}],w0:0}},shop:[]},habits:{days:{},custom:[]}}));
+ await mcp(B.mcp,'log_workout',{date:d,title:'Лишняя',minutes:40});await mcp(B.mcp,'log_food',{date:d,water_ml:300});await mcp(B.mcp,'set_app_settings',{settings:{rem:{food:{on:true}}}});await mcp(B.mcp,'log_habit',{date:d,habit:'alc'});await mcp(B.mcp,'update_shopping_list',{add:[{name:'Молоко'}]});await mcp(B.mcp,'save_exercise',{name:'Ножницы сидя на краю',muscles:['abs']});await mcp(B.mcp,'log_mood',{mood:2,date:d});
+ /* телефон: дописал тренировке расчётные калории и id, налил воды, дополнил настройку умолчаниями, поправил самочувствие */
+ let s=await getS();assert.equal(s.hist.length,1);Object.assign(s.hist[0],{id:String(s.hist[0].ts),kcal:210,kcalSrc:'band',mt:Date.now()+5});const y=s.food.days[d];y.wl.push({id:'w2',ml:150});y.water=650;s.settings.rem={water:{on:false},food:{hint:true,on:true}};s.life.mood[0].m='sick';s.cx=[{id:'c9',name:'А',items:[{ex:s.custom[0].id},{ex:'squat'}]}];await setS(s);
+ let u=await undo('log_workout');assert.equal(u.done,1);assert.ok(!u.left);u=await undo('log_food');assert.equal(u.done,1);u=await undo('set_app_settings');assert.equal(u.done,1);u=await undo('log_habit');assert.equal(u.done,1);u=await undo('update_shopping_list');assert.equal(u.done,1);u=await undo('save_exercise');assert.equal(u.done,1);
+ u=await undo('log_mood');assert.equal(u.done,0);assert.ok(u.left&&/менял/.test(u.why),JSON.stringify(u));
+ s=await getS();assert.equal(s.hist.length,0);assert.ok(Object.keys(s.tomb).some(k=>k.startsWith('h:')));assert.equal(s.food.days[d].water,350);assert.deepEqual(s.food.days[d].wl.map(x=>x.id),['w1','w2']);
+ assert.deepEqual(s.settings.rem,{water:{on:false},food:{hint:true,on:false}});assert.ok(!s.habits.days[d].alc);assert.ok(s.food.shop[0].del);assert.equal(s.custom.length,0);assert.deepEqual(s.cx[0].items.map(i=>i.ex),['squat']);assert.equal(s.life.mood[0].m,'sick')});
+await t('6.27: самочувствие пишется названием, а отдаётся оценкой 1–5, в том числе старые записи',async()=>{
+ const d=dA(1);await setS(st('Б',{share:ALLW(),life:{mood:[{id:'a',d,t:'10:00',m:2},{id:'b',d,t:'11:00',m:'calm'}]}}));assert.equal(Jt(await mcp(B.mcp,'log_mood',{mood:4,date:d})).mood,4);
+ assert.equal((await getS()).life.mood[2].m,'happy');assert.deepEqual(Jt(await mcp(B.mcp,'get_mood')).entries.map(e=>e.mood),[2,4,4])});
+await t('6.27: галочки доступа действуют в каждом инструменте',async()=>{
+ const d=dA(400),no=async(t,a)=>assert.ok(errT(await mcp(B.mcp,t,a)),t+' '+JSON.stringify(a)+' сработал без разрешения');
+ const sum=[{d:dA(1),good:['Тренировка','Сон от 7 часов','Вода по норме','Моя зарядка'],bad:['Алкоголь','Перебор калорий','Мало сна'],pts:-1}],only=(...k)=>Object.fromEntries(['hist','plan','meas','profile','inv','food','steps','sleep','hr','ex'].flatMap(x=>[[x,k.includes(x)],['w_'+x,k.includes(x)]]));
+ await setS(st('Б',{share:{...only('hist','inv'),habits:true},habSum:sum,himp:{days:{},wo:[]}}));
+ const r=Jt(await mcp(B.mcp,'import_health_history',{days:[{date:d,steps:5000,sleep_min:400,active_min:30}],workouts:[{date:d,minutes:20,hr_avg:120}]}));assert.match(r.not_allowed,/steps/);let s=await getS();assert.deepEqual(s.himp.days[d],{mn:30});assert.equal(s.himp.wo[0].ha,undefined);
+ await no('import_health_history',{days:[{date:d,steps:5000}]});await no('set_coach_note',{text:'Привет'});await no('log_food',{name:'Суп',kcal:1});await no('add_measurement',{weight:80});
+ const p=Jt(await mcp(B.mcp,'update_profile',{place:'gym'}));assert.deepEqual(Object.keys(p.profile).sort(),['equip','place']);await no('update_profile',{});await no('update_profile',{age:33});
+ const h=Jt(await mcp(B.mcp,'get_habits')).days[0];assert.deepEqual([h.good,h.bad],[['Тренировка','Моя зарядка'],[]]);assert.equal(h.pts,2);
+ s=await getS();s.habits={days:{[dA(1)]:{alc:1}},custom:[]};await setS(s);assert.deepEqual(Jt(await mcp(B.mcp,'get_habits')).days[0].bad,['Алкоголь'],'отмеченное вручную — часть привычек');
+ /* скрытое ИИ и не меняет, даже если осталась старая общая галочка */
+ await setS(st('Б',{share:{edit:true,meas:false}}));await no('add_measurement',{weight:80})});
+await t('6.27: выключенный личный раздел закрыт для ИИ, даже если галочка осталась; включение раздела доступ не открывает',async()=>{
+ const sh={mood:true,w_mood:true,cycle:true,w_cycle:true,intimW:true,w_intimW:true,set_life:true,w_set_life:true};await setS(st('Б',{share:sh,settings:{mods:{mood:false,cycle:false}}}));
+ const list=async()=>(await call('/mcp/'+B.mcp,{method:'POST',body:{jsonrpc:'2.0',id:1,method:'tools/list'}})).body.result.tools.map(x=>x.name);
+ for(const[t,a]of[['get_mood'],['log_mood',{mood:3}],['get_cycle'],['log_cycle_periods',{periods:[{start:dA(3)}]}],['get_intimacy'],['log_intimacy',{entries:[{date:dA(1)}]}]])assert.ok(errT(await mcp(B.mcp,t,a)),t);assert.ok(!(await list()).some(n=>/mood|cycle|intim/.test(n)));
+ await mcp(B.mcp,'set_app_settings',{settings:{mods:{cycle:true}}});const s=await getS();assert.equal(s.settings.mods.cycle,true);assert.equal(s.share.cycle,false);assert.ok(errT(await mcp(B.mcp,'get_cycle')));
+ await setS(st('Б',{share:sh,settings:{mods:{cycle:true,intim:true}}}));assert.equal((await list()).filter(n=>/mood|cycle|intim/.test(n)).length,6)});
 await t('смена MCP-адреса, выход, удаление аккаунта',async()=>{const r=(await call('/api/mcp/rotate',{method:'POST',token:A.token})).body;assert.equal((await mcp(A.mcp,'get_overview')).status,401);assert.equal((await mcp(r.mcp,'get_overview')).status,200);
  assert.equal((await call('/api/auth/logout',{method:'POST',token:B.token})).status,200);assert.equal((await call('/api/state',{token:B.token})).status,401);
  assert.equal((await call('/api/account',{method:'DELETE',token:A.token})).status,200);assert.equal((await call('/api/state',{token:A.token})).status,401);assert.ok(!T.state.has('u:111')&&!T.users.has('111'));assert.ok(!T.hist.some(r=>r.sid==='u:111')&&!T.edits.some(r=>r.sid==='u:111'),'копии и правки ИИ не удалены');assert.ok(T.state.has('u:222')&&T.state.has('main'))});

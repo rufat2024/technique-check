@@ -1108,9 +1108,9 @@ await test('Фото еды: ИИ ставит фото блюду, миниат
 await test('Справочник: «Часто ем» показывает позиции справочника, категорию можно сменить в карточке',async pg=>{
  await ev(pg,()=>{S.food={days:{}};const f=foodState();for(let i=0;i<3;i++){const d=new Date(Date.now()-i*864e5).toISOString().slice(0,10);f.days[d]={items:[{id:'a'+i,n:'Огурцы свежие',kcal:15,p:1,g:100},{id:'b'+i,n:'Суп бабушкин тест',kcal:300,p:10,f:8,c:30,g:300}],water:0}}f.days[today()]=f.days[today()]||{items:[],water:0};show('eat');openRef()});
  await pg.click('#frTabs [data-frt=fav]');const t=await pg.innerText('#frList');ok(t.includes('Огурцы свежие')&&t.includes('записано 3 раз')&&t.includes('Суп бабушкин тест'),'нет позиций: '+t.slice(0,120));
- ok(await pg.locator('#frList [data-rf]').count()===2&&await pg.locator('#frList [data-rff]').count()===0,'строки не из справочника');ok(await ev(pg,()=>{const r=refState().find(q=>q.n==='Суп бабушкин тест');return r&&r.k===100&&r.g===300}),'своё блюдо не попало в справочник на 100 г');
- await pg.click('#frList [data-rf="Огурцы свежие"]');await pg.waitForTimeout(300);ok(await pg.isVisible('#sheet #rcKind'),'нет выбора категории');await pg.click('#rcKind [data-rck=d]');await pg.waitForTimeout(300);
- ok(await ev(pg,()=>refGet('Огурцы свежие').kind==='d'),'категория не сменилась');ok(await pg.locator('#rcKind .on[data-rck=d]').count()===1,'карточка не обновилась');await ev(pg,()=>{closeSheet();closeFull('fref');S.food={};save()})});
+ ok(await pg.locator('#frList [data-rf]').count()===2&&await pg.locator('#frList [data-rff]').count()===0,'строки не из справочника');ok(await ev(pg,()=>!refState().length),'показ вкладки записал в справочник');await pg.click('#frList [data-rf="Суп бабушкин тест"]');await pg.click('#rcEdit');ok(await ev(pg,()=>{const r=refState().find(q=>q.n==='Суп бабушкин тест');return r&&r.k===100&&r.g===300&&!r.auto}),'своё блюдо не попало в справочник на 100 г');await pg.click('#sheetIn [data-close]');
+ await pg.click('#frList [data-rf="Огурцы свежие"]');await pg.waitForTimeout(300);ok(await pg.isVisible('#sheet #rcKind'),'нет выбора категории');await pg.click('#rcKind [data-rck=p]');await pg.waitForTimeout(300);
+ ok(await ev(pg,()=>refGet('Огурцы свежие').kind==='p'),'категория не сменилась');ok(await pg.locator('#rcKind .on[data-rck=p]').count()===1,'карточка не обновилась');await ev(pg,()=>{closeSheet();closeFull('fref');S.food={};save()})});
 await test('Кольца дня идут на второй круг, мини-окно тренировки показывает таймер и пульс',async pg=>{
  const r=await ev(pg,()=>{const d=document.createElement('div');d.innerHTML=hlRings({kcal:892,steps:3745,min:62},{kcal:500,steps:8000,min:30});return[...d.querySelectorAll('[data-ring]')].map(g=>g.dataset.ring+g.dataset.lap+':'+g.querySelectorAll('circle').length).join(' ')});
  ok(r==='kcal1:4 steps0:2 min2:4','кольца: '+r);
@@ -1214,7 +1214,7 @@ await test('«Назад» во время отдыха не отменяет о
  await ev(pg,async()=>{S.settings.camSet=false;await startItems('Тест',[{ex:'curl',sets:3,reps:10,w:10,rest:60}],null)});await pg.waitForTimeout(300);
  await ev(pg,()=>startRest(60));await pg.waitForTimeout(200);ok(await ev(pg,()=>backKey()),'«Назад» не обработан');await pg.waitForTimeout(200);
  ok(!(await pg.isVisible('#wo.on'))&&await ev(pg,()=>!!(S.active&&S.active.rest)),'«Назад» отменил отдых');
- await ev(pg,()=>{S.active.rest.end=Date.now()+40000;openWorkout()});await pg.waitForTimeout(300);ok(await pg.isVisible('#rest.on'),'отдых не вернулся при открытии тренировки');
+ await ev(pg,()=>{rest.end=S.active.rest.end=Date.now()+40000;openWorkout()});await pg.waitForTimeout(300);ok(await pg.isVisible('#rest.on'),'отдых не вернулся при открытии тренировки');
  const left=await ev(pg,()=>Math.round((rest.end-Date.now())/1000));ok(left>35&&left<=40,'отдых вернулся не с тем временем: '+left);
  await ev(pg,()=>{stopRest();S.active=null;closeFull('wo')});
  /* проверка техники во встроенном режиме: тела нет в кадре дольше 4 с, просьба уходит приложению */
@@ -2016,7 +2016,7 @@ await test('Отчёт 5.44, R2: еда, вода и комплекс не те�
   if(a==='del'){await pg.click('#feDel');await pg.click('#askY')}else if(a==='water'){await pg.fill('#wlA','500');await pg.click('#wlOk')}else if(a==='cx'){await pg.fill('#cxeName','К2');await pg.click('#cxeBack')}
   else{if(a==='move')await pg.fill('#feD',await ev(pg,()=>dShift(today(),-1)));await pg.fill('#recA','200');await pg.click('#feOk')}
   await pg.waitForTimeout(1000);const r=await ev(pg,()=>[S,SRV.s].map(q=>{const f=d=>((q.food.days[d]||{}).items||[]).map(x=>x.kcal).join('+');return[f(today()),f(dShift(today(),-1)),q.food.days[today()].wl.map(w=>w.ml).join(),q.cx.map(c=>c.name).join(),q.coachNote&&q.coachNote.text].join('|')}));
-  const want={save:'220||200|К1|облако',del:'||200|К1|облако',move:'|220|200|К1|облако',new:'111+220||200|К1|облако',water:'111||500|К1|облако',cx:'111||200|К2|облако'}[a];ok(r[0]===want&&r[1]===want,a+': '+JSON.stringify(r))}});
+  const want=/* 6.27: правка веса считает от значений записи (111 на 100 г), а не от справочника */{save:'222||200|К1|облако',del:'||200|К1|облако',move:'|222|200|К1|облако',new:'111+220||200|К1|облако',water:'111||500|К1|облако',cx:'111||200|К2|облако'}[a];ok(r[0]===want&&r[1]===want,a+': '+JSON.stringify(r))}});
 await test('Отчёт 5.44, R3, R4, R6: «Отмена» откатывает подходы, секунды не округляются, отказ от удаления хранит ввод',async pg=>{
  const r=await ev(pg,async()=>{const o={};S.hist=[{date:today(),title:'Q',dur:175,ex:[{id:'curl',target:10,sets:[{w:8,reps:11},{w:8,reps:10}]}]}];
   editHist(0);document.querySelector('[data-hs="0.0.reps"]').value=27;document.querySelector('[data-ha="0"]').click();document.querySelector('#sheetIn [data-close]').click();o.cancel=S.hist[0].ex[0].sets.map(s=>s.reps).join();
@@ -3035,8 +3035,8 @@ await test('6.10: целевой вес ниже здорового не при�
  await ev(pg,()=>{S.settings.goalWeight=0;setGoalW(()=>{})});await pg.fill('#gw','30');await pg.click('#gwOk');ok(await ev(pg,()=>!S.settings.goalWeight),'цель 30 кг сохранилась')});
 
 await test('6.10: «приём не записан → Добавить» ставит этот приём и его время',async pg=>{
- const d=await ev(pg,()=>{show('eat');window.REC_T='13:30';window.REC_ML='l';const r=refAll()[0];foodEdit(-1,{n:r.n});const el=document.querySelector('#sheetIn'),on=el.querySelector('#feMl .on');return{t:el.querySelector('#feT').value,ml:on&&on.dataset.ml,left:window.REC_T}});
- ok(d.t==='13:30'&&d.ml==='l'&&!d.left,JSON.stringify(d))});
+ const d=await ev(pg,()=>{show('eat');const r=refAll()[0];foodEdit(-1,{n:r.n},{t:'13:30',ml:'l'});const el=document.querySelector('#sheetIn'),on=el.querySelector('#feMl .on');return{t:el.querySelector('#feT').value,ml:on&&on.dataset.ml}});
+ ok(d.t==='13:30'&&d.ml==='l',JSON.stringify(d))});
 
 await test('6.10: «Главное» и «Анализ» есть на Сводке сразу после запуска',async pg=>{
  await pg.reload();await pg.waitForTimeout(700);const d=await ev(pg,()=>({v:view,q:!!document.querySelector('#sumPage #q3'),a:!!document.querySelector('#sumPage #anSum')}));ok(d.v==='sum'&&d.q&&d.a,JSON.stringify(d))});

@@ -5,7 +5,8 @@ const DAYN=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
 const KEY='podhod-v2';
 const CHECK_URL=location.pathname.includes('/app/')?'../index.html':'check/index.html';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const num=v=>String(v).replace('.',',');
+/* числа и даты приходят и из облака: на случай, если там окажется текст, он выводится как текст (6.27) */
+const num=v=>esc(String(v).replace('.',','));
 /* литры воды: 1,25 л, а не 1,3 — чтобы сходилось с миллилитрами дневника */
 const litr=ml=>num(+((+ml||0)/1000).toFixed(2));
 /* склонение: plur(3,'тренировка','тренировки','тренировок') */
@@ -25,7 +26,7 @@ const fmt=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%6
 const ds=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today=()=>ds(new Date());
 const dow=d=>((d?new Date(d+'T12:00'):new Date()).getDay()+6)%7;
-const dshort=d=>d.slice(8)+'.'+d.slice(5,7);
+const dshort=d=>{d=esc(d);return d.slice(8)+'.'+d.slice(5,7)};
 const uid=()=>Math.random().toString(36).slice(2,9);
 const clone=o=>JSON.parse(JSON.stringify(o));
 
@@ -50,7 +51,7 @@ function hydrate(s){const d=defaults();for(const k in d)if(s[k]==null)s[k]=d[k];
 function load(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
  if(!s){s=defaults();try{const o=JSON.parse(localStorage.getItem('podhod-v1'));if(o){migrate(o,s);s.onb=true}}catch(e){}}else if(s.onb==null)s.onb=true;
  return hydrate(s)}
-function fixSettings(s,d){d=d||defaults();s.settings=Object.assign({},d.settings,s.settings||{});s.settings.remind=Object.assign({},d.settings.remind,s.settings.remind||{});s.profile.sex=s.profile.sex||'m';s.share=Object.assign({hist:true,plan:true,meas:true,profile:true,steps:true,sleep:true,hr:true,inv:true,med:false,spo2:true,food:true,photos:false,edit:true},s.share||{});delete s.photos;if(typeof fixInv==='function')fixInv(s)}
+function fixSettings(s,d){d=d||defaults();s.settings=Object.assign({},d.settings,s.settings||{});s.settings.remind=Object.assign({},d.settings.remind,s.settings.remind||{});s.profile.sex=s.profile.sex||'m';s.share=Object.assign({hist:true,plan:true,meas:true,profile:true,steps:true,sleep:true,hr:true,inv:true,med:false,spo2:true,food:true,photos:false,edit:true},s.share||{});delete s.photos;if(typeof fixInv==='function')fixInv(s);if(typeof nzState==='function')nzState(s)}
 function migrate(o,s){
  const map={0:'c1',2:'c2',4:'c3'};
  if(o.plan)for(const d in map){const p=o.plan[d];const c=s.cx.find(x=>x.id===map[d]);if(p&&p.items&&c)c.items=p.items.map(i=>({ex:i.id,sets:i.sets,reps:i.reps,w:i.w,rest:i.rest,step:i.step}))}
@@ -170,14 +171,50 @@ function say(t){if(!S.settings.voice||!t)return;try{const T=window.Capacitor&&Ca
  if(window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';speechSynthesis.speak(u)}}catch(e){}}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)}
 
+/* ---------- единый список окон ---------- */
+/* Окно: всё, что закрывает экран, то есть шторка (#sheet), отдых (#rest) и полноэкранные окна (.full). Видимым считается окно с классом on,
+   если оно не свёрнуто (min), не встроено в страницу (emb) и не лежит внутри закрытого окна: отдых живёт внутри экрана тренировки.
+   По этому списку работают «Назад», свайпы (swipe.js), потягивание (art.js), запрет прокрутки страницы и место тостов (классы на body).
+   Новое окно: класс full и openFull(id), больше ничего. Закрывается оно своей стрелкой в шапке, а если её нет или закрытие особое, правило пишется в how */
+const WIN={
+ up:e=>e.parentNode.closest('.full'),
+ on:id=>{const e=$(id);return!!e&&e.classList.contains('on')},
+ z:e=>+getComputedStyle(WIN.up(e)||e).zIndex||0,
+ seen(e){const p=WIN.up(e);return!e.classList.contains('min')&&!e.classList.contains('emb')&&(!p||p.classList.contains('on'))},
+ list:()=>[...document.querySelectorAll('.full.on,.sheet.on')].filter(WIN.seen),
+ /* верхнее: по z-index, при равном последнее в разметке, как рисует браузер */
+ top(){WIN.sync();return WIN.list().reduce((t,e)=>!t||WIN.z(e)>=WIN.z(t)?e:t,null)},
+ /* :has() понимают WebView с версии 105, в Nox и на старых телефонах он молчит, поэтому состояние окон лежит классами на body */
+ sync(){const c=document.body.classList;c.toggle('win-on',!!WIN.list().length);for(const id of ['wo','onb','rest'])c.toggle(id+'-on',WIN.on(id))},
+ /* класс on местами ставят напрямую, мимо openFull и sheet: следим за самими окнами */
+ eye:new MutationObserver(()=>WIN.sync()),
+ watch(e){WIN.eye.observe(e,{attributes:true,attributeFilter:['class']})},
+ /* закрыть так, как закрывает своя кнопка окна: с сохранением, вопросом или возвратом туда, откуда открыли */
+ close(e){const f=WIN.how[e.id],b=f?null:e.querySelector('.topbar .ib');if(f)f();else if(b)b.click();else closeFull(e.id)},
+ how:{
+  /* в пошаговом окне «Назад» ведёт на шаг раньше */
+  sheet(){const b=$('sheetIn').querySelector('[data-sback]');if(b)b.click();else sheetLeave()},
+  /* отдых живёт внутри экрана тренировки, своей ступени у него нет: «Назад» сворачивает тренировку, как ✕, а отдых идёт дальше */
+  rest(){if(S.active&&WIN.on('wo'))closeWorkout();else stopRest()},
+  wo(){closeWorkout()},
+  onb(){const b=$('obBack');if(b)b.click();else onbClose()},
+  sld(){$('slX').click()}}};
+document.querySelectorAll('.full,.sheet').forEach(WIN.watch);
+
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='6.26';
-function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
+const APP_VER='6.27';
+function sheet(html,onReady){ASK_R=null;sheetGone();{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
-function closeSheet(){$('sheet').classList.remove('on');const r=ASK_R;ASK_R=null;if(r)r(false);syncSoon()}
-$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet();if(e.target.closest('[data-close]'))closeSheet()});
+function closeSheet(){$('sheet').classList.remove('on');const r=ASK_R;ASK_R=null;if(r)r(false);sheetGone();syncSoon()}
+/* sheetOff(f) сразу после sheet(): f сработает один раз, когда это окно ушло с экрана любым способом (закрыли или открыли вместо него другое) */
+let SH_OFF=null;
+function sheetOff(f){SH_OFF=f}
+function sheetGone(){const f=SH_OFF;SH_OFF=null;if(f)f()}
+/* ушли из окна мимо его кнопок («Назад», касание фона, свайп). У формы с несохранёнными правками в sheetIn.leave лежит вопрос */
+function sheetLeave(){const q=$('sheetIn').leave;if(!q){closeSheet();return}ask(q,'Выйти','Продолжить',true)}
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')sheetLeave();if(e.target.closest('[data-close]'))closeSheet()});
 /* keep: вопрос задан поверх формы. При отказе форма возвращается той же, с тем, что в неё ввели */
 function ask(text,yes,no='Отмена',keep){const form=keep&&$('sheet').classList.contains('on')?$('sheetIn'):null,top=form?form.scrollTop:0;
  return new Promise(res=>{const r=v=>{ASK_R=null;if(!v&&form){$('sheetIn').replaceWith(form);$('sheet').classList.add('on');form.scrollTop=top}res(v)};
@@ -193,7 +230,7 @@ document.querySelector('nav').addEventListener('click',e=>{const b=e.target.clos
 function render(){({sum:()=>{if(typeof renderSum==='function')renderSum()},eat:()=>{if(typeof renderFood==='function')renderFood()},hl:()=>{if(typeof renderHealth==='function')renderHealth()},home:renderHome,cx:renderCx,lib:renderLib,rec:renderRec,me:renderMe})[view]()}
 function openFull(id){/* новое окно всегда выше уже открытых (раньше «Добавить упражнение» и «Инвентарь» открывались под тренировкой и мастером) */
  if(!$(id).classList.contains('on')&&!$(id).classList.contains('emb')){let z=15;/* встроенный в страницу справочник (.emb) окном не считается: из-за него тренировка вставала выше таймера кардио */document.querySelectorAll('.full.on:not(.emb)').forEach(e=>{const q=+e.style.zIndex||15;if(q<30)z=Math.max(z,q+1)});$(id).style.zIndex=Math.min(29,z)}
- $(id).classList.add('on');$(id).scrollTop=0}
+ WIN.watch($(id));$(id).classList.add('on');$(id).scrollTop=0}
 function closeFull(id){$(id).classList.remove('on');$(id).style.zIndex='';if(id==='exd')cancelAnimationFrame(animRaf);render();if(id==='cxe')syncSoon()}
 
 /* ================= аналитика ================= */
@@ -380,7 +417,7 @@ function renderHome(){
  $('days').innerHTML=wd.map((d,i)=>`<button data-i="${i}" class="${i===selDay?'on':''} ${doneOn(d).length?'done':S.week[i]&&S.cx.some(c=>c.id===S.week[i])?(d<today()&&d>=(S.planFrom||'0')&&!(typeof carePz==='function'&&carePz(d))?'miss':d<today()?'':'plan'):''}" title="${doneOn(d).length?'тренировка сделана':S.week[i]?(d<today()?(d>=(S.planFrom||'0')?'пропущено':''):'по плану'):'отдых'}">${DAYN[i]}<b>${+d.slice(8)}</b></button>`).join('');
  $('sumBox').innerHTML=homeSum();$('coachBox').innerHTML=nowCard('home');$('quickBox').innerHTML=homeQuick();$('histBox').innerHTML=homeHist();homeBind();$('homeTiles').innerHTML=homeTiles();
  let html='';
- if(S.active){const a=S.active;const dn=a.ex.reduce((x,e)=>x+e.sets.filter(s=>s.done).length,0),all=a.ex.reduce((x,e)=>x+e.sets.length,0);
+ if(S.active){const a=woFix(S.active);const dn=a.ex.reduce((x,e)=>x+e.sets.filter(s=>s.done).length,0),all=a.ex.reduce((x,e)=>x+e.sets.length,0);
   html+=`<div class="hero"><span class="pill acc">Идёт тренировка</span><h2 style="margin:10px 0 4px">${esc(a.title)}</h2><div class="mut sm">${dn} из ${all} подходов</div><button class="btn" style="margin-top:14px" data-act="resume">Продолжить</button></div>`}
  const cid=S.week[selDay];const c=S.cx.find(x=>x.id===cid);const isToday=selDay===dow();const dd=doneOn(wd[selDay]);const noPlan=!Object.values(S.week).some(Boolean);
  if(!c&&noPlan)html+=`<div class="hero"><span class="pill acc">С чего начать</span><h2 style="margin:10px 0 4px">Собери свой план на неделю</h2><div class="mut">Пара вопросов про цель, дни и инвентарь, и комплексы будут готовы. Потом любое упражнение можно заменить.</div><button class="btn" style="margin-top:14px" id="homePlan">🗓 Собрать план</button>${dd.length?ddTip(dd,'✓ Сегодня ты уже потренировался'):''}</div>`;
@@ -394,7 +431,7 @@ function renderHome(){
   <details style="margin-top:10px"${c.items.length<=3?' open':''}><summary class="mut sm" style="cursor:pointer;padding:6px 0">Что в тренировке</summary>${c.items.map(i=>{const E=EX(i.ex);const sg=suggestion(i);return`<div class="exr" data-ex="${E.id}"><div class="th">${thumb(E)}</div><div class="sp"><h3>${esc(E.n)}</h3><div class="mut sm">${itemLine(i)}</div>${sg?`<div class="tip ${sg.up?'up':''}">${esc(sg.t)}</div>`:''}</div><span class="mut">›</span></div>`}).join('')}</details></div>`}
  $('nextBox').innerHTML=html;if($('homePlan'))$('homePlan').onclick=()=>planWizard();
 }
-$('v-home').addEventListener('click',e=>{const b=e.target.closest('[data-hg]');if(!b)return;const g=b.dataset.hg;if(g==='rec')show('rec');else if(g==='cx')show('cx');else if(g==='hl'){if(typeof HLT!=='undefined')HLT='ov';show('hl')}else{window.ME_FROM=view;meGrp=g;show('me')}});
+$('v-home').addEventListener('click',e=>{const b=e.target.closest('[data-hg]');if(!b)return;const g=b.dataset.hg;if(g==='rec')show('rec');else if(g==='cx')show('cx');else if(g==='hl'){/* «Здоровье» скрыто: вместо вкладки сразу график кардиобаллов */if(!sectOn('hl')){openMet('load');return}if(typeof HLT!=='undefined')HLT='ov';show('hl')}else{window.ME_FROM=view;meGrp=g;show('me')}});
 $('recBack').onclick=()=>show('home');$('homeMore').onclick=homeMenu;
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;selDay=+b.dataset.i;renderHome()});
 $('streakPill').onclick=()=>{window.ME_FROM=view;meGrp='hist';show('me')};
@@ -406,7 +443,7 @@ function homeBind(){$('qsBike').onclick=()=>{if(S.active){toast('Сначала 
   /* велотренажёра в инвентаре нет: не подсовываем его молча */
   const noJump=S.settings.noJump||(S.med.limits||[]).some(k=>k==='knee'||k==='back'||k==='hernia')||/прыж/i.test((S.med.note||'')+' '+(S.inv.note||''))||invLimit(EX('jacks')).length>0;/* скакалка из инвентаря, если её не запрещают ограничения */const rope=S.profile.equip.includes('rope')&&!noJump&&!invLimit(EX('x_rope_jumping')).length;
   sheet(`<h2>Кардио</h2><div class="mut sm">Велотренажёра в твоём инвентаре нет. Что делаем?</div><button class="btn" id="cdW" style="margin-top:14px">Быстрая ходьба</button>${rope?'<button class="btn sec" id="cdR" style="margin-top:10px">Скакалка</button>':''}${noJump?'':'<button class="btn sec" id="cdJ" style="margin-top:10px">Прыжки «звёздочка»</button>'}<button class="btn sec" id="cdB" style="margin-top:10px">У меня есть велотренажёр</button><button class="btn sec" data-close style="margin-top:10px">Отмена</button>`,el=>{
-   el.querySelector('#cdW').onclick=()=>{closeSheet();go('walk')};if(el.querySelector('#cdJ'))el.querySelector('#cdJ').onclick=()=>{closeSheet();go('jacks')};if(el.querySelector('#cdR'))el.querySelector('#cdR').onclick=()=>{closeSheet();go('x_rope_jumping')};el.querySelector('#cdB').onclick=()=>{closeSheet();S.profile.equip.push('bike');save();go('bike')}})};$('qsChk').onclick=()=>chkPick(S.cx.find(c=>c.id===S.week[selDay]));$('qsPlan').onclick=()=>planWizard();document.querySelectorAll('#histBox [data-hh]').forEach(r=>r.onclick=()=>editHist(+r.dataset.hh));$('homeHistAll').onclick=()=>{window.ME_FROM=view;meGrp='hist';show('me')};if($('homeLoad'))$('homeLoad').onclick=()=>openMet('load','w');$('genBtn').onclick=()=>genFresh();$('freeBtn').onclick=()=>sheet(`<h2>Какой комплекс?</h2><div class="list">${S.cx.map(c=>`<div class="row" data-go="${c.id}" style="cursor:pointer"><div class="sp"><h3>${esc(c.name)}</h3><div class="mut sm">${c.items.map(i=>EX(i.ex).n).join(', ')}</div></div><span class="pill acc">Начать</span></div>`).join('')}</div>`,el=>el.addEventListener('click',e=>{const r=e.target.closest('[data-go]');if(r){closeSheet();startCx(r.dataset.go)}}));
+   el.querySelector('#cdW').onclick=()=>{closeSheet();go('walk')};if(el.querySelector('#cdJ'))el.querySelector('#cdJ').onclick=()=>{closeSheet();go('jacks')};if(el.querySelector('#cdR'))el.querySelector('#cdR').onclick=()=>{closeSheet();go('x_rope_jumping')};el.querySelector('#cdB').onclick=()=>{closeSheet();S.profile.equip.push('bike');save();go('bike')}})};$('qsChk').onclick=()=>chkPick(S.cx.find(c=>c.id===S.week[selDay]));$('qsPlan').onclick=()=>planWizard();document.querySelectorAll('#histBox [data-hh]').forEach(r=>r.onclick=()=>editHist(+r.dataset.hh));$('homeHistAll').onclick=()=>{window.ME_FROM=view;meGrp='hist';show('me')};if($('homeLoad'))$('homeLoad').onclick=()=>openMet('load','w');$('genBtn').onclick=()=>genFresh();$('freeBtn').onclick=()=>sheet(`<h2>Какой комплекс?</h2><div class="list">${S.cx.map(c=>`<div class="row" data-go="${c.id}" style="cursor:pointer"><div class="sp"><h3>${esc(c.name)}</h3><div class="mut sm">${esc(c.items.map(i=>EX(i.ex).n).join(', '))}</div></div><span class="pill acc">Начать</span></div>`).join('')}</div>`,el=>el.addEventListener('click',e=>{const r=e.target.closest('[data-go]');if(r){closeSheet();startCx(r.dataset.go)}}));
 }
 
 /* ================= КОМПЛЕКСЫ ================= */
@@ -623,14 +660,14 @@ $('meTiles').addEventListener('click',e=>{const b=e.target.closest('[data-meg]')
 $('meBack').onclick=()=>{/* раздел открыли с другой вкладки: стрелка возвращает туда же */const f=window.ME_FROM;window.ME_FROM='';if(f&&f!=='me'){meGrp='';show(f)}else meOpen('')};
 function renderMe(){meOpen(meGrp);const p=S.profile;const w=curWeight();
  $('profBox').classList.remove('card');$('profBox').classList.add('sban');$('profBox').innerHTML=`<div class="row"><b class="sp" style="opacity:.85">Профиль</b><button class="pill" id="profEdit" style="background:rgba(255,255,255,.22);color:#fff">Изменить</button></div>
- <div class="row" style="margin-top:10px;gap:12px"><div style="width:56px;height:56px;border-radius:28px;background:#fff;color:#5b6cf0;display:grid;place-items:center;font-size:24px;font-weight:800">${esc((p.name||'?')[0])}</div><div><h2 style="margin:0;color:#fff">${esc(p.name||'Без имени')}</h2><div class="sm" style="opacity:.85">${p.age?p.age+' '+plur(p.age,'год','года','лет'):'— лет'} · ${p.height||'—'} см${w&&p.height?' · ИМТ '+num((w/(p.height/100)**2).toFixed(1)):''}</div></div></div>
- <div class="grid3" style="margin-top:14px;text-align:center;gap:8px;position:relative">${[['🎯',GOALS[p.goal],'цель','goal'],['⚖',w?num(w)+' кг':'—','вес','w'],['🏋',p.freq+'/нед','тренировок','freq']].map(x=>`<button class="sbp" data-ptile="${x[3]}" style="padding:8px 4px;border:0;color:#fff;font:inherit;cursor:pointer"><b style="display:block;font-size:14px">${x[0]} ${x[1]}</b><span style="font-weight:400;opacity:.85">${x[2]} ›</span></button>`).join('')}</div>`;
+ <div class="row" style="margin-top:10px;gap:12px"><div style="width:56px;height:56px;border-radius:28px;background:#fff;color:#5b6cf0;display:grid;place-items:center;font-size:24px;font-weight:800">${esc((p.name||'?')[0])}</div><div><h2 style="margin:0;color:#fff">${esc(p.name||'Без имени')}</h2><div class="sm" style="opacity:.85">${+p.age?+p.age+' '+plur(+p.age,'год','года','лет'):'— лет'} · ${+p.height||'—'} см${w&&p.height?' · ИМТ '+num((w/(p.height/100)**2).toFixed(1)):''}</div></div></div>
+ <div class="grid3" style="margin-top:14px;text-align:center;gap:8px;position:relative">${[['🎯',GOALS[p.goal],'цель','goal'],['⚖',w?num(w)+' кг':'—','вес','w'],['🏋',(+p.freq||3)+'/нед','тренировок','freq']].map(x=>`<button class="sbp" data-ptile="${x[3]}" style="padding:8px 4px;border:0;color:#fff;font:inherit;cursor:pointer"><b style="display:block;font-size:14px">${x[0]} ${x[1]}</b><span style="font-weight:400;opacity:.85">${x[2]} ›</span></button>`).join('')}</div>`;
  $('profBox').querySelectorAll('[data-ptile]').forEach(b=>b.onclick=()=>{const k=b.dataset.ptile;if(k==='w'&&typeof openBody==='function')openBody('weight');else if(k==='freq'){show('home');toast('Тренировок в неделю: меняется в профиле или в плане недели')}else editProfile()});
  $('profEdit').onclick=editProfile;renderInv();
  const st=streaks();const wd=weekDates();const td=today();
  $('calBox').innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Календарь</h2><span class="pill acc">🔥 Серия: ${st.cur} нед.</span></div>
  <div class="wk" style="margin-top:12px">${wd.map((d,i)=>{const h=doneOn(d);const mins=Math.round(h.reduce((a,x)=>a+(x.dur||0),0)/60);return`<div>${DAYN[i]}<i class="${h.length?'s':''} ${d===td?'t':''}">${h.length?'✓':+d.slice(8)}</i><span class="xs">${h.length?mins+' мин':''}</span></div>`}).join('')}</div>
- <div class="smt" style="grid-template-columns:1.3fr 1fr 1fr"><div style="--c:#35c26b"><b>${st.thisWeek}<small> / ${p.freq}</small></b><span>Цель недели</span><div class="bar"><i style="width:${Math.min(100,st.thisWeek/p.freq*100)}%;background:#35c26b"></i></div></div><div style="--c:#f5683c"><b>🔥 ${st.cur}<small> нед.</small></b><span>серия сейчас</span></div><div style="--c:#f5a623"><b>🏆 ${st.best}<small> нед.</small></b><span>Рекорд серии</span></div></div>`;
+ <div class="smt" style="grid-template-columns:1.3fr 1fr 1fr"><div style="--c:#35c26b"><b>${st.thisWeek}<small> / ${+p.freq||3}</small></b><span>Цель недели</span><div class="bar"><i style="width:${Math.min(100,st.thisWeek/p.freq*100)}%;background:#35c26b"></i></div></div><div style="--c:#f5683c"><b>🔥 ${st.cur}<small> нед.</small></b><span>серия сейчас</span></div><div style="--c:#f5a623"><b>🏆 ${st.best}<small> нед.</small></b><span>Рекорд серии</span></div></div>`;
  const T=totals();const x=Object.assign({bestStreak:st.best},T);const got=ACH.filter(a=>a.f(achS(),x));
  $('achBox').innerHTML=achHtml();
  /* замеры */
@@ -640,12 +677,12 @@ function renderMe(){meOpen(meGrp);const p=S.profile;const w=curWeight();
  renderCloud();
  /* завершённые */
  const hs=S.hist.slice().reverse().slice(0,window.HIST_N||10);
- $('doneBox').innerHTML=`<h2>Завершённые тренировки</h2>${hs.length?'<div class="list">'+hs.map((h,k)=>`<div><div class="row"><div class="sp"${woFrag(h)&&!h.log?' style="opacity:.55"':''}><b>${esc(h.title)}</b><div class="mut xs">${DAYN[dow(h.date)]}, ${dshort(h.date)}${h.log?' · запись без тренировки':woFrag(h)?' · черновик, не считается':h.part?' · частично, в цель недели не идёт':''}</div></div><button class="ib" data-hed="${S.hist.length-1-k}" aria-label="Изменить">✎</button><button class="btn s out" data-rep="${S.hist.length-1-k}">↻ Повторить</button></div><div class="smt" style="grid-template-columns:repeat(${3+(h.hrAvg?1:0)},1fr)">${(()=>{const V=recVol(h);return[['#3a9be8',Math.round((h.dur||0)/60),' мин','время'],['#f5683c',histKcal(h)?(h.kcal?'':'≈')+histKcal(h):'—','','ккал'],V.v?['#8b6cf0',V.v>=1000?(V.v/1000).toFixed(1).replace('.',','):V.v,V.v>=1000?' т':' кг','поднято']:['#5b6cf0',V.n,'',plur(V.n,'подход','подхода','подходов')]].concat(h.hrAvg?[['#f0564f',h.hrAvg,'','пульс, макс. '+h.hrMax]]:[]).map(q=>`<button data-hed="${S.hist.length-1-k}" style="--c:${q[0]}"><b>${q[1]}<small>${q[2]}</small></b><span>${q[3]}</span></button>`).join('')})()}</div><div class="mut sm" style="margin-top:4px">${(h.ex||[]).map(e=>{const E=EX(e.id);const k2=kindOf(E);return esc(E.n)+': '+e.sets.map(s=>s.reps+(k2==='time'?' с':k2==='cardio'?' мин':'')+(s.w?'×'+wn(s.w):'')).join(', ')+(exRate(e)?' '+rateDot(exRate(e)):'')}).join('<br>')}</div></div>`).join('')+'</div>'+(S.hist.length>hs.length?`<button class="btn sec" id="histMore" style="margin-top:10px">Ещё ${Math.min(20,S.hist.length-hs.length)} из ${S.hist.length-hs.length}</button>`:''):'<div class="mut">Здесь появятся твои тренировки.</div>'}`}
+ $('doneBox').innerHTML=`<h2>Завершённые тренировки</h2>${hs.length?'<div class="list">'+hs.map((h,k)=>`<div><div class="row"><div class="sp"${woFrag(h)&&!h.log?' style="opacity:.55"':''}><b>${esc(h.title)}</b><div class="mut xs">${DAYN[dow(h.date)]}, ${dshort(h.date)}${h.log?' · запись без тренировки':woFrag(h)?' · черновик, не считается':h.part?' · частично, в цель недели не идёт':''}</div></div><button class="ib" data-hed="${S.hist.length-1-k}" aria-label="Изменить">✎</button>${(h.ex||[]).some(e=>e.sets&&e.sets.length)?`<button class="btn s out" data-rep="${S.hist.length-1-k}">↻ Повторить</button>`:''}</div><div class="smt" style="grid-template-columns:repeat(${3+(h.hrAvg?1:0)},1fr)">${(()=>{const V=recVol(h);return[['#3a9be8',Math.round((h.dur||0)/60),' мин','время'],['#f5683c',histKcal(h)?(h.kcal?'':'≈')+histKcal(h):'—','','ккал'],V.v?['#8b6cf0',V.v>=1000?(V.v/1000).toFixed(1).replace('.',','):V.v,V.v>=1000?' т':' кг','поднято']:['#5b6cf0',V.n,'',plur(V.n,'подход','подхода','подходов')]].concat(h.hrAvg?[['#f0564f',h.hrAvg,'','пульс, макс. '+h.hrMax]]:[]).map(q=>`<button data-hed="${S.hist.length-1-k}" style="--c:${q[0]}"><b>${q[1]}<small>${q[2]}</small></b><span>${q[3]}</span></button>`).join('')})()}</div><div class="mut sm" style="margin-top:4px">${(h.ex||[]).map(e=>{const E=EX(e.id);const k2=kindOf(E);return esc(E.n)+': '+e.sets.map(s=>s.reps+(k2==='time'?' с':k2==='cardio'?' мин':'')+(s.w?'×'+wn(s.w):'')).join(', ')+(exRate(e)?' '+rateDot(exRate(e)):'')}).join('<br>')}</div></div>`).join('')+'</div>'+(S.hist.length>hs.length?`<button class="btn sec" id="histMore" style="margin-top:10px">Ещё ${Math.min(20,S.hist.length-hs.length)} из ${S.hist.length-hs.length}</button>`:''):'<div class="mut">Здесь появятся твои тренировки.</div>'}`}
 $('measBox').addEventListener('click',e=>{const t=e.target.closest('[data-mk],[data-per],[data-medit],[data-goalw],[data-fatinfo],[data-bodyopen]');if(!t)return;const d=t.dataset;if(d.bodyopen!=null){openBody('weight');return}
  if(d.mk){mKey=d.mk;renderMe()}else if(d.per!=null){mPer=+d.per;renderMe()}else if(d.medit)addMeas(d.medit);else if(d.goalw!=null)setGoalW();
  else if(d.fatinfo!=null)sheet(`<h2>Процент жира</h2><div class="mut">Если есть умные весы или калипер, впиши процент в замерах. Если нет, NookFit посчитает примерно по формуле ВМС США: нужны рост, обхват талии на уровне пупка и шеи под кадыком${S.profile.sex==='f'?', а также обхват бёдер':''}. Точность около ±3%.</div><button class="btn" data-close style="margin-top:14px">Понятно</button>`)});
 function achHtml(){const st=streaks(),T=totals();const x=Object.assign({bestStreak:st.best},T);const got=ACH.filter(a=>a.f(achS(),x));return`<div class="row"><h2 class="sp" style="margin:0">Достижения</h2><span class="mut sm">${got.length} из ${ACH.length}</span></div>
- <div class="grid3" style="margin:12px 0;text-align:center"><div class="stat" style="background:${mixA('#f5683c',14)}"><b>🔥 ${st.cur}</b><span class="mut xs">серия недель</span></div><div class="stat" style="background:${mixA('#5b6cf0',14)}"><b>${woTotal()}</b><span class="mut xs">${plur(woTotal(),'тренировка','тренировки','тренировок')}</span></div><div class="stat" style="background:${mixA('#3a9be8',14)}"><b>${Math.round(T.bikeMin)}</b><span class="mut xs">мин кардио</span></div></div><div class="mut xs" style="margin:-4px 0 10px">Серия: недели подряд, где сделано не меньше ${S.profile.freq||3} ${plur(S.profile.freq||3,'тренировки','тренировок','тренировок')} в разные дни (цель недели). Обрывки короче 3 минут не считаются.</div>
+ <div class="grid3" style="margin:12px 0;text-align:center"><div class="stat" style="background:${mixA('#f5683c',14)}"><b>🔥 ${st.cur}</b><span class="mut xs">серия недель</span></div><div class="stat" style="background:${mixA('#5b6cf0',14)}"><b>${woTotal()}</b><span class="mut xs">${plur(woTotal(),'тренировка','тренировки','тренировок')}</span></div><div class="stat" style="background:${mixA('#3a9be8',14)}"><b>${Math.round(T.bikeMin)}</b><span class="mut xs">мин кардио</span></div></div><div class="mut xs" style="margin:-4px 0 10px">Серия: недели подряд, где сделано не меньше ${+S.profile.freq||3} ${plur(+S.profile.freq||3,'тренировки','тренировок','тренировок')} в разные дни (цель недели). Обрывки короче 3 минут не считаются.</div>
  <div class="ach">${ACH_FAM.filter(F=>!(F.k==='lost'&&(S.profile.goal==='keep'||S.profile.goal==='muscle'))).map(F=>{const q=achFam(F,x);const a=ACH.find(z=>z.id===F.L[Math.max(0,q.lv-1)][0]);return`<div class="${q.lv?'':'no'}" data-fam="${F.k}" style="--c:${ACH_LC[q.lv]}"><i class="alv">${q.lv}/${F.L.length}</i><img class="amd" src="img/sp/${q.lv>=F.L.length?'m8':['m1','m1','m3','m6','m7','m4'][q.lv]}.webp" alt="">${esc(q.lv?a.n:F.n)}<span class="apr"><i style="width:${q.pc}%"></i></span><span class="xs mut" style="display:block">${q.nx?num(q.val)+' из '+q.nx+' '+F.u:'максимум'}</span></div>`}).join('')}${ACH.filter(a=>!ACH_FAM.some(F=>F.L.some(l=>l[0]===a.id))).map(a=>`<div class="${got.includes(a)?'':'no'}" data-ach="${a.id}"><b>${a.ico}</b>${esc(a.n)}${a.t>1?`<span class="xs" style="display:block;color:${ACH_T[a.t][1]}">${ACH_T[a.t][0]}</span>`:''}</div>`).join('')}</div>`}
 const ACH_U={'тренировок':['тренировка','тренировки','тренировок'],'часов':['час','часа','часов'],'тонн':['тонна','тонны','тонн'],'прибавок':['прибавка','прибавки','прибавок'],'дней':['день','дня','дней'],'дней подряд':['день подряд','дня подряд','дней подряд'],'недель':['неделя','недели','недель']};
 function achU(F,n){const u=ACH_U[F.u];return u&&n===Math.floor(n)?plur(n,u[0],u[1],u[2]):F.u}
@@ -690,6 +727,7 @@ function loadWeek(){const days=[];for(let i=6;i>=0;i--){const d=ds(new Date(Date
 /* упражнения комплекса в виде записи истории: подходы, повторы и веса как в комплексе (новая тренировка из комплекса, «Обновить из комплекса») */
 function cxToEx(c){return c.items.filter(i=>allEx().some(e=>e.id===i.ex)).map(i=>{const k=kindOf(EX(i.ex)),o={id:i.ex,kind:k,target:i.reps,full:true,sets:k==='cardio'?[{reps:i.reps}]:[...Array(Math.max(1,i.sets||1))].map(()=>k==='reps'?{reps:i.reps,w:i.w||0}:{reps:i.reps})};if(i.rest>0&&k!=='cardio')o.rp=i.rest;if(i.ss)o.ss=i.ss;return o})}
 /* 6.18: d._new — тренировка за день, собранная вручную (qlog.js): её ещё нет в истории, она попадает туда только по «Сохранить» */
+const HE_EDIT=new WeakSet();
 function editHist(idx,fresh,dr){const h=dr?dr.h:S.hist[idx];if(!h)return;const d=dr?dr.d:clone(h),dm0=Math.round((h.dur||0)/60),hm=t=>{const x=new Date(t);return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')},tm0=d.ts?hm(d.ts):'',/* 6.23: комплекс, из которого эта тренировка (удалённый или пустой не показываем) */hc=d.cx&&S.cx.find(c=>c.id===d.cx&&c.items&&c.items.length)||null;
  const at=()=>{const i=S.hist.indexOf(h);return i>=0?i:S.hist.findIndex(x=>rvIdH(x)===rvIdH(h))};
  const lost=()=>{closeSheet();render();toast('Этой тренировки уже нет в истории')};
@@ -709,6 +747,9 @@ function editHist(idx,fresh,dr){const h=dr?dr.h:S.hist[idx];if(!h)return;const d
   const q=s=>el.querySelector(s);const nv=s=>{const x=parseFloat(String(q(s).value).replace(',','.'));return x>0?x:null};
   const heK0=histKcal(d)||undefined;
   const read=()=>{d.title=q('#heT').value.trim()||h.title||'Тренировка';{const nt=q('#heN').value.trim();if(nt)d.note=nt;else delete d.note}/* другой день: время начала сдвигается вместе с датой, но не в будущее */{const nd=q('#heD').value;if(/^\d{4}-\d\d-\d\d$/.test(nd)&&(nd<=today()||d._new)&&nd!==d.date){const k=Math.round((new Date(nd+'T12:00')-new Date(d.date+'T12:00'))/864e5);if(d.ts){const t=new Date(d.ts);t.setDate(t.getDate()+k);d.ts=Math.min(+t,Date.now())}d.date=nd}}/* время начала поменяли руками: ставим его на день записи, но не в будущее */{const tv=q('#heTm').value.slice(0,5);if(/^\d\d:\d\d$/.test(tv)&&tv!==(d.ts?hm(d.ts):''))d.ts=Math.min(+new Date(d.date+'T'+tv),Date.now())}const dm=nv('#heDur')||0;/* минуты не трогали: секунды остаются точными (R4) */d.dur=dm===dm0?h.dur:Math.round(dm*60);{const kv=nv('#heKc')||undefined;if(kv!==heK0){d.kcal=kv;d.kcalMan=kv?1:undefined}}d.hrAvg=nv('#heHa')||undefined;d.hrMax=nv('#heHm')||undefined;el.querySelectorAll('[data-hs]').forEach(i=>{const[a,b,c]=i.dataset.hs.split('.');const v=parseFloat(String(i.value).replace(',','.'));d.ex[+a].sets[+b][c]=v>=0?(c==='w'&&isAsst(EX(d.ex[+a].id))?-v||0:v):0})};
+  /* окно с правками не закрывается молча: «Назад» и касание фона спрашивают. Пометка живёт на черновике d, он переживает перерисовки окна */
+  const LV='Выйти без сохранения? Правки в этой тренировке пропадут.',touch=()=>{HE_EDIT.add(d);el.leave=LV};if(HE_EDIT.has(d))el.leave=LV;
+  el.addEventListener('input',touch);el.addEventListener('click',ev=>{const b=ev.target.closest('button');if(b&&b.id!=='heCx'&&b.id!=='heDel'&&b.dataset.close==null)touch()},true);
   d.ex.forEach((e,i)=>rateBind(el,'heR'+i,v=>e.rate=v));
   el.addEventListener('click',ev=>{let b;if(b=ev.target.closest('[data-hx]')){read();const[a,j]=b.dataset.hx.split('.');if(d.ex[+a].sets.length>1){d.ex[+a].sets.splice(+j,1);editHist(idx,fresh,{h,d,isNew:dr&&dr.isNew})}else toast(d.ex.length>1?'Последний подход: упражнение целиком убирает кнопка «Убрать»':'Последний подход: удали упражнение через «Удалить тренировку» или оставь')}
    else if(b=ev.target.closest('[data-hxe]')){read();const a=+b.dataset.hxe;ask('Убрать «'+esc(EX(d.ex[a].id).n)+'» из этой тренировки?','Убрать','Отмена',true).then(y=>{if(y){d.ex.splice(a,1);editHist(idx,fresh,{h,d,isNew:dr&&dr.isNew})}})}
@@ -726,7 +767,7 @@ function editHist(idx,fresh,dr){const h=dr?dr.h:S.hist[idx];if(!h)return;const d
    if(!d.kcalMan)d.kcal=kcalEst(d)||undefined;const k=at();if(k<0&&!(dr&&dr.isNew)){lost();return}d.id=d.id||rvIdH(h);if(k<0)S.hist.push(d);else S.hist[k]=d;(window.ARC_X=window.ARC_X||[]).push(d.date);if(k<0||h.date!==d.date){window.ARC_X.push(h.date);S.hist.sort((a,b)=>(a.ts||Date.parse(a.date))-(b.ts||Date.parse(b.date)))}if(typeof hcArc==='function')try{hcArc()}catch(e){}save();closeSheet();render();toast('Сохранено')};
   if(d._new){/* длительность новой тренировки можно не вписывать: посчитается по подходам (guard.js пустое поле пропустит) */q('#heDur').dataset.opt=1;/* удалять ещё нечего: остаётся одна «Отмена» */q('#heDel').parentNode.style.display='block';q('#heDel').remove()}else q('#heDel').onclick=async()=>{if(await ask('Удалить эту тренировку из истории?','Удалить','Отмена',true)){const k=at();if(k<0){lost();return}(window.ARC_X=window.ARC_X||[]).push(d.date);S.hist.splice(k,1);if(typeof hcArc==='function')try{hcArc()}catch(e){}save();render();toast('Удалено')}}})}
 $('doneBox').addEventListener('click',e=>{if(e.target.closest('#histMore')){window.HIST_N=(window.HIST_N||10)+20;render();return}const he=e.target.closest('[data-hed]');if(he){editHist(+he.dataset.hed);return}const b=e.target.closest('[data-rep]');if(!b)return;const h=S.hist[+b.dataset.rep];
- startItems(h.title,h.ex.map(e=>({ex:e.id,sets:Math.max(1,e.sets.length),reps:e.target||e.sets[0].reps,w:topW(e.sets.map(s=>s.w||0)),rest:90})),h.cx||null)});
+ startItems(h.title,(h.ex||[]).filter(e=>e.sets&&e.sets.length).map(e=>({ex:e.id,sets:Math.max(1,e.sets.length),reps:e.target||e.sets[0].reps,w:topW(e.sets.map(s=>s.w||0)),rest:90})),h.cx||null)});
 function editProfile(){const p=S.profile;
  sheet(`<h2>Профиль</h2><label class="f">Имя</label><input id="pN" value="${esc(p.name)}">
  <div class="grid2"><div><label class="f">Возраст</label><input id="pA" type="number" inputmode="numeric" value="${p.age||''}"></div><div><label class="f">Рост, см</label><input id="pH" type="number" inputmode="numeric" value="${p.height}"></div></div>
@@ -793,8 +834,28 @@ let woTimer=null;
 async function startCx(id){const c=S.cx.find(x=>x.id===id);if(!c)return;if(!c.items.length){toast('В комплексе нет упражнений');editCx(id);return}
  /* комплекс уже сделан сегодня: повтор только после подтверждения, отмена ничего не создаёт */
  if(!S.active&&!window.T_NOASK&&doneOn(today()).some(h=>h.cx===c.id||h.title===c.name)&&!(await ask('«'+esc(c.name)+'» сегодня уже сделан. Начать его ещё раз?','Начать ещё раз','Отмена')))return;
- startItems(c.name,c.items,c.id)}
-async function startItems(title,items,cxId){if(S.active&&!(await ask('Уже идёт тренировка «'+esc(S.active.title)+'». Начать новую?','Начать новую','Продолжить старую'))){openWorkout();return}
+ return startItems(c.name,c.items,c.id)}
+/* можно ли начинать новую тренировку: есть упражнения, а прежняя закрыта. Её сделанные подходы уходят в историю.
+   Обёртки startItems, которые смотрят на S.active (care, today, coach), зовут это первыми: дальше они видят, что прежней тренировки уже нет */
+async function woReady(items){if(!Array.isArray(items)||!items.some(i=>i&&i.ex)){toast('В этой тренировке нет упражнений');return false}
+ const a=S.active;if(!a)return true;if(!woFix(a).ex.length){S.active=null;return true}
+ const dn=a.ex.reduce((q,e)=>q+e.sets.filter(s=>s.done).length,0),all=a.ex.reduce((q,e)=>q+e.sets.length,0),bk=woBkSec(a)>=60;
+ if(!(await ask('Уже идёт тренировка «'+esc(a.title)+'»'+(a.date&&a.date!==today()?' от '+dshort(a.date):'')+'. Начать новую?<br><span class="mut sm" style="font-weight:400">'+(dn||bk?(dn?'Сделано '+dn+' из '+all+' подходов.':'Таймер кардио идёт.')+' Прежняя тренировка сохранится в истории.':'В прежней ничего не отмечено, она закроется без записи.')+'</span>','Начать новую','Продолжить старую'))){if(S.active)openWorkout();return false}
+ if(S.active===a)woKeep(a);return true}
+/* секунды идущего или приостановленного таймера кардио, если он от этой тренировки */
+function woBkSec(a){const e=a.ex[bike.item];return e&&e.kind==='cardio'&&!e.sets[0].done&&(bike.run||bike.paused>0)?Math.max(0,(bike.run?(Date.now()-bike.start)/1000:bike.paused)-(bike.skip||0)):0}
+/* закрыть прежнюю тренировку ради новой: сделанное в историю, как по «Закончить», но без окон, числом, когда её начали */
+function woKeep(a){if(bike.run||bike.paused>0){const l=a.last||0;let el=woBkSec(a);
+  /* таймер забыли на полдня: берём не больше плана */if(el>3*3600){bike.run=false;bike.paused=el=bike.phases.reduce((q,x)=>q+x.s,0);bike.skip=0}
+  const end=bike.run?Date.now():Math.max(l,Math.min(Date.now(),(bike.t0||a.start)+el*1000));
+  if(el>=60){finishBike(false);a.last=end}else{clearInterval(bike.t);bike.run=false;bike.paused=0;bike.skip=0;bike.over=false;bkHide()}}
+ if(typeof SR==='object'&&SR)srStop();
+ const has=a.ex.some(e=>e.sets.some(s=>s.done));if(has){const rec=woRec(a,woDur(a),a.last||Date.now()),p=S.hist[S.hist.length-1];S.hist.push(rec);if(p&&(p.ts||0)>rec.ts)S.hist.sort((x,y)=>(x.ts||Date.parse(x.date))-(y.ts||Date.parse(y.date)));woCxUp(rec);
+  if(a.date!==today()){(window.ARC_X=window.ARC_X||[]).push(a.date);if(typeof hcArc==='function')try{hcArc()}catch(e){}}}
+ S.active=null;save();stopRest();closeWorkout();if(typeof dpSweep==='function')dpSweep();if(has)toast('«'+a.title+'» сохранена в истории')}
+/* пустая или битая запись идущей тренировки: оставляем только то, что можно показать */
+function woFix(a){const g=(Array.isArray(a.ex)?a.ex:[]).filter(e=>e&&e.id&&Array.isArray(e.sets)&&e.sets.length&&e.sets.every(Boolean));if(!Array.isArray(a.ex)||g.length!==a.ex.length){a.ex=g;a.cur=null}if(!(a.start>0))a.start=Date.now();return a}
+async function startItems(title,items,cxId){if(!(await woReady(items)))return;items=items.filter(i=>i&&i.ex);
  S.active={date:today(),cx:cxId,title,start:Date.now(),ex:items.map(i=>{const E=EX(i.ex);const k=kindOf(E);return{id:i.ex,kind:k,rest:i.rest,target:i.reps,sets:[...Array(k==='cardio'?1:i.sets)].map(()=>({reps:i.reps,w:i.w,done:false}))}})};
  save();beep(1,660,.01);say('Начинаем. Первое упражнение: '+EX(items[0].ex).n);openWorkout();/* день начинается с кардио: сразу экран таймера, старт всё равно кнопкой */if(S.active.ex[0].kind==='cardio')openBike(0)}
 function openWorkout(){if(typeof hrConnect==='function'&&S.settings.hrDevice&&!HR.id&&BLE())hrConnect().catch(()=>{});openFull('wo');wake(true);renderWo();restoreRest();clearInterval(woTimer);woTimer=setInterval(()=>{if(S.active&&$('woClock'))$('woClock').textContent=fmt((Date.now()-S.active.start-woIdle(S.active))/1000)},1000)}
@@ -809,17 +870,17 @@ function woHero(a,nx){const hr=typeof hrLive==='function'?hrLive():0,z=hr?hrZone
  ${e.kind==='cardio'?`<button class="btn" style="margin-top:12px" data-bike="${i}">▶ Запустить таймер</button>`:`<button class="btn" id="woGo" style="margin-top:12px" data-go="${i},${j}">▶ Начать подход</button>`}
  <div class="mut xs" id="woHrL" style="margin-top:8px;min-height:14px">${typeof hrLine==='function'&&hrLine()?hrLine():''}</div><div class="wotr" style="margin-top:4px">${hrT}<div class="wot"><span class="mut xs">⏱ отдых после</span><b>${e.rest?e.rest+' с':'нет'}</b></div><div class="wot"><span class="mut xs">осталось</span><b>${e.kind==='cardio'?'1':left+1} ${e.kind==='cardio'?'заезд':'подх.'}</b></div></div>
  <div class="row" style="gap:8px;margin-top:10px">${e.kind==='cardio'?'':`<button class="btn sec s sp" id="woDo" data-i="${i}" data-j="${j}">✓ Уже сделан</button><button class="btn sec s sp" data-wed="${i},${j}">✎ Изменить</button>`}</div></div>`}
-function renderWo(){const a=S.active;if(!a)return;const nx=typeof curSet==='function'?curSet():nextSet();
+function renderWo(){const a=S.active;if(!a)return;woFix(a);const nx=typeof curSet==='function'?curSet():nextSet();
  const dn=a.ex.reduce((x,e)=>x+e.sets.filter(s=>s.done).length,0),all=a.ex.reduce((x,e)=>x+e.sets.length,0);
  $('wo').innerHTML=`<div class="topbar wotop"><button class="ib" id="woClose" aria-label="свернуть">✕</button><div class="sp"><div class="mut xs" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.title)} · ${dn} из ${all}</div><b${a.ex.every(e=>e.kind==='cardio')?' style="display:none"':''}>Время: <span id="woClock">${fmt((Date.now()-a.start-woIdle(a))/1000)}</span></b></div><button class="ib" id="woSnd" aria-label="голос">${S.settings.voice?'🔊':'🔇'}</button><button class="lnk" id="woFinTop" style="font-weight:800;padding:0 6px">Готово</button></div><div class="wrap" style="padding-top:0">
  <div class="bar" style="margin:0 0 6px"><i style="width:${all?dn/all*100:0}%;background:var(--acc)"></i></div>
- ${woHero(a,nx)}<h3 style="margin:16px 4px 6px">Вся тренировка</h3>
+ ${a.ex.length?woHero(a,nx)+'<h3 style="margin:16px 4px 6px">Вся тренировка</h3>':'<div class="card" id="woNone" style="text-align:center;margin-bottom:12px"><h2 style="margin:6px 0">Здесь нет упражнений</h2><div class="mut sm">Добавь упражнение или закрой эту тренировку.</div></div>'}
  ${a.ex.map((e,i)=>{const E=EX(e.id);const u=unitOf(e.kind);return`<div class="card"><div class="row"><div class="th" data-ex="${E.id}" style="cursor:pointer">${thumb(E)}</div><div class="sp" data-ex="${E.id}" style="cursor:pointer"><h3>${esc(E.n)}</h3><div class="mut sm">${e.kind==='cardio'?e.target+' мин':e.sets.length+'×'+e.target+(u?' '+u:'')+(e.kind==='reps'?' · '+kg(e.sets[0].w):'')}</div></div>${E.chk||e.kind==='reps'?`<button class="pill acc" data-act="check" data-id="${E.chk||'auto'}" data-nm="${esc(E.n)}" style="padding:7px 11px;font-size:13px">📷 Техника</button>`:''}</div>
  ${e.kind==='cardio'?(e.sets[0].done?`<div class="tip up">✓ ${e.sets[0].reps} мин${e.km?' · '+num(e.km)+' км':''}</div>`:`<button class="btn out" style="margin-top:12px" data-bike="${i}">▶ ${e.id==='bike'?'Запустить таймер велотренажёра':'Запустить таймер'}</button>`):
  `<div class="sets">${e.sets.map((s,j)=>`<button class="set ${s.done?(s.reps>=e.target?'ok':'part'):''} ${nx&&nx[0]===i&&nx[1]===j?'next':''}" data-i="${i}" data-j="${j}"><b>${s.reps}${u?'<small> '+u+'</small>':''}</b>${s.w?wn(s.w)+' кг':e.kind==='time'?'▶':'×'}${s.rpe?' '+rateDot(s.rpe):''}</button>`).join('')}<button class="set" data-add="${i}"><b>+</b>подход</button></div>`}</div>`}).join('')}
  <button class="btn sec" id="woAddEx">+ Упражнение</button>
- <button class="btn" id="woFinish" style="margin:10px 0 24px">${nx?'Закончить досрочно':'Закончить тренировку ✓'}</button></div>`;
- $('woClose').onclick=()=>{/* быстрое «Кардио», в котором ничего не сделано: не оставляем висеть */const q=S.active;if(q&&q.quick&&!q.ex.some(e=>e.sets.some(x=>x.done))&&!(typeof SR==='object'&&SR)){S.active=null;save();stopRest();closeWorkout();wake(false);render();return}closeWorkout()};
+ <button class="btn" id="woFinish" style="margin:10px 0 24px">${!a.ex.length?'Закрыть тренировку':nx?'Закончить досрочно':'Закончить тренировку ✓'}</button></div>`;
+ $('woClose').onclick=()=>{/* быстрое «Кардио», в котором ничего не сделано: не оставляем висеть. Таймер идёт или на паузе: только сворачиваем */const q=S.active;if(q&&q.quick&&!bike.run&&!(bike.paused>0)&&!q.ex.some(e=>e.sets.some(x=>x.done))&&!(typeof SR==='object'&&SR)){S.active=null;save();stopRest();closeWorkout();wake(false);render();return}closeWorkout()};
  $('woFinish').onclick=finishWorkout;
  $('woAddEx').onclick=()=>openPicker(ids=>{ids.forEach(id=>{const i=newItem(id);const k=kindOf(EX(id));S.active.ex.push({id,kind:k,rest:i.rest,target:i.reps,sets:[...Array(k==='cardio'?1:i.sets)].map(()=>({reps:i.reps,w:i.w,done:false}))})});save();renderWo()});
  $('wo').querySelector('.wrap').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -873,7 +934,7 @@ function openSet(i,j,noCam){const E=S.active.ex[i],s=E.sets[j];const X=EX(E.id);
  ['pointerup','pointercancel','pointerleave'].forEach(n=>el.addEventListener(n,hStop,true));
  el.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;if(hHeld){hHeld=0;return}stp(b,1)});seInvHint(X);
  el.querySelector('#seOk').onclick=()=>doneSet(false);rateBind(el,'seRate',v=>ed.rpe=v);if(el.querySelector('#seCam'))el.querySelector('#seCam').onclick=()=>{closeSheet();camSetStart(i,j)};
- if(el.querySelector('#seTimer'))el.querySelector('#seTimer').onclick=()=>{closeSheet();runTimer(ed.reps,X.n,()=>doneSet(false))};
+ if(el.querySelector('#seTimer'))el.querySelector('#seTimer').onclick=()=>{closeSheet();const me=ed;/* пока таймер идёт, можно открыть другой подход: секунды пишем в тот, с которого запускали */runTimer(me.reps,X.n,sec=>{const a=S.active,i2=a?a.ex.indexOf(E):-1,j2=i2<0?-1:E.sets.indexOf(s);if(j2<0){toast('Этого подхода в тренировке уже нет');return}ed=Object.assign({},me,{i:i2,j:j2,reps:sec>0?sec:me.reps});doneSet(false)})};
  if(el.querySelector('#seUndo'))el.querySelector('#seUndo').onclick=()=>{s.done=false;save();closeSheet();renderWo()};
  if(el.querySelector('#seDel'))el.querySelector('#seDel').onclick=async()=>{if(E.sets.length>1)E.sets.splice(j,1);else if(S.active.ex.length>1){if(!(await ask('Это последний подход. Убрать упражнение «'+esc(EX(E.id).n)+'» из тренировки?','Убрать упражнение')))return;S.active.ex.splice(i,1);S.active.cur=null}else{toast('В тренировке должно остаться хотя бы одно упражнение');return}save();closeSheet();renderWo()}})}
 /* вес, который не собрать из инвентаря: подсказка с ближайшими весами (нажатием подставляются) */
@@ -881,25 +942,46 @@ function seInvHint(X){const b=document.querySelector('#sheetIn #seInv');if(!b||!
  b.innerHTML=`<div class="tip" style="margin:0 0 10px">${num(ed.w)} кг из твоего инвентаря не собрать. Ближайшие: ${[lo,hi].filter(v=>v!=null).map(v=>`<button class="chip" data-sew="${v}" style="margin-left:6px">${num(v)} кг</button>`).join('')}</div>`;b.querySelectorAll('[data-sew]').forEach(c=>c.onclick=ev=>{ev.stopPropagation();ed.w=+c.dataset.sew;document.querySelector('#sheetIn #seW').textContent=num(ed.w);seInvHint(X)})}
 document.addEventListener('click',e=>{const o=e.target.closest('#seW');if(!o||o.querySelector('input')||typeof ed==='undefined'||!ed)return;o.innerHTML=`<input id="seWIn" inputmode="decimal" data-ng-off value="${num(Math.abs(ed.w))}" style="width:74px;text-align:center;font:inherit;padding:4px;margin:0">`;const i=o.firstChild;i.focus();i.select();
  i.onblur=()=>{const v=parseFloat(String(i.value).replace(',','.'));const as=(()=>{try{return isAsst(EX(S.active.ex[ed.i].id))}catch(x){return false}})();if(i.value!==''&&v>=0&&v<=500)ed.w=as?-Math.round(v*100)/100||0:Math.round(v*100)/100;else if(i.value!=='')toast('Вес: от 0 до 500 кг');o.textContent=num(Math.abs(ed.w));try{seInvHint(EX(S.active.ex[ed.i].id))}catch(x){}};i.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();i.blur()}}});
-/* простой: перерыв дольше 20 минут между отметками в длительность и расход не идёт */
-function woMark(){const a=S.active;if(!a)return;const n=Date.now(),l=a.last||a.start;if(n-l>20*60000)a.idle=(a.idle||0)+(n-l);a.last=n}
-function woIdle(a){const n=Date.now(),l=a.last||a.start;return(a.idle||0)+(n-l>20*60000&&!(bike.run||bike.paused>0)?n-l:0)}
+/* простой: перерыв дольше 20 минут между отметками в длительность и расход не идёт. Время до первой отметки (a.t1) идёт целиком, пока не дольше двух часов:
+   телефон лежал в шкафчике, а подходы отметили в конце. Дольше двух часов: начал и забыл */
+const WO_LEAD=2*36e5;
+function woMark(){const a=S.active;if(!a)return;const n=Date.now(),l=a.last||a.start;if(!a.last)a.t1=n;if(n-l>(a.last?20*60000:WO_LEAD))a.idle=(a.idle||0)+(n-l);a.last=n}
+function woIdle(a){const n=Date.now(),d=a.idle||0;if(bike.run||bike.paused>0)return d;if(!a.last)return d+Math.max(0,n-a.start-WO_LEAD);return d+(n-a.last>20*60000?n-a.last:0)}
 function doneSet(){woMark();if(!(ed.reps>0)){toast('Поставь число больше нуля: подход с нулём не засчитывается');return}const E=S.active.ex[ed.i];const s=E.sets[ed.j];const was=s.done,g0=s.reps,w0=s.w||0;s.reps=ed.reps;s.w=ed.w;if(ed.rpe)s.rpe=ed.rpe;s.done=true;
  E.sets.forEach((x,k)=>{/* вес, вписанный в подход руками (x.wm), не затираем */if(k>ed.j&&!x.done&&!x.wm)x.w=ed.w});if(!was&&typeof coAdjust==='function')coAdjust(E,ed.j,g0,w0);save();closeSheet();renderWo();
  const exDone=!was&&S.settings.rate&&E.sets.every(x=>x.done);
  if(!was){const nx=nextSet();if(nx){const n=S.active.ex[nx[0]];{const c=cheerFor(ed.i,ed.j);if(E.rest>0){startRest(E.rest,`Дальше: ${EX(n.id).n}, подход ${nx[1]+1}`);$('rCheer').innerHTML=`<span>${c[0]}</span> ${esc(c[1])}`;if(c[0]==='🏆'){beep(2,1175,.12);buzz([120,60,120])}}else toast(c[0]+' '+c[1])}if(E.rest>0){say(`Отдых ${E.rest} секунд. Дальше ${EX(n.id).n}`)}}else{beep(3,988);buzz([200,100,200]);say('Все подходы сделаны. Отличная работа!');toast('Все подходы сделаны! Нажми «Закончить»')}}
  if(exDone)setTimeout(()=>rateExSheet(ed.i),350)}
-async function finishWorkout(){const a=S.active;if(!a)return;const woFull=a.ex.every(e=>e.sets.every(s=>s.done));const prs=[];a.ex.forEach(e=>{const P=exPrev(e.id),d=e.sets.filter(s=>s.done);if(!P.any||!d.length)return;const w=Math.max(...d.map(s=>s.w||0)),r=Math.max(...d.map(s=>s.reps||0));if(w>P.w)prs.push({n:EX(e.id).n,t:isAsst(EX(e.id))?(w<0?'помощь всего '+num(-w)+' кг':'без помощи'):num(w)+' кг'});else if(!w&&r>P.r&&e.kind!=='cardio')prs.push({n:EX(e.id).n,t:r+(e.kind==='time'?' с':' повт.')})});
- if(!a.ex.some(e=>e.sets.some(s=>s.done))){if(await ask('Ни одного подхода не отмечено. Отменить тренировку?','Отменить тренировку','Продолжить')){S.active=null;save();stopRest();closeWorkout();wake(false)}return}
- {const all=a.ex.reduce((q,e)=>q+e.sets.length,0),dnN=a.ex.reduce((q,e)=>q+e.sets.filter(s=>s.done).length,0);if(dnN<all&&!window.T_NOASK&&!(await ask(`Сделано ${dnN} из ${all} подходов. Закончить тренировку?`,'Закончить','Продолжить')))return}
+/* длительность тренировки a, секунды. fin: заканчивают сейчас; иначе (закрываем забытую) считаем до последней отметки.
+   q: по отметкам не понять, сколько человек занимался. Два случая: почти всё время вычтено как простой, а подходов отмечено больше, чем помещается в остаток;
+   либо первая отметка была очень поздно, а дальше подходы шли в обычном темпе (занимался до неё или отложил начало) */
+function woDur(a,fin){const dn=a.ex.filter(e=>e.sets.some(s=>s.done)),onlyC=dn.length&&dn.every(e=>e.kind==='cardio'&&e.sec>0);
  /* только кардио: время и пульс считаем по самому таймеру, а не от кнопки «Начать тренировку» */
- const dn=a.ex.filter(e=>e.sets.some(s=>s.done)),onlyC=dn.length&&dn.every(e=>e.kind==='cardio'&&e.sec>0),cSec=onlyC?dn.reduce((q,e)=>q+e.sec,0):0,cFrom=onlyC?Math.min(...dn.map(e=>e.t0||a.start)):a.start;
- const rec={...(typeof hrSummary==='function'?hrSummary(cFrom):{}),date:a.date,ts:Date.now(),cx:a.cx,title:a.title,dur:onlyC?cSec:Math.max(60,Math.round((Date.now()-a.start)/1000)-Math.round(woIdle(a)/1000)),kcal:undefined,ex:a.ex.map(e=>({id:e.id,kind:e.kind,target:e.target,km:e.km,full:!e.low&&e.sets.every(s=>s.done&&s.reps>=e.target),low:e.low?1:undefined,back:e.back||undefined,soft:a.light||e.back?1:undefined,rate:exRate({rate:e.rate,sets:e.sets.filter(s=>s.done)})||undefined,rp:e.kind!=='cardio'&&e.rest>0&&e.sets.some(s=>s.rs>=0)?e.rest:undefined,sets:e.sets.filter(s=>s.done).map(s=>({reps:s.reps,w:s.w,rpe:s.rpe,rs:s.rs>=0?s.rs:undefined,l:s.l>=0&&s.r>=0?s.l:undefined,r:s.l>=0&&s.r>=0?s.r:undefined}))})).filter(e=>e.sets.length)};
+ if(onlyC)return{sec:dn.reduce((q,e)=>q+e.sec,0),from:Math.min(...dn.map(e=>e.t0||a.start))};
+ const l=a.last,n=Date.now(),span=(l||n)-a.start,idle=a.idle||0,lead=a.t1?a.t1-a.start:0,cnt=a.ex.reduce((q,e)=>q+(e.kind==='cardio'?0:e.sets.filter(s=>s.done).length),0);
+ let ms=l&&!fin?span-idle:n-a.start-woIdle(a),q=0;const est=woxEst(dn.map(e=>({ex:e.id,reps:e.sets[0].reps,sets:e.sets.filter(s=>s.done).length,rest:e.rest})))*6e4;
+ if(lead>45*6e4&&lead<=WO_LEAD&&cnt>1&&l-a.t1>=(cnt-1)*45e3){ms=Math.max(ms-lead,est);q=1}else if(idle>span/2&&ms<est){ms=est;q=1}
+ return{sec:Math.max(60,Math.round(ms/1000)),from:a.start,q,span,gap:Math.max(idle,lead>45*6e4?lead:0)}}
+const durTxt=m=>m>=60?Math.floor(m/60)+' ч'+(m%60?' '+m%60+' мин':''):m+' мин';
+/* вопрос о длительности, когда по отметкам её не понять. Закрыли окно: тренировка продолжается */
+function askDur(D){return new Promise(res=>{const m=Math.round(D.sec/60),all=Math.round(D.span/6e4);
+ sheet(`<h2>Сколько длилась тренировка?</h2><div class="mut sm">От начала до последней отметки прошло ${durTxt(all)}, из них ${durTxt(Math.round(D.gap/6e4))} без отметок. Поправь, если не так.</div>
+ <div class="row" style="gap:10px;margin-top:12px"><input id="fdMin" type="number" inputmode="numeric" data-ng-off value="${m}" style="width:110px;margin:0"><span class="mut">мин</span>${all<=300&&all!==m?`<button class="chip" id="fdAll">Всё время, ${all} мин</button>`:''}</div>
+ <button class="btn" id="fdOk" style="margin-top:14px">Закончить</button><button class="btn sec" data-close style="margin-top:10px">Продолжить тренировку</button>`,el=>{const i=el.querySelector('#fdMin'),b=el.querySelector('#fdAll');if(b)b.onclick=()=>{i.value=all};
+  el.querySelector('#fdOk').onclick=()=>{const v=Math.round(+i.value);if(!(v>=1&&v<=600)){toast('Длительность: от 1 до 600 минут');return}ASK_R=null;closeSheet();res(v)}});ASK_R=()=>res(0)})}
+/* запись истории из тренировки a: общая для «Закончить» и для прежней тренировки, вместо которой начали новую. end: когда закончилась */
+function woRec(a,D,end){const rec={...(typeof hrSummary==='function'?hrSummary(D.from,end):{}),date:a.date,ts:end||Date.now(),cx:a.cx,title:a.title,dur:D.sec,kcal:undefined,ex:a.ex.map(e=>({id:e.id,kind:e.kind,target:e.target,km:e.km,full:!e.low&&e.sets.every(s=>s.done&&s.reps>=e.target),low:e.low?1:undefined,back:e.back||undefined,soft:a.light||e.back?1:undefined,rate:exRate({rate:e.rate,sets:e.sets.filter(s=>s.done)})||undefined,rp:e.kind!=='cardio'&&e.rest>0&&e.sets.some(s=>s.rs>=0)?e.rest:undefined,sets:e.sets.filter(s=>s.done).map(s=>({reps:s.reps,w:s.w,rpe:s.rpe,rs:s.rs>=0?s.rs:undefined,l:s.l>=0&&s.r>=0?s.l:undefined,r:s.l>=0&&s.r>=0?s.r:undefined}))})).filter(e=>e.sets.length)};
  {const all=a.ex.reduce((q,e)=>q+e.sets.length,0),dnN=a.ex.reduce((q,e)=>q+e.sets.filter(s=>s.done).length,0);if(all>=4&&dnN<all/2)rec.part=1}
- rec.kcal=kcalEst(rec)||undefined;S.hist.push(rec);S.active=null;save();stopRest();closeWorkout();wake(false);
+ rec.kcal=kcalEst(rec)||undefined;return rec}
+/* сделал все подходы с весом больше плана: план комплекса догоняет сделанное */
+function woCxUp(rec){const c=S.cx.find(x=>x.id===rec.cx);if(!c)return;let ch=0;c.items.forEach(i=>{const e=rec.ex.find(x=>x.id===i.ex);if(!e||!e.full||kindOf(EX(i.ex))!=='reps'||!(i.w>0||i.w<0))return;const mw=Math.min(...e.sets.map(s=>s.w||0));if(mw>i.w){i.w=mw;ch=1}});if(ch)save()}
+async function finishWorkout(){const a=S.active;if(!a)return;const woFull=a.ex.every(e=>e.sets.every(s=>s.done));const prs=[];a.ex.forEach(e=>{const P=exPrev(e.id),d=e.sets.filter(s=>s.done);if(!P.any||!d.length)return;const w=Math.max(...d.map(s=>s.w||0)),r=Math.max(...d.map(s=>s.reps||0));if(w>P.w)prs.push({n:EX(e.id).n,t:isAsst(EX(e.id))?(w<0?'помощь всего '+num(-w)+' кг':'без помощи'):num(w)+' кг'});else if(!w&&r>P.r&&e.kind!=='cardio')prs.push({n:EX(e.id).n,t:r+(e.kind==='time'?' с':' повт.')})});
+ if(!a.ex.some(e=>e.sets.some(s=>s.done))){if(!a.ex.length||await ask('Ни одного подхода не отмечено. Отменить тренировку?','Отменить тренировку','Продолжить')){S.active=null;save();stopRest();closeWorkout();wake(false)}return}
+ {const all=a.ex.reduce((q,e)=>q+e.sets.length,0),dnN=a.ex.reduce((q,e)=>q+e.sets.filter(s=>s.done).length,0);if(dnN<all&&!window.T_NOASK&&!(await ask(`Сделано ${dnN} из ${all} подходов. Закончить тренировку?`,'Закончить','Продолжить')))return}
+ const D=woDur(a,true);if(D.q&&!window.T_NOASK){const m=await askDur(D);if(!m)return;D.sec=m*60}
+ const rec=woRec(a,D);S.hist.push(rec);S.active=null;save();stopRest();closeWorkout();wake(false);
  const c=S.cx.find(x=>x.id===rec.cx);
- /* сделал все подходы с весом больше плана: план комплекса догоняет сделанное */
- if(c){let ch=0;c.items.forEach(i=>{const e=rec.ex.find(x=>x.id===i.ex);if(!e||!e.full||kindOf(EX(i.ex))!=='reps'||!(i.w>0||i.w<0))return;const mw=Math.min(...e.sets.map(s=>s.w||0));if(mw>i.w){i.w=mw;ch=1}});if(ch)save()}const ups=c&&woFull?c.items.map(i=>({i,sg:suggestion(i)})).filter(x=>x.sg&&x.sg.up):[];
+ woCxUp(rec);const ups=c&&woFull?c.items.map(i=>({i,sg:suggestion(i)})).filter(x=>x.sg&&x.sg.up):[];
  if(ups.length&&await ask('Отличная тренировка! 💪<br><span class="mut sm" style="font-weight:400">Всё сделано чисто, можно прибавить:<br>'+ups.map(x=>`${esc(EX(x.i.ex).n)}: `+(x.sg.nw===x.i.w?`${x.i.reps} → ${x.sg.nr} повт. (${kg(x.i.w)})`:`${kg(x.i.w)} → ${kg(x.sg.nw)}`+(x.sg.nr?`, повторов ${x.sg.nr}`:''))).join('<br>')+'</span>','Прибавить в комплексе','Пока оставить')){ups.forEach(x=>{x.i.w=x.sg.nw;if(x.sg.nr)x.i.reps=x.sg.nr});save();render();toast('Комплекс обновлён')}
  if(typeof hrKeep==='function'){HR.log=HR.log.slice(-50);hrKeep()}setTimeout(()=>woFinal(rec,prs),350)}
 
@@ -955,7 +1037,7 @@ function tickRest(){const left=(rest.end-Date.now())/1000;if(typeof restTile==='
 /* вернуть отдых, который идёт в фоне (после «Назад», сворачивания или перезагрузки) */
 function restoreRest(){try{const r=S.active&&S.active.rest;if(!r||!r.end||$('rest').classList.contains('on'))return;const tot=r.total,end=r.end;startRest(Math.max(1,Math.round((end-Date.now())/1000)),r.next);rest.total=tot||rest.total;rest.end=end;S.active.rest.end=end;S.active.rest.total=rest.total;save();if(end<=Date.now())restNotify(0);tickRest()}catch(e){}}
 function stopRest(){if(S.active&&S.active.rest){delete S.active.rest;save()}restNotify(0);clearInterval(rest.t);$('rest').classList.remove('on','min');if(typeof restTile==='function')restTile()}
-$('rSkip').onclick=()=>{const cb=rest.cb;const el=rest.t0?Math.round((Date.now()-rest.t0)/1000):Math.round(rest.total-(rest.end-Date.now())/1000);stopRest();if(cb){if(typeof ed==='object'&&ed&&el>0)ed.reps=el;cb()}};
+$('rSkip').onclick=()=>{const cb=rest.cb;const el=rest.t0?Math.round((Date.now()-rest.t0)/1000):Math.round(rest.total-(rest.end-Date.now())/1000);stopRest();if(cb)cb(el)};
 /* «+15» и «−15»: вместе с таймером переносится и уведомление о конце отдыха, иначе оно приходит по старому времени (Rufat 23.12) */
 function restShift(d){if(d>0){/* отдых уже вышел: добавка считается от текущего момента */rest.end=Math.max(rest.end,Date.now())+d*1000;rest.total+=d}else rest.end=Math.max(Date.now(),rest.end+d*1000);
  if(S.active&&S.active.rest){S.active.rest.end=rest.end;S.active.rest.total=rest.total;save()}const left=Math.round((rest.end-Date.now())/1000);
@@ -1021,7 +1103,7 @@ function applyTheme(){const s=S.settings;const r=document.documentElement;if(s.f
  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(r).getPropertyValue('--bg').trim()||'#0e1013'}
 const tg=(k,on)=>`<button class="tg ${on?'on':''}" data-tg="${k}" aria-label="переключить"></button>`;
 /* время всегда в 24-часовом виде, независимо от языка телефона */
-function timeSel(id,val,st){const o=[];for(let h=5;h<24;h++)for(const m of['00','30'])o.push(String(h).padStart(2,'0')+':'+m);if(val&&!o.includes(val))o.push(val);o.sort();
+function timeSel(id,val,st){val=esc(val);const o=[];for(let h=5;h<24;h++)for(const m of['00','30'])o.push(String(h).padStart(2,'0')+':'+m);if(val&&!o.includes(val))o.push(val);o.sort();
  return`<select id="${id}" style="${st||''}">${o.map(v=>`<option ${v===val?'selected':''}>${v}</option>`).join('')}</select>`}
 /* настройки сразу на нужном разделе */
 function openStg(k){closeSheet();if(!$('stg').classList.contains('on'))openFull('stg');if(typeof stgWinClose==='function')stgWinClose();STG_OPEN[k]=true;renderSet();$('stg').scrollTop=0}
@@ -1140,16 +1222,14 @@ async function setupRemind(){const N=window.Capacitor&&Capacitor.Plugins&&Capaci
 function openCheck(id,name){if(typeof hrKeep==='function')hrKeep();try{if(localStorage.getItem('podhod-chk-facing-ch')){S.settings.camFace=localStorage.getItem('podhod-chk-facing')||'environment';localStorage.removeItem('podhod-chk-facing-ch')}localStorage.setItem('podhod-chk-facing',S.settings.camFace||'environment');localStorage.setItem('podhod-chk-voice',S.settings.camVoice===false?'0':'1');if(S.active&&$('wo').classList.contains('on'))localStorage.setItem('podhod-back-wo','1');else localStorage.removeItem('podhod-back-wo');localStorage.setItem('fitai-ex',id);localStorage.setItem('fitai-exname',name||'');{const A=allEx().find(e=>e.n===name&&EX_ANI.has(e.id));localStorage.setItem('podhod-chk-ani',A?A.id:EX_ANI.has(id)?id:'')}localStorage.setItem('podhod-chk-lock',id?'1':'');localStorage.setItem('podhod-chk-delay',S.settings.camDelay||0)}catch(e){}try{sessionStorage.setItem('nf-ret',JSON.stringify({v:view,ex:$('exd').classList.contains('on')?window.EXD_ID:''}))}catch(e){}S.flags.checked=true;save();location.href=CHECK_URL}
 
 /* кнопка «Назад» на Android */
-/* одно правило и для кнопки телефона, и для «Назад» в браузере: сначала закрыть окно, потом вернуться на главную вкладку */
+/* одно правило и для кнопки телефона, и для «Назад» в браузере: закрыть верхнее окно (WIN), выйти из раздела, вернуться на «Сводку», а с неё свернуть приложение */
 function backKey(){
-  if($('sheet').classList.contains('on')){/* в пошаговом окне «Назад» ведёт на шаг раньше */const sb=$('sheetIn').querySelector('[data-sback]');if(sb)sb.click();else closeSheet();return true}
-  /* «Назад» во время отдыха не отменяет отдых: таймер идёт дальше и вернётся при открытии тренировки */
-  if($('rest').classList.contains('on')){if(S.active&&S.active.rest&&$('wo').classList.contains('on')){clearInterval(rest.t);$('rest').classList.remove('on');closeWorkout()}else stopRest();return true}
-  if($('bk').classList.contains('on')){$('bkClose').click();return true}
-  if($('onb').classList.contains('on')){const bb=document.getElementById('obBack');if(bb)bb.click();else onbClose();return true}
-  for(const id of ['pick','exd','cxe','stg','fref','fnut','life','met','wo'])if($(id).classList.contains('on')){/* встроенный справочник на скрытой вкладке «Питание» — не окно (разбор 5.37, NF02) */if(id==='fref'&&$(id).classList.contains('emb')&&view!=='eat')continue;if(id==='wo')closeWorkout();else if(id==='cxe')$('cxeBack').click();else if(id==='stg'&&$('stBack'))$('stBack').click();/* как стрелка: из раздела к списку настроек (разбор 5.37, NF04) */else closeFull(id);return true}
+  const e=WIN.top();if(e){WIN.close(e);return true}
+  /* справочник встроен в «Питание» вкладкой: «Назад» ведёт к дневнику; на скрытой вкладке он ничего не перехватывает (разбор 5.37, NF02) */
+  if(view==='eat'&&$('fref').classList.contains('emb')&&WIN.on('fref')){closeFull('fref');return true}
   if(view==='me'&&meGrp){$('meBack').click();return true}
-  if(view!=='hl'){show(view==='rec'||view==='cx'?'home':'hl');return true}
+  /* «Сводка» есть всегда, остальные разделы можно скрыть; «Восстановление» — страница внутри «Тренировок» */
+  if(view!=='sum'){show(view==='rec'?'home':'sum');return true}
   return false}
 try{const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
  if(A)A.addListener('backButton',()=>{if(!backKey())A.minimizeApp?A.minimizeApp():A.exitApp()});
@@ -1178,19 +1258,33 @@ function stockSettings(){const cur=S;try{S=hydrate(defaults());const k=S.setting
 /* объединение при входе: настройки, которые на этом телефоне не меняли, уступают настройкам аккаунта */
 function yieldStock(){saveFlush();const D=stockSettings(),k=S.settings;['theme','accent','skin'].forEach(x=>D[x]=k[x]);
  for(const x in k)if(x in D&&JSON.stringify(k[x])===JSON.stringify(D[x])){if(S.fmt)delete S.fmt['s:'+x];if(RV_SET_LOCAL.includes(x))delete k[x]}}
-async function googleLogin(){let id;try{id=await googleIdToken()}catch(e){const m=String(e&&e.message||e);toast(/cancel|отмен/i.test(m)?'Вход отменён':'Не получилось войти: '+m.slice(0,90));return false}
- let r;try{const f=await fetch(SERVER+'/api/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:id})});r={status:f.status,body:await f.json().catch(()=>null)}}catch(e){toast('Нет связи с сервером, попробуй позже');return false}
+async function googleLogin(){if(!syncUp)await syncGo;let id;try{id=await googleIdToken()}catch(e){const m=String(e&&e.message||e);toast(/cancel|отмен/i.test(m)?'Вход отменён':'Не получилось войти: '+m.slice(0,90));return false}
+ let r;try{r=await netJson(SERVER+'/api/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:id})},30000)}catch(e){toast('Нет связи с сервером, попробуй позже');return false}
  if(r.status!==200||!r.body||!r.body.token){toast('Сервер не принял вход'+(r.body&&r.body.reason?': '+r.body.reason:''));return false}
- const b=r.body;S.sync={url:SERVER,token:b.token,mcp:b.mcp,user:b.user,base:0,google:true};if(!S.profile.name&&b.user&&b.user.name)S.profile.name=String(b.user.name).split(' ')[0];persist();
- if(!b.hasState){/* первый вход: всё, что есть на телефоне, становится данными аккаунта; условно, на случай второго телефона */S.sync.base=0;await push();toast('Вход выполнен, данные сохранены в аккаунт')}
+ /* 6.27: чьи данные лежат на телефоне. Пока человек не выбрал, что с ними делать, вход не записывается: закрытое окно = вход отменён */
+ const b=r.body,was=syncOwner(),me=String((b.user&&b.user.email)||'').toLowerCase(),same=!!(was&&me&&was.email===me),other=!!(was&&me&&!same)&&!phoneEmpty();let how='';
+ if(!same&&!phoneEmpty()&&(b.hasState||other)){how=await loginAsk(b,other?was:null);if(!how){try{netJson(SERVER+'/api/auth/logout',{method:'POST',headers:{Authorization:'Bearer '+b.token}},8000).catch(()=>{})}catch(e){}toast('Вход отменён');return false}
+  if(other&&how==='server')await phoneWipe();
+  /* удаления прежнего человека относятся к его записям: в чужом аккаунте за те же дни лежат другие */
+  if(other&&how==='merge'){saveFlush();S.tomb={};S.trash=[];if(S.life&&S.life.cycle)delete S.life.cycle.gone}}
+ S.sync={url:SERVER,token:b.token,mcp:b.mcp,user:b.user,base:0,google:true};syncMsg='';if(!S.profile.name&&b.user&&b.user.name)S.profile.name=String(b.user.name).split(' ')[0];
+ /* тот же человек вошёл заново: телефон помнит, до какого места дошёл, поэтому обычная синхронизация без вопросов */
+ if(same&&!phoneEmpty()){S.sync.base=was.base||0;S.sync.at=was.at||0;if(!S.sync.base)S.dirty=true}persist();
+ if(!b.hasState){/* первый вход: всё, что есть на телефоне, становится данными аккаунта; условно, на случай второго телефона */S.sync.base=0;await push();toast(how==='server'?'Вход выполнен, телефон чистый':'Вход выполнен, данные сохранены в аккаунт');if(!S.onb&&typeof onbStart==='function'&&!$('onb').classList.contains('on'))onbStart()}
+ else if(same&&!phoneEmpty()){const k=await pull(true);toast(k?'Вход выполнен, данные синхронизированы':'Вход выполнен. '+(syncMsg||'Обновлю облако позже'))}
  else if(phoneEmpty()){S.sync.take='fresh';persist();await pull(true);toast('Вход выполнен, данные загружены из аккаунта')}
- else{const how=await new Promise(res=>sheet(`<h2>В аккаунте уже есть данные</h2><div class="mut sm">На этом телефоне тоже есть тренировки и замеры. Что сделать?</div><button class="btn" data-h="merge" style="margin-top:14px">Объединить (ничего не потеряется)</button><button class="btn sec" data-h="server" style="margin-top:10px">Взять из аккаунта, заменить на телефоне</button><button class="btn sec" data-h="local" style="margin-top:10px">Оставить с телефона, заменить в аккаунте</button>`,el=>el.addEventListener('click',e=>{const x=e.target.closest('[data-h]');if(x){closeSheet();res(x.dataset.h)}})));
-  if(how==='local')await push(true);else{if(how==='merge'){yieldStock();S.dirty=true}else S.sync.take='server';await pull(true);if(S.sync.take==='server')delete S.sync.take;fixSettings(S)}toast('Вход выполнен')}
+ else{if(how==='local')await push(true);else{if(how==='merge'){yieldStock();S.dirty=true}else S.sync.take='server';await pull(true);if(S.sync.take==='server')delete S.sync.take;fixSettings(S)}toast('Вход выполнен')}
  render();return true}
-async function googleLogout(){try{await api('/api/auth/logout',{method:'POST'})}catch(e){}S.sync={url:'',token:'',base:0};syncMsg='';persist();render();toast('Ты вышел. Данные на телефоне остались')}
+/* last: чьи данные остались на телефоне и до какого места они дошли; по нему вход под другим аккаунтом спрашивает, что делать */
+const syncOwner=()=>{const s=S.sync||{},u=s.google&&s.token&&s.user&&s.user.email?{email:s.user.email,name:s.user.name,base:s.base,at:s.at}:s.last;return u&&u.email?Object.assign({},u,{email:String(u.email).toLowerCase()}):null};
+async function googleLogout(wipe){if(wipe&&S.dirty&&!S.sync.out){await push();for(let i=0;i<100&&syncBusy;i++)await new Promise(r=>setTimeout(r,100))}
+ if(wipe&&S.dirty&&!(await ask('Последние изменения не ушли в облако. Если стереть данные, они пропадут.','Стереть всё равно')))return;
+ const last=syncOwner();try{await api('/api/auth/logout',{method:'POST',ms:8000})}catch(e){}clearTimeout(pushT);
+ if(wipe)await phoneWipe();S.sync={url:'',token:'',base:0};if(last&&!wipe)S.sync.last=last;syncMsg='';persist();render();toast(wipe?'Ты вышел. Данные с телефона стёрты':'Ты вышел. Данные на телефоне остались');if(wipe&&!S.onb&&typeof onbStart==='function')onbStart()}
 const apiUrl=p=>S.sync.url.replace(/\/+$/,'')+p;
-async function api(path,opt={}){const r=await fetch(apiUrl(path),{...opt,headers:{'Authorization':'Bearer '+S.sync.token,'Content-Type':'application/json',...(opt.headers||{})}});
- let b=null;try{b=await r.json()}catch(e){}return{status:r.status,body:b}}
+/* 6.27: у каждого запроса есть предел ожидания: зависшая связь не держит синхронизацию (ms в opt; состояние до 2 МБ по медленной сети идёт дольше) */
+async function netJson(url,opt,ms){const C=new AbortController(),t=setTimeout(()=>C.abort(),ms||60000);try{const r=await fetch(url,Object.assign({},opt,{signal:C.signal}));let b=null;try{b=await r.json()}catch(e){if(C.signal.aborted)throw e}return{status:r.status,body:b}}finally{clearTimeout(t)}}
+async function api(path,opt={}){return netJson(apiUrl(path),{...opt,headers:{'Authorization':'Bearer '+S.sync.token,'Content-Type':'application/json',...(opt.headers||{})}},opt.ms||(path==='/api/ai'?240000:/^\/api\/(state|versions)/.test(path)?120000:60000))}
 function forServer(){saveFlush();const o=clone(S);delete o.sync;delete o.active;delete o.dirty;delete o.photos;delete o._rv;delete o.rev;
  if(S.share.photos&&typeof PH!=='undefined'&&PH.list.length)o.photos=PH.list.slice(-12).map(p=>({id:p.id,date:p.date,pose:p.pose,data:p.small||p.data}));return o}
 /* личные разделы и отладка: ИИ получает их только по этим галочкам; [ключ, название, пояснение, раздел должен быть включён, включено по умолчанию] */
@@ -1200,27 +1294,36 @@ const SET_W=[['set_wo','тренировки'],['set_cam','камеры'],['set_
 const SHARE_RO=['spo2','med','photos','dbg'];
 const SHARE_G=[['Тренировки',['hist','plan','ex','inv','set_wo','set_cam','set_voice']],['Здоровье и тело',['meas','steps','sleep','hr','spo2','med','photos','set_dev']],['Питание',['food','set_food']],['Профиль',['profile','set_prof']],['Личное',['habits','mood','cycle','intimW','set_life']],['Приложение',['set_rem','set_look','dbg']]];
 const shX=k=>SHARE_X.find(q=>q[0]===k);
-const shVis=k=>{const x=shX(k);return!x||!x[3]||!!(S.settings.mods&&S.settings.mods[x[3]])};
+/* строка личного раздела видна, пока раздел включён, и всегда, если доступ к нему почему-то остался: иначе его не снять */
+const shVis=k=>{const x=shX(k);return!x||!x[3]||!!(S.settings.mods&&S.settings.mods[x[3]])||!!S.share[k]||!!S.share['w_'+k]};
 const shR=k=>{const x=shX(k);return x&&x[4]?S.share[k]!==false:!!S.share[k]};
 const shCanW=k=>!SHARE_RO.includes(k);
 const shW=k=>!!S.share['w_'+k];
 function shSetR(k,v){const x=shX(k);S.share[k]=x&&x[4]?(v?true:false):!!v;if(!v&&shCanW(k))S.share['w_'+k]=false}
 function shSetW(k,v){if(!shCanW(k))return;S.share['w_'+k]=!!v;if(v)shSetR(k,true)}
 /* один раз: запись по пунктам берёт старое общее «Разрешить ИИ менять данные» (у личных разделов — их галочку) */
-function shMig(){let ch=0;SHARE_G.forEach(g=>g[1].forEach(k=>{if(shCanW(k)&&S.share['w_'+k]===undefined){S.share['w_'+k]=k.startsWith('set_')||k==='ex'?false:/* свои упражнения: «Менять» включает сам пользователь (Rufat, 23.12) */['mood','cycle','intimW'].includes(k)?shR(k):S.share.edit!==false;ch=1}}));if(ch)save()}
+const shWd=k=>k.startsWith('set_')||k==='ex'?false:/* свои упражнения: «Менять» включает сам пользователь (Rufat, 23.12) */['mood','cycle','intimW'].includes(k)?shR(k):S.share.edit!==false;
+function shMig(){let ch=0;SHARE_G.forEach(g=>g[1].forEach(k=>{if(shCanW(k)&&S.share['w_'+k]===undefined){S.share['w_'+k]=shWd(k);ch=1}}));if(ch)save()}
+/* возврат копии: доступ, который сейчас снят, копия обратно не открывает; снятое в копии тоже остаётся снятым */
+function shKeep(from){const o=Object.assign({},from);SHARE_G.forEach(g=>g[1].forEach(k=>{const w='w_'+k,r=shR(k);if(!r)o[k]=false;if(shCanW(k)&&!(r&&(S.share[w]===undefined?shWd(k):S.share[w])))o[w]=false}));if(S.share.edit===false)o.edit=false;return o}
 function shareRows(){shMig();const tg=(on,attr,lbl,part)=>`<button class="tg tgs ${on?'on':part?'part':''}" ${attr} aria-label="${lbl}${part?': частично':''}"></button>`;
  const name=k=>SHARE[k]?SHARE[k]:shX(k)?[shX(k)[1],shX(k)[2]]:['⚙ Настройки '+(SET_W.find(q=>q[0]===k)||['',''])[1],''];
  return`<div class="row shcol"><span class="sp"></span><span>Читать</span><span>Менять</span></div>`+SHARE_G.map(([g,K],gi)=>{const L=K.filter(shVis);if(!L.length)return'';const W=L.filter(shCanW);
   return`<div class="row shg"><b class="sp">${g}</b>${tg(L.every(shR),`data-shg="${gi}" data-m="r"`,g+': читать',L.some(shR))}${W.length?tg(W.every(shW),`data-shg="${gi}" data-m="w"`,g+': менять',W.some(shW)):'<span class="tgs0"></span>'}</div>`+
   L.map(k=>{const [n,d]=name(k);return`<div class="srow"><div class="sp">${n}${d?`<div class="mut xs">${d}</div>`:''}</div>${tg(shR(k),`data-share="${k}"`,n+': читать')}${shCanW(k)?tg(shW(k),`data-sharew="${k}"`,n+': менять'):'<span class="tgs0"></span>'}</div>`}).join('')}).join('')+(()=>{const used=new Set(SHARE_G.flatMap(q=>q[1]).concat('edit'));return Object.keys(SHARE).filter(k=>!used.has(k)).map(k=>`<div class="srow"><div class="sp">${SHARE[k][0]}</div>${tg(shR(k),`data-share="${k}"`,SHARE[k][0])}<span class="tgs0"></span></div>`).join('')})()}
-const SHARE={hist:['Тренировки и история','упражнения, подходы, веса, пульс на тренировке'],plan:['Комплексы и расписание','твой план на неделю'],meas:['Замеры и вес','вес, % жира, обхваты'],profile:['Профиль','возраст, рост, пол, цель'],inv:['Инвентарь и ограничения','оборудование, доступные веса, что беречь'],steps:['Шаги и расстояние','по дням за 2 недели'],sleep:['Сон','длительность и фазы по ночам'],hr:['Пульс','средний, мин., макс., в покое'],spo2:['Кислород в крови',''],food:['Питание','дневник еды: калории, белок, вода'],med:['Травмы и болезни','чувствительные данные; включи, чтобы ИИ учитывал их в плане'],photos:['Фото прогресса','последние 12, уменьшенные: с галочкой хранятся в аккаунте и видны ИИ; выключи, и они удалятся из аккаунта при следующей синхронизации'],edit:['Разрешить ИИ менять данные','создавать комплексы, менять расписание, записывать замеры']};
+const SHARE={hist:['Тренировки и история','упражнения, подходы, веса, пульс на тренировке'],plan:['Комплексы и расписание','твой план на неделю и сообщения тренера'],meas:['Замеры и вес','вес, % жира, обхваты'],profile:['Профиль','возраст, рост, пол, цель'],inv:['Инвентарь и ограничения','оборудование, доступные веса, что беречь'],steps:['Шаги и расстояние','по дням за 2 недели'],sleep:['Сон','длительность и фазы по ночам'],hr:['Пульс','средний, мин., макс., в покое'],spo2:['Кислород в крови',''],food:['Питание','дневник еды: калории, белок, вода'],med:['Травмы и болезни','чувствительные данные; включи, чтобы ИИ учитывал их в плане'],photos:['Фото прогресса','последние 12, уменьшенные: с галочкой хранятся в аккаунте и видны ИИ; выключи, и они удалятся из аккаунта при следующей синхронизации'],edit:['Разрешить ИИ менять данные','создавать комплексы, менять расписание, записывать замеры']};
 function keyH(h){return h.ts?String(h.ts):h.date+'|'+h.title}
 /* цикл: настройки с телефона, периоды объединяются (ИИ по подключению может дописать историю), удалённые помнятся в gone */
-function cyMerge(sc,lc){if(!lc)return sc||{};if(!sc)return lc;const c=clone(lc),gone=[...new Set((lc.gone||[]).concat(sc.gone||[]))],P=(lc.periods||[]).slice(),near=(a,b)=>Math.abs((new Date(a)-new Date(b))/864e5)<10;
- (sc.periods||[]).forEach(p=>{if(p&&p.s&&!P.some(q=>near(q.s,p.s)))P.push(p)});c.periods=P.filter(p=>!gone.includes(p.s)).sort((a,b)=>a.s<b.s?-1:1);if(gone.length)c.gone=gone.slice(-200);c.days=Object.assign({},sc.days||{},lc.days||{});return c}
+/* 6.27: у периодов, параметров и отметок по дням есть отметки правки: побеждает свежая, удалённое не возвращается, отмеченное заново остаётся */
+function cyMerge(sc,lc,sf,lf,tomb){if(!lc)return sc||{};if(!sc)return lc;tomb=tomb||{};const c=rvMergeFields('cy',rvCyc(sc),rvCyc(lc),sf,lf,tomb),gone=[...new Set((lc.gone||[]).concat(sc.gone||[]))],near=(a,b)=>Math.abs((new Date(a)-new Date(b))/864e5)<10;
+ const live=p=>{if(!p||!p.s)return false;const t=tomb['cp:'+p.s];return t!=null?(p.mt||0)>t:!gone.includes(p.s)},P=(lc.periods||[]).filter(live);
+ (sc.periods||[]).filter(live).forEach(p=>{const i=P.findIndex(q=>near(q.s,p.s));if(i<0){P.push(p);return}const q=P[i],w=(p.mt||0)>(q.mt||0)?p:q,o=w===p?q:p;/* конец берём у проигравшей, только если отметки не спорят: снятый позже конец не возвращаем */P[i]=!w.e&&o.e&&!(o.s===w.s&&(w.mt||0)>(o.mt||0))?Object.assign({},w,{e:o.e}):w});
+ c.periods=P.sort((a,b)=>a.s<b.s?-1:1);const g=gone.filter(s=>!P.some(p=>p.s===s));if(g.length)c.gone=g.slice(-200);c.days=rvMergeFields('cd',sc.days,lc.days,sf,lf,tomb);return c}
 /* слияние при конфликте: тренировки, еда, замеры и заметки по ключу и отметке правки (rv.js), удалённое не возвращается.
    since: время прошлой удачной синхронизации; conf: сюда попадают записи, изменённые на обоих телефонах */
 function merge(server,local,since,conf){const m=clone(server);server=clone(server);local=clone(local);const tomb=rvTombs(server.tomb,local.tomb);m.tomb=tomb;
+ /* 6.27: раздел, который есть только на телефоне, не теряется, даже если слияние о нём не знает */
+ for(const k in local)if(!(k in m))m[k]=local[k];
  m.hist=rvMergeHist(server.hist,local.hist,tomb,since,conf);
  m.meas=rvMergeMeas(server.meas,local.meas,tomb,since,conf);
  m.fav=[...new Set((server.fav||[]).concat(local.fav||[]))];
@@ -1230,50 +1333,82 @@ function merge(server,local,since,conf){const m=clone(server);server=clone(serve
   if(server.settings||local.settings)m.settings=rvMergeFields('s',server.settings,local.settings,sf,lf,tomb,since,null,RV_SET_LOCAL);
   if(server.share||local.share)m.share=rvMergeFields('sh',server.share,local.share,sf,lf,tomb,since,null);
   if(server.week||local.week)m.week=rvMergeFields('w',server.week,local.week,sf,lf,tomb,since,null);
-  ['inv','med'].forEach(k=>{if(local[k]!=null&&(lf['S:'+k]||0)>(sf['S:'+k]||0))m[k]=local[k]});
+  RV_WHOLE.forEach(k=>{if(local[k]!=null&&(lf['S:'+k]||0)>(sf['S:'+k]||0))m[k]=local[k]});
+  /* 6.27: сохранённые планы по id, раскладка по страницам */
+  {const a=(server.settings||{}).plans,b=(local.settings||{}).plans;if(Array.isArray(a)||Array.isArray(b))m.settings.plans=rvMergeObjs('pl',a,b,o=>o.id,tomb,since,null)}
+  if(server.layout||local.layout)m.layout=rvMergeFields('ly',rvLay(server.layout),rvLay(local.layout),sf,lf,tomb,since,null);
   if(server.cx||local.cx)m.cx=rvMergeObjs('c',server.cx,local.cx,o=>o.id,tomb,since,conf)}
  /* питание: дни и записи объединяются, ничего не теряется */
- {const sf=server.food||{},lf=local.food||{};const days={},FI=rvMergeFood(sf.days,lf.days,tomb,since,conf);for(const d in FI)(days[d]=days[d]||{items:[],water:0}).items=FI[d];for(const src of [sf.days||{},lf.days||{}])for(const d in src){const x=src[d],y=days[d]||(days[d]={items:[],water:0});y.water=Math.max(y.water||0,x.water||0);if(x.wl){const del=new Set((y.wlx||[]).concat(x.wlx||[])),W=new Map();(y.wl||[]).concat(x.wl).forEach(q=>{if(!del.has(q.id))W.set(q.id,q)});y.wl=[...W.values()].sort((a,b)=>(a.t||'')<(b.t||'')?-1:1);if(del.size)y.wlx=[...del].slice(-300);(y._w0=y._w0||[]).push(+x.w0||0)}}
+ {const sf=server.food||{},lf=local.food||{};const days={},FI=rvMergeFood(sf.days,lf.days,tomb,since,conf);for(const d in FI)(days[d]=days[d]||{items:[],water:0}).items=FI[d];for(const src of [sf.days||{},lf.days||{}])for(const d in src){const x=src[d],y=days[d]||(days[d]={items:[],water:0});y.water=Math.max(y.water||0,x.water||0);if(x.wl){const del=new Set((y.wlx||[]).concat(x.wlx||[])),W=new Map();(y.wl||[]).concat(x.wl).forEach(q=>{if(!del.has(q.id))W.set(q.id,q)});y.wl=[...W.values()].sort((a,b)=>(a.t||'')<(b.t||'')?-1:1);if(del.size)y.wlx=[...del].slice(-300);(y._w0=y._w0||[]).push(+x.w0||0)}
+   if(x.skip)y.skip=[...new Set((y.skip||[]).concat(x.skip))];for(const k in x)if(!(k in y)&&!['wlx','w0'].includes(k))y[k]=x[k]}
   /* вода записями: старое количество без времени берём меньшее (его можно только уменьшить), итог = оно + записи */
   for(const d in days){const y=days[d];if(y.wl){y.w0=Math.min(...(y._w0||[0]));y.water=Math.round(y.w0+y.wl.reduce((s,q)=>s+(+q.ml||0),0))}delete y._w0}
   const sn=new Map(),rk={wait:1,done:2,del:3};for(const q of (sf.snaps||[]).concat(lf.snaps||[])){const o=sn.get(q.id);if(!o||(rk[q.st]||0)>(rk[o.st]||0))sn.set(q.id,q)}
-  if(sf.days||lf.days||sn.size||lf.star||sf.star||lf.meals||sf.meals)m.food={days,goals:Object.keys(lf.goals||{}).length?lf.goals:(sf.goals||{}),fav:(lf.fav&&lf.fav.length?lf.fav:sf.fav)||[],star:rvMergeObjs('fs',(sf.star||[]).filter(x=>!(x&&x.ai&&(lf.aiSeen||[]).includes(x.id)&&!(lf.star||[]).some(q=>q&&q.id===x.id)))/* добавленное ИИ и уже убранное здесь не возвращаем */,lf.star,o=>o.n&&(o.t||'')+'|'+rvLow(o.n),tomb,since,null),meals:rvMergeObjs('fm',sf.meals,lf.meals,o=>o.id,tomb,since,null),snaps:[...sn.values()]}}
+  if(server.food||local.food)m.food={days,goals:rvMergeFields('fg',sf.goals,lf.goals,server.fmt,local.fmt,tomb,since,null),fav:(lf.fav&&lf.fav.length?lf.fav:sf.fav)||[],star:rvMergeObjs('fs',(sf.star||[]).filter(x=>!(x&&x.ai&&(lf.aiSeen||[]).includes(x.id)&&!(lf.star||[]).some(q=>q&&q.id===x.id)))/* добавленное ИИ и уже убранное здесь не возвращаем */,lf.star,o=>o.n&&(o.t||'')+'|'+rvLow(o.n),tomb,since,null),meals:rvMergeObjs('fm',sf.meals,lf.meals,o=>o.id,tomb,since,null),snaps:[...sn.values()]};
+  if(sf.favHide||lf.favHide)m.food.favHide=[...new Set((sf.favHide||[]).concat(lf.favHide||[]))];
+  /* остальное из «Питания»; _sf2 (разовая правка старых записей) не переносим: пусть пройдёт и по записям с другого телефона */
+  for(const src of [sf,lf])for(const k in src)if(!(k in m.food)&&k!=='_sf2')m.food[k]=src[k]}
  /* устройства, добавленные на разных телефонах, складываются (раньше оставался только список с сервера) */
  if(Array.isArray(server.devices)||Array.isArray(local.devices))m.devices=rvMergeObjs('dv',server.devices,local.devices,o=>o.id,tomb,since,null);
  m.custom=rvMergeObjs('x',server.custom,local.custom,o=>o.id,tomb,since,conf);
  if(Array.isArray(server.dated)||Array.isArray(local.dated))m.dated=rvMergeObjs('dp',server.dated,local.dated,o=>o.id,tomb,since,null);
- {const sl=server.life||{},ll=local.life||{};if(server.life||local.life){const un=(a,b,t)=>{return rvMergeObjs(t,a,b,o=>o.id,tomb,since,null).sort((p,q)=>((p.d||'')+(p.t||''))<((q.d||'')+(q.t||''))?-1:1)};m.life={mood:un(sl.mood,ll.mood,'lm'),intim:un(sl.intim,ll.intim,'li'),cycle:cyMerge(sl.cycle,ll.cycle)}}}
+ {const sl=server.life||{},ll=local.life||{};if(server.life||local.life){const un=(a,b,t)=>{return rvMergeObjs(t,a,b,o=>o.id,tomb,since,null).sort((p,q)=>((p.d||'')+(p.t||''))<((q.d||'')+(q.t||''))?-1:1)};m.life=Object.assign({},ll,sl,{mood:un(sl.mood,ll.mood,'lm'),intim:un(sl.intim,ll.intim,'li'),cycle:cyMerge(sl.cycle,ll.cycle,server.fmt,local.fmt,tomb)})}}
  {const N=rvMergeNotes(server,local,tomb);m.notes=N.notes;m.nmt=N.nmt}
  /* корзина: удалённое за 30 дней с обоих телефонов */
  if(server.trash||local.trash){const M=new Map();(server.trash||[]).concat(local.trash||[]).forEach(x=>{if(x&&x.id){const o=M.get(x.id);if(!o||(x.at||0)>(o.at||0))M.set(x.id,x)}});m.trash=[...M.values()].filter(x=>x.at>Date.now()-30*864e5).sort((a,b)=>b.at-a.at).slice(0,200)}
  if(server.woFix||local.woFix)m.woFix={...(server.woFix||{}),...(local.woFix||{})};
  /* журнал отладки: берём более свежий, иначе при слиянии только что отправленный терялся */
  if(local.dbgLog&&(local.dbgLog.ts||0)>((server.dbgLog||{}).ts||0))m.dbgLog=local.dbgLog;
- m.flags={...(local.flags||{}),...(server.flags||{})};
- if((local.health&&local.health.last||0)>(server.health&&server.health.last||0))m.health=local.health;
+ /* 6.27: названия удалённых своих упражнений нужны истории; «отмечено как свежая» — по мышцам, позднее побеждает */
+ if(server.gone||local.gone)m.gone={...(local.gone||{}),...(server.gone||{})};
+ {const a=server.recOv||{},b=local.recOv||{},o=m.recOv=Object.assign({},a);for(const k in b)if(!(o[k]>=b[k]))o[k]=b[k]}
+ m.flags={...(local.flags||{}),...(server.flags||{})};{const a=(server.flags||{}).ach,b=(local.flags||{}).ach;if(a||b)m.flags.ach=[...new Set((a||[]).concat(b||[]))]}
+ if(server.health||local.health)m.health=rvHealth2(server.health,local.health);
  return m}
 /* dirty: принятое состояние ещё не отправлено (слияние с правками телефона) — признак и новый номер правки пишутся сразу, до записи на диск (отчёт 5.26, п. 1) */
-function adopt(st,updated,dirty){const h0=S.health,keep={sync:S.sync,active:S.active,_rv:S._rv,rev:S.rev};S=Object.assign(defaults(),st,keep);srcKeep(h0);S.onb=true;fixSettings(S);try{rvTrack(S,'base')}catch(e){}S.sync.base=updated;S.updated=updated;
+/* take: облако принимается целиком по выбору при входе ('server') или на чистый телефон ('fresh') */
+function adopt(st,updated,dirty,take){const h0=S.health,own=S.settings||{},of=S.fmt||{},cf=st.fmt||{},first=!S.sync.base,D=take==='server'?stockSettings():null,keep={sync:S.sync,active:S.active,_rv:S._rv,rev:S.rev};S=Object.assign(defaults(),st,keep);
+ /* прямые замеры, ещё не ушедшие в облако, и поминутный пульс (он только на телефоне) остаются */
+ if(!take)S.health=rvHealth(S.health,h0);srcKeep(h0);S.onb=true;fixSettings(S);if(take!=='fresh')setKeep(own,of,cf,D,first);
+ if(hlGap){hlGap=false;if(!take&&!S.health.on&&!S.health.last&&typeof hrOwnApply==='function')setTimeout(()=>hrOwnApply(true),0)}
+ try{rvTrack(S,'base')}catch(e){}S.sync.base=updated;S.updated=updated;
  if(dirty){S.dirty=true;S.rev=(S.rev||0)+1}else{S.dirty=false;S.sync.at=Date.now()}
  try{persist()}catch(e){}}
+/* 6.27: настройки этого телефона (браслет, камера, окно; RV_SET_LOCAL) облако не меняет. В облако они уходят (для копии и нового телефона),
+   но другой телефон их не берёт. Исключение: значение, которое поменял ИИ, у него свежая отметка правки.
+   D: стандартные настройки (при «Взять из аккаунта» своё остаётся, только если его здесь меняли); first: самая первая синхронизация */
+function setKeep(own,of,cf,D,first){const k=S.settings;RV_SET_LOCAL.forEach(x=>{if((cf['s:'+x]||0)>(of['s:'+x]||0))return;
+ if(x in own&&!(D&&JSON.stringify(own[x])===JSON.stringify(D[x])))k[x]=own[x];else if(!first&&!D)delete k[x]})}
 /* Пока открыта форма или редактор комплекса, состояние из облака не подменяется: форма держит ссылки на записи, и правка ушла бы
    в старую копию или в соседнюю запись (отчёт 5.44, R1 и R2). Облако применяется сразу после закрытия, обычным слиянием */
 let pullWait=false;
 function syncHold(){return $('sheet').classList.contains('on')||$('cxe').classList.contains('on')}
 function syncSoon(){if(pullWait)setTimeout(()=>{if(pullWait&&!syncHold())pull()},400)}
 let pushT=null,syncBusy=false,syncMsg='',pushAgain=false,syncConf=[];
+/* 6.27: первая синхронизация только после загрузки всех скриптов (слияние дополняют поздние файлы) и чтения IndexedDB.
+   Кто пришёл раньше (возврат на экран, правка, вход), ждёт. syncStart зовёт последний скрипт в index.html */
+let syncUp=false,syncGoR;const syncGo=new Promise(r=>syncGoR=r);
+function syncStart(){const go=()=>{if(syncUp)return;try{if(!localStorage.getItem('nf-rv27')){if(S.dirty){rvFirst(S);persist()}localStorage.setItem('nf-rv27','1')}}catch(e){}syncUp=true;syncGoR();pull()};storeReady.then(go,go)}
+/* облако не принимает вход (401) или данные не помещаются (413): повторять отправку после каждой правки незачем. Почему стоим, видно на «Сводке» и в «Облако и ИИ» (sync.js).
+   Вход проверяем одним чтением при открытии приложения; большую копию пробуем снова, когда она уменьшилась, через сутки или по кнопке */
+const syncOutMsg=()=>S.sync.google?'Нужно войти заново':'Неверный токен',SYNC_BIG='Данных слишком много для облака';
+function syncOut(){syncMsg=syncOutMsg();if(!S.sync.out){S.sync.out=Date.now();persist()}}
+const syncBigNow=n=>{const b=S.sync.big;return!!b&&n>b.max&&Date.now()-b.at<864e5};
 function schedulePush(){if(!syncOn())return;clearTimeout(pushT);pushT=setTimeout(()=>push(),2500)}
 const hm=t=>new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
 /* очередь отправки (5.21): у каждой правки номер S.rev. Сервер подтверждает именно отправленный номер;
    если за время отправки появилась новая правка, она уходит сразу следом. Запись на сервере условная (base), при 409 слияние и повтор */
-async function push(force,tries){if(!syncOn())return;if(!force&&syncTake())return pull();if(syncBusy){pushAgain=true;return}syncBusy=true;pushAgain=false;const rev=S.rev||0;tries=tries||0;let again=false;
- try{const r=await api('/api/state',{method:'PUT',body:JSON.stringify({state:forServer(),base:S.sync.base||0,force:!!force})});
+async function push(force,tries){if(!syncUp)await syncGo;if(!syncOn())return;if(S.sync.out){syncOut();updSync();return}if(!force&&syncTake())return pull();if(syncBusy){pushAgain=true;return}syncBusy=true;pushAgain=false;const rev=S.rev||0;tries=tries||0;let again=false;
+ const tk=S.sync.token;try{const j=JSON.stringify(forServer()),r=syncBigNow(j.length)?{status:413}:await api('/api/state',{method:'PUT',body:'{"state":'+j+',"base":'+(+S.sync.base||0)+',"force":'+!!force+'}'});
+  /* пока ждали ответ, вошли под другим аккаунтом или вышли: этот ответ уже ни к чему */if(S.sync.token!==tk){setTimeout(()=>{if(S.dirty)push()},0);return}
   if(r.status===409&&syncHold()){pullWait=true;syncMsg='Обновлю облако, когда закроешь окно'}
-  else if(r.status===409&&r.body&&r.body.state){const m=mergeAll(r.body.state,forServer(),S.sync.at||0,syncConf);const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:(S.rev||0)+1},h0=S.health;S=Object.assign(defaults(),m,keep);srcKeep(h0);S.onb=true;fixSettings(S);try{rvTrack(S,'base')}catch(e){}S.sync.base=r.body.updated;S.dirty=true;persist();
+  else if(r.status===409&&r.body&&r.body.state){adopt(mergeAll(r.body.state,forServer(),S.sync.at||0,syncConf),r.body.updated,true);
    if(tries<4)again=true;else{syncMsg='Облако занято, повторю позже';clearTimeout(pushT);pushT=setTimeout(()=>{if(S.dirty)push()},20000)}}
-  else if(r.status===200){S.sync.base=r.body.updated;S.sync.at=Date.now();
+  else if(r.status===200){S.sync.base=r.body.updated;S.sync.at=Date.now();delete S.sync.big;
    if((S.rev||0)===rev){S.dirty=false;syncMsg='Синхронизировано '+hm(Date.now())}else{S.dirty=true;pushAgain=true;syncMsg='Сохраняю…'}persist()}
-  else syncMsg=r.status===401?(S.sync.google?'Нужно войти заново':'Неверный токен'):r.status===413?(r.body&&r.body.message?r.body.message:'Данных слишком много для облака'):'Ошибка сервера '+r.status+(r.body&&r.body.message?': '+String(r.body.message).slice(0,80):'')}
+  else if(r.status===401)syncOut();
+  else if(r.status===413){syncMsg=SYNC_BIG;if('body' in r){S.sync.big={max:Math.min(+(r.body||{}).max||j.length,j.length-1),at:Date.now()};persist()}}
+  else syncMsg='Ошибка сервера '+r.status+(r.body&&r.body.message?': '+String(r.body.message).slice(0,80):'')}
  catch(e){syncMsg='Нет связи с сервером';try{if(typeof dbgLog==='function')dbgLog('сервер','push не вышел: '+String(e&&e.message||e).slice(0,120)+(navigator.onLine===false?' (телефон без сети)':''))}catch(x){}clearTimeout(pushT);pushT=setTimeout(()=>{if(S.dirty&&!document.hidden)push()},45000)}
  finally{syncBusy=false}
  updSync();
@@ -1300,19 +1435,19 @@ function confSheet(){if(!syncConf.length||document.getElementById('sheet')&&docu
 /* состояние синхронизации — ошибка? (по последнему сообщению; нужно жесту «потянуть вниз», разбор 5.37 NF01) */
 function syncBad(){return/Ошибка|Нет связи|Неверный|Нужно войти|занято|слишком много/i.test(syncMsg||'')}
 /* pull отвечает true, если облако прочитано (и при необходимости записано), false при ошибке */
-async function pull(now,n){if(!syncOn())return false;saveFlush();pullWait=false;
- try{const r=await api('/api/state');if(r.status!==200){syncMsg=r.status===401?'Неверный токен':'Ошибка сервера '+r.status;updSync();return false}
-  const {state,updated}=r.body;if(syncBad()||/…$|закроешь окно$/.test(syncMsg||''))syncMsg='';
+async function pull(now,n){if(!syncUp)await syncGo;if(!syncOn())return false;saveFlush();pullWait=false;
+ const tk=S.sync.token;try{const r=await api('/api/state');if(S.sync.token!==tk)return false;if(r.status!==200){if(r.status===401)syncOut();else syncMsg='Ошибка сервера '+r.status;updSync();return false}
+  if(S.sync.out){delete S.sync.out;persist()}const {state,updated}=r.body;if(syncBad()||/…$|закроешь окно$/.test(syncMsg||''))syncMsg='';
   /* пустой аккаунт: обычная условная запись с base=0; если другой телефон успел первым, придёт 409 и слияние (п. 4) */
   if(!state){S.sync.base=0;delete S.sync.take;await push();return!syncBad()}
   /* идёт отправка: ждём её итога и читаем заново, иначе «Обновлено» показывалось до ответа сервера (R5) */
   if(syncBusy){for(let i=0;i<150&&syncBusy;i++)await new Promise(r=>setTimeout(r,100));if(syncBusy||syncBad()||(n||0)>=2)return false;return pull(now,(n||0)+1)}
   if(!now&&updated>(S.sync.base||0)&&syncHold()){pullWait=true;syncMsg='Обновлю, когда закроешь окно';updSync();return false}
-  if(updated>(S.sync.base||0)){const take=syncTake();if(S.sync.take)delete S.sync.take;if(S.dirty&&!take){const m=mergeAll(state,forServer(),S.sync.at||0,syncConf);adopt(m,updated,true);await push()}else adopt(state,updated);applyTheme();render();if(take)setupRemind();
+  if(updated>(S.sync.base||0)){const take=syncTake()&&S.sync.take;if(S.sync.take)delete S.sync.take;if(S.dirty&&!take){const m=mergeAll(state,forServer(),S.sync.at||0,syncConf);adopt(m,updated,true);await push()}else adopt(state,updated,false,take);applyTheme();render();if(take)setupRemind();
    if(S.coachNote&&S.coachNote.ts>(S.flags.noteSeen||0)){S.flags.noteSeen=S.coachNote.ts;persist();toast('✦ Новое сообщение от тренера')}}
   else if(S.dirty)await push();
   syncMsg=syncMsg||'Синхронизировано';updSync();return!syncBad()}catch(e){syncMsg='Нет связи с сервером';try{if(typeof dbgLog==='function')dbgLog('сервер','pull не вышел: '+String(e&&e.message||e).slice(0,120)+(navigator.onLine===false?' (телефон без сети)':''))}catch(x){}}updSync();return false}
-function updSync(){const e=$('syncStatus');if(e)e.textContent=syncMsg||(syncOn()?'Подключено':'Не подключено');try{bkStatus()}catch(x){}}
+function updSync(){const e=$('syncStatus');if(e)e.textContent=syncMsg||(syncOn()?'Подключено':'Не подключено');try{bkStatus();syncCards()}catch(x){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
 
 function renderCloud(){const on=syncOn();try{bkStatus()}catch(e){}const box=$('cloudBox');if(!box)return;
@@ -1328,13 +1463,13 @@ function renderCloud(){const on=syncOn();try{bkStatus()}catch(e){}const box=$('c
  ${on?`<button class="btn sec" id="aiEdBtn" style="margin-top:12px">Правки ИИ</button>`:''}${on?`<h3 style="margin-top:16px">Доступ ИИ</h3><div class="mut xs">Выключенное твой ИИ по MCP не получит и не поменяет. Сами эти доступы ИИ не меняет никогда. Копия в аккаунте при этом остаётся полной: убрать данные с сервера можно только удалением аккаунта.</div>${shareRows()}`:''}
  ${on?`<div class="tip" style="word-break:break-all">Адрес MCP для твоего ИИ-ассистента (в его настройках: добавить свой коннектор или MCP-сервер):<br><b>${esc(mcpUrl())}</b></div><button class="btn sec s" id="cCopy" style="margin-top:8px">Скопировать адрес MCP</button>${S.sync.google?`<div class="mut xs" style="margin-top:8px">Адрес MCP работает как пароль к твоим данным: не публикуй его. Если он куда-то утёк, смени.</div><button class="btn sec s" id="cRot" style="margin-top:8px">Сменить адрес MCP</button><div class="mut xs" style="margin-top:8px">Удалить аккаунт можно в «Аккаунт» → «Данные».</div>`:''}`:''}`;
  if($('gIn'))$('gIn').onclick=async()=>{if(await googleLogin())renderCloud()};
- if($('gOut'))$('gOut').onclick=async()=>{if(await ask('Выйти из аккаунта? Данные на телефоне останутся, синхронизация остановится.','Выйти'))googleLogout()};
+ if($('gOut'))$('gOut').onclick=logoutSheet;try{syncCards()}catch(e){}
  if($('cRot'))$('cRot').onclick=async()=>{if(!(await ask('Сменить адрес MCP? Старый перестанет работать, в настройках ИИ нужно будет вставить новый.','Сменить')))return;const r=await api('/api/mcp/rotate',{method:'POST'});if(r.status===200){S.sync.mcp=r.body.mcp;persist();renderCloud();toast('Адрес MCP сменён')}else toast('Не получилось, попробуй позже')};
  box.querySelectorAll('[data-share],[data-sharew],[data-shg]').forEach(b=>b.onclick=()=>{let msg;if(b.dataset.shg!=null){const [g,K]=SHARE_G[+b.dataset.shg],L=K.filter(shVis);if(b.dataset.m==='r'){/* группа видна как «частично», нажатие включает всё (правило 20.12) */const v=!L.every(shR);L.forEach(k=>shSetR(k,v));msg=g+': '+(v?'ИИ читает всё':'ИИ ничего не читает')}else{const W=L.filter(shCanW),v=!W.every(shW);W.forEach(k=>shSetW(k,v));msg=g+': '+(v?'ИИ может менять всё':'ИИ ничего не меняет')}}
   else if(b.dataset.sharew){const k=b.dataset.sharew,v=!shW(k);shSetW(k,v);msg=v?'ИИ может менять':'ИИ не меняет'}else{const k=b.dataset.share,v=!shR(k);shSetR(k,v);msg=v?'ИИ видит':'скрыто от ИИ'}save();renderCloud();toast(msg)});
  if($('cSave'))$('cSave').onclick=async()=>{S.sync.url=$('cUrl').value.trim();S.sync.token=$('cTok').value.trim();if(S.sync.url&&!/^https:\/\//.test(S.sync.url)){toast('Адрес должен начинаться с https://');return}
-  S.sync.base=0;if(phoneEmpty())S.sync.take='fresh';else yieldStock();persist();syncMsg='Подключаю…';renderCloud();await pull(true);renderCloud()};
- $('cNow').onclick=async()=>{syncMsg='Синхронизирую…';updSync();await pull();if(S.dirty)await push();renderCloud()};
+  S.sync.base=0;delete S.sync.out;delete S.sync.big;if(phoneEmpty())S.sync.take='fresh';else yieldStock();persist();syncMsg='Подключаю…';renderCloud();await pull(true);renderCloud()};
+ $('cNow').onclick=async()=>{delete S.sync.big;syncMsg='Синхронизирую…';updSync();await pull();if(S.dirty)await push();renderCloud()};
  if($('cCopy'))$('cCopy').onclick=async()=>{try{await navigator.clipboard.writeText(mcpUrl());toast('Скопировано')}catch(e){toast('Не получилось скопировать, выдели адрес вручную')}}}
 
 /* ИИ-кнопки */
@@ -1365,7 +1500,6 @@ const storeReady=DBS.ready.then(async ok=>{if(ok){let idb=null;try{idb=JSON.pars
   if(idb&&(BOOT_EMPTY||mark||(idb.updated||0)>(S.updated||0))){if(idb.onb==null)idb.onb=true;S=hydrate(idb);skinOnce();applyTheme();render()}}
  storeUp=true;persist()});
 applyTheme();if(S.settings.remind.on)setupRemind();
-pull();
 
 render();
 if(S.active&&S.active.date===today())openWorkout();

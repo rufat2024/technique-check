@@ -1,5 +1,6 @@
 package com.rufat.podhod;
 
+import android.app.Activity;
 import android.app.PictureInPictureParams;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -14,6 +15,14 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "Pip")
 public class PipPlugin extends Plugin {
     static volatile boolean want = false;
+    static volatile boolean own = false; /* приложение само открыло камеру, выбор файла, вход или запрос доступа: в мини-окно не уходим */
+
+    /* на Android 12+ система уходит в мини-окно сама, поэтому на время своих окон это выключаем и там */
+    static void own(Activity a, boolean on) {
+        if (own == on) return;
+        own = on;
+        if (want && Build.VERSION.SDK_INT >= 31) try { a.setPictureInPictureParams(params(!on)); } catch (Exception e) { }
+    }
 
     static PictureInPictureParams params(boolean auto) {
         PictureInPictureParams.Builder b = new PictureInPictureParams.Builder().setAspectRatio(new Rational(16, 10));
@@ -29,7 +38,7 @@ public class PipPlugin extends Plugin {
     public void set(PluginCall call) {
         want = Boolean.TRUE.equals(call.getBoolean("on", false));
         final boolean ok = supported();
-        if (ok) getActivity().runOnUiThread(() -> { try { getActivity().setPictureInPictureParams(params(want)); } catch (Exception e) { } });
+        if (ok) getActivity().runOnUiThread(() -> { try { getActivity().setPictureInPictureParams(params(want && !own)); } catch (Exception e) { } });
         JSObject r = new JSObject(); r.put("supported", ok); r.put("on", want); call.resolve(r);
     }
 

@@ -12,9 +12,9 @@ function hrLive(){return HR.id&&Date.now()-HR.at<15000?HR.bpm:0}
 function hrPaint(){const v=hrLive();const z=v?hrZone(v):null;{const l=$('woHrL');if(l){const t=hrLine();l.textContent=t?(z?z[0]+' · ':'')+t:''}}document.querySelectorAll('.hrp').forEach(p=>{p.style.color=z?z[1]:'';const b=p.querySelector('b');if(b)b.textContent=v||(HR.busy?'…':p.classList.contains('big')?'—':p.classList.contains('wot')?'подключить':'пульс')});
  const e=$('bkHr');if(e)e.innerHTML=v?`<span style="color:${z[1]}">❤ <b style="font-size:26px">${v}</b> · ${z[0]}</span>`:'<button class="pill" data-hr>❤ Подключить пульс</button>'}
 const HR_ZN=['Разминка','Жиросжигание','Кардио (аэробная)','Анаэробная','Максимум'],HR_ZF=[0,.6,.7,.8,.9,1.2],HR_ZC=['#7cc4ff','#22c55e','#c8f04a','#f59e0b','#ef4444'];
-function hrSummary(from){let L=HR.log.filter(x=>x[0]>=from),cap=10;
+function hrSummary(from,to){to=to||Date.now();let L=HR.log.filter(x=>x[0]>=from&&x[0]<=to),cap=10;
  /* живой пульс идёт только при открытом экране: дыры (приложение свёрнуто) закрываем минутными замерами фоновой службы */
- try{const o=(hcState().own||[]).filter(x=>x[0]*1000>=from-30000&&x[0]*1000<=Date.now()).map(x=>[x[0]*1000,x[1]]);
+ try{const o=(hcState().own||[]).filter(x=>x[0]*1000>=from-30000&&x[0]*1000<=to).map(x=>[x[0]*1000,x[1]]);
   if(L.length<5){if(o.length>=3){L=o;cap=90}}else{const add=o.filter(x=>!L.some(y=>Math.abs(y[0]-x[0])<45000));if(add.length){L=L.concat(add).sort((p,q)=>p[0]-q[0]);cap=90}}}catch(e){}
  if(L.length<(cap>10?3:5))return{};const mx=hrMax(),z=[0,0,0,0,0];
  L.forEach((x,i)=>{const dt=i?Math.min(cap,(x[0]-L[i-1][0])/1000):(cap>10?60:1),p=x[1]/mx;z[p<.6?0:p<.7?1:p<.8?2:p<.9?3:4]+=dt});

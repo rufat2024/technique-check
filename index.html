@@ -371,7 +371,8 @@ const DEMO_AN=['squat','press','row','incline','triceps','deadlift','curl','bike
 function demoImg(){let a='';try{a=localStorage.getItem('podhod-chk-ani')||''}catch(e){}if(!/^\w+$/.test(a))a=DEMO_AN.includes(ex.id)?ex.id:'';const m=$('dimg');
  const v=on=>{m.style.display=on?'block':'none';$('dcv').style.display=on?'none':'';$('dSlow').style.display=on?'none':''};
  if(!a){m.removeAttribute('src');v(false);return}
- m.onerror=()=>v(false);v(true);m.src=(location.pathname.includes('/check/')?'../':'app/')+'img/an/'+a+'.webp'}
+ /* в приложении файлов анимаций нет: берём ту, что оно уже скачало (cat.js, хранилище nf-media); не нашлась — прежняя схема */
+ m.onerror=()=>{m.onerror=()=>v(false);const p='app/img/an/'+a+'.webp';(async()=>{const c=await caches.open('nf-media'),r=await c.match('https://raw.githubusercontent.com/rufat2024/technique-check/main/'+p);if(!r)throw 0;const u=URL.createObjectURL(await r.blob());if(m.getAttribute('src').endsWith(p.slice(4)))m.src=u})().catch(()=>v(false))};v(true);m.src=(location.pathname.includes('/check/')?'../':'app/')+'img/an/'+a+'.webp'}
 function openDemo(){const d=DEMO[ex.id];$('dTitle').textContent=ex.name+': как делать';$('dGood').innerHTML=d.good.map(x=>`<li>${x}</li>`).join('');$('dBad').innerHTML=d.bad.map(x=>`<li>${x}</li>`).join('');
  demoImg();$('demo').style.display='flex';if(!demoOn){demoOn=true;demoT0=performance.now();requestAnimationFrame(demoDraw)}
  try{localStorage.setItem('fitai-seen-'+ex.id,'1')}catch(e){}}

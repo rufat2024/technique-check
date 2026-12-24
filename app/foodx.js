@@ -61,7 +61,7 @@ function fxCtx(){const g=foodGoals(),s=foodSum(FD),K=g.kcal-s.kcal,f=foodState()
  const rest=FX_ORD.slice(FX_ORD.indexOf(sl)).reduce((a,m)=>a+FX_SH[m],0);let T=Math.min(K,g.kcal*.45,Math.max(150,K*FX_SH[sl]/rest));if(late)T=Math.min(T,Math.max(150,g.kcal*.15));
  let fbNeed=0,sgOver=false,slOver=false;try{const ng=nutGoals(g.kcal);let fb=0,sg=0,sa=0,un=0;its.forEach(i=>{const v=nutOf(i);if(v.un)un++;fb+=v.fb||0;sg+=v.sg||0;sa+=v.sl||0});
   if(un<=its.length/2)fbNeed=Math.max(0,ng.fb-fb);sgOver=sg>ng.sg;slOver=sa>ng.sl}catch(e){}
- const hist=new Map(),d0=dAgo(30),yd=dAgo(1);Object.keys(f.days).forEach(d=>{if(d<d0||d>=FD)return;(f.days[d].items||[]).forEach(i=>{const k=fnorm(i.n),h=hist.get(k)||{n:0,sl:0,y:0};h.n++;if(foodMl(i)===sl)h.sl++;if(d===yd)h.y=1;hist.set(k,h)})});
+ const hist=new Map(),d0=dAgo(30),yd=dAgo(1);foodDayKeys().forEach(d=>{if(d<d0||d>=FD)return;(f.days[d].items||[]).forEach(i=>{const k=fnorm(i.n),h=hist.get(k)||{n:0,sl:0,y:0};h.n++;if(foodMl(i)===sl)h.sl++;if(d===yd)h.y=1;hist.set(k,h)})});
  return{g,K,P,Fl,Cl,T,sl,late,fbNeed,sgOver,slOver,hist,eaten:new Set(its.map(i=>fnorm(i.n))),lose:S.profile.goal==='lose',lag:P>10&&P/g.p>K/g.kcal+.1}}
 function fxPick(){const X=fxCtx(),{g,K,P,Fl,Cl,T,sl}=X;if(K<150)return{K,L:[],X};
  const f=foodState(),pref=new Map();refState().forEach(x=>pref.set(fnorm(x.n),1));f.fav.forEach(x=>pref.set(fnorm(x.n),2));f.star.forEach(x=>pref.set(fnorm(x.n),3));
@@ -119,7 +119,7 @@ function fxRecipe(name0,next){const ex=name0?refGet(name0):null;let L=ex&&ex.rc?
   el.querySelector('#rbR').onclick=e=>{const b=e.target.closest('[data-rba]');if(!b)return;const r=refGet(b.dataset.rba);if(!r)return;L.push({n:r.n,g:r.kind==='n'?200:(r.g||100),k:r.k,p:r.p,f:r.f||0,c:r.c||0});q0='';el.querySelector('#rbQ').value='';drawR();drawL()};
   el.querySelector('#rbL').oninput=e=>{const i=e.target.dataset.i;if(i!=null){L[+i].g=parseFloat(String(e.target.value).replace(',','.'))||0;drawS()}};
   el.querySelector('#rbL').onclick=e=>{const b=e.target.closest('[data-rbx]');if(b){L.splice(+b.dataset.rbx,1);drawL()}};
-  el.querySelector('#rbNo').onclick=()=>{closeSheet();if(ex)refCard(ex.n)};
+  {const no=el.querySelector('#rbNo');if(next&&next.back)no.dataset.sback='';no.onclick=()=>{if(next&&next.back){next.back();return}closeSheet();if(ex)refCard(ex.n)}}
   el.querySelector('#rbOk').onclick=()=>{const n=el.querySelector('#rbN').value.trim().slice(0,60);if(n.length<2){toast('Впиши название блюда');return}const LL=L.filter(q=>q.g>0);if(!LL.length){toast('Добавь хотя бы один продукт');return}
    const T=tot(),O=Math.round(parseFloat(el.querySelector('#rbOut').value)||T.g),N=Math.max(1,Math.round(parseFloat(el.querySelector('#rbPor').value)||1)),m=100/O;
    const S0=refState();if(!ex&&S0.some(q=>fnorm(q.n)===fnorm(n))&&!refGet(n).rc){toast('Такая позиция уже есть в справочнике');return}
@@ -135,7 +135,7 @@ function fxRecipe(name0,next){const ex=name0?refGet(name0):null;let L=ex&&ex.rc?
  if(x.bc)at.insertAdjacentHTML('beforebegin',`<div class="mut xs" style="margin-top:8px;text-align:center">${BC_I} ${esc(x.bc)}${x.src==='off'?' · данные: Open Food Facts (ODbL)':''}</div>`);
  at.insertAdjacentHTML('afterend',`<button class="btn sec" id="rcShop" style="margin-top:10px">🛒 В покупки</button>`);
  el.querySelector('#rcShop').onclick=()=>{fxShopAdd(x.n,x.rc?'':'',0,x.kind==='n');toast('В покупках: '+x.n)};
- const e2=el.querySelector('#rcRcE');if(e2)e2.onclick=()=>fxRecipe(x.n)}catch(e){}}}
+ const e2=el.querySelector('#rcRcE');if(e2)e2.onclick=()=>fxRecipe(x.n,el._bk)}catch(e){}}}
 
 /* ---------- 4. Покупки ---------- */
 /* S.food.shop=[{id,n,g,q,dr,done,ts,del}] — удалённые помечаются del и чистятся через 30 дней (нужно для слияния между телефонами) */
@@ -163,12 +163,13 @@ function fxShop(){sheet(`<h2>🛒 Покупки</h2><div class="row" style="gap
   el.querySelector('#shShare').onclick=async()=>{const t=fxShopTxt();try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(t);toast('Список скопирован')}catch(e){toast('Не получилось скопировать')}}})}
 
 /* ---------- 5. Штрихкод: ML Kit (бесплатно, на телефоне) + Open Food Facts ---------- */
-async function fxScan(mode){const BS=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.BarcodeScanner;
- if(BS&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()){try{const av=await BS.isGoogleBarcodeScannerModuleAvailable();if(!av.available){BS.installGoogleBarcodeScannerModule().catch(()=>{});toast('Сканер Google скачивается, попробуй через минуту. Пока можно ввести цифры');fxCodeSheet(mode);return}
-  const r=await BS.scan({formats:['EAN_13','EAN_8','UPC_A','UPC_E','CODE_128']});const b=r&&r.barcodes&&r.barcodes[0];const c=b&&(b.rawValue||b.displayValue);if(c)return fxCode(c,mode);return}
+/* at — приём, время и черновик записи, из которой открыли сканер: доходят до записи параметром */
+async function fxScan(mode,at){const BS=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.BarcodeScanner;
+ if(BS&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()){try{const av=await BS.isGoogleBarcodeScannerModuleAvailable();if(!av.available){BS.installGoogleBarcodeScannerModule().catch(()=>{});toast('Сканер Google скачивается, попробуй через минуту. Пока можно ввести цифры');fxCodeSheet(mode,at);return}
+  const r=await BS.scan({formats:['EAN_13','EAN_8','UPC_A','UPC_E','CODE_128']});const b=r&&r.barcodes&&r.barcodes[0];const c=b&&(b.rawValue||b.displayValue);if(c)return fxCode(c,mode,at);return}
   catch(e){if(/cancel/i.test(String(e&&e.message||e)))return;if(typeof dbg==='function')try{dbg('scan',String(e&&e.message||e))}catch(z){}toast('Сканер не запустился: введи цифры с упаковки')}}
- fxCodeSheet(mode)}
-function fxCodeSheet(mode){sheet(`<h2>${BC_I} Штрихкод</h2><label class="f">Цифры под штрихкодом</label><input id="bcIn" data-ng-off="1" inputmode="numeric" placeholder="например 4600000000000" autocomplete="off"><button class="btn" id="bcOk" style="margin-top:12px">Найти</button><button class="btn sec" data-close style="margin-top:10px">Отмена</button><div class="mut xs" style="margin-top:10px">Продукты ищутся в открытой базе Open Food Facts. Найденное сохраняется в твой справочник.</div>`,el=>{const I=el.querySelector('#bcIn');setTimeout(()=>I.focus(),50);const go=()=>{const c=I.value.replace(/\D/g,'');if(c.length<6){toast('Впиши цифры кода');return}fxCode(c,mode)};el.querySelector('#bcOk').onclick=go;I.onkeydown=e=>{if(e.key==='Enter')go()}})}
+ fxCodeSheet(mode,at)}
+function fxCodeSheet(mode,at){sheet(`<h2>${BC_I} Штрихкод</h2><label class="f">Цифры под штрихкодом</label><input id="bcIn" data-ng-off="1" inputmode="numeric" placeholder="например 4600000000000" autocomplete="off"><button class="btn" id="bcOk" style="margin-top:12px">Найти</button><button class="btn sec" data-close style="margin-top:10px">Отмена</button><div class="mut xs" style="margin-top:10px">Продукты ищутся в открытой базе Open Food Facts. Найденное сохраняется в твой справочник.</div>`,el=>{const I=el.querySelector('#bcIn');setTimeout(()=>I.focus(),50);const go=()=>{const c=I.value.replace(/\D/g,'');if(c.length<6){toast('Впиши цифры кода');return}fxCode(c,mode,at)};el.querySelector('#bcOk').onclick=go;I.onkeydown=e=>{if(e.key==='Enter')go()}})}
 /* перевод ответа Open Food Facts в позицию справочника */
 function fxOff(p,code){if(!p)return null;const N=p.nutriments||{};let k=N['energy-kcal_100g'];if(k==null&&N.energy_100g!=null)k=N.energy_100g/4.184;
  const nm=String(p.product_name_ru||p.product_name||p.generic_name_ru||p.generic_name||'').trim(),br=String(p.brands||'').split(',')[0].trim();
@@ -176,20 +177,20 @@ function fxOff(p,code){if(!p)return null;const N=p.nutriments||{};let k=N['energ
  const dr=(p.categories_tags||[]).some(t=>/beverages|drinks|waters/.test(t))&&!(p.categories_tags||[]).some(t=>/dairies|yogurts/.test(t));
  const r1=v=>v==null||v===''?null:Math.round(+v*10)/10;const o={n,k:r1(k),p:r1(N.proteins_100g)||0,f:r1(N.fat_100g)||0,c:r1(N.carbohydrates_100g)||0,g:Math.round(+p.serving_quantity)||(dr?250:100),kind:dr?'n':'p',bc:code,src:'off'};/* клетчатка, сахар и соль, если есть в базе */[['fb','fiber_100g'],['sg','sugars_100g'],['sl','salt_100g']].forEach(q=>{const v=r1(N[q[1]]);if(v!=null&&v>=0&&v<=100)o[q[0]]=v});return o}
 async function fxOffGet(code){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),9000);try{const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_ru,generic_name,generic_name_ru,brands,nutriments,serving_quantity,categories_tags`,{signal:ac.signal});if(r.status===404)return{none:1};if(!r.ok)throw new Error('http '+r.status);const j=await r.json();return j&&j.status===1&&j.product?{p:j.product}:{none:1}}finally{clearTimeout(t)}}
-async function fxCode(code,mode){code=String(code).replace(/\D/g,'');if(!code)return;closeSheet();
- const go=n=>{if(mode==='ref'){if($('fref').classList.contains('on'))renderRef();refCard(n)}else foodEdit(-1,{n})};
+async function fxCode(code,mode,at){code=String(code).replace(/\D/g,'');if(!code)return;closeSheet();
+ const go=n=>{if(mode==='ref'){if($('fref').classList.contains('on'))renderRef();refCard(n)}else foodEdit(-1,{n},at)};
  const mine=refState().find(x=>x.bc===code);if(mine){go(mine.n);return}
  toast('Ищу продукт '+code+'…');let res=null;try{res=await fxOffGet(code)}catch(e){toast('Нет связи с базой продуктов: добавь позицию вручную')}
  const o=res&&res.p?fxOff(res.p,code):null;
  if(o&&o.k!=null&&o.k>=0){const L=refState();let n=o.n;if(L.some(x=>fnorm(x.n)===fnorm(n)&&x.bc!==code))n=(n.slice(0,50)+' '+code.slice(-4)).slice(0,60);L.unshift(Object.assign({id:uid(),ts:Date.now()},o,{n}));save();toast('Найдено и добавлено в справочник');go(n);return}
  /* не нашли или нет калорий: своя позиция с этим кодом, значения с упаковки */
  if(res&&res.none)toast('В базе такого продукта нет: впиши значения с упаковки');else if(o)toast('В базе нет калорий: впиши значения с упаковки');
- FR.q=o?o.n:'';refEdit(null,n=>{const r=refState().find(x=>fnorm(x.n)===fnorm(n));if(r){r.bc=code;save()}FR.q='';go(n)});
+ FR.q=o?o.n:'';const nx=n=>{const r=refState().find(x=>fnorm(x.n)===fnorm(n));if(r){r.bc=code;save()}FR.q='';go(n)};if(mode!=='ref')nx.back=()=>{FR.q='';recPick(at)};refEdit(null,nx);
  setTimeout(()=>{try{const el=$('sheetIn'),h=el.querySelector('h2');if(h&&!el.querySelector('#reBc'))h.insertAdjacentHTML('afterend',`<div class="mut xs" id="reBc">${BC_I} Штрихкод ${code}: при следующем скане позиция найдётся сразу.</div>`)}catch(e){}},0)}
 
 /* ---------- встраивание в экраны ---------- */
-{const rp0=recPick;recPick=function(){rp0.apply(this,arguments);try{const el=$('sheetIn'),q=el.querySelector('#rcpQ');if(!q||el.querySelector('#rcpBc'))return;const w=document.createElement('div');w.className='row';w.style.gap='8px';q.replaceWith(w);q.style.flex='1';q.style.margin='0';w.appendChild(q);
- w.insertAdjacentHTML('beforeend',`<button class="btn sec" id="rcpBc" style="width:auto;padding:0 16px;white-space:nowrap;align-self:stretch;margin:0">${BC_I} Код</button>`);el.querySelector('#rcpBc').onclick=()=>{const ml=window.REC_ML;fxScan('rec').then(()=>{window.REC_ML=ml})}}catch(e){}}}
+{const rp0=recPick;recPick=function(at){rp0.apply(this,arguments);try{const el=$('sheetIn'),q=el.querySelector('#rcpQ');if(!q||el.querySelector('#rcpBc'))return;const w=document.createElement('div');w.className='row';w.style.gap='8px';q.replaceWith(w);q.style.flex='1';q.style.margin='0';w.appendChild(q);
+ w.insertAdjacentHTML('beforeend',`<button class="btn sec" id="rcpBc" style="width:auto;padding:0 16px;white-space:nowrap;align-self:stretch;margin:0">${BC_I} Код</button>`);el.querySelector('#rcpBc').onclick=()=>fxScan('rec',at)}catch(e){}}}
 {const rr0=renderRef;renderRef=function(){rr0.apply(this,arguments);try{const a=$('frAdd');if(a&&!$('frRc')){a.insertAdjacentHTML('afterend',`<div class="grid2" style="margin-top:10px"><button class="btn sec s" id="frRc">🧩 Рецепт</button><button class="btn sec s" id="frBc">${BC_I} Штрихкод</button></div>`);$('frRc').onclick=()=>{FR.q='';fxRecipe(null)};$('frBc').onclick=()=>fxScan('ref')}}catch(e){}}}
 {const tb0=foodTabsBar;foodTabsBar=function(){const h=tb0.apply(this,arguments);const n=typeof fxShopLive==='function'?fxShopLive().filter(x=>!x.done).length:0;return h.replace('<button class="pill acc" id="fdGoals">',`<button class="pill" id="fdShop" style="margin-right:6px">🛒${n?' '+n:''}</button><button class="pill acc" id="fdGoals">`)}}
 {const rf2=renderFood;renderFood=function(){try{fadTick()}catch(e){}rf2.apply(this,arguments);try{const E=$('food');if(FT!=='today')return;
@@ -200,7 +201,7 @@ async function fxCode(code,mode){code=String(code).replace(/\D/g,'');if(!code)re
 $('food').addEventListener('click',e=>{let b;if(e.target.closest('#fdShop'))fxShop();
  else if(e.target.closest('#fadTip')){const A=foodState().adapt;if(A){A.seen=1;save()}foodGoalsSheet()}
  else if(e.target.closest('#fxMore')){FX_OFF++;const o=$('fxPick');if(o){const h=fxPickHtml();if(h)o.outerHTML=h}}
- else if((b=e.target.closest('[data-fxp]'))){const r=fxPick(),q=r.L[+b.dataset.fxp];if(!q)return;window.REC_KEEP={n:q.R.n,u:q.u,a:q.a};foodEdit(-1,{n:q.R.n})}});
+ else if((b=e.target.closest('[data-fxp]'))){const r=fxPick(),q=r.L[+b.dataset.fxp];if(!q)return;foodEdit(-1,{n:q.R.n},{keep:{n:q.R.n,u:q.u,a:q.a}})}});
 /* слияние между телефонами: покупки по id (новее побеждает), норма по дате расчёта */
 {const mg=merge;merge=function(server,local){const m=mg.apply(this,arguments);try{const sf=server.food||{},lf=local.food||{};
  if(sf.shop||lf.shop){const M=new Map();(sf.shop||[]).concat(lf.shop||[]).forEach(x=>{if(!x||!x.id)return;const o=M.get(x.id);if(!o||(x.ts||0)>=(o.ts||0))M.set(x.id,x)});m.food=m.food||{};m.food.shop=[...M.values()]}

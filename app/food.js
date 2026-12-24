@@ -1,6 +1,8 @@
 /* ===== Питание: простой дневник вручную (калории, белок, вода). Без платного ИИ. ===== */
 function foodStarFix(f){if(f._sf2)return;f._sf2=1;(f.star||[]).forEach(x=>{if(x.t==='p'&&foodIsDish(x.n)){const g=x.g||100;Object.assign(x,{t:'d',kcal:Math.round(x.k*g/100),p:Math.round((x.p||0)*g/100),f:Math.round((x.f||0)*g/100),c:Math.round((x.c||0)*g/100),g,k100:x.k,p100:x.p||0,f100:x.f||0,c100:x.c||0})}})}
 function foodState(){const f=S.food=S.food||{};f.days=f.days||{};f.goals=f.goals||{};f.fav=f.fav||[];f.star=f.star||[];f.meals=f.meals||[];foodStarFix(f);return f}
+/* дни дневника: ключ не вида ГГГГ-ММ-ДД (дату мог прислать ИИ) не день, списки его не показывают */
+const foodDayKeys=()=>Object.keys(foodState().days).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)&&!isNaN(Date.parse(d)));
 function foodDay(d){const f=foodState();d=d||today();return f.days[d]||(f.days[d]={items:[],water:0})}
 function foodSum(d){const f=foodState();const x=f.days[d||today()];if(!x)return{kcal:0,p:0,f:0,c:0,water:0,n:0};return{kcal:Math.round(x.items.reduce((s,i)=>s+(+i.kcal||0),0)),p:Math.round(x.items.reduce((s,i)=>s+(+i.p||0),0)),f:Math.round(x.items.reduce((s,i)=>s+(+i.f||0),0)),c:Math.round(x.items.reduce((s,i)=>s+(+i.c||0),0)),water:(x.water||0)+foodDrinkMl(x),n:x.items.length}}
 /* напитки из дневника тоже считаются жидкостью за день (кроме алкоголя) */
@@ -41,7 +43,8 @@ function foodWater(ml){const x=wlInit(foodDay(FD));if(ml>0){const t=FD===today()
 function foodFav(it){const f=foodState();const i=f.fav.findIndex(q=>q.n.toLowerCase()===it.n.toLowerCase());const c=i>=0?f.fav.splice(i,1)[0].c||1:0;f.fav.unshift({n:it.n,kcal:it.kcal,p:it.p||0,f:it.f||0,cb:it.c||0,c:c+1});f.fav.sort((a,b)=>(b.c||1)-(a.c||1));f.fav=f.fav.slice(0,30)}
 function foodAdd(it,d){const x=foodDay(d||FD||today());const n=new Date();x.items.push({id:uid(),t:String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'),n:String(it.n||'Еда').slice(0,60),kcal:Math.max(0,Math.round(+it.kcal||0)),p:Math.max(0,Math.round(+it.p||0))});{const z=x.items[x.items.length-1];['g','k100','p100','f100','c100','f','c'].forEach(q=>{if(it[q]!=null&&isFinite(+it[q]))z[q]=+it[q]})}if(it.n)foodFav(x.items[x.items.length-1]);save()}
 /* поиск по своей таблице продуктов и избранным продуктам */
-const fnorm=t=>String(t).toLowerCase().replace(/ё/g,'е').trim();
+/* названия одни и те же, а сравнивают их тысячи раз за перерисовку: готовое помним. Зависит только от строки, поэтому не устаревает */
+const FN_M=new Map(),fnorm=t=>{t=String(t);let v=FN_M.get(t);if(v===undefined){v=t.toLowerCase().replace(/ё/g,'е').trim();if(FN_M.size>5000)FN_M.clear();FN_M.set(t,v)}return v};
 function foodFind(q){q=fnorm(q);if(q.length<2)return[];const tk=q.split(/\s+/);const f=foodState();const src=f.star.filter(x=>x.t==='p').map(x=>({n:x.n,k:x.k,p:x.p,f:x.f||0,c:x.c||0,g:x.g||100,my:1})).concat(typeof FOOD_DB!=='undefined'?FOOD_DB:[]);
  const seen={};return src.map(x=>{const n=fnorm(x.n),na=x.al?n+' '+fnorm(x.al):n;if(seen[n]||!tk.every(t=>na.includes(t)))return null;seen[n]=1;return{x,r:(x.my?0:10)+(n.startsWith(tk[0])?0:5)+n.length/100}}).filter(Boolean).sort((a,b)=>a.r-b.r).slice(0,8).map(q=>q.x)}
 /* время записи: своё поле t; у записей от ИИ без времени берём момент записи из id */

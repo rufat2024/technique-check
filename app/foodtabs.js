@@ -55,12 +55,12 @@ function foodCalHtml(){const g=foodGoals();if(!FC)FC=(FD||today()).slice(0,7);co
  for(let d=1;d<=nd;d++){const k=FC+'-'+String(d).padStart(2,'0'),s=foodSum(k),fut=k>today();if(s.n){rec++;sumK+=s.kcal}const col=!s.n?'':NORM_C[normState(s.kcal,g.kcal,{d:k,gain:kcalGain()})];
   cells.push(`<button data-fday="${k}" class="fcd${k===today()?' td':''}${k===FD?' sel':''}" ${fut?'disabled':''} style="${col?`--c:${col}`:''}"><b>${d}</b><span>${s.n?fNf(s.kcal):''}</span></button>`)}
  const mn=first.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}),isCur=FC===today().slice(0,7);
- const last=Object.keys(foodState().days).filter(d=>foodSum(d).n).sort().reverse().slice(0,10);
+ const last=foodDayKeys().filter(d=>foodSum(d).n).sort().reverse().slice(0,10);
  return`<div class="card" data-blk="cal" data-bn="Календарь"><div class="row" style="justify-content:center;gap:14px"><button class="ib" data-fcm="-1" style="background:var(--card2)">‹</button><b style="min-width:160px;text-align:center;">${mn.charAt(0).toUpperCase()+mn.slice(1).replace(' г.','')}</b><button class="ib" data-fcm="1" style="background:var(--card2);${isCur?'opacity:.3':''}">›</button></div>
  <div class="fcg fch">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>`<span>${d}</span>`).join('')}</div><div class="fcg">${cells.map(c=>c||'<span></span>').join('')}</div>
  <div class="row mut xs" style="margin-top:10px;gap:12px"><span><i class="fcdot" style="background:#35c26b"></i> в норме</span><span><i class="fcdot" style="background:var(--warn)"></i> перебор</span><span><i class="fcdot" style="background:#f5c542"></i> мало</span><span class="sp" style="text-align:right">дней с записями: ${rec}${rec?' · в среднем '+fNf(sumK/rec)+' ккал':''}</span></div></div>
  ${foodDayMini()}
- <div class="card" style="margin-top:10px"><h3 style="margin:0 0 6px">Последние дни</h3>${last.length?last.map(d=>{const s=foodSum(d);return`<div class="row fmr" data-fday="${d}" role="button"><span class="fme" style="background:${mixA((st=>st==='over'?'#f5683c':st==='low'?'#f5c542':'#35c26b')(normState(s.kcal,g.kcal,{d,gain:kcalGain()})),20)}">📅</span><div class="sp"><b>${d===today()?'Сегодня':DAYN[dow(d)]+', '+dshort(d)}</b><div class="mut xs">${s.n} поз. · Б ${s.p} · Ж ${s.f} · У ${s.c}</div></div><b>${fNf(s.kcal)}</b><span class="mut xs">ккал</span></div>`}).join(''):'<div class="mut sm">Записей пока нет.</div>'}</div>`}
+ <div class="card" style="margin-top:10px"><h3 style="margin:0 0 6px">Последние дни</h3>${last.length?last.map(d=>{const s=foodSum(d);return`<div class="row fmr" data-fday="${esc(d)}" role="button"><span class="fme" style="background:${mixA((st=>st==='over'?'#f5683c':st==='low'?'#f5c542':'#35c26b')(normState(s.kcal,g.kcal,{d,gain:kcalGain()})),20)}">📅</span><div class="sp"><b>${d===today()?'Сегодня':DAYN[dow(d)]+', '+dshort(d)}</b><div class="mut xs">${s.n} поз. · Б ${s.p} · Ж ${s.f} · У ${s.c}</div></div><b>${fNf(s.kcal)}</b><span class="mut xs">ккал</span></div>`}).join(''):'<div class="mut sm">Записей пока нет.</div>'}</div>`}
 renderFood=function(){if(!FD)FD=today();const E=$('food'),fr=$('fref');
  /* справочник живёт внутри страницы как вкладка: перед перерисовкой выносим его узел, чтобы не потерять */
  if(fr&&E.contains(fr))document.body.appendChild(fr);
@@ -79,7 +79,7 @@ $('food').addEventListener('click',e=>{let b;
  else if((b=e.target.closest('[data-fcm]'))){const [y,m]=FC.split('-').map(Number),d=new Date(y,m-1+(+b.dataset.fcm),1),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');if(k<=today().slice(0,7)){FC=k;renderFood()}}
  else if((b=e.target.closest('[data-fday]'))){if(b.dataset.fday>today())return;FD=b.dataset.fday;const y=window.scrollY;if(FT==='cal')FC=FD.slice(0,7);if(FT==='today')FT='cal';renderFood();window.scrollTo(0,y)}
  else if((b=e.target.closest('[data-ftop]'))){if(typeof refGet==='function'&&refGet(b.dataset.ftop)){openRef();refCard(b.dataset.ftop)}else toast('Этой позиции нет в справочнике')}
- else if((b=e.target.closest('[data-fmadd]'))){const m=b.dataset.fmadd;window.REC_ML=m;foodEdit(-1)}
+ else if((b=e.target.closest('[data-fmadd]'))){foodEdit(-1,null,{ml:b.dataset.fmadd})}
  else if((b=e.target.closest('[data-fmcp]')))foodMealCopy(b.dataset.fmcp);else if((b=e.target.closest('[data-fmrep]'))){const x=foodState().days[FD]||{items:[]},L=x.items.filter(i=>foodMl(i)===b.dataset.fmrep);if(!L.length)return;const to=today();ask('Записать ещё раз на сегодня: '+L.map(i=>esc(i.n)).join(', ')+'?','Записать').then(y=>{if(!y)return;L.forEach(i=>{const c=Object.assign({},i);delete c.id;delete c.t;foodAdd(c,to);const z=foodDay(to).items;z[z.length-1].ml=b.dataset.fmrep;if(i.ph)z[z.length-1].ph=i.ph});save();const was=FD;FD=to;renderFood();toast(was===to?'Приём записан ещё раз':'Приём повторён на сегодня')})}});
 /* «Справочник» — это вкладка, а не отдельное окно */
 openRef=function(q){FR={q:q||'',tab:'all',kind:''};FT='ref';if(view!=='eat')show('eat');else renderFood();window.scrollTo(0,0)};
@@ -88,11 +88,11 @@ openRef=function(q){FR={q:q||'',tab:'all',kind:''};FT='ref';if(view!=='eat')show
 /* приложение открыто через полночь: «Сегодня» переходит на новый день, записи не уходят во вчера */
 {let d0=today();setInterval(()=>{try{const t=today();if(t===d0)return;if(typeof FD!=='undefined'&&FD===d0)FD=t;d0=t;if(typeof selDay!=='undefined')selDay=dow();render()}catch(e){}},15000)}
 
-/* «Скопировать» приём: позиции как карточки справочника, количество кнопками и единицами, «Изменить» открывает обычное окно записи, «Убрать» убирает из копии */
-function fcDraft(i){const R=recRefOf(i)||{n:i.n,k:i.kcal||0,p:i.p||0,f:i.f||0,c:i.c||0,auto:1,kind:'d',tmp:1},U=recUnits(R);let u=i.u&&U.includes(i.u)?i.u:R.auto?'por':U[0],a;if(R.auto)a=i.q||1;else if(i.u&&i.a>0&&U.includes(i.u))a=i.a;else{u=U[0];a=i.g>0?i.g:(R.g||100)}
- const it=Object.assign({},i);['id','ph','like','full','note','t','ml'].forEach(q=>delete it[q]);return{it,R,u,a}}
-function fcItem(D,t,ml){const V=recVals(D.R,D.u,D.a),z=Object.assign({},D.it,{id:uid(),t,ml,n:D.R.n,kcal:Math.round(V.kcal),p:Math.round(V.p),f:Math.round(V.f),c:Math.round(V.c),u:D.u,a:recR1(D.a)});['g','q','k100','p100','f100','c100','fb','sg','sl'].forEach(q=>delete z[q]);
- if(D.R.auto)z.q=recR1(V.q);else Object.assign(z,{g:Math.round(V.g),k100:D.R.k,p100:D.R.p,f100:D.R.f||0,c100:D.R.c||0});return z}
+/* «Скопировать» приём: калории и БЖУ от самой записи (recOwn), количество кнопками и единицами, «Изменить» открывает обычное окно записи, «Убрать» убирает из копии */
+function fcDraft(i){const R=recOwn(i),[u,a]=recAmt(R,i);
+ const it=Object.assign({},i);['id','ph','like','full','note','t','ml'].forEach(q=>delete it[q]);return{it,R,u,a,u0:u,a0:a,src:Object.assign({},i)}}
+const fcSame=D=>D.u===D.u0&&recR1(D.a)===recR1(D.a0);
+function fcItem(D,t,ml){return recFill(Object.assign({},D.it,{id:uid(),t,ml,n:D.R.n}),D.R,D.u,D.a,D.src,fcSame(D))}
 let FCP=null;
 function foodMealCopy(m){const x=foodState().days[FD]||{items:[]},L=x.items.filter(i=>foodMl(i)===m);if(!L.length)return;FCP={ml:m,d:today(),t:hhmm(new Date()),L:L.map(fcDraft)};fcOpen()}
 function fcOpen(){const P=FCP;if(!P)return;
@@ -105,7 +105,7 @@ function fcOpen(){const P=FCP;if(!P)return;
  <label class="f">Приём</label><div class="fctl" id="fcM">${tiles()}</div>
  <label class="f">Что записать</label><div id="fcL">${P.L.length?P.L.map(card).join(''):'<div class="mut sm" style="margin:10px 0">Всё убрано. Закрой окно или добавь еду через «＋ Добавить».</div>'}</div>
  <button class="btn" id="fcOk" style="margin-top:14px" ${P.L.length?'':'disabled'}>Записать${P.L.length>1?' все '+P.L.length:''}</button><button class="btn sec" data-close style="margin-top:10px">Отмена</button>`,el=>{
-  const sum=k=>{const D=P.L[k],V=recVals(D.R,D.u,D.a),u100=D.R.kind==='n'?'мл':'г';el.querySelector(`[data-fck="${k}"]`).textContent=`${Math.round(V.kcal)} ккал · Б ${num(recR1(V.p))} · Ж ${num(recR1(V.f))} · У ${num(recR1(V.c))}${V.g&&D.u!=='g'&&D.u!=='ml'?' · '+Math.round(V.g)+' '+u100:''}`};P.L.forEach((D,k)=>sum(k));
+  const sum=k=>{const D=P.L[k],s=D.src,V=fcSame(D)?{kcal:+s.kcal||0,p:+s.p||0,f:+s.f||0,c:+s.c||0,g:D.R.auto?0:+s.g||0}:recVals(D.R,D.u,D.a),u100=D.R.kind==='n'?'мл':'г';el.querySelector(`[data-fck="${k}"]`).textContent=`${Math.round(V.kcal)} ккал · Б ${num(recR1(V.p))} · Ж ${num(recR1(V.f))} · У ${num(recR1(V.c))}${V.g&&D.u!=='g'&&D.u!=='ml'?' · '+Math.round(V.g)+' '+u100:''}`};P.L.forEach((D,k)=>sum(k));
   const keep=()=>{P.d=el.querySelector('#fcD').value||today();P.t=el.querySelector('#fcT').value||P.t};
   const step=D=>D.u==='kg'||D.u==='l'?0.1:D.u==='pc'||D.u==='por'?0.5:D.R.kind==='n'?50:10;
   el.addEventListener('input',e=>{const q=e.target.closest('[data-fcq]');if(!q)return;const k=+q.dataset.fcq,v=parseFloat(String(q.value).replace(',','.'));P.L[k].a=v>0?v:0;sum(k)});
@@ -113,8 +113,7 @@ function fcOpen(){const P=FCP;if(!P)return;
    else if((b=e.target.closest('[data-fcs]'))){const k=+b.dataset.fcs,D=P.L[k],st=step(D);D.a=recR1(Math.max(st,(D.a||0)+st*(+b.dataset.d)));el.querySelector(`[data-fcq="${k}"]`).value=D.a;sum(k)}
    else if((b=e.target.closest('[data-fcu]'))){const k=+b.dataset.fcu,D=P.L[k],nu=b.dataset.u;if(nu===D.u)return;const g=recGrams(D.R,D.u,D.a);D.u=nu;if(!D.R.auto){const per=nu==='pc'?D.R.pc:nu==='por'?(D.R.g||100):REC_U[nu][1];if(per>0)D.a=recR1(g/per)}keep();fcOpen()}
    else if((b=e.target.closest('[data-fcx]'))){keep();P.L.splice(+b.dataset.fcx,1);fcOpen()}
-   else if((b=e.target.closest('[data-fce]'))){keep();const k=+b.dataset.fce,D=P.L[k];window.REC_KEEP={n:D.R.n,u:D.u,a:D.a};window.REC_DRAFT=Object.assign(z=>{P.L[k]=fcDraft(z);fcOpen()},{n:D.R.n});
-    foodEdit(-1,D.R.tmp?{n:D.R.n,k:D.R.k,p:D.R.p,f:D.R.f,c:D.R.c,g:D.R.g,auto:D.R.auto}:{n:D.R.n})}
+   else if((b=e.target.closest('[data-fce]'))){keep();const k=+b.dataset.fce,D=P.L[k];foodEdit(-1,{n:D.R.n},{own:D.src,keep:{n:D.R.n,u:D.u,a:D.a},draft:z=>{P.L[k]=fcDraft(z);fcOpen()}})}
    else if(e.target.closest('#fcOk')){keep();if(P.d>today()){toast('Дата не может быть в будущем');return}if(P.L.some(D=>!(D.a>0))){toast('Укажи количество больше нуля');return}if(P.L.some(D=>D.u==='pc'&&!(D.R.pc>0))){toast('Вес штуки не задан в справочнике');return}
     const day=foodDay(P.d);P.L.forEach(D=>day.items.push(fcItem(D,P.t,P.ml)));day.items.sort((a,b)=>(a.t||'')<(b.t||'')?-1:1);const n=P.L.length;FCP=null;save();closeSheet();FD=P.d;renderFood();toast(n===1?'Записано':'Записано позиций: '+n)}}})}
 /* 5.06: «Избранное» теперь выше кнопок записи; старый сохранённый порядок блоков поправляем один раз */

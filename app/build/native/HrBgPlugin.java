@@ -54,7 +54,7 @@ public class HrBgPlugin extends Plugin {
         JSArray out = new JSArray();
         HrBgFile.Batch b;
         synchronized (HrBgService.LOCK) {
-            try { b = HrBgFile.read(new File(getContext().getFilesDir(), HrBgService.FILE), call.getInt("max", 5000)); }
+            try { b = HrBgFile.read(new File(getContext().getFilesDir(), HrBgService.FILE), NfLogic.num(call.getData().opt("max"), 5000)); }
             catch (Exception e) { call.reject(String.valueOf(e.getMessage())); return; }
         }
         try { for (long[] x : b.rows) { JSArray row = new JSArray(); row.put(x[0]); row.put((int) x[1]); out.put(row); } } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); return; }
@@ -69,7 +69,8 @@ public class HrBgPlugin extends Plugin {
     /** Приложение сохранило пакет: убрать его из файла (дописанное после выдачи остаётся). */
     @PluginMethod
     public void ack(PluginCall call) {
-        Long upto = call.getLong("upto");
+        /* не getLong: он не берёт маленькие числа, подтверждение отклонялось и файл рос без конца */
+        Long upto = NfLogic.num(call.getData().opt("upto"));
         if (upto == null) { call.reject("нет upto"); return; }
         synchronized (HrBgService.LOCK) {
             try { HrBgFile.drop(new File(getContext().getFilesDir(), HrBgService.FILE), upto); HrBgService.full = false; }
