@@ -19,9 +19,17 @@ const wSigned=dw=>(dw>0?'+':dw<0?'−':'')+num(Math.abs(dw).toFixed(1))+' кг';
 /* обрывок тренировки: начата и закрыта за пару минут (повторный старт, случайное нажатие). В истории остаётся,
    но в счёт недели, серию, время и тоннаж не идёт. Записи без длительности (из ИИ, из архива) обрывками не считаются */
 const WO_MIN_SEC=180;
-function woFrag(h){return !!h&&(h.dur||0)>0&&h.dur<WO_MIN_SEC}
+/* 6.28: «Запись» без тренировки (h.log) обрывком не бывает, какой бы короткой ни была: её подходы идут в тоннаж. Тренировкой она тоже не считается, это проверяют woCounts и woOn */
+function woFrag(h){return !!h&&!h.log&&(h.dur||0)>0&&h.dur<WO_MIN_SEC}
+/* тренировки дня без «Записей»: по ним решаем, сделана ли сегодня тренировка */
+const woOn=d=>doneOn(d).filter(h=>!h.log);
+/* тренировки, запланированные на дату (qlog.js); здесь, потому что «Сводка» рисуется раньше, чем загружен тот файл */
+function dpList(){return S.dated=Array.isArray(S.dated)?S.dated:[]}
+const dpOn=d=>dpList().filter(p=>p&&p.date===d&&Array.isArray(p.ex)&&p.ex.length);
+/* длительность в минутах для показа. Короче трёх минут округляем вниз: «3 мин» рядом с «короче 3 минут» спорили друг с другом */
+const durMin=s=>Math.max(1,s>0&&s<WO_MIN_SEC?Math.floor(s/60):Math.round((s||0)/60));
 /* день, где есть только обрывки или тренировки меньше чем на половину подходов: «сделана частично» */
-function woPartDay(d){const L=doneOn(d);return L.length>0&&L.every(h=>h.part||woFrag(h))}
+function woPartDay(d){const L=woOn(d);return L.length>0&&L.every(h=>h.part||woFrag(h))}
 /* дни с засчитанной тренировкой за [a..b]: «5 из 6» считается по дням, как в шапке и в серии */
 function woDaysIn(a,b){return new Set(S.hist.filter(h=>h.date>=a&&h.date<=b&&woCounts(h)).map(h=>h.date)).size}
 
@@ -88,7 +96,7 @@ function restNow(){const L=hcState().hr,x=L[L.length-1];return x&&x.d>=dAgo(1)?r
 function restBase(){const L=hcState().hr.filter(x=>x.d>=dAgo(6));if(L.length<3)return null;return avgOf(L.slice(0,-1).map(restHr).filter(Boolean))}
 /* нет доступа к данным здоровья ни по одному пункту: числа на экранах старые, об этом надо сказать */
 const hcNoAcc=()=>{const h=hcState();return!!(h.on&&h.noAcc)};
-const woTotal=()=>S.hist.filter(h=>!woFrag(h)).length;
+const woTotal=()=>S.hist.filter(h=>!woFrag(h)&&!h.log).length;
 /* состав тела везде из одной записи: последней, где есть и вес, и жир (как в «Оценке тела») */
 function compLast(){const ms=S.meas.filter(m=>m.weight&&m.fat!=null);if(!ms.length||typeof bodyComp!=='function')return null;const m=ms[ms.length-1];return{m,c:bodyComp(m.weight,m.fat,S.profile)}}
 /* строка состояния Android под тему (в тёмной теме была белой) */

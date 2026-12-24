@@ -48,7 +48,7 @@ function q3Prog(){const from=dAgo(28),goal=S.profile.goal;
  const f=S.hist.concat(ws).reduce((a,x)=>x.date<a?x.date:a,today());if(f>dAgo(14)){const k=anDiff(dAgo(14),f);return{t:'Начало положено',sub:parts.join(' · ')+'. Первые выводы через '+k+' '+plur(k,'день','дня','дней'),col:'#8b93a1'}}
  return{t:'Пока без сдвигов',sub:parts.join(' · ')+' за 4 недели',col:'#f0564f'}}
 
-function q3Html(){const rd=q3Ready();const td=today(),cid=S.week[dow()],c=S.cx.find(x=>x.id===cid),done=doneOn(td).length>0,noPlan=!Object.values(S.week).some(Boolean);
+function q3Html(){const rd=q3Ready();const td=today(),cid=S.week[dow()],c=S.cx.find(x=>x.id===cid),done=woOn(td).length>0,dp=dpOn(td)[0],noPlan=!Object.values(S.week).some(Boolean);
  const row=(go,ic,col,q,t,sub,btn)=>`<div class="row" style="gap:10px;padding:9px 0;border-top:1px solid var(--line)"><button class="ar" data-sm="${go}" style="display:flex;gap:10px;align-items:center;text-align:left;border:0;padding:0;flex:1;min-width:0"><span class="ai" style="width:34px;height:34px;border-radius:17px;overflow:hidden;display:grid;place-items:center;font-size:16px;flex:none;background:${col};color:#fff">${ic}</span><span class="sp"><span class="mut xs">${q}</span><b style="display:block">${esc(t)}</b><div class="mut xs">${esc(sub||'')}</div></span>${btn?'':'<span class="mut">›</span>'}</button>${btn||''}</div>`;
  /* 1. самочувствие */
  const r1=rd?row('now:ready','⚡',rd.v>=75?'#35c26b':rd.v>=55?'#f5a623':'#f0564f','Как я себя чувствую?',`Готовность ${rd.v} из 100: ${rd.t.toLowerCase()}`,rd.why):row('now:ready','⚡','#8b93a1','Как я себя чувствую?','Нет данных сна и пульса','Подключи устройство или сторонние данные, и готовность будет считаться каждое утро');
@@ -57,6 +57,7 @@ function q3Html(){const rd=q3Ready();const td=today(),cid=S.week[dow()],c=S.cx.f
  if(S.active){t2='Тренировка идёт: '+S.active.title;b2=`<button class="btn s" data-q3="resume" style="flex:none;width:auto;padding:8px 14px">▶</button>`}
  else if(done){t2=woPartDay(td)?'Тренировка сделана частично':'Тренировка сделана ✓';s2='Дальше отдых, вода и сон'}
  else if(typeof carePause==='function'&&carePause()){t2='Пауза: сегодня без тренировки';s2=carePause().why==='sick'?'Выздоравливай, серии не сгорят':'Отдыхай, серии не сгорят'}
+ else if(dp){t2=dp.title+(rd&&rd.v<55?' · полегче':'');s2=dp.ex.length+' упр. · запланировано на сегодня';b2=`<button class="btn s" data-dps="${esc(dp.id)}" style="flex:none;width:auto;padding:8px 14px" aria-label="Начать тренировку">▶</button>`}
  else if(c){t2=c.name+(rd&&rd.v<55?' · полегче':'');s2=c.items.length+' упр.'+(rd&&rd.v<55?' · при старте предложу облегчить':'');b2=`<button class="btn s" data-q3="start" data-cx="${c.id}" style="flex:none;width:auto;padding:8px 14px" aria-label="Начать тренировку">▶</button>`}
  else if(noPlan){t2='Собрать план на неделю';s2='Пара вопросов, и комплексы готовы';go2='now:plan'}
  else{t2='День отдыха';s2='Прогулка 30–40 минут будет кстати'}
@@ -75,7 +76,7 @@ function q3Html(){const rd=q3Ready();const td=today(),cid=S.week[dow()],c=S.cx.f
 /* до 55: вес на шаг ниже (без веса: повторов на 20% меньше); до 40 ещё и на подход меньше. Сам план не меняется. */
 function lightItems(items,v){return items.map(i=>{const E=EX(i.ex),k=kindOf(E);const o=Object.assign({},i);
  if(k==='cardio'){if(v<40)o.reps=Math.max(5,Math.round(i.reps*.8));return o}
- if(i.w>0){const nx=typeof invNext==='function'?invNext(E,i.w,-1):null;let w=nx&&nx.v>0&&nx.v>=i.w*.75?nx.v:Math.round(i.w*.9*2)/2;if(w>=i.w)w=0;if(w>0)o.w=w;else o.reps=Math.max(3,Math.round(i.reps*.8))}
+ if(i.w>0){/* вес только такой, какой можно собрать; подходящего нет, тогда меньше повторов */const w=coLower(E,i.w,1,.75,i.step);if(w>0)o.w=w;else o.reps=Math.max(3,Math.round(i.reps*.8))}
  else o.reps=Math.max(k==='time'?10:3,Math.round(i.reps*.8));
  if(v<40&&i.sets>2)o.sets=i.sets-1;return o})}
 function lightDesc(items,L){const ch=[];items.forEach((i,k)=>{const o=L[k];if(o.w!==i.w)ch.push(`${EX(i.ex).n}: ${kg(i.w)} → ${kg(o.w)}`);else if(o.reps!==i.reps)ch.push(`${EX(i.ex).n}: ${i.reps} → ${o.reps}`+(kindOf(EX(i.ex))==='cardio'?' мин':kindOf(EX(i.ex))==='time'?' с':' повт.'));if(o.sets!==i.sets)ch.push(`${EX(i.ex).n}: подходов ${i.sets} → ${o.sets}`)});return ch}
@@ -83,7 +84,7 @@ function lightAsk(rd,ch){return new Promise(res=>{sheet(`<h2>⚡ Готовно�
  <div class="list" style="margin-top:8px">${ch.slice(0,8).map(x=>`<div class="sm">${esc(x)}</div>`).join('')}${ch.length>8?`<div class="mut xs">и ещё ${ch.length-8}</div>`:''}</div>
  <button class="btn" id="lgY" style="margin-top:12px">Облегчить</button><button class="btn sec" style="margin-top:10px" id="lgN">Как в плане</button>`,el=>{el.querySelector('#lgY').onclick=()=>{closeSheet();res(true)};el.querySelector('#lgN').onclick=()=>{closeSheet();res(false)}})})}
 {const f=window.startItems;if(typeof f==='function')window.startItems=async function(title,items,cxId){if(!(await woReady(items)))return;
- try{if(!S.active&&!window.CO_SKIP&&S.settings.readyLight!==false&&!doneOn(today()).length){const rd=q3Ready();if(rd&&rd.v<55){const L=lightItems(items,rd.v);const ch=lightDesc(items,L);
+ try{if(!S.active&&!window.CO_SKIP&&S.settings.readyLight!==false&&!woOn(today()).length){const rd=q3Ready();if(rd&&rd.v<55){const L=lightItems(items,rd.v);const ch=lightDesc(items,L);
   if(ch.length&&await lightAsk(rd,ch)){const r=await f.call(this,title,L,cxId);
    /* цель упражнения оставляем плановой: облегчённая тренировка не станет поводом прибавлять */
    if(S.active){S.active.light=rd.v;S.active.ex.forEach((e,k)=>{if(items[k]&&e.kind!=='cardio')e.target=items[k].reps});save()}return r}}}}catch(e){}
