@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Общие справочники с сервера (5.99, картинки с 6.00): питание, упражнения, комплексы =====
+/* ===== Общие справочники с сервера (5.99, картинки с 6.00): питание, упражнения, комплексы, инвентарь (6.15) =====
    Справочники, зашитые в приложение (fooddb.js, nutdb.js, data.js, lib.js), остаются запасными. Сервер отдаёт их свежую
    копию (/api/cat), телефон хранит последнюю скачанную (localStorage nf-cat) и при запуске накладывает её на зашитую:
    запись с тем же id обновляется, новая добавляется. Без интернета работает последняя скачанная копия.
@@ -8,8 +8,11 @@
    Личное не трогается: свои упражнения (S.custom, id на «u»), свои комплексы (S.cx) и свой справочник еды живут отдельно.
    Формат записи (на вырост, для режима тренера и обмена): id устойчивый; src — источник или автор (нет поля = общий
    справочник NookFit); v — версия записи. Версия всего справочника — отпечаток его содержимого. */
-const CAT_KEY='nf-cat',CAT_FMT=1,CAT_KINDS=['food','ex','cx'];
-const CAT_NAME={food:['🥗','Питание','#f5a623',['продукт','продукта','продуктов']],ex:['🏋️','Упражнения','#5b6cf0',['упражнение','упражнения','упражнений']],cx:['📋','Комплексы','#9d7bff',['комплекс','комплекса','комплексов']]};
+/* CAT_KINDS — порядок строк на экране; CAT_APPLY — порядок наложения: инвентарь первым, упражнения ссылаются на него, комплексы на упражнения */
+const CAT_KEY='nf-cat',CAT_FMT=1,CAT_KINDS=['food','ex','cx','eq'],CAT_APPLY=['eq','food','ex','cx'];
+/* сколько записей каждого справочника эта версия программы не поняла и пропустила (им нужна программа новее) */
+const CAT_SKIP={};
+const CAT_NAME={food:['🥗','Питание','#f5a623',['продукт','продукта','продуктов']],ex:['🏋️','Упражнения','#5b6cf0',['упражнение','упражнения','упражнений']],cx:['📋','Комплексы','#9d7bff',['комплекс','комплекса','комплексов']],eq:['🔧','Инвентарь','#19b5a5',['позиция','позиции','позиций']]};
 /* устойчивый id из названия: для записей, у которых своего id в исходнике нет (продукты, готовые комплексы) */
 function catSlug(n){const T={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'c',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya'};return String(n).toLowerCase().split('').map(c=>T[c]!==undefined?T[c]:c).join('').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,60)}
 /* id продукта в сами записи не кладём (они копируются в личные записи пользователя): помним его отдельно */
@@ -33,7 +36,7 @@ function catCleanEx(x){if(!x||typeof x!=='object')return null;const id=catStr(x.
  if(x.k==='reps'||x.k==='time'||x.k==='cardio')o.k=x.k;const aka=catStr(x.aka,120);if(aka)o.aka=aka;
  if(typeof x.p==='string'&&typeof POSE!=='undefined'&&POSE[x.p])o.p=x.p;if(typeof x.w==='string'&&/^[a-z]{1,12}$/.test(x.w))o.w=x.w;if(typeof x.chk==='string'&&/^[a-z]{1,20}$/.test(x.chk))o.chk=x.chk;
  /* фото: зашитое в приложение или то, что сервер обещает отдать (ph) — тогда оно подгрузится по требованию */
- if(typeof x.img==='string'&&(CAT_BAKED.img.has(x.img)||(x.ph===1&&/^[A-Za-z0-9_.\-]{1,80}$/.test(x.img)&&!x.img.includes('..'))))o.img=x.img;if(x.one===true)o.one=true;if(typeof x.mc==='string'&&typeof MACH!=='undefined'&&Object.prototype.hasOwnProperty.call(MACH,x.mc))o.mc=x.mc;
+ if(typeof x.img==='string'&&(CAT_BAKED.img.has(x.img)||(x.ph===1&&/^[A-Za-z0-9_.\-]{1,80}$/.test(x.img)&&!x.img.includes('..'))))o.img=x.img;if(x.one===true)o.one=true;if(x.mc!=null&&x.mc!==''){if(typeof x.mc==='string'&&typeof MACH!=='undefined'&&Object.prototype.hasOwnProperty.call(MACH,x.mc))o.mc=x.mc;else return null}/* незнакомый тренажёр: без него упражнение показалось бы доступным с любым */
  /* тренажёры зала: asst — вес это помощь тренажёра, w0 — стартовый вес, stp — шаг груза */
  if(x.asst===1||x.asst===true)o.asst=1;{const w0=catNum(x.w0,0,500),stp=catNum(x.stp,0.25,50);if(w0!=null)o.w0=w0;if(stp!=null)o.stp=stp}
  return catMeta(x,o)}
@@ -44,16 +47,42 @@ function catCleanCx(x,known){if(!x||typeof x!=='object')return null;const name=c
 function catCleanFood(x){if(!x||typeof x!=='object')return null;const n=catStr(x.n,80);if(!n)return null;const id=catStr(x.id,80)||'f_'+catSlug(n);if(!/^[a-z][a-z0-9_]*$/.test(id))return null;
  const k=catNum(x.k,0,950),p=catNum(x.p,0,100),f=catNum(x.f,0,100),c=catNum(x.c,0,100);if(k==null||p==null||f==null||c==null)return null;
  const o={id,n,k,p,f,c,g:catNum(x.g,1,5000)||100,al:typeof x.al==='string'?x.al.slice(0,200):''};['fb','sg','sl'].forEach(q=>{const v=catNum(x[q],0,100);if(v!=null)o[q]=v});return catMeta(x,o)}
-/* наложить справочник на то, что в памяти. Возвращает, сколько записей добавлено и обновлено */
-function catApply(kind,items){const r={add:0,upd:0};if(!Array.isArray(items))return r;const put=(old,o)=>{if(old){if(JSON.stringify(Object.assign({},old,o))!==JSON.stringify(old)){Object.assign(old,o);r.upd++}return true}return false};
+/* ===== Инвентарь (6.15): оборудование, тренажёры, кардио и подкатегории тренажёров =====
+   Запись: id, n (название), k (вид): inv — простой инвентарь, cardio — кардио, eqm — тренажёр, записанный в упражнении как
+   вид оборудования (блоки, Смит), mach — тренажёр, записанный полем mc, base — служебные («Свой вес», «Тренажёры»),
+   grp — подкатегория тренажёров. g — подкатегория (у eqm и mach), gym:1 — есть в обычном зале, ph — фото (лежит в
+   приложении или подгружается с нашего адреса, как картинки упражнений). */
+const CAT_EQK={inv:1,cardio:1,eqm:1,mach:1,base:1,grp:1},catHas=(d,k)=>Object.prototype.hasOwnProperty.call(d,k);
+function catCleanEq(x){if(!x||typeof x!=='object'||typeof MACH_REF==='undefined')return null;const id=catStr(x.id,24),n=catStr(x.n,40);if(!id||!n||!/^[a-z][a-z0-9_]*$/.test(id)||id in{}||!catHas(CAT_EQK,x.k))return null;
+ const o={id,n,k:x.k},mref=MACH_REF.find(m=>m.id===id);
+ if(x.k==='grp')return o;
+ if(x.k==='base')return catHas(EQUIP,id)&&!mref&&!EQ_SIMPLE.includes(id)&&!EQ_CARDIO.includes(id)?o:null;
+ if(x.k==='mach'||x.k==='eqm'){if(typeof x.g!=='string'||!catHas(MACH_GRP,x.g))return null;o.g=x.g;if(mref?!!mref.eq!==(x.k==='eqm'):catHas(EQUIP,id))return null}
+ else if(mref||(catHas(EQUIP,id)&&!(x.k==='inv'?EQ_SIMPLE:EQ_CARDIO).includes(id)))return null;/* id уже занят другим видом */
+ if(x.gym===1&&x.k!=='mach')o.gym=1;
+ if(typeof x.ph==='string'&&/^img\/[A-Za-z0-9_.\-]{1,80}\/[A-Za-z0-9_.\-]{1,40}\.jpg$/.test(x.ph)&&!x.ph.includes('..'))o.ph=x.ph;
+ return o}
+function catApplyEq(items,r){const set=(d,k,v)=>{if(d[k]===v)return 0;const nw=!catHas(d,k);d[k]=v;return nw?2:1},addTo=(a,id)=>{if(!a.includes(id))a.push(id)};
+ /* подкатегории первыми: тренажёры ссылаются на них */
+ items.filter(x=>x&&x.k==='grp').concat(items.filter(x=>!x||x.k!=='grp')).forEach(x=>{const o=catCleanEq(x);if(!o){r.skip++;return}let c=0;
+  if(o.k==='grp')c=set(MACH_GRP,o.id,o.n);else if(o.k==='base')c=set(EQUIP,o.id,o.n);
+  else if(o.k==='inv'||o.k==='cardio'){c=set(EQUIP,o.id,o.n);addTo(o.k==='inv'?EQ_SIMPLE:EQ_CARDIO,o.id)}
+  else{const ref=MACH_REF.find(m=>m.id===o.id);if(ref){if(ref.n!==o.n||ref.g!==o.g){ref.n=o.n;ref.g=o.g;c=1}}else{MACH_REF.push(o.k==='eqm'?{id:o.id,n:o.n,g:o.g,eq:1}:{id:o.id,n:o.n,g:o.g});c=2}
+   if(o.k==='eqm'){set(EQUIP,o.id,o.n);addTo(EQ_MACH,o.id)}else set(MACH,o.id,o.n)}
+  if(o.gym)addTo(EQ_GYM,o.id);
+  if(o.ph){CAT_MEDIA.add(o.ph);if(EQ_PH[o.id]!==o.ph){EQ_PH[o.id]=o.ph;c=c||1}}
+  if(c===2)r.add++;else if(c===1)r.upd++})}
+/* наложить справочник на то, что в памяти. Возвращает, сколько записей добавлено (add), обновлено (upd) и пропущено как непонятные (skip) */
+function catApply(kind,items){const r={add:0,upd:0,skip:0};if(!Array.isArray(items))return r;const put=(old,o)=>{if(old){if(JSON.stringify(Object.assign({},old,o))!==JSON.stringify(old)){Object.assign(old,o);r.upd++}return true}return false};
  if(kind==='ex'){const X=typeof LIB_EXTRA!=='undefined'?LIB_EXTRA:null,by=new Map(catAllEx().map(e=>[e.id,e]));
-  items.forEach(x=>{const o=catCleanEx(x);if(!o)return;catMediaNote(x,o);if(put(by.get(o.id),o))return;if(!X)return;X.push(o);by.set(o.id,o);if(typeof ALLX!=='undefined')ALLX.push(o);r.add++});catMediaSync();
+  items.forEach(x=>{const o=catCleanEx(x);if(!o){r.skip++;return}catMediaNote(x,o);if(put(by.get(o.id),o))return;if(!X)return;X.push(o);by.set(o.id,o);if(typeof ALLX!=='undefined')ALLX.push(o);r.add++});catMediaSync();
   if(typeof libFix==='function')try{libFix()}catch(e){}}
  else if(kind==='cx'){const ids=new Set(catAllEx().map(e=>e.id)),by=new Map(TEMPLATES.map(t=>[catCxId(t),t]));
-  items.forEach(x=>{const o=catCleanCx(x,id=>ids.has(id));if(!o)return;const old=by.get(o.id);if(old){const c=Object.assign({},o);delete c.id;if(put(old,c))return}TEMPLATES.push(o);by.set(o.id,o);r.add++})}
+  items.forEach(x=>{const o=catCleanCx(x,id=>ids.has(id));if(!o){r.skip++;return}const old=by.get(o.id);if(old){const c=Object.assign({},o);delete c.id;if(put(old,c))return}TEMPLATES.push(o);by.set(o.id,o);r.add++})}
  else if(kind==='food'&&typeof FOOD_DB!=='undefined'){const by=new Map(FOOD_DB.map(x=>[catFoodId(x),x]));
-  items.forEach(x=>{const o=catCleanFood(x);if(!o)return;const id=o.id;delete o.id;const old=by.get(id);if(old){if(!old.al)delete o.al;put(old,o);CAT_FID.set(old,id);return}CAT_FID.set(o,id);FOOD_DB.push(o);by.set(id,o);r.add++})}
- return r}
+  items.forEach(x=>{const o=catCleanFood(x);if(!o){r.skip++;return}const id=o.id;delete o.id;const old=by.get(id);if(old){if(!old.al)delete o.al;put(old,o);CAT_FID.set(old,id);return}CAT_FID.set(o,id);FOOD_DB.push(o);by.set(id,o);r.add++})}
+ else if(kind==='eq'&&typeof MACH_REF!=='undefined')catApplyEq(items,r);
+ CAT_SKIP[kind]=r.skip;return r}
 function catLate(){try{mediaPrefetch();document.addEventListener('visibilitychange',()=>{if(!document.hidden)mediaPrefetch()});if(typeof save==='function'){const sv=save;save=function(){const r=sv.apply(this,arguments);mediaPrefetch(5000);return r}}}catch(e){}
  try{catMediaSync();const c=catRead();if(c.food&&c.food.fmt===CAT_FMT)catApply('food',c.food.items)}catch(e){}}
 
@@ -97,5 +126,5 @@ let MEDIA_LOCAL=null,MEDIA_PF=0,MEDIA_RUN=false;const MEDIA_SKIP=new Set();
 function mediaProbe(){return new Promise(res=>{if(MEDIA_LOCAL!==null)return res(MEDIA_LOCAL);try{const id=[...EX_ANI][0],im=new Image();im.onload=()=>res(MEDIA_LOCAL=true);im.onerror=()=>res(MEDIA_LOCAL=false);im.src='img/an/'+id+'.webp'}catch(e){res(MEDIA_LOCAL=true)}})}
 function mediaPrefetch(ms){clearTimeout(MEDIA_PF);MEDIA_PF=setTimeout(async()=>{if(MEDIA_RUN)return;MEDIA_RUN=true;try{if(await mediaProbe())return;
   for(const id of mediaMine()){if(!mediaIsAn(id))continue;const p='img/an/'+id+'.webp';if(MEDIA_URL.has(p)||MEDIA_SKIP.has(p))continue;try{await mediaGet(p)}catch(e){if(e&&e.message==='wifi')return;MEDIA_SKIP.add(p)}}}catch(e){}finally{MEDIA_RUN=false}},ms==null?4000:ms)}
-/* при запуске: упражнения и комплексы накладываются сразу (до того, как приложение соберёт свои списки), питание — когда загрузится его база (catLate) */
-{const c=catRead();try{if(c.ex&&c.ex.fmt===CAT_FMT)catApply('ex',c.ex.items);if(c.cx&&c.cx.fmt===CAT_FMT)catApply('cx',c.cx.items)}catch(e){}}
+/* при запуске: инвентарь, упражнения и комплексы накладываются сразу (до того, как приложение соберёт свои списки), питание — когда загрузится его база (catLate) */
+{const c=catRead();try{if(c.eq&&c.eq.fmt===CAT_FMT)catApply('eq',c.eq.items);if(c.ex&&c.ex.fmt===CAT_FMT)catApply('ex',c.ex.items);if(c.cx&&c.cx.fmt===CAT_FMT)catApply('cx',c.cx.items)}catch(e){}}

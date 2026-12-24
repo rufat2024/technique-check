@@ -6,13 +6,13 @@ fs.writeFileSync(path.join(here,'src','data.js'),out);console.log('server/src/da
 
 /* ===== Общие справочники для приложения (5.99): server/src/cat.js =====
    Собираются из тех же файлов приложения, что зашиты в APK: питание (fooddb.js + nutdb.js), упражнения (data.js + lib.js),
-   готовые комплексы (data.js). Телефон сверяет отпечаток (v) и скачивает справочник, только когда он изменился.
+   готовые комплексы (data.js), инвентарь и тренажёры (data.js, с 6.15). Телефон сверяет отпечаток (v) и скачивает справочник, только когда он изменился.
    Запись: устойчивый id; необязательные src (источник или автор, нет поля = общий справочник NookFit) и v (версия записи)
    оставлены на вырост для режима тренера и обмена. */
 import crypto from 'node:crypto';
 const rd=f=>fs.readFileSync(path.join(app,f),'utf8');
 const slugSrc=(rd('cat.js').match(/^function catSlug\(n\)\{.*\}$/m)||[])[0];if(!slugSrc)throw new Error('catSlug не найден в app/cat.js');
-const D=new Function(rd('data.js').replace("'use strict';",'')+'\n'+rd('lib.js')+'\n'+rd('fooddb.js')+'\n'+rd('nutdb.js')+'\n'+slugSrc+'\nreturn {LIB,LIB_GYM,LIB_EXTRA,IMG,TEMPLATES,FOOD_DB,NUT_DB,catSlug}')();
+const D=new Function(rd('data.js').replace("'use strict';",'')+'\n'+rd('lib.js')+'\n'+rd('fooddb.js')+'\n'+rd('nutdb.js')+'\n'+slugSrc+'\nreturn {LIB,LIB_GYM,LIB_EXTRA,IMG,TEMPLATES,FOOD_DB,NUT_DB,catSlug,EQUIP,EQ_GYM,MACH_GRP,MACH_REF,EQ_CARDIO,EQ_SIMPLE,EQ_PH}')();
 const fnorm=t=>String(t).toLowerCase().replace(/ё/g,'е').trim();
 const uniq=(items,what)=>{const s=new Set();items.forEach(x=>{if(!/^[a-z][a-z0-9_]*$/.test(x.id))throw new Error(what+': плохой id «'+x.id+'»');if(s.has(x.id))throw new Error(what+': повтор id «'+x.id+'»');s.add(x.id)});return items};
 const pick=(o,keys)=>{const r={};keys.forEach(k=>{if(o[k]!==undefined&&o[k]!==''&&o[k]!==null)r[k]=o[k]});return r};
@@ -29,7 +29,17 @@ const nut=new Map();D.NUT_DB.split('\n').forEach(l=>{const a=l.split('|');if(a.l
 const food=uniq(D.FOOD_DB.map(x=>({id:x.id||'f_'+D.catSlug(x.n),n:x.n,k:x.k,p:x.p,f:x.f,c:x.c,g:x.g,...(x.al?{al:x.al}:{}),...(nut.get(fnorm(x.n))||{})})),'питание');
 const cx=uniq(D.TEMPLATES.map(t=>({id:t.id||'tpl_'+D.catSlug(t.name),...pick(t,['name','emoji','lv','desc','cover','src','v']),items:t.items.map(i=>pick(i,['ex','sets','reps','w','rest']))})),'комплексы');
 const exIds=new Set(ex.map(e=>e.id));cx.forEach(t=>t.items.forEach(i=>{if(!exIds.has(i.ex))throw new Error('комплекс «'+t.name+'»: нет упражнения '+i.ex)}));
+/* инвентарь (6.15): подкатегории тренажёров, служебные виды, простой инвентарь, кардио, тренажёры; формат описан в app/cat.js */
+const eqPh=id=>{const p=D.EQ_PH[id];if(!p)return{};if(!/^img\/[A-Za-z0-9_.\-]{1,80}\/[A-Za-z0-9_.\-]{1,40}\.jpg$/.test(p)||!fs.existsSync(path.join(app,p)))throw new Error('инвентарь: нет фото «'+p+'» ('+id+')');return{ph:p}};
+const eqGym=id=>D.EQ_GYM.includes(id)?{gym:1}:{},eqRow=(id,k)=>({id,n:D.EQUIP[id],k,...eqGym(id),...eqPh(id)});
+const eqMach=new Set(D.MACH_REF.map(m=>m.id)),eqBase=Object.keys(D.EQUIP).filter(id=>!eqMach.has(id)&&!D.EQ_SIMPLE.includes(id)&&!D.EQ_CARDIO.includes(id));
+const eq=uniq(Object.entries(D.MACH_GRP).map(([id,n])=>({id:'g_'+id,n,k:'grp'})),'подкатегории тренажёров').map(x=>({...x,id:x.id.slice(2)}))
+ .concat(uniq(eqBase.map(id=>eqRow(id,'base')).concat(D.EQ_SIMPLE.map(id=>eqRow(id,'inv')),D.EQ_CARDIO.map(id=>eqRow(id,'cardio')),
+  D.MACH_REF.map(m=>{if(!D.MACH_GRP[m.g])throw new Error('тренажёр '+m.id+': нет подкатегории '+m.g);if(!!m.eq!==!!D.EQUIP[m.id])throw new Error('тренажёр '+m.id+': eq и EQUIP расходятся');return{id:m.id,n:m.n,k:m.eq?'eqm':'mach',g:m.g,...eqGym(m.id),...eqPh(m.id)}})),'инвентарь'));
+eq.forEach(x=>{if(!x.n)throw new Error('инвентарь: нет названия у '+x.id);if(x.k!=='grp'&&x.k!=='base'&&!x.ph)throw new Error('инвентарь: нет фото у '+x.id)});
+{const known=new Set(Object.keys(D.EQUIP)),mc=new Set(D.MACH_REF.filter(m=>!m.eq).map(m=>m.id));ex.forEach(e=>{e.eq.forEach(q=>{if(!known.has(q))throw new Error('упражнение '+e.id+': нет оборудования '+q)});if(e.mc&&!mc.has(e.mc))throw new Error('упражнение '+e.id+': нет тренажёра '+e.mc)})}
+const eqN=eq.filter(x=>x.k!=='grp'&&x.k!=='base').length;
 const ver=items=>crypto.createHash('sha256').update(JSON.stringify(items)).digest('hex').slice(0,12);
-const CAT={fmt:1,v:{food:ver(food),ex:ver(ex),cx:ver(cx)},n:{food:food.length,ex:ex.length,cx:cx.length},items:{food,ex,cx}};
+const CAT={fmt:1,v:{food:ver(food),ex:ver(ex),cx:ver(cx),eq:ver(eq)},n:{food:food.length,ex:ex.length,cx:cx.length,eq:eqN},items:{food,ex,cx,eq}};
 fs.writeFileSync(path.join(here,'src','cat.js'),'/* Собрано gen-data.mjs, руками не править. */\nexport const CAT='+JSON.stringify(CAT)+';\n');
 console.log('server/src/cat.js готов:',JSON.stringify(CAT.n),JSON.stringify(CAT.v));

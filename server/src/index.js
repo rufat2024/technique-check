@@ -609,7 +609,8 @@ async function relPut(req, env) {
 function catAnswer(have, get) {
   const mine = {}; String(have || '').split(',').forEach(x => { const i = x.indexOf(':'); if (i > 0) mine[x.slice(0, i)] = x.slice(i + 1); });
   const out = { fmt: CAT.fmt, v: CAT.v, n: CAT.n };
-  if (get) { out.items = {}; Object.keys(CAT.v).forEach(k => { if (mine[k] !== CAT.v[k]) out.items[k] = CAT.items[k]; }); }
+  if (get) { out.items = {}; const named = Object.keys(mine).length > 0; /* телефон назвал свои справочники: отдаём только их, старые версии про новые виды не знают */
+    Object.keys(CAT.v).forEach(k => { if (named && !(k in mine)) return; if (mine[k] !== CAT.v[k]) out.items[k] = CAT.items[k]; }); }
   return out;
 }
 
