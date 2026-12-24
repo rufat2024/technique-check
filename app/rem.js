@@ -15,10 +15,12 @@ document.addEventListener('click',e=>{let b;
  else if(e.target.closest('#remAdd')){const r=remState();if(r.food.t.length>=6)return toast('Не больше 6 приёмов');r.food.t.push(remHM(Math.min(1380,remMin(r.food.t[r.food.t.length-1]||'08:00')+150)));save();remApply();renderSet()}});
 document.addEventListener('change',e=>{const el=e.target.closest('[data-rset]');if(!el)return;const r=remState(),p=el.dataset.rset.split('.'),v=el.value;if(!v)return;
  if(p[0]==='ft'){r.food.t[+p[1]]=v;r.food.t.sort()}else r[p[0]][p[1]]=el.type==='time'?v:+v;save();remApply();if($('stg').classList.contains('on'))renderSet()});
+/* без уведомлений Android напоминания молчат, поэтому у тумблеров виден замок с кнопкой */
+function remLock(){const r=remState();return typeof pmNo==='function'&&pmNo('ntf')&&(S.settings.remind.on||Object.keys(r).some(k=>r[k]&&r[k].on))?'<button class="tip" id="remNo" data-pm="ntf" style="display:block;width:100%;text-align:left;margin:8px 0">🔒 Уведомления запрещены на телефоне, поэтому напоминания не приходят. <b>Разрешить</b></button>':''}
 async function remApply(ask){const ok=await setupRemind();if(ask&&!ok)toast(window.Capacitor?'Разреши уведомления в настройках телефона':'Напоминания работают в приложении на телефоне')}
 function remCard(){const r=remState();const tgb=(k,on)=>`<button class="tg ${on?'on':''}" data-rtg="${k}" aria-label="переключить"></button>`,ti=(k,v)=>`<input type="time" data-rset="${k}" value="${v}" style="width:110px">`,sel=(k,v,L)=>`<select data-rset="${k}" style="width:auto">${L.map(o=>`<option value="${o[0]}" ${o[0]==v?'selected':''}>${o[1]}</option>`).join('')}</select>`;
  const WD=[[1,'Понедельник'],[2,'Вторник'],[3,'Среда'],[4,'Четверг'],[5,'Пятница'],[6,'Суббота'],[0,'Воскресенье']];
- return`<div id="remCard"><div class="srow"><div class="sp">Напоминать о еде<div class="mut xs">придёт, если приём не записан к своему времени</div></div>${tgb('food',r.food.on)}</div>
+ return`<div id="remCard">${remLock()}<div class="srow"><div class="sp">Напоминать о еде<div class="mut xs">придёт, если приём не записан к своему времени</div></div>${tgb('food',r.food.on)}</div>
   <div class="srow"><div class="sp">Подсказка на «Питании»<div class="mut xs">карточка «приём не записан» внутри приложения</div></div>${tgb('hint',r.food.hint!==false)}</div>
   ${r.food.t.map((t,i)=>`<div class="srow"><div class="sp">${remName(t)}</div>${ti('ft.'+i,t)}<button class="ib" data-rdel="${i}" aria-label="убрать">✕</button></div>`).join('')}
   <div class="srow"><div class="sp"><button class="btn s sec" id="remAdd">+ Приём пищи</button></div>${sel('food.late',r.food.late,[[0,'сразу'],[15,'через 15 мин'],[30,'через 30 мин'],[60,'через час']])}</div>
@@ -37,10 +39,14 @@ function remPlan(now){now=now||new Date();const r=remState(),L=[];
  if(r.weigh.on){const m=remMin(r.weigh.time);L.push({id:400,title:'Время взвеситься ⚖️',body:'Лучше утром натощак, так цифры честнее.',schedule:{on:{weekday:+r.weigh.wd+1,hour:Math.floor(m/60),minute:m%60},allowWhileIdle:true}})}
  if(r.mood.on&&lifeMods().mood!==false){const m=remMin(r.mood.time);L.push({id:410,title:'Как прошёл день? 🙂',body:'Отметь самочувствие, это одна секунда.',schedule:{on:{hour:Math.floor(m/60),minute:m%60},allowWhileIdle:true}})}
  return L}
-{const base=setupRemind;setupRemind=async function(){const N=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications;const r0=await base.apply(this,arguments);if(!N)return false;
+{const base=setupRemind;setupRemind=async function(quiet){const N=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications;const r0=await base.apply(this,arguments);if(!N)return false;
  try{const L=remPlan();const pend=await N.getPending();const old=(pend.notifications||[]).filter(n=>n.id>=200&&n.id<700);if(old.length)await N.cancel({notifications:old.map(n=>({id:n.id}))});
-  if(!L.length)return r0;let p=await N.checkPermissions();if(p.display!=='granted')p=await N.requestPermissions();if(p.display!=='granted')return false;await N.schedule({notifications:L});return true}catch(e){return false}};
- let q=0;const sv=save;save=function(){const x=sv.apply(this,arguments);const r=S.settings.rem;if(r&&r.food&&r.food.on&&window.Capacitor){clearTimeout(q);q=setTimeout(()=>setupRemind(),1500)}return x};
- const r=remState();if(r.food.on||r.water.on||r.weigh.on||r.mood.on)setTimeout(()=>setupRemind(),2500);
+  if(!L.length)return r0;let p=await N.checkPermissions();if(p.display!=='granted'&&!quiet)p=await N.requestPermissions();if(p.display!=='granted')return false;await N.schedule({notifications:L});return true}catch(e){return false}};
+ let q=0;const sv=save;save=function(){const x=sv.apply(this,arguments);const r=S.settings.rem;if(r&&r.food&&r.food.on&&window.Capacitor){clearTimeout(q);q=setTimeout(()=>setupRemind(true),1500)}return x};
+ /* при запуске всегда: если всё выключили на другом телефоне, старые уведомления нужно снять */
+ if(window.Capacitor)setTimeout(()=>setupRemind(true),2500);
+ /* облако принесло другие напоминания или расписание (второй телефон, ИИ): план уведомлений собирается заново */
+ const key=()=>JSON.stringify([S.settings.remind,S.settings.rem,S.settings.care,S.week,(S.cx||[]).map(c=>c.id+c.name)]);let at=0;
+ const ad=adopt;adopt=function(){const k=key(),r=ad.apply(this,arguments);if(window.Capacitor&&key()!==k){clearTimeout(at);at=setTimeout(()=>setupRemind(true),300)}return r};
  /* разбор 5.37, Б8: разовые напоминания о еде продлеваются, когда приложение открывают снова (не чаще раза в 3 часа) */
- let lastRe=Date.now();document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||Date.now()-lastRe<3*36e5)return;const q=remState();if(!q.food.on||!window.Capacitor)return;lastRe=Date.now();setupRemind()})}
+ let lastRe=Date.now();document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||Date.now()-lastRe<3*36e5)return;const q=remState();if(!q.food.on||!window.Capacitor)return;lastRe=Date.now();setupRemind(true)})}

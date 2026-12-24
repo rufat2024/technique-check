@@ -45,7 +45,7 @@ function carePzWeek(k){const d=new Date(k+'T12:00');for(let i=0;i<7;i++,d.setDat
  return{cur:run,best,thisWeek:byW[cur]?byW[cur].size:0}}}
 function carePzStart(why,len,rem,soft){const f=today(),t=len>0?dAgo(-(len-1)):null;const L=carePzList().filter(p=>p.t&&p.t<f).slice(-19);L.push({f,t,why,rem:rem?1:0,soft:soft?1:0});careSet({pz:L});careRem()}
 function carePzEnd(){const p=carePause();if(!p)return;const y=dAgo(1);let L=carePzList().slice();const i=L.indexOf(p);if(y<p.f)L.splice(i,1);else L[i]=Object.assign({},p,{t:y});careSet({pz:L});careRem()}
-function careRem(){try{if(typeof setupRemind==='function')setupRemind()}catch(e){}}
+function careRem(quiet){try{if(typeof setupRemind==='function')setupRemind(quiet)}catch(e){}}
 function carePzSheet(){const cur=carePause();
  if(cur){sheet(`<h2>Пауза${cur.t?' по '+careDay(cur.t):''}</h2><div class="mut sm">Серии не сгорают${cur.rem?', напоминания выключены':''}. Тренироваться можно и на паузе.</div>
   <button class="btn" id="cpzEnd" style="margin-top:14px">Вернуться</button><button class="btn sec" data-close style="margin-top:10px">Закрыть</button>`,el=>{el.querySelector('#cpzEnd').onclick=()=>{carePzEnd();closeSheet();render();toast('С возвращением! Пауза снята')}});return}
@@ -67,7 +67,7 @@ function careSoft(){const d=today(),p=carePzList().filter(x=>x.t&&x.t<d&&x.why==
  try{const pend=await N.getPending();const old=(pend.notifications||[]).filter(n=>n.id>=100&&n.id<900);if(old.length)await N.cancel({notifications:old.map(n=>({id:n.id}))});
   if(p.t){const at=new Date(p.t+'T09:00');at.setDate(at.getDate()+1);if(at>new Date())await N.schedule({notifications:[{id:480,title:'Пауза закончилась 👋',body:'С возвращением! Загляни в план на сегодня.',schedule:{at,allowWhileIdle:true}}]})}}catch(e){}
  return true}}
-setTimeout(()=>{if(carePzList().length)careRem()},3600);
+setTimeout(()=>{if(carePzList().length)careRem(true)},3600);
 
 /* ---------- 3. лёгкая неделя ---------- */
 function careDl(){return careS().dl||{}}

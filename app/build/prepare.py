@@ -17,6 +17,9 @@ for n in ['vision_bundle.js', 'pose_lite.task', 'pose_full.task']:
 shutil.copytree(root / 'wasm', chk / 'wasm', dirs_exist_ok=True)
 shutil.copy(root / 'LICENSE-mediapipe', chk / 'LICENSE-mediapipe')  # лицензия MediaPipe внутри APK
 html = (root / 'index.html').read_text(encoding='utf-8')
+# шрифт лежит в img/fn на уровень выше страницы
+assert 'url(app/img/fn/' in html
+html = html.replace('url(app/img/fn/', 'url(../img/fn/')
 back = ('<header><a href="../index.html" aria-label="Назад" style="flex:none;display:grid;place-items:center;'
         'width:40px;height:40px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--ink);font:700 22px system-ui;'
         'text-decoration:none">&larr;</a>')

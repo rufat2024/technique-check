@@ -45,4 +45,6 @@ function nzState(s){if(!nzObj(s))return s;const part=f=>{try{f()}catch(e){}},L=x
   if(t.hgoals!=null){if(nzObj(t.hgoals))nzN(t.hgoals,['kcal','steps','min']);else delete t.hgoals}['cyc','fast','coach','bikeModes'].forEach(k=>{if(t[k]!=null){if(nzObj(t[k]))nzDeep(t[k]);else delete t[k]}});if(t.mods!=null&&!nzObj(t.mods))delete t.mods;
   /* личный раздел выключен — доступ ИИ к нему закрыт: строки с галочкой в «Доступе ИИ» у выключенного раздела нет, снять её было нечем */
   const m=t.mods,sh=s.share;if(m&&nzObj(sh))[['mood',m.mood!==false],['cycle',!!m.cycle],['intimW',!!m.intim]].forEach(([k,on])=>{if(!on){if(sh[k])sh[k]=false;if(sh['w_'+k])sh['w_'+k]=false}})});
+ part(()=>{/* id устройств стоят в разметке кнопок */if(Array.isArray(s.devices)){s.devices=L(s.devices);s.devices.forEach(x=>{nzS(x,['id','type','bid','dir','k']);nzN(x,['bat','seen'])})}
+  /* корзина: удалённая близость (версии до 6.28 клали её сюда) и то, что лежало до очистки */nzN(s,['trashCl']);if(s.trash!=null)s.trash=(L(s.trash)||[]).filter(q=>typeof q.id==='string'&&!/^li:/.test(q.id)&&q.at>(s.trashCl||0))});
  return s}

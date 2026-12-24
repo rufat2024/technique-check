@@ -40,10 +40,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(!
   /* корзины для фото нет, копии тоже: спрашиваем и несколько секунд даём вернуть */
   el.querySelector('#phDel').onclick=async()=>{if(!(await ask('Удалить фото за '+dshort(p.date)+'.'+p.date.slice(0,4)+'?<br><span class="mut sm" style="font-weight:400">В корзину фото не попадает.</span>','Удалить','Отмена',true)))return;
    const full=await phTx('readonly',s=>s.get(p.id)).catch(()=>null);const put=async()=>{await phLoad();renderPhotos();if(S.share&&S.share.photos)save()};
-   await phTx('readwrite',s=>s.delete(p.id));phGone(p.id);await put();phUndo('Фото удалено',full&&(async()=>{await phTx('readwrite',s=>s.put(full));phGone(p.id,1);await put();toast('Фото возвращено')}))}})});
-/* сообщение с кнопкой «Отменить» на 7 секунд */
-function phUndo(t,fn){toast(t);if(!fn)return;const e=$('toast'),u=document.createElement('button'),off=()=>{e.classList.remove('on');e.style.pointerEvents=''};u.id='phUndo';u.textContent='Отменить';u.style.cssText='margin-left:12px;padding:4px 10px;border-radius:10px;border:0;background:rgba(255,255,255,.22);color:inherit;font:inherit;font-weight:700;pointer-events:auto;cursor:pointer';
- u.onclick=ev=>{ev.stopPropagation();u.disabled=true;off();fn().catch(()=>toast('Не получилось вернуть фото'))};e.appendChild(u);e.style.pointerEvents='auto';clearTimeout(toast.t);toast.t=setTimeout(off,7000)}
+   await phTx('readwrite',s=>s.delete(p.id));phGone(p.id);await put();const back=async()=>{await phTx('readwrite',s=>s.put(full));phGone(p.id,1);await put();toast('Фото возвращено')};
+   if(full)toastAct('Фото удалено','Вернуть',()=>back().catch(()=>toast('Не получилось вернуть фото')),7000);else toast('Фото удалено')}})});
 /* Возврат фото из облака (из ответа сервера, на телефоне S.photos не хранится): после переустановки или на новом телефоне последние 12 фото (уменьшенные, галочка «Фото прогресса»)
    снова попадают в «Фото прогресса». Удалённые на этом телефоне не возвращаются (список podhod-phdel). */
 function phGone(id,back){let L=[];try{L=JSON.parse(localStorage.getItem('podhod-phdel')||'[]')}catch(e){}L=L.filter(x=>x!==id);if(!back)L.push(id);try{localStorage.setItem('podhod-phdel',JSON.stringify(L.slice(-200)))}catch(e){}

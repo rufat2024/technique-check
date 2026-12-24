@@ -75,7 +75,7 @@ const GYM_TOP=new Set(['x_m_legpress','x_m_hack','x_m_legext','x_m_legcurl','x_m
 function gymPref(E){if(placeNow()!=='gym')return 0;const q=E.eq||[],lv=(typeof planScore==='function'&&planScore.lv)||1,has=(...a)=>q.some(x=>a.includes(x));
  const base=has('mach','cable','smith','grav')?16:has('bb','ez')?(lv>=2?14:8):has('db','dipbar','bar')?(lv>=2?10:8):has('kb')?2:E.t==='core'?4:0;return base+(GYM_TOP.has(E.id)?8:0)-(GYM_LOW.has(E.id)?8:0)-(E.asst&&lv>=2?6:0)}
 /* плитка оборудования с фото: attr — чем её узнаёт обработчик (data-e, data-m, data-o…) */
-function eqTile(id,on,attr){return`<button class="eqt ${on?'on':''}" ${attr}>${EQ_PH[id]?`<img src="${EQ_PH[id]}" loading="lazy" alt="">`:''}<span>${EQUIP[id]||MACH[id]||id}</span></button>`}
+function eqTile(id,on,attr){return`<button class="eqt ${on?'on':''}" ${attr}>${EQ_PH[id]?`<img src="${EQ_PH[id]}" loading="lazy" alt="">`:''}<span>${esc(EQUIP[id]||MACH[id]||id)}</span></button>`}
 /* тренажёры по подкатегориям справочника; tile(m) рисует одну плитку */
 function machGroups(tile){return Object.entries(MACH_GRP).map(([gk,gn])=>{const L=MACH_REF.filter(m=>m.g===gk);return L.length?`<div class="mut xs" style="margin:10px 0 6px">${gn}</div><div class="eqg">${L.map(tile).join('')}</div>`:''}).join('')}
 function editInv(){const I=clone(S.inv);let pl=placeNow();const sets=clone(S.inv.sets||{});let eq=new Set(S.profile.equip),mc=new Set(machList());

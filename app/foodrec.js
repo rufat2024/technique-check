@@ -110,7 +110,7 @@ foodEdit=function(k,pre,at){at=at||{};const x=foodDay(FD);const it=k>=0?x.items[
    if(!it){x.items.push(z);try{foodFav(z)}catch(e){}}
    const nd=el.querySelector('#feD').value;let D=x;if(nd&&nd!==FD&&nd<=today()){x.items.splice(x.items.indexOf(z),1);D=foodDay(nd);D.items.push(z);toast('Запись перенесена на '+dshort(nd))}
    D.items.sort((a,b)=>(a.t||'')<(b.t||'')?-1:1);save();closeSheet();renderFood();if(!(nd&&nd!==FD))toast(it?'Сохранено':'Записано: '+R.n)};
-  const dl=el.querySelector('#feDel');if(dl)dl.onclick=async()=>{if(!(await ask('Удалить запись «'+esc(it.n||'без названия')+'»?','Удалить','Отмена',true)))return;x.items=x.items.filter(q=>q!==it);save();closeSheet();renderFood()}})};
+  const dl=el.querySelector('#feDel');if(dl)dl.onclick=async()=>{if(!(await ask('Удалить запись «'+esc(it.n||'без названия')+'»?','Удалить','Отмена',true)))return;delUndo('Запись удалена','f:'+it.id,()=>{x.items=x.items.filter(q=>q!==it);save();closeSheet();renderFood()})}})};
 /* справочник: вес штуки, вид плитками, возврат в запись после сохранения */
 {const re0=refEdit;refEdit=function(name,next){re0(name);const el=$('sheetIn');const x=name?refGet(name):null;
  const G=el.querySelector('#reG');if(G&&!el.querySelector('#rePc')){/* у порции уже есть обёртка со стрелками: поле веса штуки встаёт после неё и получает свои */(G.closest('.nbx')||G).insertAdjacentHTML('afterend',`<label class="f">Вес 1 штуки, г (если считаешь штуками)</label><input id="rePc" data-ngr="1,5000" type="number" inputmode="decimal" value="${x&&x.pc>0?x.pc:''}" placeholder="например 60 для яйца">`);nbWrap(el)}

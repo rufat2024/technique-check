@@ -170,9 +170,11 @@ function fxShop(){sheet(`<h2>🛒 Покупки</h2><div class="row" style="gap
   el.querySelector('#shAdd').onclick=()=>add();Q.onkeydown=e=>{if(e.key==='Enter')add()};
   Q.oninput=()=>{const tk=fnorm(Q.value).split(/\s+/).filter(Boolean);el.querySelector('#shSug').innerHTML=tk.length?refAll().filter(x=>tk.every(t=>fnorm(x.n).includes(t))).sort((a,b)=>(b.my?1:0)-(a.my?1:0)||a.n.length-b.n.length).slice(0,6).map(x=>`<button class="chip" data-shs="${esc(x.n)}">${esc(x.n)}</button>`).join(''):''};
   el.querySelector('#shSug').onclick=e=>{const b=e.target.closest('[data-shs]');if(b)add(b.dataset.shs)};
-  el.querySelector('#shL').onclick=e=>{let b;const L=fxShopL();if((b=e.target.closest('[data-shd]'))){const x=L.find(q=>q.id===b.dataset.shd);if(x){x.done=x.done?0:1;x.ts=Date.now();save();draw()}}else if((b=e.target.closest('[data-shx]'))){const x=L.find(q=>q.id===b.dataset.shx);if(x){x.del=Date.now();x.ts=x.del;save();draw()}}};
+  /* покупка удаляется отметкой del, поэтому «Вернуть» снимает её, а не достаёт запись из корзины */
+  const back=(t,ids)=>toastAct(t,'Вернуть',()=>{const n=Date.now();fxShopL().forEach(x=>{if(ids.includes(x.id)&&x.del){delete x.del;x.ts=n}});save();draw();if(view==='eat')renderFood();toast('Возвращено')});
+  el.querySelector('#shL').onclick=e=>{let b;const L=fxShopL();if((b=e.target.closest('[data-shd]'))){const x=L.find(q=>q.id===b.dataset.shd);if(x){x.done=x.done?0:1;x.ts=Date.now();save();draw()}}else if((b=e.target.closest('[data-shx]'))){const x=L.find(q=>q.id===b.dataset.shx);if(x){x.del=Date.now();x.ts=x.del;save();draw();back('Убрано: '+x.n,[x.id])}}};
   el.querySelector('#shWeek').onclick=()=>{const n=fxShopWeek();draw();toast(n?'Добавлено по прошлой неделе: '+n:'За прошлую неделю записей нет')};
-  el.querySelector('#shClr').onclick=()=>{const t=Date.now();fxShopL().forEach(x=>{if(x.done&&!x.del){x.del=t;x.ts=t}});save();draw()};
+  el.querySelector('#shClr').onclick=()=>{const t=Date.now();const D=fxShopL().filter(x=>x.done&&!x.del);if(!D.length)return;D.forEach(x=>{x.del=t;x.ts=t});save();draw();back('Убрано купленное: '+D.length,D.map(x=>x.id))};
   el.querySelector('#shShare').onclick=async()=>{const t=fxShopTxt();try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(t);toast('Список скопирован')}catch(e){toast('Не получилось скопировать')}}})}
 
 /* ---------- 5. Штрихкод: ML Kit (бесплатно, на телефоне) + Open Food Facts ---------- */

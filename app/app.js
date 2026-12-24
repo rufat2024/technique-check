@@ -81,7 +81,7 @@ function save(){S.updated=Date.now();/* часовой пояс телефона
 /* разбор 5.37: запись на диск и отметки правок (rvTrack) — самое дорогое в save (до 170 мс на данных за 2 года).
    Нажатия подряд копятся 350 мс и пишутся одним разом; при сворачивании, закрытии и перед синхронизацией — сразу */
 let saveQ=false,saveT=0;
-function saveFlush(){clearTimeout(saveT);if(!saveQ)return true;saveQ=false;try{const dead=rvTrack(S,'save');if(dead&&dead.length&&typeof trashAdd==='function')trashAdd(dead,lastJ)}catch(e){}const ok=persist();if(!ok)toast('Не удалось сохранить');return ok}
+function saveFlush(){clearTimeout(saveT);if(!saveQ)return true;saveQ=false;try{const dead=rvTrack(S,'save');if(dead&&dead.length&&typeof trashAdd==='function')trashAdd(dead,lastJ||localStorage.getItem(KEY))}catch(e){}const ok=persist();if(!ok)toast('Не удалось сохранить');return ok}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveFlush()});window.addEventListener('pagehide',saveFlush);window.addEventListener('beforeunload',saveFlush);
 
 /* ---------- упражнения ---------- */
@@ -179,7 +179,10 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function say(t){if(!S.settings.voice||!t)return;try{const T=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.TextToSpeech;
  if(T){T.stop&&T.stop().catch(()=>{});T.speak({text:t,lang:'ru-RU',rate:1.05,category:'playback'}).catch(()=>{});return}
  if(window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';speechSynthesis.speak(u)}}catch(e){}}
-function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)}
+function toast(t){const e=$('toast');e.textContent=t;e.style.pointerEvents='';toast.act=0;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)}
+/* тост с кнопкой («Вернуть» после удаления, «Отменить» у воды): висит ms и ловит нажатия, только пока виден. Следующий тост кнопку убирает */
+function toastAct(t,name,fn,ms){toast(t);const e=$('toast'),b=document.createElement('button'),off=()=>{toast.act=0;e.classList.remove('on');e.style.pointerEvents=''};b.id='tsAct';b.textContent=name;b.onclick=ev=>{ev.stopPropagation();clearTimeout(toast.t);off();fn()};
+ e.appendChild(b);e.style.pointerEvents='auto';clearTimeout(toast.t);toast.t=setTimeout(off,ms||6000);toast.act=Date.now()+(ms||6000)}
 
 /* ---------- единый список окон ---------- */
 /* Окно: всё, что закрывает экран, то есть шторка (#sheet), отдых (#rest) и полноэкранные окна (.full). Видимым считается окно с классом on,
@@ -486,7 +489,8 @@ function renderCxe(){const c=cxEdit;
  <button class="btn" id="cxeStart" style="margin-top:10px" ${c.items.length?'':'disabled'}>▶ Начать</button></div>`;
  $('cxeBack').onclick=()=>{c.name=$('cxeName').value.trim()||'Без названия';/* пустой комплекс не оставляем */if(!c.items.length){S.cx=S.cx.filter(x=>x!==c);for(const d in S.week)if(S.week[d]===c.id)S.week[d]=null;toast('Пустой комплекс не сохранён')}save();closeFull('cxe')};
  $('cxeName').onchange=()=>{c.name=$('cxeName').value.trim()||'Без названия';save()};
- $('cxeDel').onclick=async()=>{if(await ask(`Удалить «${esc(c.name)}»?`,'Удалить')){S.cx=S.cx.filter(x=>x!==c);for(const d in S.week)if(S.week[d]===c.id)S.week[d]=null;save();closeFull('cxe')}};
+ $('cxeDel').onclick=async()=>{if(await ask(`Удалить «${esc(c.name)}»?`,'Удалить')){const W=Object.keys(S.week).filter(d=>S.week[d]===c.id),k=S.cx.indexOf(c);
+  delUndo('Комплекс удалён','c:'+c.id,()=>{S.cx=S.cx.filter(x=>x!==c);W.forEach(d=>S.week[d]=null);save();closeFull('cxe')},/* и на прежнее место в списке и в расписании */()=>{const i=S.cx.findIndex(x=>x.id===c.id);if(i>=0&&k>=0)S.cx.splice(k,0,S.cx.splice(i,1)[0]);W.forEach(d=>{if(!S.week[d])S.week[d]=c.id})})}};
  $('cxeAdd').onclick=()=>openPicker(ids=>{ids.forEach(id=>c.items.push(newItem(id)));save();renderCxe()});
  $('cxeStart').onclick=()=>{c.name=$('cxeName').value.trim()||c.name;save();closeFull('cxe');startCx(c.id)};
  $('cxe').querySelector('.card').addEventListener('click',e=>{const t=e.target.closest('button,[data-it]');if(!t)return;
@@ -514,7 +518,7 @@ function editItem(i,done){const E=EX(i.ex);const k=kindOf(E);
 /* ================= УПРАЖНЕНИЯ ================= */
 const LF={q:'',fav:false,t:[],eq:[],m:[]};
 function libFilter(list,f){const qt=libQt(f.q);return list.filter(e=>{const hay=libHay(e);return qt.every(t=>libTok(hay,t))}).filter(e=>(!f.fav||S.fav.includes(e.id))&&(!f.own||e.custom)&&(!f.mine||eqOk(e))&&(!f.t.length||f.t.includes(e.t))&&(!(f.eq.length||(f.mc||[]).length)||e.eq.some(x=>f.eq.includes(x))||(f.mc||[]).includes(e.mc))&&(!f.m.length||e.m.concat(e.m2||[]).some(x=>f.m.includes(x))))}
-function libRow(e,pickSel){return`<div class="exr" data-ex="${e.id}" ${pickSel?'data-pk="'+e.id+'"':''} style="cursor:pointer"><div class="th">${thumb(e)}</div><div class="sp"><h3>${esc(e.n)}</h3><div class="mut sm">${esc(mnames(e))}</div><div style="margin-top:3px">${lvl(e.lv)} <span class="mut xs">${eqNames(e).join(', ')}</span>${e.custom?' <span class="xs myxt">своё</span>':''}${invLimit(e).length?' <span class="xs" style="color:#f5a623">⚠ '+invLimit(e).join(', ').toLowerCase()+'</span>':''}</div></div>${pickSel?`<span class="chk ${pickSel.has(e.id)?'on':''}">${pickSel.has(e.id)?'✓':''}</span>`:''}<button class="star ${S.fav.includes(e.id)?'on':''}" data-fav="${e.id}">★</button></div>`}
+function libRow(e,pickSel){return`<div class="exr" data-ex="${e.id}" ${pickSel?'data-pk="'+e.id+'"':''} style="cursor:pointer"><div class="th">${thumb(e)}</div><div class="sp"><h3>${esc(e.n)}</h3><div class="mut sm">${esc(mnames(e))}</div><div style="margin-top:3px">${lvl(e.lv)} <span class="mut xs">${esc(eqNames(e).join(', '))}</span>${e.custom?' <span class="xs myxt">своё</span>':''}${invLimit(e).length?' <span class="xs" style="color:#f5a623">⚠ '+invLimit(e).join(', ').toLowerCase()+'</span>':''}</div></div>${pickSel?`<span class="chk ${pickSel.has(e.id)?'on':''}">${pickSel.has(e.id)?'✓':''}</span>`:''}<button class="star ${S.fav.includes(e.id)?'on':''}" data-fav="${e.id}">★</button></div>`}
 /* выбранный фильтр называет себя («Грудь +2»), крестик снимает только его */
 function libControls(f){const nm=(k,v)=>k==='t'?TYPES[v]:k==='eq'?EQUIP[v]||MACH[v]:(MUS[v]||{}).n;const lb=(k,d)=>{const L=k==='eq'?f.eq.concat(f.mc||[]):f[k];return L.length?`${esc(String(nm(k,L[0])||d))}${L.length>1?' +'+(L.length-1):''} <span data-fx="${k}" style="margin-left:2px;opacity:.75">×</span>`:d};
  return`<div class="row" style="margin:10px 0"><input class="lq" placeholder="Найти: «попа дома», «спина гантели»" value="${esc(f.q)}"><button class="star ${f.fav?'on':''}" data-ff>★</button></div>
@@ -570,7 +574,7 @@ function openEx(id){window.EXD_ID=id;const E=EX(id);S.recent=[id].concat(S.recen
  <div class="demo" id="exAnim"></div>
  ${hasAnim(E)?`<div class="seg" id="exMode" style="margin:-4px 0 12px">${EX_ANI.has(E.id)?'<button data-md="v">Анимация</button>':''}${EX_ART.has(E.id)&&!EX_ANI.has(E.id)?'<button data-md="g">Картинка</button>':''}${window.M3D_SHOW&&M3D_OK()?'<button data-md="3">3D</button>':''}${!(EX_ART.has(E.id)||EX_ANI.has(E.id))||window.EX_ALL?'<button data-md="a" class="on">Схема</button>':''}${E.img&&window.EX_ALL?'<button data-md="p">Фото</button>':''}</div>`:''}
  ${E.chk?`<button class="btn out" data-act="check" data-id="${E.chk}" data-nm="${esc(E.n)}" style="margin-bottom:12px">📷 Проверить технику камерой</button>`:kindOf(E)==='reps'?`<button class="btn out" data-act="check" data-id="auto" data-nm="${esc(E.n)}" style="margin-bottom:6px">📷 Проверить камерой (универсальный режим)</button><div class="mut xs" id="noChk" style="margin-bottom:12px">Считает повторы, следит за амплитудой, темпом и раскачкой. Точные подсказки по технике есть для: ${Object.values(CHK_NAMES).join(', ').toLowerCase()}.</div>`:`<div class="mut sm" id="noChk" style="margin:-2px 0 12px">📷 Для упражнений на время камера не нужна: держи позу по таймеру.</div>`}
- <div class="row wrapf" style="gap:8px"><button class="pill" data-lvwhy="${E.id}" aria-label="почему такой уровень">${lvl(E.lv)} ${LEVELS[E.lv]} ›</button><span class="pill">${TYPES[E.t]||''}</span>${eqNames(E).map(x=>`<span class="pill">${x}</span>`).join('')}</div>
+ <div class="row wrapf" style="gap:8px"><button class="pill" data-lvwhy="${E.id}" aria-label="почему такой уровень">${lvl(E.lv)} ${LEVELS[E.lv]} ›</button><span class="pill">${TYPES[E.t]||''}</span>${eqNames(E).map(x=>`<span class="pill">${esc(x)}</span>`).join('')}</div>
  ${invLimit(E).length?`<div class="tip" id="exWarn" style="margin-top:8px;border-color:#f5a623">⚠ Осторожно, ты указал: ${invLimit(E).join(', ').toLowerCase()}. Это упражнение их нагружает. Возьми аналог или согласуй с врачом.</div>`:''}${k==='reps'&&invLine(E)?`<div class="mut xs" style="margin-top:8px">${invLine(E)}</div>`:''}
  ${E.aka?`<div class="mut sm" style="margin-top:8px">Также называют: ${esc(E.aka)}</div>`:''}
  <div class="card"><h3>Мышцы</h3><div class="mchips">${E.m.map(m=>`<span class="mchip"><i style="background:var(--acc)"></i>${MUS[m].n}</span>`).join('')}${(E.m2||[]).map(m=>`<span class="mchip"><i style="background:#5a6270"></i>${MUS[m].n}</span>`).join('')}</div></div>
@@ -585,7 +589,7 @@ function openEx(id){window.EXD_ID=id;const E=EX(id);S.recent=[id].concat(S.recen
  demo(EX_ANI.has(E.id)?'v':fb);if($('exMode'))$('exMode').onclick=e=>{const b=e.target.closest('[data-md]');if(b)demo(b.dataset.md)};
  $('exBack').onclick=()=>closeFull('exd');
  $('exFav').onclick=()=>{S.fav=S.fav.includes(id)?S.fav.filter(x=>x!==id):S.fav.concat(id);save();$('exFav').classList.toggle('on')};
- $('exNote').onchange=()=>{S.notes[id]=$('exNote').value;save();toast('Заметка сохранена')};
+ $('exNote').onchange=()=>{const v=$('exNote').value;/* стёрли текст: это удаление заметки, а не пустая заметка */if(!v.trim()){if(!S.notes[id])return;return delUndo('Заметка удалена','n:'+id,()=>{delete S.notes[id];save()},()=>{const n=$('exNote');if(n&&window.EXD_ID===id)n.value=S.notes[id]||''})}S.notes[id]=v;save();toast('Заметка сохранена')};
  if($('exDel'))$('exDel').onclick=async()=>{const nC=S.cx.filter(c=>c.items.some(i=>i.ex===id)).length,nH=S.hist.filter(h=>(h.ex||[]).some(e=>e.id===id)).length;if(await ask('Удалить упражнение?'+(nC||nH?`<br><span class="mut sm" style="font-weight:400">${nC?`Оно уйдёт из ${nC} ${plur(nC,'комплекса','комплексов','комплексов')}. `:''}${nH?'В истории тренировок записи останутся.':''}</span>`:''),'Удалить')){const X0=S.custom.find(x=>x.id===id);if(X0){S.gone=S.gone||{};S.gone[id]=Object.assign({},X0,{gone:1})}S.recent=(S.recent||[]).filter(x=>x!==id);S.custom=S.custom.filter(x=>x.id!==id);S.cx.forEach(c=>c.items=c.items.filter(i=>i.ex!==id));save();closeFull('exd')}};
  $('exAdd').onclick=()=>sheet(`<h2>В какой комплекс?</h2><div class="list">${S.cx.map(c=>`<div class="row" data-to="${c.id}" style="cursor:pointer"><h3 class="sp">${esc(c.name)}</h3><span class="pill acc">+</span></div>`).join('')}<div class="row" data-to="new" style="cursor:pointer"><h3 class="sp" style="color:var(--acc)">+ Новый комплекс</h3></div></div>`,el=>el.addEventListener('click',e=>{const r=e.target.closest('[data-to]');if(!r)return;
   let c;if(r.dataset.to==='new'){c={id:uid(),name:E.n,user:true,items:[]};S.cx.push(c)}else c=S.cx.find(x=>x.id===r.dataset.to);
@@ -777,7 +781,8 @@ function editHist(idx,fresh,dr){const h=dr?dr.h:S.hist[idx];if(!h)return;const d
   q('#heOk').onclick=()=>{read();
    d.ex.forEach((e,i)=>{if(q('#heM'+i)){e.sets=[{reps:nv('#heM'+i)||1}];e.km=nv('#heK'+i)||undefined}e.full=!e.low&&e.sets.every(s=>s.reps>=(e.target||0))});if(d._new){if(!d.ex.length){toast('Добавь хотя бы одно упражнение');return}/* 6.23: будущий день: это план на дату, а не сделанная тренировка (qlog.js) */if(d.date>today()){dpPut(d);closeSheet();render();toast('Запланировано на '+dshort(d.date));return}if(d._dp)dpDel(d._dp);delete d._dp;/* длительность не вписали: оценка по подходам */if(!(d.dur>0))d.dur=d.ex.reduce((a,e)=>a+(e.kind==='cardio'?(e.sets[0].reps||0)*60:e.kind==='time'?e.sets.reduce((x,s)=>x+(s.reps||0),0):e.sets.length*Math.max(20,(e.sets[0].reps||0)*3)),0);delete d._new}
    if(!d.kcalMan)d.kcal=kcalEst(d)||undefined;const k=at();if(k<0&&!(dr&&dr.isNew)){lost();return}d.id=d.id||rvIdH(h);if(k<0)S.hist.push(d);else S.hist[k]=d;(window.ARC_X=window.ARC_X||[]).push(d.date);if(k<0||h.date!==d.date){window.ARC_X.push(h.date);S.hist.sort((a,b)=>(a.ts||Date.parse(a.date))-(b.ts||Date.parse(b.date)))}if(typeof hcArc==='function')try{hcArc()}catch(e){}save();closeSheet();render();toast('Сохранено')};
-  if(d._new){/* длительность новой тренировки можно не вписывать: посчитается по подходам (guard.js пустое поле пропустит) */q('#heDur').dataset.opt=1;/* удалять ещё нечего: остаётся одна «Отмена» */q('#heDel').parentNode.style.display='block';q('#heDel').remove()}else q('#heDel').onclick=async()=>{if(await ask('Удалить эту тренировку из истории?','Удалить','Отмена',true)){const k=at();if(k<0){lost();return}(window.ARC_X=window.ARC_X||[]).push(d.date);S.hist.splice(k,1);if(typeof hcArc==='function')try{hcArc()}catch(e){}save();render();toast('Удалено')}}})}
+  if(d._new){/* длительность новой тренировки можно не вписывать: посчитается по подходам (guard.js пустое поле пропустит) */q('#heDur').dataset.opt=1;/* удалять ещё нечего: остаётся одна «Отмена» */q('#heDel').parentNode.style.display='block';q('#heDel').remove()}else q('#heDel').onclick=async()=>{if(await ask('Удалить эту тренировку из истории?','Удалить','Отмена',true)){const k=at();if(k<0){lost();return}/* архив пульса и калорий за этот день считается заново */const arc=()=>{(window.ARC_X=window.ARC_X||[]).push(d.date);if(typeof hcArc==='function')try{hcArc()}catch(e){}};
+   delUndo('Тренировка удалена','h:'+rvIdH(S.hist[k]),()=>{S.hist.splice(k,1);arc();save();render()},arc)}}})}
 $('doneBox').addEventListener('click',e=>{if(e.target.closest('#histMore')){window.HIST_N=(window.HIST_N||10)+20;render();return}const he=e.target.closest('[data-hed]');if(he){editHist(+he.dataset.hed);return}const b=e.target.closest('[data-rep]');if(!b)return;const h=S.hist[+b.dataset.rep];
  startItems(h.title,(h.ex||[]).filter(e=>e.sets&&e.sets.length).map(e=>({ex:e.id,sets:Math.max(1,e.sets.length),reps:e.target||e.sets[0].reps,w:topW(e.sets.map(s=>s.w||0)),rest:90})),h.cx||null)});
 function editProfile(){const p=S.profile;
@@ -799,12 +804,14 @@ function addMeas(date){const ed=date?S.meas.find(m=>m.date===date):null;const la
   const hadFat=lastM('fat')!=null;
   if(ed){measGone(ed,d===ed.date?vals:{});S.meas=S.meas.filter(m=>m!==ed)}let rec=S.meas.find(m=>m.date===d);if(!rec){rec={date:d};S.meas.push(rec)}Object.assign(rec,vals);
   S.meas.sort((a,b)=>a.date<b.date?-1:1);save();closeSheet();renderMe();{const k1=typeof foodGoals==='function'?foodGoals().kcal:0;if(k0&&k1&&k1!==k0){toast(`Записано. Цель калорий изменилась: ${k0} → ${k1} ккал: ${vals.fat!=null?'с процентом жира обмен считается по составу тела':'она считается от веса'}`);return}}toast(vals.fat!=null&&!hadFat?'Записано. Основной обмен и цель калорий теперь считаются по составу тела':'Записано: '+Object.keys(vals).map(k=>MKEYS[k][0].toLowerCase()).join(', '))};
- const del=el.querySelector('#mDel');if(del)del.onclick=async()=>{if(!(await ask('Удалить запись за '+dshort(ed.date)+'?'+(ed.src&&Object.values(ed.src).includes('hc')?'<br><span class="mut sm" style="font-weight:400">Она пришла из сторонних данных. Там она останется, а сюда больше не вернётся.</span>':''),'Удалить','Отмена',true)))return;measGone(ed,{});S.meas=S.meas.filter(m=>m!==ed);save();closeSheet();renderMe();toast('Запись удалена')}})}
+ const del=el.querySelector('#mDel');if(del)del.onclick=async()=>{if(!(await ask('Удалить запись за '+dshort(ed.date)+'?'+(ed.src&&Object.values(ed.src).includes('hc')?'<br><span class="mut sm" style="font-weight:400">Она пришла из сторонних данных. Там она останется, а сюда больше не вернётся.</span>':''),'Удалить','Отмена',true)))return;delUndo('Запись удалена','m:'+ed.date,()=>{measGone(ed,{});S.meas=S.meas.filter(m=>m!==ed);save();closeSheet();renderMe()})}})}
+/* предел веса тела один для всех окон: запись, замер, цель, первый запуск */
+const KG_LIM=[20,300],kgOk=v=>v>=KG_LIM[0]&&v<=KG_LIM[1],kgText=n=>(n||'Вес')+' от '+KG_LIM[0]+' до '+KG_LIM[1]+' кг';
 /* целевой вес ниже здорового для роста (ИМТ 18,5): текст ошибки или '' */
 function goalWLow(v,h){h=+(h||S.profile.height);if(!(v>0&&h>=100))return'';const m=Math.ceil(18.5*(h/100)**2);return v<m?'Это ниже здорового веса для роста '+Math.round(h)+' см. Поставь цель не меньше '+m+' кг':''}
 function setGoalW(cb){const g=S.settings.goalWeight;sheet(`<h2>Целевой вес</h2><div class="mut sm">Безопасный темп похудения: 0,5–1 кг в неделю.</div><input id="gw" aria-label="Целевой вес" type="number" inputmode="decimal" step="0.5" value="${g||''}" placeholder="например, 85" style="margin-top:12px"><button class="btn" id="gwOk" style="margin-top:14px">Сохранить</button>${g?'<button class="btn sec" id="gwDel" style="margin-top:10px">Убрать цель</button>':''}`,el=>{
  const done=()=>{save();closeSheet();(cb||render)()};
- el.querySelector('#gwOk').onclick=()=>{const v=parseFloat(String(el.querySelector('#gw').value).replace(',','.'));if(!(v>=30&&v<=250)){toast('Введи вес в кг');return}{const cw=curWeight(),gl=S.profile.goal;if(cw&&gl==='lose'&&v>=cw){toast('Цель «Похудеть»: целевой вес должен быть меньше текущего ('+num(cw)+' кг)');return}if(cw&&gl==='muscle'&&v<=cw){toast('Цель «Набрать»: целевой вес должен быть больше текущего ('+num(cw)+' кг)');return}}{const lo=goalWLow(v);if(lo){toast(lo);return}}S.settings.goalWeight=Math.round(v*10)/10;done()};
+ el.querySelector('#gwOk').onclick=()=>{const v=parseFloat(String(el.querySelector('#gw').value).replace(',','.'));if(!kgOk(v)){toast(kgText('Целевой вес'));return}{const cw=curWeight(),gl=S.profile.goal;if(cw&&gl==='lose'&&v>=cw){toast('Цель «Похудеть»: целевой вес должен быть меньше текущего ('+num(cw)+' кг)');return}if(cw&&gl==='muscle'&&v<=cw){toast('Цель «Набрать»: целевой вес должен быть больше текущего ('+num(cw)+' кг)');return}}{const lo=goalWLow(v);if(lo){toast(lo);return}}S.settings.goalWeight=Math.round(v*10)/10;done()};
  const d=el.querySelector('#gwDel');if(d)d.onclick=()=>{S.settings.goalWeight=null;glDrop();done()}})}
 function chart(pts,color,unit,goal){if(pts.length<2)return`<div class="mut sm" style="padding:14px 0">${pts.length?'Нужна ещё хотя бы одна запись для графика. Сейчас: '+num(pts[0].v)+' '+unit:'За этот период записей нет'}</div>`;
  const W=600,H=190,P=36;const vs=pts.map(p=>p.v).concat(goal?[goal]:[]);let lo=Math.min(...vs),hi=Math.max(...vs);if(hi-lo<1){hi+=.5;lo-=.5}const pd=(hi-lo)*.08;lo-=pd;hi+=pd;
@@ -839,7 +846,7 @@ $('impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;let d=nul
 
 /* достижения: уведомление о новых */
 function checkAch(){try{const st=streaks();const x=Object.assign({bestStreak:st.best},totals());const got=ACH.filter(a=>a.f(achS(),x)).map(a=>a.id);const nw=got.filter(id=>!S.flags.ach.includes(id));
- if(nw.length){S.flags.ach=got;persist();const a=ACH.find(q=>q.id===nw[0]);setTimeout(()=>{toast('🏆 Новое достижение: '+a.n);beep(2,1175,.12)},600)}}catch(e){}}
+ if(nw.length){S.flags.ach=got;persist();const a=ACH.find(q=>q.id===nw[0]);/* кнопку «Вернуть» в тосте поздравление не сбивает: ждёт, пока она уйдёт */const show=()=>{const w=(toast.act||0)-Date.now();if(w>0)return setTimeout(show,w);toast('🏆 Новое достижение: '+a.n);beep(2,1175,.12)};setTimeout(show,600)}}catch(e){}}
 
 /* ================= ПРОВЕДЕНИЕ ТРЕНИРОВКИ ================= */
 let woTimer=null;
@@ -1130,7 +1137,7 @@ function devRow(x){const s=S.settings,T=DEV_T[x.type]||DEV_T.other;let act='',su
  else if(x.type==='hr'){act=s.hrDevice?'<button class="btn s sec" data-dev="hrDel">Отключить</button>':'<button class="btn s" data-dev="hr">Подключить</button>';sub+=s.hrDevice?' · подключён'+(s.hrName?': '+esc(s.hrName):''):' · пульс вживую по Bluetooth'}
  else if(x.type==='band'){act=s.hrDevice?'':'<button class="btn s sec" data-dev="hr">Пульс вживую</button>';sub+=' · сон и шаги придут через «Сторонние данные»'}
  else if(x.type==='bike')sub+=' · учитывается в инвентаре и кардио';
- return`<div class="srow"><button data-devedit="${x.id}" class="sp" style="text-align:left"><b>${T[0]} ${esc(devName(x))}</b><div class="mut xs">${sub}</div></button>${act}<button class="ib" data-devdel="${x.id}" aria-label="Убрать" style="width:34px;height:34px">✕</button></div>`}
+ return`<div class="srow"><button data-devedit="${esc(x.id)}" class="sp" style="text-align:left"><b>${T[0]} ${esc(devName(x))}</b><div class="mut xs">${sub}</div></button>${act}<button class="ib" data-devdel="${esc(x.id)}" aria-label="Убрать" style="width:34px;height:34px">✕</button></div>`}
 function devRows(){return devList().map(devRow).join('')}
 function devEdit(id){const x=id?devList().find(q=>q.id===id):null;let type=x?x.type:'scale';
  const body=()=>`<h2>${x?'Устройство':'Новое устройство'}</h2><label class="f">Тип</label><div class="row wrapf" style="gap:8px">${Object.entries(DEV_T).map(([k,v])=>`<button class="chip ${k===type?'on':''}" data-dt="${k}">${v[0]} ${v[1]}</button>`).join('')}</div>
@@ -1221,9 +1228,10 @@ const STG_ROW=[[/напоминать о еде/i,'🍽'],[/напоминать
 function stgRowIcons(){document.querySelectorAll('#stg details.fold .srow').forEach(r=>{if(r.querySelector(':scope>.sgi')||r.querySelector('[data-devedit]'))return;const sp=r.querySelector(':scope>.sp');if(!sp||sp.querySelector(':scope>select,:scope>button'))return;/* в строке только выбор: подпись не нужна (раньше «Среда» находилась как «еда») */const t=(sp.childNodes[0]&&sp.childNodes[0].textContent||sp.textContent||'').trim();const m=STG_ROW.find(x=>x[0].test(t));if(!m)return;const i=document.createElement('span');i.className='sgi';i.style.cssText='width:32px;height:32px;border-radius:10px;font-size:16px;flex:none;margin-right:2px';if(m[2])i.style.setProperty('--c',m[2]);i.textContent=m[1];r.insertBefore(i,r.firstChild)})}
 {const rs0=renderSet;renderSet=function(){rs0();stgFold();stgGroup();stgRowIcons();if(typeof artPass==='function')artPass()}}
 /* напоминания (только в приложении) */
-async function setupRemind(){const N=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications;if(!N)return false;
+/* quiet: пересборка сама по себе (запуск, облако, сохранение): системный запрос доступа всплывает только от нажатия */
+async function setupRemind(quiet){const N=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications;if(!N)return false;
  try{const R=S.settings.remind;
-  if(R.on){let p=await N.checkPermissions();if(p.display!=='granted')p=await N.requestPermissions();if(p.display!=='granted')return false}
+  if(R.on){let p=await N.checkPermissions();if(p.display!=='granted'&&!quiet)p=await N.requestPermissions();if(p.display!=='granted')return false}
   const pend=await N.getPending();const old=(pend.notifications||[]).filter(n=>n.id>=100&&n.id<107);if(old.length)await N.cancel({notifications:old.map(n=>({id:n.id}))});
   if(!R.on)return true;const [hh,mm]=R.time.split(':').map(Number);const list=[];
   for(let d=0;d<7;d++){const c=S.cx.find(x=>x.id===S.week[d]);if(!c)continue;
@@ -1367,8 +1375,9 @@ function merge(server,local,since,conf){const m=clone(server);server=clone(serve
  if(Array.isArray(server.dated)||Array.isArray(local.dated))m.dated=rvMergeObjs('dp',server.dated,local.dated,o=>o.id,tomb,since,null);
  {const sl=server.life||{},ll=local.life||{};if(server.life||local.life){const un=(a,b,t)=>{return rvMergeObjs(t,a,b,o=>o.id,tomb,since,null).sort((p,q)=>((p.d||'')+(p.t||''))<((q.d||'')+(q.t||''))?-1:1)};m.life=Object.assign({},ll,sl,{mood:un(sl.mood,ll.mood,'lm'),intim:un(sl.intim,ll.intim,'li'),cycle:cyMerge(sl.cycle,ll.cycle,server.fmt,local.fmt,tomb)})}}
  {const N=rvMergeNotes(server,local,tomb);m.notes=N.notes;m.nmt=N.nmt}
- /* корзина: удалённое за 30 дней с обоих телефонов */
- if(server.trash||local.trash){const M=new Map();(server.trash||[]).concat(local.trash||[]).forEach(x=>{if(x&&x.id){const o=M.get(x.id);if(!o||(x.at||0)>(o.at||0))M.set(x.id,x)}});m.trash=[...M.values()].filter(x=>x.at>Date.now()-30*864e5).sort((a,b)=>b.at-a.at).slice(0,200)}
+ /* корзина: удалённое за 30 дней с обоих телефонов; очищенное на одном (trashCl) со второго не возвращается */
+ {const cl=Math.max(server.trashCl||0,local.trashCl||0);if(cl)m.trashCl=cl}
+ if(server.trash||local.trash){const M=new Map();(server.trash||[]).concat(local.trash||[]).forEach(x=>{if(x&&x.id){const o=M.get(x.id);if(!o||(x.at||0)>(o.at||0))M.set(x.id,x)}});m.trash=[...M.values()].filter(x=>x.at>Math.max(Date.now()-30*864e5,m.trashCl||0)).sort((a,b)=>b.at-a.at).slice(0,200)}
  if(server.woFix||local.woFix)m.woFix={...(server.woFix||{}),...(local.woFix||{})};
  /* удалённые замеры из сторонних данных помнятся на всех телефонах */
  if(server.measX||local.measX)m.measX={...(server.measX||{}),...(local.measX||{})};
@@ -1514,7 +1523,7 @@ const storeReady=DBS.ready.then(async ok=>{if(ok){let idb=null;try{idb=JSON.pars
   let mark=null;try{mark=localStorage.getItem('podhod-idb')}catch(e){}
   if(idb&&(BOOT_EMPTY||mark||(idb.updated||0)>(S.updated||0))){if(idb.onb==null)idb.onb=true;S=hydrate(idb);skinOnce();applyTheme();render()}}
  storeUp=true;persist()});
-applyTheme();if(S.settings.remind.on)setupRemind();
+applyTheme();if(S.settings.remind.on)setupRemind(true);
 
 render();
 if(S.active&&S.active.date===today())openWorkout();

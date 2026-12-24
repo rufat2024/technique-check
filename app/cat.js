@@ -24,7 +24,8 @@ function catWrite(o){try{localStorage.setItem(CAT_KEY,JSON.stringify(o));return 
 /* все зашитые упражнения: основные, тренажёры зала (LIB_GYM) и внешняя база */
 const catAllEx=()=>LIB.concat(typeof LIB_GYM!=='undefined'?LIB_GYM:[],typeof LIB_EXTRA!=='undefined'?LIB_EXTRA:[]);
 const CAT_BAKED={ex:new Set(catAllEx().map(e=>e.id)),img:new Set(catAllEx().map(e=>e.img).concat(typeof IMG!=='undefined'?Object.values(IMG):[]).filter(Boolean)),cx:new Map(TEMPLATES.map(t=>[catCxId(t),t.cover||'']))};
-const catStr=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max?v.trim():null;
+/* знакам разметки в названиях и подсказках взяться неоткуда: такая строка не берётся */
+const catStr=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max&&!/[<>]/.test(v)?v.trim():null;
 const catList=(v,max,n)=>Array.isArray(v)?v.map(x=>catStr(x,max)).filter(Boolean).slice(0,n):[];
 const catNum=(v,lo,hi)=>typeof v==='number'&&isFinite(v)&&v>=lo&&v<=hi?v:null;
 const catKeys=(v,dict)=>Array.isArray(v)&&v.every(k=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(dict,k))&&v.length<=16?v.slice():null;

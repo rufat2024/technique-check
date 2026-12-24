@@ -59,7 +59,7 @@ export default async({test,ok,ev,fs,path,ROOT})=>{
   await pg.click('#phCmp');await pg.waitForFunction(()=>[...document.querySelectorAll('#sheetIn .cmp img')].filter(i=>i.src===BIG).length===2);await pg.click('#sheetIn [data-close]');
   const ids=()=>ev(pg,async()=>(await phTx('readonly',s=>s.getAll())).map(p=>p.id+(p.data===BIG)).join());
   await pg.click('#photoBox [data-ph=p1]');await pg.waitForFunction(()=>document.querySelector('#sheetIn img').src===BIG);await pg.click('#phDel');ok(await ids()==='p1true,p2true','удалено без вопроса');await pg.click('#askN');ok(await pg.isVisible('#phDel'),'отказ не вернул к фото');
-  await pg.click('#phDel');await pg.click('#askY');await pg.waitForSelector('#phUndo');ok(await ids()==='p2true','не удалилось: '+await ids());await pg.click('#phUndo');await pg.waitForFunction(()=>document.querySelectorAll('#photoBox [data-ph]').length===2);
+  await pg.click('#phDel');await pg.click('#askY');await pg.waitForSelector('#toast.on #tsAct');ok(await ids()==='p2true','не удалилось: '+await ids());await pg.click('#tsAct');await pg.waitForFunction(()=>document.querySelectorAll('#photoBox [data-ph]').length===2);
   ok(await ids()==='p1true,p2true'&&await ev(pg,()=>!localStorage.getItem('podhod-phdel').includes('p1')),'не вернулось')});
 
  await test('6.28: ответ облака во время чтения источника не выбрасывает прочитанное',async pg=>{
