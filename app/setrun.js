@@ -7,9 +7,10 @@ function srAt(){const a=S.active,e=SR&&a&&a.ex[SR.i],s=e&&e.id===SR.ex&&e.sets[S
 /* первая встреча с камерой: сначала зачем она, запрос телефона потом. Ответ хранится в самой настройке camIn */
 function srCamAsk(i,j){sheet(`<h2>📷 Считать повторы камерой?</h2><div class="mut sm">Поставь телефон сбоку так, чтобы тебя было видно целиком. Камера посчитает повторы и подскажет, если техника сбилась. Видео разбирается на телефоне, никуда не уходит и не сохраняется.</div>
  <button class="btn" id="scY" style="margin-top:14px">Включить камеру</button><button class="btn sec" id="scN" style="margin-top:10px">Без камеры</button><div class="mut xs" style="margin-top:10px">Поменять можно кнопкой «Камера» слева от анимации.</div>`,el=>{const go=v=>{S.settings.camIn=v;save();closeSheet();setRun(i,j)};el.querySelector('#scY').onclick=()=>go(true);el.querySelector('#scN').onclick=()=>go(false)})}
-function setRun(i,j){const a=S.active;if(!a||!a.ex[i]||!a.ex[i].sets[j])return;const e=a.ex[i],E=EX(e.id);if(e.kind==='cardio')return;
+/* on: человек сам нажал «Сделать подход с камерой». Этот подход идёт с ней, даже если обычно камера выключена (camIn); сама настройка не меняется */
+function setRun(i,j,on){const a=S.active;if(!a||!a.ex[i]||!a.ex[i].sets[j])return;const e=a.ex[i],E=EX(e.id);if(e.kind==='cardio')return;
  if(srCamId(E,e)&&S.settings.camIn==null&&!a.nocam&&!window.T_NOASK&&!(typeof PM==='object'&&PM.st.cam)){srCamAsk(i,j);return}if($('rest').classList.contains('on'))stopRest();closeSheet();
- const cid=srCamId(E,e);SR={i,j,ex:e.id,at:Date.now(),cid,cam:!!cid&&S.settings.camIn!==false&&!a.nocam&&!(typeof pmNo==='function'&&pmNo('cam')),t0:0,reps:0,good:0,last:'',over:false};if(!SR.cam)srGo();srDraw();try{$('wo').scrollTop=0}catch(e){}}
+ if(on)delete a.nocam;const cid=srCamId(E,e);SR={i,j,ex:e.id,at:Date.now(),cid,cam:!!cid&&(on||S.settings.camIn!==false)&&!a.nocam&&!(typeof pmNo==='function'&&pmNo('cam')),t0:0,reps:0,good:0,last:'',over:false};if(!SR.cam)srGo();srDraw();try{$('wo').scrollTop=0}catch(e){}}
 function srGo(){if(!SR||SR.t0)return;SR.t0=Date.now();/* начал подход: тоже отметка, что занимаешься */if(S.active&&S.active.last)woMark();beep(1,660,.1)}
 /* второе касание подряд: «Начать подход» только что сменилась на «Отмена» и «Записать подход», под пальцем другая кнопка */
 const srFast=ms=>SR&&Date.now()-SR.at<ms;
@@ -37,7 +38,8 @@ let SR_NC=0,SR_END=0;function srFinish(direct,nSay){if(!SR)return;if(!srAt()){sr
  /* «Свернуть» и «Назад» подход не отменяют, как отдых и таймер кардио: он идёт дальше. Камера без экрана гаснет, её счёт остаётся.
     Конец тренировки (S.active уже нет) останавливает подход; отказ в вопросе «Закончить?» его не трогает */
  const cw=closeWorkout;closeWorkout=function(){if(SR){if(!S.active||!SR.t0)srStop();else if(SR.cam){SR.cam=false;srDraw()}}return cw.apply(this,arguments)};
- camSetStart=function(i,j){setRun(i,j)}}
+ /* доступа к камере нет: сначала спрашиваем его, иначе подход с камерой молча пошёл бы без неё */
+ camSetStart=async function(i,j,on){if(on&&typeof pmNo==='function'&&pmNo('cam')&&!(await pmAsk('cam')))return;setRun(i,j,on)}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const[i,j]=b.dataset.go.split(',').map(Number);setRun(i,j)});
 /* окно результата открылось под пальцем: второе касание «Записать подход» не должно попасть в «Отмена» или «Удалить подход» */
 document.addEventListener('click',e=>{if(Date.now()-SR_END<450&&e.target.closest&&(e.target.id==='sheet'||e.target.closest('#sheetIn [data-close],#seDel,#seCam'))){e.preventDefault();e.stopImmediatePropagation()}},true);
