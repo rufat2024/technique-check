@@ -7,7 +7,7 @@ const NT=(pg,perm='granted')=>pg.addInitScript(p=>{window.__n={pend:[{id:300},{i
   cancel:async o=>{const ids=o.notifications.map(x=>x.id);N.pend=N.pend.filter(x=>!ids.includes(x.id))},schedule:async o=>{N.sched++;N.pend.push(...o.notifications.map(x=>({id:x.id})))},addListener:async()=>({remove(){}})}}}},perm);
 
 await test('6.28: после удаления тренировки, комплекса, замера, еды, заметки и настроения есть «Вернуть»',async pg=>{
- await ev(pg,()=>{const h=n=>({id:'w'+n,ts:Date.now()-n*864e5,date:dAgo(n),title:'Тренировка '+n,dur:1800,ex:[{id:'squat',target:10,sets:[{reps:10,w:20}]}]});S.hist=[h(3),h(2),h(1)];S.meas=[{date:dAgo(5),weight:90},{date:dAgo(2),weight:89}];
+ await ev(pg,()=>{/* поздравление с достижением занимает то же место, что «Возвращено» */window.checkAch=()=>{};const h=n=>({id:'w'+n,ts:Date.now()-n*864e5,date:dAgo(n),title:'Тренировка '+n,dur:1800,ex:[{id:'squat',target:10,sets:[{reps:10,w:20}]}]});S.hist=[h(3),h(2),h(1)];S.meas=[{date:dAgo(5),weight:90},{date:dAgo(2),weight:89}];
   S.notes={bench:'скамья на делении 3'};foodDay(today()).items=[{id:'f1',n:'Плов',kcal:500,p:20,t:'13:00'},{id:'f2',n:'Чай',kcal:5,p:0,t:'14:00'}];S.life={mood:[{id:'q1',ts:1,d:today(),t:'10:00',m:'happy',note:'день рождения'}],intim:[],cycle:{periods:[],days:{}}};S.trash=[];save();saveFlush()});
  const back=async(w,yes)=>{if(yes)await pg.click('#askY');await pg.waitForSelector('#toast.on #tsAct');ok(/Вернуть/.test(await pg.innerText('#toast')),w+': нет кнопки');await pg.click('#tsAct');ok(await pg.innerText('#toast')==='Возвращено',w+': нет ответа')};
  await ev(pg,()=>editHist(1));await pg.click('#heDel');await back('тренировка',1);
