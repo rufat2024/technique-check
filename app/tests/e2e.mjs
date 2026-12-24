@@ -2573,6 +2573,22 @@ await test('План на дату 6.19: будущий день из окна �
  await ev(pg,x=>{closeSheet();try{closeWorkout()}catch(e){}S.dated=[{id:'t1',date:today(),title:'Лишняя',ex:[{id:'pushup',kind:'reps',target:10,sets:[{reps:10,w:0}]}],mt:Date.now()}];save();show('home');renderHome()});
  await pg.click('#nextBox [data-dpx]');await pg.click('#askY');ok(await ev(pg,()=>!S.dated.length)&&await pg.locator('#nextBox [data-dp]').count()===0,'«Убрать» не убрало план на дату')});
 
+await test('Правка 6.19: в окне тренировки виден комплекс, он открывается без потери правок, «Обновить из комплекса» спрашивает и возвращает данные',async pg=>{
+ const c=await ev(pg,()=>{const c=S.cx.find(x=>x.items.length>1&&x.items.every(i=>kindOf(EX(i.ex))==='reps'));return{id:c.id,name:c.name,ex:c.items.map(i=>i.ex).join(),sets:c.items[0].sets,reps:c.items[0].reps}}),c0=await ev(pg,()=>JSON.stringify(S.cx));
+ await ev(pg,id=>qlDraft(S.cx.find(x=>x.id===id),today()),c.id);await pg.waitForSelector('#heOk');ok(await pg.isVisible('#heCx')&&(await pg.innerText('#heCx')).includes(c.name)&&await pg.isVisible('#heCxRe'),'в окне нет строки комплекса или кнопки «Обновить из комплекса»');
+ /* правим, смотрим комплекс, возвращаемся: правки на месте */
+ await pg.fill('#heT','Моя среда');await pg.fill('#sheetIn [data-hs="0.0.reps"]','99');await pg.click('#sheetIn [data-hxe="1"]');await pg.click('#askY');await pg.waitForSelector('#heOk');
+ await pg.click('#heCx');await pg.waitForSelector('#heCxBack');ok(await pg.locator('#heCxL .exr').count()===c.ex.split(',').length,'комплекс открылся не целиком');await pg.click('#heCxBack');await pg.waitForSelector('#heOk');
+ ok(await pg.inputValue('#heT')==='Моя среда'&&await pg.inputValue('#sheetIn [data-hs="0.0.reps"]')==='99','после просмотра комплекса правки потерялись');
+ /* «Нет» ничего не меняет, «Да» возвращает упражнения и подходы комплекса, название и заметка остаются */
+ await pg.fill('#heN','заметка');await pg.click('#heCxRe');await pg.click('#askN');ok(await pg.inputValue('#sheetIn [data-hs="0.0.reps"]')==='99','«Нет» всё равно обновило из комплекса');
+ await pg.click('#heCxRe');await pg.click('#askY');await pg.waitForSelector('#heOk');ok(await pg.inputValue('#sheetIn [data-hs="0.0.reps"]')===String(c.reps)&&await pg.locator('#sheetIn [data-hxe]').count()===c.ex.split(',').length,'«Да» не вернуло данные комплекса');
+ ok(await pg.inputValue('#heT')==='Моя среда'&&await pg.inputValue('#heN')==='заметка','обновление из комплекса стёрло название или заметку');
+ await pg.click('#heOk');await pg.waitForTimeout(300);const h=await ev(pg,()=>{const h=S.hist.find(x=>x.title==='Моя среда');return h&&{ex:h.ex.map(e=>e.id).join(),s:h.ex[0].sets.length,cx:h.cx}});
+ ok(h&&h.ex===c.ex&&h.s===c.sets&&h.cx===c.id,'тренировка сохранилась не с данными комплекса: '+JSON.stringify(h));ok(await ev(pg,x=>JSON.stringify(S.cx)===x,c0),'сам комплекс изменился');
+ /* у записи без комплекса строки нет */
+ await ev(pg,()=>{const i=S.hist.findIndex(x=>x.title==='Моя среда');delete S.hist[i].cx;editHist(i)});await pg.waitForSelector('#heOk');ok(await pg.locator('#heCx,#heCxRe').count()===0,'строка комплекса есть у записи без комплекса')});
+
 await test('Отдых 5.95: фактический отдых пишется в подход, виден в итогах, подсказка меняет отдых в плане, выключатель',async pg=>{
  await ev(pg,()=>startCx('c1'));await pg.waitForSelector('#woGo');await mark(pg);await pg.waitForSelector('#seOk,#rest.on');if(await pg.isVisible('#seOk'))await pg.click('#seOk');
  ok(await ev(pg,()=>S.active.rs&&S.active.rs.i===0&&S.active.rs.j===0),'отсчёт отдыха не начался');

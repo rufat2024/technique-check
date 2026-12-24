@@ -61,7 +61,7 @@ function qlOpen(keep,day){if(!keep){/* «+» на вкладке «Сегодн�
 function qlDay0(){if(typeof view!=='undefined'&&view==='home'){const sd=weekDates()[selDay];if(sd!==today())return sd}return today()}
 /* черновик тренировки из комплекса (c=null: пустая): его ещё нет в истории, editHist добавит по «Сохранить» */
 function qlDraft(c,day){const d=/^\d{4}-\d\d-\d\d$/.test(day||'')?day:today(),ts=d!==today()?+new Date(d+'T12:00'):Date.now();
- const ex=c?c.items.filter(i=>allEx().some(e=>e.id===i.ex)).map(i=>{const k=kindOf(EX(i.ex)),o={id:i.ex,kind:k,target:i.reps,full:true,sets:k==='cardio'?[{reps:i.reps}]:[...Array(Math.max(1,i.sets||1))].map(()=>k==='reps'?{reps:i.reps,w:i.w||0}:{reps:i.reps})};if(i.rest>0&&k!=='cardio')o.rp=i.rest;if(i.ss)o.ss=i.ss;return o}):[];
+ const ex=c?cxToEx(c):[];
  const rec={_new:1,id:'d'+Date.now().toString(36),date:d,ts,title:c?c.name:'Тренировка',dur:0,ex};if(c)rec.cx=c.id;
  editHist(-1,false,{h:rec,d:rec,isNew:1})}
 /* ===== тренировки на дату (6.19) ===== */
