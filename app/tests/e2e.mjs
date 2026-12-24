@@ -525,7 +525,7 @@ await test('Питание: еда, вода, цели, частое, плитк
  const g=await ev(pg,()=>foodGoals());ok(g.kcal>=1200&&g.kcal<=4000&&g.p>=60&&g.water>=1500,'цели по умолчанию странные: '+JSON.stringify(g));
  await pg.click('#fdGoals');await pg.fill('#fgK','2000');await pg.click('#fgOk');ok((await ev(pg,()=>foodGoals())).kcal===2000,'своя цель не сохранилась');
  await pg.click('#fdPrev');ok((await pg.innerText('#food')).includes('Пока пусто'),'вчера не пусто');await pg.click('nav [data-v=sum]');ok((await pg.innerText('#sumPage [data-blk=food]')).includes('450'),'сводка не показывает питание');await pg.click('nav [data-v=hl]');
- ok((await pg.innerText('#homeFood')).includes('450 из 2000'),'плитка не показывает итог: '+await pg.innerText('#homeFood'));
+ ok(/450 из 2\s000/.test(await pg.innerText('#homeFood')),'плитка не показывает итог: '+await pg.innerText('#homeFood'));
  const m=await ev(pg,()=>{const a={food:{days:{'2026-12-01':{items:[{id:'a',n:'A',kcal:100}],water:500}}}},b={food:{days:{'2026-12-01':{items:[{id:'a',n:'A',kcal:100},{id:'b',n:'B',kcal:200}],water:250}}}};const x=merge(a,b).food.days['2026-12-01'];return[x.items.length,x.water]});
  ok(m[0]===2&&m[1]===500,'слияние питания теряет записи: '+m)});
 
@@ -2472,7 +2472,7 @@ await test('Справка 5.87: разделы нажимаются, внутр
  await ev(pg,()=>{sumHelp();helpOpen('home')});await pg.click('#sheetIn [data-hla="1"]');ok((await pg.innerText('#sheetIn')).length>20&&await ev(pg,()=>$('sheet').classList.contains('on')),'мастер плана не открылся');
  await ev(pg,()=>{sumHelp();helpOpen('cam')});await pg.click('#sheetIn [data-hla="0"]');ok((await pg.innerText('#sheetIn')).includes('Что проверяем'),'выбор упражнения для камеры не открылся');
  await ev(pg,()=>{sumHelp();helpOpen('ai')});await pg.click('#sheetIn [data-hla="0"]');ok(await pg.isVisible('#cloudBox'),'«Облако и ИИ» не открылось');
- await ev(pg,()=>{sumHelp();helpOpen('hl')});await pg.click('#sheetIn [data-hla="1"]');ok(await pg.isVisible('#v-me')&&await ev(pg,()=>meGrp==='dev'),'«Устройства» не открылись');
+ await ev(pg,()=>{sumHelp();helpOpen('hl')});await pg.click('#sheetIn [data-hla="1"]');ok(await pg.isVisible('#stg')&&/Мои устройства/.test(await pg.innerText('#stg'))&&await pg.isVisible('#stg #devAdd'),'«Устройства» не открылись');await ev(pg,()=>closeFull('stg'));
  await ev(pg,()=>{sumHelp();helpOpen('lay')});await pg.click('#sheetIn [data-hla="0"]');ok((await pg.innerText('#sheetIn')).includes('Страница «Сводка»'),'настройка страницы не открылась');
  await ev(pg,()=>{S.settings.debug=false;helpBug()});await pg.click('#sheetIn [data-hla="0"]');ok(await ev(pg,()=>S.settings.debug===true)&&(await pg.innerText('#sheetIn')).includes('Отправить журнал'),'журнал не включился из инструкции');await ev(pg,()=>{S.settings.debug=false;save();dbgSync()});
  await ev(pg,()=>{closeSheet();meGrp='help';show('me')});await pg.click('#helpBox [data-help=glos]');ok((await pg.innerText('#sheetIn')).includes('Словарик'),'словарик из «Помощи» не открылся');
