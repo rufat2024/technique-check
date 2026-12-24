@@ -7,6 +7,9 @@ function thAll(){try{return JSON.parse(localStorage.getItem('podhod-snapth')||'{
 function thSoon(ms){clearTimeout(THS.t);THS.t=setTimeout(thSync,ms||2500)}
 /* какие фото нужны экрану: записи дневника, справочник, снимки на расчёт */
 function thWanted(){const f=S.food||{},W=new Set();Object.values(f.days||{}).forEach(x=>(x.items||[]).forEach(i=>{if(i.ph)W.add(i.ph)}));(f.ref||[]).forEach(r=>{if(r.ph)W.add(r.ph)});(f.snaps||[]).forEach(x=>{if(x.st!=='del')W.add(x.id)});(f.star||[]).concat(f.fav||[]).forEach(x=>{if(x&&x.ph)W.add(x.ph)});return W}
+/* «Убрать» у фото: миниатюра больше никому не нужна, значит, её нет ни на телефоне, ни на сервере. Одно фото бывает у нескольких записей: пока ссылка есть, оно остаётся */
+function thDel(set){let q=[];try{q=JSON.parse(localStorage.getItem('podhod-thdel')||'[]')}catch(e){}if(set){try{localStorage.setItem('podhod-thdel',JSON.stringify([...new Set(set)].slice(-300)))}catch(e){}return set}return q}
+function thDrop(id){if(!id||thWanted().has(id))return;const M=thAll();if(id in M){delete M[id];try{localStorage.setItem('podhod-snapth',JSON.stringify(M))}catch(e){}}thDel(thDel().concat(id));thSoon()}
 async function thSync(){if(THS.busy||typeof syncOn!=='function'||!syncOn())return;THS.busy=true;
  try{/* первый раз: всё, что уже есть на телефоне, уходит на сервер */
   if(!localStorage.getItem('podhod-thmig')){const W=thWanted();thQ(thQ().concat(Object.keys(thAll()).filter(k=>W.has(k))));localStorage.setItem('podhod-thmig','1')}
@@ -16,6 +19,7 @@ async function thSync(){if(THS.busy||typeof syncOn!=='function'||!syncOn())retur
   for(;;){const q=thQ().filter(k=>!tried.has(k));if(!q.length)break;const part=q.slice(0,20),M0=thAll(),set={};part.forEach(k=>{tried.add(k);if(M0[k])set[k]=M0[k]});
    if(Object.keys(set).length){const r=await api('/api/thumbs',{method:'PUT',body:JSON.stringify({set})});if(r.status!==200)break}
    const cur=thAll();thQ(thQ().filter(k=>!(part.includes(k)&&(!set[k]||cur[k]===set[k]))))}
+  {const del=thDel().filter(k=>!thWanted().has(k)),n=thDel().length;if(n){if(del.length){const r=await api('/api/thumbs',{method:'PUT',body:JSON.stringify({del})});if(r.status===200)thDel(thDel().filter(k=>!del.includes(k)))}else thDel([])}}
   const M=thAll();
   const need=[...thWanted()].filter(k=>!M[k]&&!THS.miss.has(k));let got=0;
   for(let i=0;i<need.length&&i<240;i+=40){const part=need.slice(i,i+40);const r=await api('/api/thumbs?keys='+encodeURIComponent(part.join(',')));if(r.status!==200)break;const th=(r.body&&r.body.th)||{};const cur=thAll();part.forEach(k=>{if(th[k]){cur[k]=th[k];got++}else THS.miss.add(k)});try{localStorage.setItem('podhod-snapth',JSON.stringify(cur))}catch(e){}}

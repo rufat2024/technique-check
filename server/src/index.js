@@ -32,6 +32,8 @@ function ymdIn(s, t) { const p = tzParts(s, t == null ? Date.now() : t); return 
 function tzOffMin(s, t) { const p = tzParts(s, t); return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second) - Math.floor(t / 1000) * 1000) / 6e4); }
 /* время hh:mm в дату date у пользователя, в мс */
 function localTs(s, date, hh) { const g = Date.parse(date + 'T' + hh + ':00Z'); if (isNaN(g)) return NaN; return g - tzOffMin(s, g) * 6e4; }
+/* время снимка еды у пользователя: по нему запись попадает в завтрак или ужин. Пояс неизвестен или снимок добавлен в другой день: пусто */
+function snapT(s, x) { if (!x || !(x.ts > 0) || !s.tz || tzOf(s) !== s.tz || ymdIn(s, x.ts) !== x.d) return ''; const p = tzParts(s, x.ts); return `${p.hour}:${p.minute}`; }
 /* без прототипа: id вида «constructor» не должен находиться */
 const EXMAP = Object.assign(Object.create(null), Object.fromEntries(LIB.map(e => [e.id, e])));
 
@@ -83,7 +85,12 @@ async function saveState(env, state) {
 /* миниатюры фото еды (150 px): отдельная строка, чтобы не раздувать основное состояние */
 async function loadTh(env) { const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind((env.SID || 'main') + ':th').first(); let th = {}; try { th = row ? safeParse(row.json) || {} : {}; } catch (e) {} BASE.set(th, row ? row.updated : 0); return th; }
 /* миниатюры тоже пишутся условно (по версии строки), иначе два телефона одновременно затирали фото друг друга */
-async function saveTh(env, th) { const K = Object.keys(th); if (K.length > 250) K.sort((a, b) => (th[a].ts || 0) - (th[b].ts || 0)).slice(0, K.length - 250).forEach(k => delete th[k]);
+/* лишние сверх 250 уходят по важности: сначала миниатюры без ссылок, потом старые снимки дневника, фото справочника последними (так же считает телефон, thTrim) */
+async function thTrim(env, th) { const K = Object.keys(th); if (K.length <= 250) return; const f = ((await loadState(env)).state || {}).food || {}, W = new Map(), put = (L, w) => (Array.isArray(L) ? L : []).forEach(x => { if (x && x.ph) W.set(x.ph, w); });
+  Object.values(f.days || {}).forEach(d => put(d && d.items, 1)); (Array.isArray(f.snaps) ? f.snaps : []).forEach(x => { if (x && x.st !== 'del' && !W.has(x.id)) W.set(x.id, 1); }); put(f.star, 1); put(f.fav, 1); put(f.ref, 2);
+  /* только что присланная: запись со ссылкой на неё ещё в пути */
+  K.forEach(k => { if (!W.has(k) && th[k].ts > Date.now() - 864e5) W.set(k, 1); }); K.sort((a, b) => (W.get(a) || 0) - (W.get(b) || 0) || (th[a].ts || 0) - (th[b].ts || 0)).slice(0, K.length - 250).forEach(k => delete th[k]); }
+async function saveTh(env, th) { await thTrim(env, th);
   /* все миниатюры лежат одной строкой: если она не помещается в базу, уходят самые старые, а не вся запись */
   { let n = 2; Object.keys(th).sort((a, b) => (th[b].ts || 0) - (th[a].ts || 0)).forEach(k => { n += k.length + String(th[k].d).length + 40; if (n > ROW_MAX) delete th[k]; }); }
   const id = (env.SID || 'main') + ':th', base = BASE.get(th) || 0, updated = Math.max(Date.now(), base + 1), j = JSON.stringify(th);
@@ -443,12 +450,12 @@ async function callTool(env, name, a = {}) {
         return { note: 'Фото на расчёт нет. Пользователь снимает еду в приложении: Питание → «По фото».', app_last_sync_utc: s.updated ? new Date(s.updated).toISOString() : null, already_counted: all.filter(x => x.st === 'done').length, last_counted_utc: last && last.done ? new Date(last.done).toISOString() : null,
           hint: 'Если пользователь только что отправил фото, а его здесь нет, сравни app_last_sync_utc с текущим временем. Если синхронизация давняя, этот коннектор, скорее всего, подключён к другому аккаунту: попроси пользователя открыть в приложении Аккаунт → Облако и ИИ, скопировать адрес MCP и заменить им адрес этого коннектора.' }; }
       const content = [{ type: 'text', text: 'Фото еды на расчёт. По каждому: оцени блюда, вес порций, калории и БЖУ, затем вызови log_food с photo_id (одна запись на блюдо).' }];
-      sn.forEach(x => { const m = /^data:(image\/\w+);base64,(.+)$/.exec(x.data); if (!m) return; content.push({ type: 'text', text: `photo_id: ${x.id}, дата: ${x.d}` }); content.push({ type: 'image', data: m[2], mimeType: m[1] }); });
+      sn.forEach(x => { const m = /^data:(image\/\w+);base64,(.+)$/.exec(x.data); if (!m) return; content.push({ type: 'text', text: `photo_id: ${x.id}, дата: ${x.d}${snapT(s, x) ? ', снято в ' + snapT(s, x) : ''}` }); content.push({ type: 'image', data: m[2], mimeType: m[1] }); });
       return { __content: content }; }
     case 'log_food': { need('food'); const f = s.food = s.food || {}; f.days = f.days || {}; let snap = null;
       if (a.photo_id) { snap = (f.snaps || []).find(q => q.id === a.photo_id); if (!snap || snap.st === 'del') throw new Error('Фото с таким photo_id нет: вызови get_food_photos.'); }
       if (!snap && !a.name && a.kcal == null && !a.water_ml) throw new Error('Нечего записывать: нужны name и kcal или water_ml.');
-      const date = (snap && snap.d) || a.date || ymdIn(s); if (!okDay(date)) throw new Error('Дата в виде YYYY-MM-DD.'); const kc = Math.round(a.kcal || 0), t = a.time || '', x = f.days[date] = f.days[date] || { items: [], water: 0 };
+      const date = (snap && snap.d) || a.date || ymdIn(s); if (!okDay(date)) throw new Error('Дата в виде YYYY-MM-DD.'); const kc = Math.round(a.kcal || 0), t = a.time || snapT(s, snap), x = f.days[date] = f.days[date] || { items: [], water: 0 };
       if (snap) { snap.st = 'done'; delete snap.data; snap.done = Date.now(); snap.kcal = (snap.kcal || 0) + kc; snap.n = (snap.n || 0) + (a.kcal != null || a.name ? 1 : 0); if (a.note) snap.note = a.note; }
       if (a.water_ml) { const ml = Math.round(a.water_ml); if (!x.wl) { x.wl = []; x.w0 = Math.max(0, x.water || 0); } if (ml > 0) x.wl.push({ id: 'wai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t, ml, src: 'ai' }); else x.w0 = Math.max(0, (x.w0 || 0) + ml); x.water = Math.max(0, Math.round(x.w0 + x.wl.reduce((q, w) => q + (+w.ml || 0), 0))); }
       if (a.kcal != null || a.name) { const it = { id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t, n: a.name || 'Еда', kcal: kc, p: Math.round(a.protein_g || 0) };

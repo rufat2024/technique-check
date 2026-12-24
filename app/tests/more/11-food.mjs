@@ -93,9 +93,9 @@ await test('6.27: «Изменить в справочнике» из запис
  await pg.click('#recEditRef');await pg.fill('#reK','100');await pg.fill('#reN','Рис домашний');await pg.click('#reOk');await chk('сохранение с новым именем','350');
  await pg.click('#feOk');const z=await ev(pg,y=>foodState().days[y].items[0],y);ok(z&&z.n==='Рис домашний'&&z.kcal===350&&z.g===350&&z.note==='у мамы'&&z.ml==='d'&&z.like===4&&z.full===3&&/^m/.test(z.ph),'запись: '+J(z))});
 
-await test('6.27: правка справочника из сохранённой записи её не меняет, отмена не переименовывает',async pg=>{
+await test('6.27: правка справочника из сохранённой записи не меняет её калории; новое название (6.28) переходит и на запись',async pg=>{
  await day(pg,{n:'Рис бабушкин',kcal:700,p:70,f:35,c:18,g:350,k100:200,p100:20,f100:10,c100:5,u:'g',a:350},[RIS]);await pg.click('#food [data-fi="0"]');await pg.click('#recEditRef');await pg.fill('#reK','100');await pg.fill('#reN','Рис домашний');await pg.click('#reOk');await pg.waitForSelector('#recA');
- ok((await pg.innerText('#recSum')).startsWith('700')&&/350 ккал/.test(await pg.innerText('#recDiff')),'окно: '+await pg.innerText('#recDiff'));await pg.click('#sheetIn >> text=Отмена');let z=await rec(pg);ok(z.n==='Рис бабушкин'&&z.kcal===700,'закрытое окно поменяло запись: '+J(z))});
+ ok((await pg.innerText('#recSum')).startsWith('700')&&/350 ккал/.test(await pg.innerText('#recDiff')),'окно: '+await pg.innerText('#recDiff'));await pg.click('#sheetIn >> text=Отмена');let z=await rec(pg);ok(z.n==='Рис домашний'&&z.kcal===700&&z.g===350,'закрытое окно поменяло запись: '+J(z))});
 
 await test('6.27: день дневника с неверным ключом не попадает в списки и не ломает вёрстку',async pg=>{
  await day(pg,{n:'Суп тест',kcal:300,g:100});await ev(pg,()=>{const f=foodState(),x=n=>({items:[{id:'g'+n,n:'Суп тест',kcal:100,g:100}],water:0});f.days['завтра <b id=tBad>x</b>']=x(1);f.days['2026-1-5']=x(2);f.days['2026-99-99']=x(3);save()});await pg.click('#ftTabs [data-ft=cal]');
