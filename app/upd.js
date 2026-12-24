@@ -7,9 +7,15 @@
    Запись о версии хранится на телефоне (localStorage nf-upd) и в облако не уходит: у каждого телефона своя сборка. */
 const UPD_KEY='nf-upd',UPD_URL=/^https:\/\/github\.com\/rufat2024\/technique-check\/releases\/download\/podhod-\d+\/podhod\.apk$/,UPD_PKG='com.rufat.podhod';
 const UPD_ERR={net:'Нет связи. Проверь интернет и попробуй ещё раз.',http:'Файл пока недоступен. Попробуй позже.',hash:'Файл скачался с ошибкой и не прошёл проверку. Попробуй ещё раз.',sign:'Файл подписан не нами. Установка отменена.',package:'Это не NookFit. Установка отменена.',broken:'Файл повреждён. Попробуй ещё раз.',older:'На телефоне уже версия новее.',url:'Адрес файла не наш. Установка отменена.',busy:'Уже скачивается.',nofile:'Файл не найден, скачай ещё раз.',fail:'Не получилось открыть установку.'};
-let UPD_ME=null,UPD_BUSY=false;
-function updSt(){try{const o=JSON.parse(localStorage.getItem(UPD_KEY)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return{}}}
-function updPut(o){try{localStorage.setItem(UPD_KEY,JSON.stringify(o))}catch(e){}}
+/* UPD_MEM — запись о версии в памяти: проверка работает, даже если телефон не дал её сохранить; UPD_RUN — проверка идёт; UPD_RES — чем закончилась */
+let UPD_ME=null,UPD_BUSY=false,UPD_MEM=null,UPD_RUN=false,UPD_RES=null;
+const updLog=(k,t)=>{if(typeof dbgLog==='function')try{dbgLog(k,t)}catch(e){}};
+/* запрос к серверу с предельным временем: без него повисший запрос оставлял экран без ответа */
+async function updFetch(url){const c=typeof AbortController!=='undefined'?new AbortController():null,t=setTimeout(()=>{try{if(c)c.abort()}catch(e){}},window.UPD_TMO||15000);
+ try{const r=await fetch(url,c?{cache:'no-store',signal:c.signal}:{cache:'no-store'});if(!r.ok)throw new Error('http '+r.status);return await r.json()}
+ catch(e){throw new Error(e&&e.name==='AbortError'?'timeout':String(e&&e.message||'net'))}finally{clearTimeout(t)}}
+function updSt(){if(UPD_MEM)return UPD_MEM;try{const o=JSON.parse(localStorage.getItem(UPD_KEY)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return{}}}
+function updPut(o){UPD_MEM=o;try{localStorage.setItem(UPD_KEY,JSON.stringify(o))}catch(e){updLog('err','Обновления: запись о версии не сохранилась на телефоне: '+(e&&e.name||e))}}
 const updP=()=>window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.NfUpdate||null;
 /* запись сервера принимаем, только если адрес наш и отпечаток на месте */
 function updClean(r){if(!r||typeof r!=='object')return null;const code=+r.code,size=+r.size;
@@ -22,13 +28,17 @@ async function updMine(){if(UPD_ME)return UPD_ME;const me={code:0,ver:APP_VER,ca
  try{const P=updP();if(P&&me.native){const i=await P.info();me.canInstall=!!i.canInstall;me.store=!!i.store}}catch(e){}
  return UPD_ME=me}
 function updNew(){const r=updClean(updSt().rel),me=UPD_ME;if(!r||!me)return null;return(me.code?r.code>me.code:updVerCmp(r.ver,me.ver)>0)?r:null}
-async function updCheck(manual){await updMine();
- try{const r=await fetch(SERVER+'/api/app/latest',{cache:'no-store'});if(!r.ok)throw new Error('http');const j=await r.json();const st=updSt();st.rel=updClean(j&&j.rel);st.at=Date.now();updPut(st)}
- catch(e){if(manual)toast('Нет связи с сервером');updDraw();return false}
- const cs=await catCheck(false);const n=updNew();if(manual&&!n)toast(cs&&cs.got?'Справочники обновлены':cs&&catStale().length?'Есть новое в справочниках':'Всё свежее');
- /* установленное догнало скачанное: файл больше не нужен */
- if(!n)try{const P=updP();if(P&&UPD_ME.canInstall)P.clean().catch(()=>{})}catch(e){}
- updDraw();return true}
+async function updCheck(manual){if(UPD_RUN)return false;UPD_RUN=true;if(manual){UPD_RES=null;updDraw()}
+ try{const me=await updMine();
+  try{const j=await updFetch(SERVER+'/api/app/latest');const st=updSt();st.rel=updClean(j&&j.rel);st.at=Date.now();updPut(st);updLog('info','Обновления: на сервере сборка '+(st.rel?st.rel.code+' ('+st.rel.ver+')':'не названа')+', здесь '+(me.code||me.ver))}
+  catch(e){const k=String(e&&e.message||'net'),t=k==='timeout'?'Сервер не ответил':/^http/.test(k)?'Сервер ответил ошибкой':'Нет связи с сервером';updLog('err','Обновления: проверка не прошла: '+k);
+   if(manual){UPD_RES={bad:1,t:t+'. Попробуй ещё раз.',at:Date.now()};toast(t)}return false}
+  const cs=await catCheck(false);const n=updNew(),t=n?'Вышла NookFit '+n.ver:cs&&cs.got?'Справочники обновлены':cs&&catStale().length?'Есть новое в справочниках':cs?'Всё свежее':'Версия свежая, справочники проверить не вышло';
+  if(manual){UPD_RES={t,at:Date.now(),bad:cs?0:1};if(!n)toast(cs?t:'Всё свежее')}
+  /* установленное догнало скачанное: файл больше не нужен */
+  if(!n)try{const P=updP();if(P&&UPD_ME.canInstall)P.clean().catch(()=>{})}catch(e){}
+  return true}
+ finally{UPD_RUN=false;updDraw()}}
 const updMb=b=>b>0?Math.round(b/1048576)+' МБ':'';
 const updWhen=t=>{if(!t)return'ещё не проверяли';const d=new Date(t),p=n=>String(n).padStart(2,'0');return'проверено '+(new Date().toDateString()===d.toDateString()?'сегодня':p(d.getDate())+'.'+p(d.getMonth()+1))+' в '+p(d.getHours())+':'+p(d.getMinutes())};
 function updBoxHtml(){const n=updNew(),st=updSt(),me=UPD_ME||{ver:APP_VER};
@@ -50,12 +60,12 @@ function catBoxHtml(){const c=catRead(),stale=catStale();
  return`<div class="card" id="catBox"><h2>Справочники</h2><div class="mut xs" style="margin-top:3px">Твои записи и отмеченный инвентарь не меняются</div><div class="list" style="margin-top:6px">${CAT_KINDS.map(k=>{const N=CAT_NAME[k],old=stale.includes(k),at=c[k]&&c[k].at,part=!old&&CAT_SKIP[k]>0;
   return`<div class="srow" data-cat="${k}"><span class="sgi" style="--c:${N[2]}">${N[0]}</span><div class="sp"><b>${N[1]}</b><div class="mut xs">${catCount(k)}${at?' · '+catDay(at):''}</div></div><span class="pill" style="${old?'color:var(--acc);font-weight:700':''}">${old?'новое':part?'частично':'свежие'}</span></div>`}).join('')}</div>${catNeedHtml()}
  ${stale.length?`<button class="btn" id="catGet" style="margin-top:12px">Обновить справочники</button>`:''}</div>
- <button class="btn sec" id="updChk" style="color:var(--acc);border:1.5px solid var(--acc);background:transparent;font-weight:700">Проверить</button>
+ <button class="btn sec" id="updChk" ${UPD_RUN?'disabled':''} style="color:var(--acc);border:1.5px solid var(--acc);background:transparent;font-weight:700${UPD_RUN?';opacity:.6':''}">${UPD_RUN?'Проверяю…':'Проверить'}</button>${UPD_RES&&!UPD_RUN?`<div id="updRes" class="xs" style="text-align:center;margin-top:8px;color:var(--${UPD_RES.bad?'bad':'mut'})">${esc(UPD_RES.t)} · ${updWhen(UPD_RES.at).replace(/^.* в /,'')}</div>`:''}
  <div class="card" style="margin-top:12px"><div class="srow" style="border-top:0;padding-top:0"><div class="sp"><b>Автообновление</b><div class="mut xs">Справочники обновляются без вопросов</div></div><button class="tg ${catAuto()?'on':''}" id="catAutoTg" aria-label="переключить"></button></div>
  <div class="srow" style="padding-bottom:0"><div class="sp"><b>Только Wi-Fi</b><div class="mut xs">Анимации упражнений не тратят мобильный интернет</div></div><button class="tg ${mediaWifi()?'on':''}" id="mediaWifiTg" aria-label="переключить"></button></div></div><div style="height:88px"></div>`}
 /* спросить сервер. get=true: скачать новое; иначе качаем сами только при включённом «Автообновление» */
 async function catCheck(get){const c=catRead();let j;
- try{const have=CAT_KINDS.map(k=>k+':'+((c[k]&&c[k].v)||'')).join(',');const r=await fetch(SERVER+'/api/cat?have='+encodeURIComponent(have)+'&get='+(get||catAuto()?1:0),{cache:'no-store'});if(!r.ok)throw new Error('http');j=await r.json()}catch(e){return null}
+ try{const have=CAT_KINDS.map(k=>k+':'+((c[k]&&c[k].v)||'')).join(',');j=await updFetch(SERVER+'/api/cat?have='+encodeURIComponent(have)+'&get='+(get||catAuto()?1:0))}catch(e){updLog('err','Справочники: проверка не прошла: '+(e&&e.message));return null}
  /* сервер перешёл на формат новее: ничего не берём, но запоминаем, чтобы экран попросил обновить программу */
  if(j&&typeof j.fmt==='number'&&j.fmt>CAT_FMT){c.srv=Object.assign({v:{}},c.srv,{fmt:j.fmt,at:Date.now()});catWrite(c);return{got:0}}
  if(!j||j.fmt!==CAT_FMT||!j.v||typeof j.v!=='object')return{got:0};

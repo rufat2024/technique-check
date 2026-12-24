@@ -2611,6 +2611,7 @@ await test('Обновления 5.96: новая версия видна в «�
  await pg.click('[data-meg=upd]');ok(await pg.isVisible('#updChk'),'нет кнопки «Проверить»');
  rel={...REL,url:'https://evil.example/podhod.apk'};await pg.click('#updChk');await pg.waitForTimeout(400);ok(await pg.isVisible('#updChk')&&!(await pg.isVisible('#updGo')),'запись с чужим адресом принята');
  rel=REL;await pg.click('#updChk');await pg.waitForSelector('#updGo');const tx=await pg.innerText('#updApp');ok(tx.includes('NookFit 9.99')&&tx.includes('Гравитрон в упражнениях')&&!tx.includes('NookFit 9.99:')&&tx.includes('55 МБ'),'карточка новой версии: '+tx);
+ ok((await pg.innerText('#updRes')).includes('Вышла NookFit 9.99'),'под кнопкой нет итога проверки');
  await pg.click('nav [data-v=sum]');await pg.waitForSelector('#updCard');ok((await pg.innerText('#updCard')).includes('Вышла NookFit 9.99'),'на «Сводке» нет карточки');
  await pg.click('#updCard [data-upd=skip]');ok(!(await pg.isVisible('#updCard')),'«Позже» не убрало карточку');await ev(pg,()=>renderSum());ok(!(await pg.isVisible('#updCard')),'карточка вернулась после «Позже»');
  /* сборка вне магазина: скачать, сверить, открыть установку */
@@ -2694,6 +2695,19 @@ await test('зал 6.05: место тренировок, тренажёры п�
  await ev(pg,()=>{PW=null;planWizard()});await pg.waitForTimeout(200);ok((await pg.getAttribute('#pwP [data-v=gym]','class')).includes('on'),'мастер не показывает зал');
  await pg.click('#pwP [data-v=home]');await pg.waitForTimeout(200);const h=await ev(pg,()=>({pl:placeNow(),eq:S.profile.equip,inv:document.getElementById('pwInv').textContent}));ok(h.pl==='home'&&h.eq.includes('bike')&&!h.eq.includes('mach')&&!/Зал/.test(h.inv),'мастер не вернул дом: '+JSON.stringify(h));
  await pg.click('#pwP [data-v=gym]');await pg.waitForTimeout(200);await pg.click('#sheetIn #pwGo');await pg.waitForTimeout(200);const pv=await pg.textContent('#sheetIn');ok(!/Гакк/.test(pv)&&!/Смит/.test(pv)&&/блок|тренажёр|Жим ногами/i.test(pv),'план в мастере не под зал')});
+await test('Обновления: видно, что проверка идёт и чем закончилась; повисший сервер и полная память телефона не мешают',async pg=>{
+ const REL={code:9000,ver:'9.99',url:'https://github.com/rufat2024/technique-check/releases/download/podhod-9000/podhod.apk',sha256:'ab'.repeat(32),size:58e6,notes:[]};let mode='hang';
+ await pg.route('https://podhod.rufat2005.workers.dev/**',rt=>{const p=new URL(rt.request().url()).pathname;if(p==='/api/app/latest'){if(mode==='hang')return;if(mode==='500')return rt.fulfill({status:500,body:'x'});return rt.fulfill({contentType:'application/json',body:JSON.stringify({rel:mode==='new'?REL:null})})}
+  if(p==='/api/cat')return rt.fulfill({contentType:'application/json',body:JSON.stringify({fmt:1,v:{},items:{}})});return rt.fulfill({status:401,body:'{}'})});
+ await ev(pg,()=>{window.UPD_TMO=1200});await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');
+ /* сервер молчит: кнопка показывает ход, потом понятный итог, и её снова можно нажать */
+ await pg.click('#updChk');await pg.waitForTimeout(200);ok((await pg.innerText('#updChk')).includes('Проверяю')&&await pg.isDisabled('#updChk'),'не видно, что проверка идёт');
+ await pg.waitForSelector('#updRes',{timeout:4000});ok((await pg.innerText('#updRes')).includes('Сервер не ответил')&&(await pg.innerText('#updChk')).trim()==='Проверить'&&!(await pg.isDisabled('#updChk')),'повисший запрос: '+await pg.innerText('#updRes'));
+ mode='500';await pg.click('#updChk');await pg.waitForSelector('#updRes');ok((await pg.innerText('#updRes')).includes('ответил ошибкой'),'ошибка сервера: '+await pg.innerText('#updRes'));
+ mode='ok';await pg.click('#updChk');await pg.waitForSelector('#updRes');ok((await pg.innerText('#updRes')).includes('Всё свежее'),'свежее: '+await pg.innerText('#updRes'));
+ /* телефон не даёт сохранить запись (память заполнена): новая версия всё равно видна */
+ await ev(pg,()=>{const s0=Storage.prototype.setItem;Storage.prototype.setItem=function(k){if(k==='nf-upd')throw new DOMException('full','QuotaExceededError');return s0.apply(this,arguments)}});
+ mode='new';await pg.click('#updChk');await pg.waitForSelector('#updGo');ok((await pg.innerText('#updRes')).includes('Вышла NookFit 9.99')&&(await pg.innerText('#updApp')).includes('9.99'),'при полной памяти новая версия не видна')});
 await test('Справочники 5.99: скачиваются с сервера, работают без интернета, своё не трогают, чужое и незнакомое не принимают',async pg=>{
  const EXN={id:'zz_test',n:'Тестовая тяга',t:'strength',eq:['db'],m:['lats'],m2:['biceps'],lv:2,tips:['Спина ровная'],bad:[],evil:'<script>',img:'Нет_такой_папки'};
  let cat={fmt:1,v:{food:'aaaaaaaaaaa1',ex:'bbbbbbbbbbb1',cx:'ccccccccccc1'},items:{
@@ -2827,9 +2841,9 @@ await test('Картинки 6.00: анимация нового упражне�
 await test('Кадры 6.16: в списках у упражнения с анимацией наш неподвижный кадр, он лежит в приложении',async pg=>{
  const r=await ev(pg,()=>({ids:[...EX_ANI],th:thumb(EX('kneepush')),img:EX('kneepush').img||''}));const dir=path.join(ROOT,'app','img');
  const no=r.ids.filter(id=>fs.existsSync(path.join(dir,'an',id+'.webp'))&&!fs.existsSync(path.join(dir,'at',id+'.webp')));ok(!no.length,'нет кадра для списка (запусти python3 app/build/an_thumbs.py): '+no.join());
- /* в «Обновлениях» кнопка «+» слева и не закрывает переключатели; на других экранах «Аккаунта» она справа */
- await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');const fb=await ev(pg,()=>{const f=document.getElementById('qaFab').getBoundingClientRect(),t=document.getElementById('catAutoTg').getBoundingClientRect();return{left:document.getElementById('qaFab').classList.contains('qaleft'),over:f.left<t.right&&f.right>t.left}});ok(fb.left&&!fb.over,'«+» закрывает переключатели: '+JSON.stringify(fb));
- await ev(pg,()=>meOpen(''));ok(await ev(pg,()=>!document.getElementById('qaFab').classList.contains('qaleft')),'«+» остался слева вне «Обновлений»');await pg.click('nav [data-v=home]');
+ /* в «Обновлениях» кнопки «+» нет: она закрывала переключатели; на других экранах «Аккаунта» она на месте */
+ await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');ok(!(await pg.isVisible('#qaFab')),'«+» виден в «Обновлениях»');
+ await ev(pg,()=>meOpen(''));ok(await pg.isVisible('#qaFab'),'«+» пропал вне «Обновлений»');await pg.click('nav [data-v=home]');ok(await pg.isVisible('#qaFab'),'«+» пропал на «Тренировках»');
  ok(r.th.includes('img/at/kneepush.webp')&&!r.th.includes('img/an/'),'список берёт не кадр: '+r.th);ok(r.img!=='Incline_Push-Up','у отжиманий с колен фото другого упражнения');
  await ev(pg,()=>show('lib'));await pg.waitForTimeout(600);
  const l=await ev(pg,()=>{const a=[...document.querySelectorAll('#libBox img.exart')].filter(i=>/img\/at\//.test(i.getAttribute('src')||''));return{n:a.length,ok:a.filter(i=>i.complete&&i.naturalWidth>0).length,big:a.filter(i=>i.naturalWidth>240).length,an:document.querySelectorAll('#libBox img[src*="img/an/"]').length}});
