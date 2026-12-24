@@ -39,10 +39,10 @@ async function loginAsk(b,was){const me=(b.user&&(b.user.email||b.user.name))||'
 function logoutSheet(){sheet(`<h2>Выйти из аккаунта?</h2><button class="btn" id="loGo" style="margin-top:14px">Выйти</button><div class="mut xs" style="margin-top:4px">Данные на телефоне останутся, синхронизация остановится.</div><button class="btn sec" id="loWipe" style="margin-top:14px">Выйти и стереть данные с телефона</button><div class="mut xs" style="margin-top:4px">Подойдёт, если телефоном будет пользоваться другой человек. В аккаунте всё останется.</div><button class="btn sec" data-close style="margin-top:18px">Отмена</button>`,
  el=>{el.querySelector('#loGo').onclick=()=>{closeSheet();googleLogout()};el.querySelector('#loWipe').onclick=async()=>{closeSheet();if(await ask('Стереть с телефона все записи, фото и авто-копии? Вернуть их можно будет только из аккаунта.','Стереть'))googleLogout(true)}})}
 /* стереть всё личное с телефона: записи, авто-копии, фото, миниатюры еды, журналы. Справочники и обновления остаются */
-const WIPE_LS=['podhod-v1','podhod-snapth','podhod-thq','podhod-thmig','podhod-snapup','podhod-phdel','podhod-dbg','podhod-errs','podhod-evs','podhod-debug','podhod-set','podhod-set-result','podhod-chk-hr','podhod-idb','nf-snap-at','nf-ana-seen'];
+const WIPE_LS=['podhod-v1','podhod-snapth','podhod-thq','podhod-thmig','podhod-snapup','podhod-phdel','podhod-dbg','podhod-errs','podhod-evs','podhod-debug','podhod-set','podhod-set-result','podhod-chk-hr','podhod-bkat','podhod-idb','nf-snap-at','nf-ana-seen'];
 async function phoneWipe(){/* служба пульса отдаёт накопленное до стирания, иначе замеры прежнего человека придут новому */
- try{if(HBG()&&hbgOn())await hbgSync()}catch(e){}clearTimeout(pushT);clearTimeout(saveT);saveQ=false;
- try{if(S.active){S.active=null;$('wo').classList.remove('on')}}catch(e){}
+ try{if(HBG()&&hbgOn())await hbgSync()}catch(e){}
+ /* подход, отдых и таймер кардио прежнего человека не должны всплыть у нового */try{if(typeof SR==='object'&&SR)srStop();stopRest();bkReset();if(S.active){S.active=null;closeWorkout();wake(false)}}catch(e){}clearTimeout(pushT);clearTimeout(saveT);saveQ=false;
  S=hydrate(defaults());S.updated=Date.now();skinOnce();lastJ='';try{localStorage.removeItem(KEY);WIPE_LS.forEach(k=>localStorage.removeItem(k))}catch(e){}
  try{for(let i=0;i<50&&DBS.busy;i++)await new Promise(r=>setTimeout(r,100));DBS.next=null;DBS.last=null;DBS.snapT=0;await DBS.wipe()}catch(e){}
  try{await phTx('readwrite',s=>s.clear());PH.list=[]}catch(e){}

@@ -33,9 +33,9 @@ async function hrConnect(pick,quiet){/* quiet: окно подключения �
   let id=!pick&&S.settings.hrDevice;if(!id){const d=await B.requestDevice({services:[HRS]});id=d.deviceId;S.settings.hrDevice=id;S.settings.hrName=d.name||'пульсометр';if(typeof devList==='function'&&!devList().some(q=>q.type==='hr'||q.type==='band'))devList().push({id:uid(),type:'hr',brand:'',model:d.name||''});save()}
   await B.connect({deviceId:id,timeout:12000});HR.id=id;
   HR.lis.push(await B.addListener(`notification|${id}|${HRS}|${HRC}`,ev=>hrOnValue(ev&&ev.value)));
-  HR.lis.push(await B.addListener(`disconnected|${id}`,()=>{HR.id=null;HR.bpm=0;hrPaint();if(S.active)setTimeout(()=>hrConnect().catch(()=>{}),4000)}));
+  HR.lis.push(await B.addListener(`disconnected|${id}`,()=>{HR.id=null;HR.bpm=0;hrPaint();/* связь пропала сама: переподключаемся молча, окно помощи закрыло бы подход */if(S.active)setTimeout(()=>hrConnect(false,true).catch(()=>{}),4000)}));
   await B.startNotifications({deviceId:id,service:HRS,characteristic:HRC});toast('Пульс подключён: '+(S.settings.hrName||''))}
- catch(e){HR.id=null;if(quiet)return;if(!pick&&S.settings.hrDevice){HR.busy=false;hrHelp('Не удалось подключиться к «'+(S.settings.hrName||'устройству')+'».');return}
+ catch(e){HR.id=null;if(quiet){/* 't': подсказка раз за тренировку */const t=S.active&&S.active.start;if(quiet==='t'&&t&&HR.told!==t){HR.told=t;toast('Пульсометр не отвечает. Подключить: нажми ❤')}return}if(!pick&&S.settings.hrDevice){HR.busy=false;hrHelp('Не удалось подключиться к «'+(S.settings.hrName||'устройству')+'».');return}
   const m=String(e.message||e);if(!/cancel/i.test(m))hrHelp('Устройство не найдено.')}
  finally{HR.busy=false;hrPaint()}}
 function hrHelp(head){sheet(`<div class="row hlpH" style="margin-bottom:10px"><span class="sgi" style="--c:#ef5b6b">❤️</span><h2 class="sp" style="margin:0">Пульс вживую</h2></div>${head?`<div class="tip" style="margin:0 0 10px">${esc(head)}</div>`:''}
