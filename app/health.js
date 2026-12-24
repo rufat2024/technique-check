@@ -185,7 +185,7 @@ function healthReport(){const h=hcState();const td=today();const R={cards:[],tip
  /* готовность к тренировке */
  const sc=last&&last.d>=dAgo(1)?sleepScore(last):null;const rN=restHr(hL),rB=restBase();
  if(sc!=null||(rN&&rB)){let r=sc!=null?sc:75;if(rN&&rB)r-=Math.max(0,rN-rB)*3;r=Math.max(10,Math.min(100,Math.round(r)));
-  R.ready={v:r,t:r>=75?'Готов к полной тренировке':r>=55?'Тренируйся, но без рекордов':'Сегодня лучше лёгкая нагрузка или отдых'}}
+  R.ready={v:r,t:r>=75?'Готов к полной тренировке':r>=55?'Тренируйся, но без рекордов':'Сегодня лучше лёгкая нагрузка или отдых',/* 6.25: из чего сложилось число, для окна readySheet */sc,night:sc!=null?last:null,rN:rN&&rB?rN:null,rB:rN&&rB?rB:null,pen:rN&&rB?Math.round(Math.max(0,rN-rB)*3):0}}
  R.tips=R.cards.flatMap(c=>c.tips.slice(0,1));return R}
 
 /* ---------- экран ---------- */

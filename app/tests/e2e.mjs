@@ -1632,6 +1632,20 @@ await test('Главное: три вопроса первыми на «Свод
  ok(r.first,'карточка не первая');ok(r.rows===3,'строк '+r.rows);ok(/Готовность 82/.test(r.txt),'нет готовности');ok(/становишься лучше/.test(r.txt)&&/вес −1,5 кг/.test(r.txt)&&/рекорды в 1/.test(r.txt),'прогресс: '+r.txt);
  const r2=await ev(pg,()=>{S.layout={sum:{ord:[],off:['q3']}};renderSum();return document.getElementById('q3').classList.contains('blkOff')});ok(r2,'скрытие блока не работает')});
 
+await test('Готовность 6.25: плитка и кнопка на «Сводке» открывают окно с объяснением числа, переход на «Здоровье» ведёт в «Обзор»',async pg=>{
+ await ev(pg,()=>{window.PT_ALL=false;const iso=(d,h,m)=>new Date(d+'T'+String(h).padStart(2,'0')+':'+String(m||0).padStart(2,'0')+':00').toISOString();const td=today(),yd=dAgo(1);
+  const sl=hcParseSleep([{startDate:iso(yd,23,30),endDate:iso(td,7),value:450,stages:[{stage:'deep',durationMinutes:80},{stage:'light',durationMinutes:250},{stage:'rem',durationMinutes:90},{stage:'awake',durationMinutes:30}]}]);
+  S.health={on:true,last:Date.now(),read:Date.now(),hr:[...Array(5)].map((_,i)=>({d:dAgo(4-i),rest:i===4?64:60,min:i===4?64:60,max:120,avg:70})),sleep:sl,steps:[]};save();HLT='life';show('sum');renderSum()});
+ const R=await ev(pg,()=>healthReport().ready);ok(R&&R.pen===12&&R.rN===64&&R.sc>0&&R.v===R.sc-12,'состав готовности '+JSON.stringify(R));
+ await pg.locator('#sumPage [data-blk=nums] [data-sm="now:ready"]').click();await pg.waitForTimeout(200);
+ let r=await ev(pg,()=>({v:view,open:$('sheet').classList.contains('on')||getComputedStyle($('sheet')).display!=='none',txt:$('sheetIn').textContent,parts:document.querySelectorAll('#rsParts [data-rg]').length,on:document.querySelectorAll('#rsScale .rsS.on').length,top:$('rsTop')?$('rsTop').textContent:''}));
+ ok(r.v==='sum'&&r.open,'плитка увела со «Сводки»: '+r.v);ok(r.parts===2&&r.on===1,'нет состава или шкалы '+JSON.stringify(r));ok(r.top.includes(String(R.v))&&/Сон за ночь/.test(r.txt)&&/обычно 60/.test(r.txt)&&/−12/.test(r.txt)&&/минус 12 за пульс/.test(r.txt),'нет объяснения: '+r.txt);
+ await pg.locator('#rsParts [data-rg="met:sleep"]').click();await pg.waitForTimeout(250);ok(await ev(pg,()=>!!document.querySelector('#met.on,#met:not([hidden])')&&typeof MT!=='undefined'&&MT.k==='sleep'),'плитка сна в окне не открыла сон');
+ await ev(pg,()=>{closeFull&&closeFull('met');show('sum');renderSum()});await pg.locator('#sumPage .sbp[data-sm="now:ready"]').click();await pg.waitForTimeout(200);ok(await pg.locator('#rsTop:visible').count()===1,'кнопка в шапке не открыла окно');
+ await ev(pg,()=>{closeSheet();document.querySelector('#q3 [data-sm="now:ready"]').click()});await pg.waitForTimeout(200);ok(await pg.locator('#rsTop:visible').count()===1,'строка «Как я себя чувствую?» не открыла окно');
+ r=await ev(pg,()=>{closeSheet();HLT='life';show('sum');tipGo('go:hl');return{v:view,t:HLT,on:(document.querySelector('#hlTabs .on')||{}).textContent}});ok(r.v==='hl'&&r.t==='ov'&&r.on==='Обзор','переход на «Здоровье» открыл вкладку '+r.on);
+ r=await ev(pg,()=>{S.health={on:false,hr:[],sleep:[],steps:[]};save();show('sum');renderSum();document.querySelector('#sumPage [data-blk=nums] [data-sm="now:ready"]').click();return{v:view,txt:$('sheetIn').textContent}});ok(r.v==='sum'&&/Пока не считается/.test(r.txt),'без данных: '+r.txt)});
+
 await test('Низкая готовность: при старте предлагает облегчить, план не меняется',async pg=>{
  const before=await ev(pg,()=>{window.healthReport=()=>({cards:[],tips:[],ready:{v:35,t:'Сегодня лучше лёгкая нагрузка или отдых'}});S.hist=[];save();return JSON.stringify(S.cx.find(c=>c.id==='c1').items)});
  await ev(pg,()=>{startCx('c1')});await pg.waitForSelector('#lgY');await pg.click('#lgY');await pg.waitForTimeout(200);
@@ -1853,11 +1867,25 @@ await test('Питание 5.34: штрихкод находит продукт 
  await ev(pg,()=>{closeSheet();fxCode('2000000000001','rec')});await pg.waitForSelector('#reBc');await pg.fill('#reN','Батончик тест');await pg.fill('#reK','400');await pg.click('#reOk');await pg.waitForSelector('#recA');
  ok(await ev(pg,()=>(refGet('Батончик тест')||{}).bc==='2000000000001'),'код не сохранился у своей позиции')});
 
+await test('По фото 6.24: плитка в «+» на любой вкладке, без ИИ подсказка, без камеры запрос доступа, фото доходит до дневника',async pg=>{
+ await ev(pg,()=>{S.food={};S.sync={};FD=dAgo(3);show('home');qaOpen()});ok(await ev(pg,()=>!!document.querySelector('#sheet [data-qg=eat] [data-qa=snap]')),'нет плитки «По фото» в группе «Питание»');
+ await pg.click('#sheet [data-qa=snap]');await pg.waitForSelector('#fsGo');ok((await pg.innerText('#sheetIn')).includes('Подключить свой ИИ'),'без ИИ нет подсказки');await pg.click('#fsGo');ok(await pg.isVisible('#v-me')&&!(await pg.isVisible('#sheet.on')),'«Подключить свой ИИ» не открыл раздел');
+ await ev(pg,()=>{S.sync={url:'https://x.invalid',token:'t'};window.schedulePush=()=>{};window.api=async()=>({status:200,body:{updated:Date.now()}});show('sum');
+  window.__ask=0;window.PM_FAKE={check:async()=>({cam:'prompt',mic:'granted',ntf:'granted',bt:'granted'}),ask:async()=>{window.__ask++;return{cam:window.__grant?'granted':'prompt',mic:'granted',ntf:'granted',bt:'granted'}}};return pmCheck()});
+ await ev(pg,()=>qaAction('snap',true));await pg.waitForSelector('#fsCam');ok(await pg.isVisible('#fsNoCam')&&await pg.locator('#fsCam .pmb').count()===1,'нет пометки, что камера без доступа');
+ await ev(pg,()=>{window.__clk=0;foodSnapIn(true).click=()=>{window.__clk++}});
+ await pg.click('#fsCam');await pg.waitForTimeout(150);ok(await ev(pg,()=>window.__ask===1&&window.__clk===0),'без доступа камера не спросила разрешение');ok((await pg.innerText('#toast')).includes('Доступ не дан'),'отказ прошёл молча');
+ await ev(pg,()=>{window.__grant=1});await pg.click('#fsCam');await pg.waitForTimeout(150);ok(await ev(pg,()=>window.__ask===2&&window.__clk===1),'после разрешения камера не открылась');ok(await pg.locator('#fsNoCam,#fsCam .pmb').count()===0,'пометка осталась после разрешения');
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGP8z8Dwn4GBgYGJAQoAHxcCAk+Uzr4AAAAASUVORK5CYII=','base64');
+ await ev(pg,()=>{foodSnapIn(false)});await pg.setInputFiles('#fsInGal',{name:'eda.png',mimeType:'image/png',buffer:png});await pg.waitForSelector('#fsCopy');
+ const r=await ev(pg,()=>foodState().snaps.map(x=>x.st+':'+x.d+':'+(x.data||'').slice(0,15)));ok(r.length===1&&r[0]==='wait:'+await ev(pg,()=>today())+':data:image/jpeg','фото не легло на сегодня: '+r);
+ await ev(pg,()=>{closeSheet();sectSet('eat',false);qaOpen()});ok(!(await pg.isVisible('#sheetIn [data-qa=snap]')),'плитка осталась при выключенном питании')});
+
 await test('Удобство 5.35: кнопка «+», вода одним нажатием, вес и самочувствие в два, недавняя еда',async pg=>{const tap=async q=>{await pg.waitForSelector(q,{timeout:8000}).catch(()=>{throw new Error('нет элемента '+q)});await pg.$eval(q,e=>e.click())};
  await ev(pg,()=>{show('sum');const f=foodState();refState().push({id:'ov1',n:'Овсянка тест',k:120,p:4,g:100});f.days[dAgo(1)]={items:[{id:'a1',t:'08:00',n:'Овсянка тест',kcal:300,p:10,u:'g',a:250,g:250}],water:0};save()});
  ok(await pg.isVisible('#qaFab'),'нет кнопки «+»');{const top=await ev(pg,()=>{const r=$('qaFab').getBoundingClientRect(),e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return e&&(e.closest('#qaFab')?'':e.outerHTML.slice(0,120))});ok(!top,'кнопку «+» закрывает: '+top)}await tap('#qaFab');ok(await pg.isVisible('#sheet [data-qa=water]'),'окно не открылось');
  ok(await pg.locator('#sheet .qarc,#sheet #qaWl').count()===0,'в окне «+» остались «Недавнее» или полоска воды');
- {const g=await ev(pg,()=>[...document.querySelectorAll('#sheet [data-qg]')].map(x=>x.dataset.qg+':'+[...x.querySelectorAll('[data-qa]')].map(b=>b.dataset.qa).join('.')).join(' '));ok(g.startsWith('tr:wo.cx.log.cardio eat:food.water.scan hl:weight.meas.mood.habit'),'плитки не по группам: '+g)}
+ {const g=await ev(pg,()=>[...document.querySelectorAll('#sheet [data-qg]')].map(x=>x.dataset.qg+':'+[...x.querySelectorAll('[data-qa]')].map(b=>b.dataset.qa).join('.')).join(' '));ok(g.startsWith('tr:wo.cx.log.cardio eat:food.water.scan.snap hl:weight.meas.mood.habit'),'плитки не по группам: '+g)}
  await tap('[data-qa=water]');await tap('[data-qa=water]');ok(await ev(pg,()=>qaWaterNow())===500,'вода не 500');ok(await pg.isVisible('#sheet [data-qa=water]'),'окно закрылось после воды');
  await tap('#qaWu');ok(await ev(pg,()=>qaWaterNow())===250,'отмена воды не сработала');
  await tap('[data-qa=mood]');await tap('#sheet [data-mood=happy]');ok(await ev(pg,()=>lifeState().mood.some(x=>x.m==='happy'&&x.d===today())),'самочувствие не записалось');
