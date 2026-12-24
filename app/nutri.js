@@ -43,7 +43,7 @@ const nutSync=()=>{NUT_K.forEach(k=>{if(nutOn())FN[k]=NUT[k];else delete FN[k]})
 
 /* ---------- плитки на «Сегодня» и карточка в «Анализе» ---------- */
 function nutState(k,v,g){if(NUT[k][4])return v>g*1.08?'over':'ok';return v>=g*.85?'ok':normFinal(FD)?'low':'open'}
-function nutTile(k,v,g){const M=NUT[k],st=nutState(k,v,g),col=st==='over'?'var(--warn)':M[3],pc=Math.min(100,g?v/g*100:0);
+function nutTile(k,v,g){const M=NUT[k],st=nutState(k,v,g),col=st==='over'?NORM_C.over:M[3],pc=Math.min(100,g?v/g*100:0);
  return`<button class="tl nutl" data-fnut="${k}" style="--c:${M[3]};grid-column:auto;text-align:left;padding:10px;cursor:pointer;font:inherit;color:var(--tx)"><span style="font-size:12px;color:var(--mut);display:block;white-space:nowrap">${M[0]} ${M[1]}</span><b style="font-size:19px;display:block;margin-top:4px">${nutFm(k,v)}<small> из ${g} г</small></b><div class="bar" style="height:6px;border-radius:3px;margin-top:6px;background:color-mix(in srgb,var(--c) 18%,var(--card2))"><i style="width:${pc}%;background:${col}"></i></div><span style="font-size:11px;margin-top:4px;color:${st==='over'?'var(--warn)':'var(--mut)'}">${M[4]?(st==='over'?'перебор':'не больше'):(v>=g?'норма ✓':'не меньше')}</span></button>`}
 function nutTodayHtml(){const s=foodSum(FD),g=foodGoals();return`<div id="nutBox"><div class="tlg" style="grid-template-columns:repeat(3,1fr);margin-top:8px">${NUT_K.map(k=>nutTile(k,s[k]||0,g[k])).join('')}</div>${s.un?`<button class="lnk" id="nutMiss" style="display:block;margin:8px auto 0">Нет данных у ${s.un} ${plur(s.un,'записи','записей','записей')}: заполнить ›</button>`:''}</div>`}
 function nutAnalHtml(){const g=foodGoals(),D=[];const e0=new Date((FA.end||today())+'T12:00').getTime();for(let i=FA.per-1;i>=0;i--){const d=ds(new Date(e0-i*864e5)),s=foodSum(d);if(s.n&&s.kcal>=800)D.push(s)}
@@ -60,7 +60,7 @@ function nutMissSheet(){const x=foodDay(FD),N=[...new Set(x.items.filter(i=>nutO
 $('food').addEventListener('click',e=>{if(e.target.closest('#nutMiss'))nutMissSheet();else if(e.target.closest('#fastCard'))fastSheet()});
 
 /* ---------- подробный экран показателя ---------- */
-{const st0=fnStat;fnStat=function(k,v,g){if(!NUT[k])return st0.apply(this,arguments);if(!(v>0))return['нет записей','var(--mut)'];const s=nutState(k,v,g);return s==='over'?['перебор',NORM_C.over]:s==='low'?['недостаточно',NORM_C.low]:s==='open'?['день идёт',NORM_C.open]:[NUT[k][4]?'в норме':'норма выполнена',NORM_C.ok]}}
+{const st0=fnStat;fnStat=function(k,v,g){if(!NUT[k])return st0.apply(this,arguments);if(!(v>0))return['нет записей','var(--mut)'];const s=nutState(k,v,g);return s==='over'?['перебор','var(--warn)']:s==='low'?['недостаточно',NORM_C.low]:s==='open'?['день идёт',NORM_C.open]:[NUT[k][4]?'в норме':'норма выполнена',NORM_C.ok]}}
 {const t0=fnTips;fnTips=function(k,v,g,s){if(!NUT[k])return t0.apply(this,arguments);const left=Math.round(g-v),T=[];
  if(k==='fb'){T.push(left>3?`Не хватает ${left} г клетчатки. Она держит сытость и помогает кишечнику: добавь овощи, бобовые, цельнозерновой хлеб или ягоды.`:'Клетчатки достаточно.');T.push('Норма: 14 г на каждую 1000 ккал. Прибавляй постепенно и пей больше воды.')}
  else if(k==='sg'){T.push(v>g*1.08?`Сахара больше нормы на ${-left} г. Чаще всего это сладкие напитки, соки и выпечка.`:'Сахар в пределах нормы.');T.push('Здесь считаются все сахара, как на упаковке: и добавленный, и из фруктов и молока. Норма: 90 г на 2000 ккал.')}

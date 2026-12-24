@@ -12,20 +12,23 @@ const fxW=(g,drink)=>{g=Math.round(g);if(!(g>0))return'';const u=drink?['мл','
 const fadMode=()=>fastBan()?'off':S.settings.foodAdapt||'ask';/* Rufat 21.12 выбрал карточкой «Только предлагать» */
 /* норма по весу действует 35 дней после последнего удачного расчёта и только для той цели, под которую посчитана */
 const fadLive=A=>!!(A&&A.kcal>0&&A.kd&&fxDiff(A.kd,today())<=35&&(!A.goal||A.goal===S.profile.goal));
+/* 6.29: full — дневник вёлся почти каждый день (18 из 21): такому верим, как и раньше, расход бывает и чуть выше обмена. Строже судим только тот, где дней не хватает:
+   там низкий расход обычно значит, что записано не всё */
 /* реальный расход = средние калории за 3 недели − изменение веса × 7700 ккал/кг */
 function fadCalc(end){end=end||fxD(today(),-1);const D0=fxD(end,-20);const full=[];for(let i=0;i<21;i++){const d=fxD(D0,i),k=foodSum(d).kcal;if(k>=800)full.push(k)}
  const W=(S.meas||[]).filter(m=>m&&m.weight>0&&m.date>=fxD(D0,-3)&&m.date<=fxD(end,1)).map(m=>({x:fxDiff(D0,m.date),y:+m.weight})).sort((a,b)=>a.x-b.x);
- const r={n:full.length,w:W.length,end};if(full.length<10){r.why='food';return r}/* вес за день гуляет на полкило: по трём точкам за 10 дней расход ошибался на 400 ккал и больше */if(W.length<4||W[W.length-1].x-W[0].x<14){r.why='weight';return r}
+ const r={n:full.length,w:W.length,end,full:full.length>=18};if(full.length<10){r.why='food';return r}/* вес за день гуляет на полкило: по трём точкам за 10 дней расход ошибался на 400 ккал и больше */if(W.length<4||W[W.length-1].x-W[0].x<14){r.why='weight';return r}
  const n=W.length,mx=W.reduce((a,q)=>a+q.x,0)/n,my=W.reduce((a,q)=>a+q.y,0)/n;let sxy=0,sxx=0;W.forEach(q=>{sxy+=(q.x-mx)*(q.y-my);sxx+=(q.x-mx)*(q.x-mx)});const sl=sxx?sxy/sxx:0;
  const avg=full.reduce((a,q)=>a+q,0)/full.length,tdee=Math.round(avg-sl*7700),bmr=Math.round(foodBmr());Object.assign(r,{avg:Math.round(avg),wk:Math.round(sl*7*100)/100,tdee,bmr});
- if(!(tdee>bmr*1.2&&tdee<bmr*2.2)){r.why='odd';return r}
+ if(!(tdee>bmr*(r.full?1.05:1.2)&&tdee<bmr*(r.full?2.6:2.2))){r.why='odd';return r}
  const g=S.profile.goal;let K=g==='lose'?Math.max(bmr,tdee-500):g==='muscle'?tdee+250:tdee;r.raw=Math.round(K/50)*50;return r}
 /* раз в неделю: новая норма, шаг не больше 150 ккал от прежней */
 function fadTick(force){const m=fadMode();if(m==='off')return null;const f=foodState(),G=S.profile.goal;let A=f.adapt||null;if(A&&!A.goal)A.goal=G;/* сменили цель: прежняя норма ни при чём */if(A&&A.goal!==G)A=null;
  const live=fadLive(A),gone=A&&A.kcal>0&&!live?A.kcal:0;if(!force&&!gone&&A&&A.d&&fxDiff(A.d,today())<7)return A;
- const r=fadCalc();const prev=live?A.kcal:null,base=prev||fadBase();
- const N=Object.assign({},A||{},{d:today(),ts:Date.now(),calc:r,goal:G});/* срок вышел, свежего расчёта нет: норма снова по формуле, и об этом говорим (off) */if(gone){delete N.kcal;delete N.kd;N.off=gone;N.seen=0}if(r.raw)delete N.off;
- if(r.raw){const K=Math.round(Math.min(base+150,Math.max(base-150,r.raw))/50)*50;if(m==='auto'){if(K!==prev){N.from=prev||base;N.seen=0}N.kcal=K;N.kd=today();delete N.sug}else{if(K!==(prev||base)){if(N.sug!==K)N.seen=0;N.sug=K}else delete N.sug;/* расчёт удался: принятая норма действует дальше */if(prev){N.kcal=prev;N.kd=today()}}}
+ /* 6.29: срок вышел, но записи есть: шагаем от принятой нормы, а не прыгаем к формуле. Расчёт при этом странный (back) — идём к формуле тем же шагом до 150 ккал */
+ const r=fadCalc(),back=!!gone&&r.why==='odd',to=r.raw||(back?fadBase():0),prev=live||gone&&to?A.kcal:null,base=prev||fadBase();
+ const N=Object.assign({},A||{},{d:today(),ts:Date.now(),calc:r,goal:G});/* срок вышел, свежего расчёта нет: норма снова по формуле, и об этом говорим (off) */if(gone&&!to){delete N.kcal;delete N.kd;N.off=gone;N.seen=0}if(to){delete N.off;if(back)N.back=1;else delete N.back}
+ if(to){const K=Math.round(Math.min(base+150,Math.max(base-150,to))/50)*50;if(m==='auto'){if(K!==prev){N.from=prev||base;N.seen=0}N.kcal=K;N.kd=today();delete N.sug}else{if(K!==(prev||base)){if(N.sug!==K)N.seen=0;N.sug=K}else delete N.sug;/* расчёт удался: принятая норма действует дальше */if(prev){N.kcal=prev;N.kd=today()}}}
  f.adapt=N;save();return N}
 let FAD_RAW=false;/* расчёт по формуле без поправки по весу */
 function fadBase(){FAD_RAW=true;try{return foodAuto().kcal}finally{FAD_RAW=false}}
@@ -33,7 +36,7 @@ function fadBase(){FAD_RAW=true;try{return foodAuto().kcal}finally{FAD_RAW=false
 function fadText(){const f=foodState(),A=f.adapt,m=fadMode(),r=(A&&A.calc)||fadCalc();
  {const b=fastBan();if(b)return'Норма по весу '+b.replace('недоступно','недоступна')+': калории считаются по формуле.'}if(m==='off')return'Выключено: норма считается только по формуле.';const off=A&&A.off?`Норма ${fxN(A.off)} ккал больше не действует: больше месяца не хватало записей еды и взвешиваний. Сейчас норма по формуле. `:'';
  if(!r.avg){return off+`Пока мало данных. Нужны 10 дней с полными записями еды за 3 недели (сейчас ${r.n}) и 4 взвешивания с разницей от 14 дней (сейчас ${r.w}). До этого норма по формуле.`}
- if(r.why==='odd')return off+`Расчёт вышел странным (${fxN(r.tdee)} ккал расхода): похоже, записаны не все приёмы. Пока оставляю норму по формуле.`;
+ if(r.why==='odd')return off+`Расчёт вышел странным (${fxN(r.tdee)} ккал расхода): ${r.tdee<r.bmr*1.5?'похоже, записаны не все приёмы':'проверь записи еды и взвешивания'}. `+(!fadLive(A)?'Пока оставляю норму по формуле.':`Пока действует норма <b>${fxN(A.kcal)} ккал</b>`+(!A.back?'.':m==='auto'?(A.from&&A.from!==A.kcal?` (было ${fxN(A.from)})`:'')+': без точных записей она понемногу идёт к расчёту по профилю.':A.sug?`. Предлагаю <b>${fxN(A.sug)} ккал</b>, это ближе к расчёту по профилю.`:'.'));
  const wk=r.wk,nx=A&&A.d?dshort(fxD(A.d,7)):'';
  return`За 3 недели ты съедал в среднем ${fxN(r.avg)} ккал, вес ${wk<0?'снижался':wk>0?'рос':'стоял'}${wk?' на '+num(Math.abs(wk))+' кг в неделю':''}. Значит, твой расход около <b>${fxN(r.tdee)} ккал</b>.`+(A&&A.kcal&&m==='auto'?` Норма: <b>${fxN(A.kcal)} ккал</b>${A.from&&A.from!==A.kcal?` (было ${fxN(A.from)})`:''}.`:'')+(m==='ask'&&A&&A.sug?` Предлагаю норму <b>${fxN(A.sug)} ккал</b>.`:'')+(nx?` Следующий пересчёт ${nx}.`:'')}
 {const gs0=foodGoalsSheet;foodGoalsSheet=function(){try{fadTick()}catch(e){}gs0.apply(this,arguments);try{const el=$('sheetIn'),m=fadMode(),A=foodState().adapt;const at=el.querySelector('.mut.sm');if(!at)return;
@@ -216,7 +219,7 @@ async function fxCode(code,mode,at){code=String(code).replace(/\D/g,'');if(!code
 {const tb0=foodTabsBar;foodTabsBar=function(){const h=tb0.apply(this,arguments);const n=typeof fxShopLive==='function'?fxShopLive().filter(x=>!x.done).length:0;return h.replace('<button class="pill acc" id="fdGoals">',`<button class="pill" id="fdShop" style="margin-right:6px">🛒${n?' '+n:''}</button><button class="pill acc" id="fdGoals">`)}}
 {const rf2=renderFood;renderFood=function(){try{fadTick()}catch(e){}rf2.apply(this,arguments);try{const E=$('food');if(FT!=='today')return;
  const A=foodState().adapt,hero=E.querySelector('[data-blk=goal]');
- {const m=fadMode(),own=foodState().goals.kcal,tx=!A||A.seen||own||m==='off'||E.querySelector('#fadTip')?'':A.off&&!A.sug?`Норма ${fxN(A.off)} ккал по весу больше не действует, сейчас ${fxN(foodGoals().kcal)}. Почему ›`:m==='auto'&&A.kcal&&A.from&&A.from!==A.kcal?`Норма калорий обновлена по динамике веса: ${fxN(A.kcal)} ккал (было ${fxN(A.from)}). Почему ›`:m==='ask'&&A.sug?`По динамике веса предлагаю норму ${fxN(A.sug)} ккал вместо ${fxN(foodGoals().kcal)}. Посмотреть ›`:'';if(hero&&tx)hero.insertAdjacentHTML('beforebegin',`<button class="tip up" id="fadTip" style="margin-bottom:10px;width:100%;text-align:left;cursor:pointer">⚖️ ${tx}</button>`)}
+ {const m=fadMode(),own=foodState().goals.kcal,tx=!A||A.seen||own||m==='off'||E.querySelector('#fadTip')?'':A.off&&!A.sug?`Норма ${fxN(A.off)} ккал по весу больше не действует, сейчас ${fxN(foodGoals().kcal)}. Почему ›`:m==='auto'&&A.kcal&&A.from&&A.from!==A.kcal?`${A.back?'Норма калорий сдвинута ближе к расчёту по профилю':'Норма калорий обновлена по динамике веса'}: ${fxN(A.kcal)} ккал (было ${fxN(A.from)}). Почему ›`:m==='ask'&&A.sug?`${A.back?'Для точной нормы не хватает записей:':'По динамике веса'} предлагаю норму ${fxN(A.sug)} ккал вместо ${fxN(foodGoals().kcal)}. Посмотреть ›`:'';if(hero&&tx)hero.insertAdjacentHTML('beforebegin',`<button class="tip up" id="fadTip" style="margin-bottom:10px;width:100%;text-align:left;cursor:pointer">⚖️ ${tx}</button>`)}
  const add=E.querySelector('[data-blk=add]');if(add&&!E.querySelector('#fxPick')){const h=fxPickHtml();if(h)add.insertAdjacentHTML('afterend',h)}
  if(typeof layApply==='function')layApply('eat')}catch(e){}}}
 $('food').addEventListener('click',e=>{let b;if(e.target.closest('#fdShop'))fxShop();

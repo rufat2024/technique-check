@@ -642,7 +642,8 @@ const devPut = (env, h, sub, first, req) => env.DB.prepare('INSERT INTO session_
 const SID = 16;
 async function sessList(env, who) {
   const L = (await env.DB.prepare('SELECT s.hash AS hash, s.created AS created, i.first AS first, i.dev AS dev FROM sessions s LEFT JOIN session_info i ON i.hash = s.hash WHERE s.sub = ? AND s.created > ? ORDER BY s.created DESC LIMIT 100').bind(who.sub, Date.now() - SESSION_TTL).all()).results || [];
-  const m = await env.DB.prepare('SELECT seen FROM session_info WHERE hash = ?').bind('mcp:' + who.sub).first();
+  /* обращения записываются с 6.28; о более ранних говорит журнал правок ИИ */
+  const m = await env.DB.prepare('SELECT MAX(t) AS seen FROM (SELECT seen AS t FROM session_info WHERE hash = ? UNION ALL SELECT MAX(ts) FROM ai_edits WHERE sid = ?)').bind('mcp:' + who.sub, 'u:' + who.sub).first();
   return { sessions: L.map(x => ({ id: x.hash.slice(0, SID), cur: x.hash === who.hash, seen: x.created, first: x.first || null, dev: x.dev || '' })).sort((a, b) => b.cur - a.cur), mcpSeen: m ? m.seen : null };
 }
 /* закрыть одно устройство (id) или все, кроме того, с которого пришёл запрос */

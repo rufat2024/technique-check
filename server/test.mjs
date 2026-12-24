@@ -392,6 +392,16 @@ await t('6.28: где выполнен вход: список устройств
  const id=T.rows('SELECT s.hash AS h FROM sessions s JOIN session_info i ON i.hash = s.hash WHERE i.dev = ?','Android 10')[0].h.slice(0,16);
  assert.equal((await call('/api/sessions/'+id,{method:'DELETE',token:A.token})).body.closed,0,'закрыт чужой вход');assert.equal((await call('/api/sessions/'+id,{method:'DELETE',token:c})).body.closed,1);assert.equal((await call('/api/state',{token:l})).status,401);assert.equal((await call('/api/state',{token:x})).status,200);
  assert.ok((await call('/api/auth/logout-all',{method:'POST',token:c})).body.closed>=2);assert.equal((await call('/api/state',{token:x})).status,401);assert.equal((await call('/api/state',{token:c})).status,200);assert.equal((await call('/api/state',{token:A.token})).status,200,'вышел другой человек');assert.equal(T.n('session_info',"sub = '222' AND hash NOT LIKE 'mcp:%'"),1);B.token=c});
+await t('6.29: кардио от ИИ отменяется после того, как телефон дописал отметку wc; тронутое человеком остаётся',async()=>{
+ const add=async()=>{await setS(st('Б',{share:ALLW()}));assert.ok(!errT(await mcp(B.mcp,'log_workout',{date:dA(0),title:'Велотренажёр',minutes:30,exercises:[{id:'bike',sets:[{reps:30}]}]})));const s=await getS();assert.equal(s.hist.length,1);s.hist[0].wc=0;return s};
+ let s=await add();s.notes={squat:'спина ровно'};await setS(s);let u=await undoE((await edits())[0].id);assert.equal(u.done,1,JSON.stringify(u));assert.equal((await getS()).hist.length,0);
+ s=await add();s.hist[0].note='моё';await setS(s);u=await undoE((await edits())[0].id);assert.equal(u.done,0);assert.equal((await getS()).hist.length,1)});
+await t('6.29: «Где выполнен вход»: до первой записи об обращении ИИ время берётся из журнала его правок',async()=>{
+ const seen=async()=>(await call('/api/sessions',{token:B.token})).body.mcpSeen,was=await edits();assert.ok(was.length);
+ /* как сразу после обновления сервера: правки есть, строки mcp ещё нет */
+ T.run("DELETE FROM session_info WHERE hash = 'mcp:222'");assert.equal(await seen(),Math.max(...was.map(e=>e.ts)));
+ T.run("DELETE FROM ai_edits WHERE sid = 'u:222'");assert.equal(await seen(),null,'чужие правки или выдуманное время');
+ await mcp(B.mcp,'get_overview');assert.ok(await seen()>Date.now()-6e4)});
 await t('6.28: слишком частые запросы получают 429, обычная работа и первая выгрузка нового телефона проходят',async()=>{
  const from=(path,ip,o={})=>worker.fetch(new Request('https://x'+path,{...o,headers:{'CF-Connecting-IP':ip,'Content-Type':'application/json',...(o.headers||{})}}),env);
  /* первая выгрузка: состояние с повторами и 300 миниатюр частями по 20, потом чтение */

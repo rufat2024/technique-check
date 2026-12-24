@@ -1,7 +1,7 @@
 /* ===== Питание: подробный экран показателя (калории, белок, жиры, углеводы, вода) ===== */
 const FN={kcal:['🔥','Калории','ккал','#f5683c',1],p:['🥩','Белок','г','#ec6ead',0],f:['🥑','Жиры','г','#f5a623',1],c:['🍞','Углеводы','г','#58b947',1],water:['💧','Вода','мл','#38bdf8',0]};
 let FNK='kcal';
-function fnStat(k,v,g){const lim=!!FN[k][4],st=normState(v,g,{lim,d:FD,gain:k==='kcal'&&kcalGain()});if(st==='none')return['нет записей','var(--mut)'];if(st==='low')return['недостаточно',NORM_C.low];if(st==='open')return['день идёт',NORM_C.open];if(st==='over')return['перебор',NORM_C.over];return[!lim&&v>=g?'норма выполнена':'в норме',NORM_C.ok]}
+function fnStat(k,v,g){const lim=!!FN[k][4],st=normState(v,g,{lim,d:FD,gain:k==='kcal'&&kcalGain()});if(st==='none')return['нет записей','var(--mut)'];if(st==='low')return['недостаточно',NORM_C.low];if(st==='open')return['день идёт',NORM_C.open];if(st==='over')return['перебор','var(--warn)'];return[!lim&&v>=g?'норма выполнена':'в норме',NORM_C.ok]}
 function fnTips(k,v,g,s){const left=Math.round(g-v),T=[];const hr=new Date().getHours(),isT=FD===today();
  if(k==='kcal'){if(!v)T.push('Запиши первый приём пищи: без записей не видно, хватает ли энергии.');else if(left>g*.15)T.push(isT&&hr<17?`До нормы ещё ${left} ккал. День не закончился: распредели их на оставшиеся приёмы.`:`Недобор ${left} ккал. Слишком большой дефицит замедляет восстановление, добавь нормальный приём пищи.`);else if(left<-g*.08)T.push(`Перебор на ${-left} ккал. Не страшно: завтра вернись к норме, компенсировать голодом не нужно.`);else T.push('Калории в норме. Так держать.');
   if(v&&s.p*4/v<.18)T.push('Мало белка в калориях. Замени часть гарнира или сладкого на мясо, рыбу, яйца или творог.')}
