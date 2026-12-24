@@ -46,4 +46,5 @@ async function phoneWipe(){/* служба пульса отдаёт накоп�
  S=hydrate(defaults());S.updated=Date.now();skinOnce();lastJ='';try{localStorage.removeItem(KEY);WIPE_LS.forEach(k=>localStorage.removeItem(k))}catch(e){}
  try{for(let i=0;i<50&&DBS.busy;i++)await new Promise(r=>setTimeout(r,100));DBS.next=null;DBS.last=null;DBS.snapT=0;await DBS.wipe()}catch(e){}
  try{await phTx('readwrite',s=>s.clear());PH.list=[]}catch(e){}
+ DT.v=0;DT.t='';
  syncConf=[];try{THS.miss.clear()}catch(e){}persist();applyTheme();try{setupRemind()}catch(e){}try{if(HBG())await hbgSync()}catch(e){}render()}

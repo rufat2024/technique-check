@@ -8,6 +8,7 @@ import { LIB, MUS, EQUIP, EQ_GYM, MACH } from './data.js';
 import { CAT } from './cat.js';
 import { okDay, safeParse, PROTO, recordVersion, keepBefore, listVersions, getVersion, logAiEdit, listAiEdits, getAiEdit, markUndone, undoChanges, stampChanges, goneOut, wipeHist, nightly } from './hist.js';
 import { pack, packed, unpack, unpackBytes, isTooBig, TooBigError, STATE_MAX, ROW_MAX } from './pack.js';
+import { dtDiff, dtApply, dtSum, dtLog, dtChain } from './delta.js';
 import { allow } from './rate.js';
 import { ARGS, clean, setting, fresh, mergeObj, field, PROFILE, GOALS } from './check.js';
 
@@ -62,17 +63,28 @@ async function sendState(env, status = 200, more = {}) {
   const body = !row ? 'null' : packed(row.json) ? unpackBytes(row.json) : PROTO.test(row.json) ? JSON.stringify(safeParse(row.json)) : row.json;
   return new Response(Buffer.concat([Buffer.from(head), Buffer.from(body), Buffer.from('}')]), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...CORS } });
 }
+/* 6.29: ответ телефону, который умеет частями (dt). have: версия, что у него есть: та же — отвечаем «без изменений», не читая состояние; parts: у него есть
+   и её текст — только отличия, если журнал их помнит. Иначе состояние целиком */
+async function sendParts(env, have, parts, status, more) {
+  const id = env.SID || 'main', m = { ...more, dt: 1 };
+  if (have > 0) { const row = await env.DB.prepare('SELECT updated FROM state WHERE id = ?').bind(id).first(), cur = row ? row.updated : 0; if (cur === have && status === 200) return json({ ...m, updated: cur, same: true });
+    const P = parts && cur > have ? await dtChain(env, id, have, cur) : null; if (P) return json({ ...m, updated: cur, ...P }, status); }
+  return sendState(env, status, m);
+}
 /* base: версия, поверх которой пишем (0 = строки ещё нет); null = записать без проверки (только явный выбор пользователя).
-   text: состояние уже текстом, как его прислал телефон. Ответ: новая версия и насколько занято место в облаке, % */
-async function writeState(env, state, base, src, text) {
-  const id = env.SID || 'main', was = base == null ? await keepBefore(env, id) : base, updated = Math.max(Date.now(), (was || 0) + 1); state.updated = updated; const j = text || JSON.stringify(state), P = pack(j);
+   text: состояние уже текстом, как его прислал телефон; part: оно собрано из отличий (само state не разобрано). Ответ: новая версия и насколько занято место в облаке, % */
+async function writeState(env, state, base, src, text, part = {}) {
+  const id = env.SID || 'main', old = ORIG.get(state), was = base == null ? await keepBefore(env, id) : base, updated = Math.max(Date.now(), (was || 0) + 1); state.updated = updated; const j = text || JSON.stringify(state), raw = part.raw || Buffer.from(j), P = pack(j, raw);
   try {
     const r = base == null ? await env.DB.prepare('INSERT INTO state (id, json, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated = excluded.updated').bind(id, P.text, updated).run()
       : base ? await env.DB.prepare('UPDATE state SET json = ?, updated = ? WHERE id = ? AND updated = ?').bind(P.text, updated, id, base).run()
       : await env.DB.prepare('INSERT INTO state (id, json, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING').bind(id, P.text, updated).run();
     if (base != null && !(r && r.meta && r.meta.changes === 1)) throw new ConflictError();
   } catch (e) { throw isTooBig(e) ? new TooBigError(j.length) : e; }
-  BASE.set(state, updated); ORIG.set(state, j); await recordVersion(env, id, j, state, updated, src || 'app'); return { updated, fill: P.fill };
+  BASE.set(state, updated); ORIG.set(state, j); await recordVersion(env, id, j, state, updated, src || 'app', part.info);
+  /* правки ИИ и отмена: отличия считаем здесь, телефону не придётся скачивать всё */
+  if (part.ops) await dtLog(env, id, updated, base, part.sum, part.ops); else if (old && base) await dtLog(env, id, updated, base, await dtSum(raw), dtDiff(old, j));
+  return { updated, fill: P.fill };
 }
 /* запись из MCP: поверх той версии, которую инструмент прочитал; каждая правка ИИ попадает в журнал с отменой (5.32) */
 async function saveState(env, state) {
@@ -703,6 +715,21 @@ async function relPut(req, env) {
   return json({ ok: true, rel: c.rel });
 }
 
+/* 6.29: правка частями. Всё, что не сошлось (версия, сумма, вид запроса), меняет только ответ: 409 — обычный конфликт, 4xx — телефон пришлёт состояние целиком.
+   Само состояние не разбираем: это половина работы сервера, а сумма подтверждает, что текст тот же, что собрал телефон */
+const cnt = x => Math.min(1e6, Math.max(0, Math.floor(+x) || 0));
+async function putDelta(req, env) {
+  const b = safeParse(await req.text()), base = b && +b.base; if (!(base > 0) || !Array.isArray(b.d) || typeof b.sum !== 'string') return json({ error: 'bad_delta' }, 400);
+  const clash = () => sendParts(env, base, true, 409, { error: 'conflict' });
+  const row = await env.DB.prepare('SELECT json FROM state WHERE id = ? AND updated = ?').bind(env.SID || 'main', base).first(); if (!row) return clash();
+  const text = dtApply(unpack(row.json), b.d, STATE_MAX), raw = text && text.startsWith('{"') && text.endsWith('}') && !PROTO.test(text) ? Buffer.from(text) : null;
+  if (!raw || await dtSum(raw) !== b.sum) return json({ error: 'mismatch' }, 422);
+  const n = Array.isArray(b.n) ? b.n : [], part = { raw, ops: b.d, sum: b.sum, info: { hist: cnt(n[0]), meas: cnt(n[1]), food: cnt(n[2]), cx: cnt(n[3]) } };
+  /* фото прогресса в копии не кладутся: чтобы их вырезать, состояние всё же разбираем */
+  const state = text.includes('"photos":[') ? safeParse(text) : {};
+  try { return json({ ...await writeState(env, state, base, 'app', text, part), dt: 1 }); }
+  catch (e) { if (e.tooBig) return json({ error: 'too_big', size: e.size, max: STATE_MAX, message: e.message }, 413); if (!e.conflict) throw e; return clash(); }
+}
 /* ===== Общие справочники (5.99): питание, упражнения, комплексы =====
    Читают все без входа. Телефон присылает отпечатки своих копий (have=food:…,ex:…,cx:…); при get=1 в ответ кладутся
    только те справочники, что изменились. Менять справочники из приложения нельзя: они собираются из репозитория при выкладке. */
@@ -753,7 +780,8 @@ async function route(req, env) {
     /* одной транзакцией: сбой посередине раньше стирал вход, а копии оставлял, и повторить было нельзя */
     await top.DB.batch(wipeHist(top, who.sid).concat(top.DB.prepare('DELETE FROM state WHERE id IN (?, ?)').bind(who.sid, who.sid + ':th'), ['session_info', 'sessions', 'users'].map(t => top.DB.prepare(`DELETE FROM ${t} WHERE sub = ?`).bind(who.sub)))); return json({ ok: true });
   }
-  if (url.pathname === '/api/state' && req.method === 'GET') return sendState(env);
+  const dt = url.searchParams.get('dt') === '1'; /* телефон умеет обмен частями (6.29); прежние версии получают прежние ответы */
+  if (url.pathname === '/api/state' && req.method === 'GET') return dt ? sendParts(env, +url.searchParams.get('have') || 0, url.searchParams.get('parts') === '1', 200, {}) : sendState(env);
   /* 5.32: копии в облаке и правки ИИ */
   if (url.pathname === '/api/versions' && req.method === 'GET') return json({ versions: await listVersions(top, who.sid) });
   if (url.pathname === '/api/versions' && req.method === 'DELETE') { await top.DB.batch(wipeHist(top, who.sid)); return json({ ok: true }); }
@@ -772,9 +800,11 @@ async function route(req, env) {
     /* force: пользователь сам выбрал «заменить в аккаунте»; иначе запись только поверх той версии, что видел телефон */
     /* телефон шлёт {"state":…,"base":N,"force":…}: берём состояние готовым куском, а не собираем полтора мегабайта заново */
     const tail = `,"base":${+b.base || 0},"force":${!!b.force}}`, text = t.startsWith('{"state":{') && t.endsWith('}' + tail) && Object.keys(b).length === 3 && !PROTO.test(t) ? t.slice(9, -tail.length) : null;
-    try { return json(await writeState(env, b.state, b.force ? null : (+b.base || 0), 'app', text)); }
-    catch (e) { if (e.tooBig) return json({ error: 'too_big', size: e.size, max: STATE_MAX, message: e.message }, 413); if (!e.conflict) throw e; return sendState(env, 409, { error: 'conflict' }); }
+    /* dt в ответе: в базе лежит ровно присланный текст, от него телефон может считать отличия */
+    try { return json({ ...await writeState(env, b.state, b.force ? null : (+b.base || 0), 'app', text), ...(dt && text ? { dt: 1 } : {}) }); }
+    catch (e) { if (e.tooBig) return json({ error: 'too_big', size: e.size, max: STATE_MAX, message: e.message }, 413); if (!e.conflict) throw e; return dt ? sendParts(env, 0, false, 409, { error: 'conflict' }) : sendState(env, 409, { error: 'conflict' }); }
   }
+  if (url.pathname === '/api/state/delta' && req.method === 'PUT') return putDelta(req, env);
   if (url.pathname === '/api/thumbs' && req.method === 'GET') { const th = await loadTh(env); const keys = (url.searchParams.get('keys') || '').split(',').filter(Boolean).slice(0, 60); const out = {}; keys.forEach(k => { if (th[k]) out[k] = th[k].d; }); return json({ th: out, count: Object.keys(th).length }); }
   if (url.pathname === '/api/thumbs' && req.method === 'PUT') { const b = await req.json();
     /* при конфликте версии перечитываем строку и применяем те же изменения ещё раз; keys — какие миниатюры реально приняты */

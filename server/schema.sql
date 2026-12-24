@@ -14,5 +14,7 @@ CREATE TABLE IF NOT EXISTS session_info (hash TEXT PRIMARY KEY, sub TEXT NOT NUL
 CREATE INDEX IF NOT EXISTS sessions_sub ON sessions (sub);
 CREATE INDEX IF NOT EXISTS session_info_sub ON session_info (sub);
 CREATE INDEX IF NOT EXISTS state_hist_updated ON state_hist (updated);
+/* 6.29: отличия между соседними версиями состояния за последние дни: другой телефон получает их вместо всего состояния (src/delta.js) */
+CREATE TABLE IF NOT EXISTS state_log (sid TEXT NOT NULL, updated INTEGER NOT NULL, base INTEGER NOT NULL, sum TEXT NOT NULL, ops TEXT NOT NULL, PRIMARY KEY (sid, updated));
 /* общие записи без входа: свежая версия приложения (id 'app'), дальше общие справочники */
 CREATE TABLE IF NOT EXISTS pub (id TEXT PRIMARY KEY, json TEXT NOT NULL, updated INTEGER NOT NULL);

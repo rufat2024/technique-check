@@ -1355,7 +1355,7 @@ async function googleLogout(wipe){if(wipe&&S.dirty&&!S.sync.out){await push();fo
  if(wipe)await phoneWipe();S.sync={url:'',token:'',base:0};if(last&&!wipe)S.sync.last=last;syncMsg='';persist();render();toast(wipe?'Ты вышел. Данные с телефона стёрты':'Ты вышел. Данные на телефоне остались');if(wipe&&!S.onb&&typeof onbStart==='function')onbStart()}
 const apiUrl=p=>S.sync.url.replace(/\/+$/,'')+p;
 /* 6.27: у каждого запроса есть предел ожидания: зависшая связь не держит синхронизацию (ms в opt; состояние до 2 МБ по медленной сети идёт дольше) */
-async function netJson(url,opt,ms){const C=new AbortController(),t=setTimeout(()=>C.abort(),ms||60000);try{const r=await fetch(url,Object.assign({},opt,{signal:C.signal}));let b=null;try{b=await r.json()}catch(e){if(C.signal.aborted)throw e}return{status:r.status,body:b}}finally{clearTimeout(t)}}
+async function netJson(url,opt,ms){const C=new AbortController(),t=setTimeout(()=>C.abort(),ms||60000);try{const r=await fetch(url,Object.assign({},opt,{signal:C.signal}));let b=null,text='';try{/* raw: нужен и сам текст ответа (delta.js) */if(opt&&opt.raw){text=await r.text();b=JSON.parse(text)}else b=await r.json()}catch(e){if(C.signal.aborted)throw e}return{status:r.status,body:b,text}}finally{clearTimeout(t)}}
 async function api(path,opt={}){return netJson(apiUrl(path),{...opt,headers:{'Authorization':'Bearer '+S.sync.token,'Content-Type':'application/json',...(opt.headers||{})}},opt.ms||(path==='/api/ai'?240000:/^\/api\/(state|versions)/.test(path)?120000:60000))}
 function forServer(){saveFlush();const o=clone(S);delete o.sync;delete o.active;delete o.dirty;delete o.photos;delete o._rv;delete o.rev;
  if(S.share.photos&&typeof PH!=='undefined'&&PH.list.length)o.photos=PH.list.slice(-12).map(p=>({id:p.id,date:p.date,pose:p.pose,data:p.small||p.data}));return o}
@@ -1476,12 +1476,12 @@ const hm=t=>new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-dig
 /* очередь отправки (5.21): у каждой правки номер S.rev. Сервер подтверждает именно отправленный номер;
    если за время отправки появилась новая правка, она уходит сразу следом. Запись на сервере условная (base), при 409 слияние и повтор */
 async function push(force,tries){if(!syncUp)await syncGo;if(!syncOn())return;if(S.sync.out){syncOut();updSync();return}if(!force&&syncTake())return pull();if(syncBusy){pushAgain=true;return}syncBusy=true;pushAgain=false;const rev=S.rev||0;tries=tries||0;let again=false;
- const tk=S.sync.token;try{const j=JSON.stringify(forServer()),r=syncBigNow(j.length)?{status:413}:await api('/api/state',{method:'PUT',body:'{"state":'+j+',"base":'+(+S.sync.base||0)+',"force":'+!!force+'}'});
+ const tk=S.sync.token;try{const j=JSON.stringify(forServer()),r=syncBigNow(j.length)?{status:413}:await dtPush(j,force);/* отличиями или целиком (delta.js) */
   /* пока ждали ответ, вошли под другим аккаунтом или вышли: этот ответ уже ни к чему */if(S.sync.token!==tk){setTimeout(()=>{if(S.dirty)push()},0);return}
   if(r.status===409&&syncHold()){pullWait=true;syncMsg='Обновлю облако, когда закроешь окно'}
-  else if(r.status===409&&r.body&&r.body.state){adopt(mergeAll(r.body.state,forServer(),S.sync.at||0,syncConf),r.body.updated,true);
+  else if(r.status===409&&r.body&&r.body.state){adopt(mergeAll(r.body.state,forServer(),S.sync.at||0,syncConf),r.body.updated,true);dtKeep(r.body.updated,r.text);
    if(tries<4)again=true;else{syncMsg='Облако занято, повторю позже';clearTimeout(pushT);pushT=setTimeout(()=>{if(S.dirty)push()},20000)}}
-  else if(r.status===200){S.sync.base=r.body.updated;S.sync.at=Date.now();delete S.sync.big;/* сколько места занято в облаке, % (acc.js) */S.sync.fill=+r.body.fill||0;
+  else if(r.status===200){S.sync.base=r.body.updated;dtKeep(r.body.updated,r.body.dt?j:'');S.sync.at=Date.now();delete S.sync.big;/* сколько места занято в облаке, % (acc.js) */S.sync.fill=+r.body.fill||0;
    if((S.rev||0)===rev){S.dirty=false;syncMsg='Синхронизировано '+hm(Date.now())}else{S.dirty=true;pushAgain=true;syncMsg='Сохраняю…'}persist()}
   else if(r.status===401)syncOut();
   else if(r.status===413){syncMsg=SYNC_BIG;if('body' in r){S.sync.big={max:Math.min(+(r.body||{}).max||j.length,j.length-1),at:Date.now()};persist()}}
@@ -1513,14 +1513,14 @@ function confSheet(){if(!syncConf.length||document.getElementById('sheet')&&docu
 function syncBad(){return/Ошибка|Нет связи|Неверный|Нужно войти|занято|слишком много/i.test(syncMsg||'')}
 /* pull отвечает true, если облако прочитано (и при необходимости записано), false при ошибке */
 async function pull(now,n){if(!syncUp)await syncGo;if(!syncOn())return false;saveFlush();pullWait=false;
- const tk=S.sync.token;try{const r=await api('/api/state');if(S.sync.token!==tk)return false;if(r.status!==200){if(r.status===401)syncOut();else syncMsg='Ошибка сервера '+r.status;updSync();return false}
+ const tk=S.sync.token;try{const r=await dtPull();if(S.sync.token!==tk)return false;if(r.status!==200){if(r.status===401)syncOut();else syncMsg='Ошибка сервера '+r.status;updSync();return false}
   if(S.sync.out){delete S.sync.out;persist()}const {state,updated}=r.body;if(syncBad()||/…$|закроешь окно$/.test(syncMsg||''))syncMsg='';
   /* пустой аккаунт: обычная условная запись с base=0; если другой телефон успел первым, придёт 409 и слияние (п. 4) */
-  if(!state){S.sync.base=0;delete S.sync.take;await push();return!syncBad()}
+  if(!state&&!r.body.same){S.sync.base=0;delete S.sync.take;await push();return!syncBad()}
   /* идёт отправка: ждём её итога и читаем заново, иначе «Обновлено» показывалось до ответа сервера (R5) */
   if(syncBusy){for(let i=0;i<150&&syncBusy;i++)await new Promise(r=>setTimeout(r,100));if(syncBusy||syncBad()||(n||0)>=2)return false;return pull(now,(n||0)+1)}
   if(!now&&updated>(S.sync.base||0)&&syncHold()){pullWait=true;syncMsg='Обновлю, когда закроешь окно';updSync();return false}
-  if(updated>(S.sync.base||0)){const take=syncTake()&&S.sync.take;if(S.sync.take)delete S.sync.take;if(S.dirty&&!take){const m=mergeAll(state,forServer(),S.sync.at||0,syncConf);adopt(m,updated,true);await push()}else adopt(state,updated,false,take);applyTheme();render();if(take)setupRemind();
+  if(updated>(S.sync.base||0)){const take=syncTake()&&S.sync.take;if(S.sync.take)delete S.sync.take;if(S.dirty&&!take){const m=mergeAll(state,forServer(),S.sync.at||0,syncConf);adopt(m,updated,true);dtKeep(updated,r.text);await push()}else{adopt(state,updated,false,take);dtKeep(updated,r.text)}applyTheme();render();if(take)setupRemind();
    if(S.coachNote&&S.coachNote.ts>(S.flags.noteSeen||0)){S.flags.noteSeen=S.coachNote.ts;persist();toast('✦ Новое сообщение от тренера')}}
   else if(S.dirty)await push();
   syncMsg=syncMsg||'Синхронизировано';updSync();return!syncBad()}catch(e){syncMsg='Нет связи с сервером';try{if(typeof dbgLog==='function')dbgLog('сервер','pull не вышел: '+String(e&&e.message||e).slice(0,120)+(navigator.onLine===false?' (телефон без сети)':''))}catch(x){}}updSync();return false}
