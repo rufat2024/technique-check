@@ -46,11 +46,11 @@ const SECTIONS = {
   inv: [s => s.inv, (s, v) => { s.inv = v; }],
 };
 /* с 6.27 эти разделы сравниваются по записям (hb, cp, sn, ap ниже); целиком остаются только в старых строках журнала */
-const S_OLD = ['cycle', 'habits', 'aiph', 'snaps'];
+const S_OLD = ['cycle', 'habits', 'aiph', 'snaps', 'foodGoals'];
 const habD = (s, k, w) => { const i = k.indexOf('|'), d = k.slice(0, i); if (w && !okDay(d)) return {}; const H = w ? (s.habits = s.habits || {}) : s.habits || {}; const D = w ? (H.days = H.days || {}) : H.days || {}; return (w ? (D[d] = D[d] || {}) : D[d]) || {}; };
 const cyc = s => { const c = life(s).cycle = life(s).cycle || {}; c.periods = Array.isArray(c.periods) ? c.periods : []; return c; };
-/* удалённое начало периода помнится в gone (так читают и старые версии приложения), время удаления или возврата в goneT */
-export const goneOut = (c, k) => { if (!(c.gone || []).includes(k)) return; c.gone = c.gone.filter(x => x !== k); c.goneT = c.goneT || {}; c.goneT[k] = c.goneT[k] || 1; }; /* 1 = удаляли когда-то раньше: возвращённая запись новее */
+/* удалённое начало периода помнится в gone (так читают и старые версии приложения), время удаления в s.tomb['cp:дата'] */
+export const goneOut = (c, k) => { if ((c.gone || []).includes(k)) c.gone = c.gone.filter(x => x !== k); };
 const goneIn = (c, k) => { c.gone = [...new Set((c.gone || []).concat(k))].slice(-200); };
 export const SPECS = [
   listSpec('h', 'тренировка', (s, w) => (w ? arr(s, 'hist') : s.hist), keyH),
@@ -70,6 +70,7 @@ export const SPECS = [
   fieldSpec('p', 'профиль', (s, w) => (w ? (s.profile = s.profile || {}) : s.profile)),
   fieldSpec('s', 'настройка', (s, w) => (w ? (s.settings = s.settings || {}) : s.settings)),
   fieldSpec('w', 'расписание', (s, w) => (w ? (s.week = s.week || {}) : s.week)),
+  fieldSpec('fg', 'цель питания', (s, w) => (w ? (food(s).goals = food(s).goals || {}) : s.food && s.food.goals)),
   fieldSpec('n', 'заметка', (s, w) => (w ? (s.notes = s.notes || {}) : s.notes)),
   listSpec('c', 'комплекс', (s, w) => (w ? arr(s, 'cx') : s.cx), x => x.id),
   listSpec('x', 'своё упражнение', (s, w) => (w ? arr(s, 'custom') : s.custom), x => x.id),
@@ -108,17 +109,17 @@ export function recDiff(before, after) {
 const cur = (s, t, k) => (t === 'S' ? SECTIONS[k] && SECTIONS[k][0](s) : new Map(SPEC[t].get(s)).get(k));
 /* где лежит отметка правки: в самой записи (mt) или в s.fmt['вид:ключ']; ключи те же, что в app/rv.js (rvList, RV_LISTS, RV_FIELDS) */
 const SET_MT = new Set(['h', 'm', 'c', 'x', 'lm', 'li', 'fr', 'fs', 'cp']);
-const FMT = new Set(['p', 's', 'w', 'hb']), FMT_S = ['inv', 'foodGoals'];
+const FMT = new Set(['p', 's', 'w', 'hb', 'fg']), FMT_S = ['inv'];
 const FR_TS = new Set(['fr', 'sp']); /* их телефон сливает ещё и по ts */
-const NO_TOMB = new Set(['S', 'cp', 'sn', 'ap', 'sp', 'fd', 'n']);
+const NO_TOMB = new Set(['S', 'sn', 'ap', 'sp', 'fd', 'n']);
 /* отметки изменения, чтобы телефон с неотправленными правками принял его при слиянии, а не вернул прежнее (6.27).
    Ставятся здесь для любого инструмента по разнице «было → стало», поэтому забыть их в новом инструменте нельзя */
 function mark(s, t, k, now) {
   const v = cur(s, t, k), id = t + ':' + k; s.tomb = s.tomb || {}; s.fmt = s.fmt || {};
-  if (v === undefined) { if (!NO_TOMB.has(t)) s.tomb[id] = now; } else delete s.tomb[id];
+  /* период, который человек когда-то удалял, лежит у телефона в списке gone: отметка 1 («удаляли давно») даёт новой записи победить */
+  if (v === undefined) { if (!NO_TOMB.has(t)) s.tomb[id] = now; } else if (t === 'cp') s.tomb[id] = 1; else delete s.tomb[id];
   if (v && typeof v === 'object') { if (SET_MT.has(t)) v.mt = now; if (t === 'f') v.i.mt = now; if (FR_TS.has(t)) v.ts = now; if (t === 'S' && k === 'himp') v.ts = now; }
   if (FMT.has(t) || (t === 'S' && FMT_S.includes(k))) s.fmt[id] = now;
-  if (t === 'cp' && v === undefined) { const c = cyc(s); c.goneT = c.goneT || {}; c.goneT[k] = now; const K = Object.keys(c.goneT); if (K.length > 200) K.sort((a, b) => c.goneT[a] - c.goneT[b]).slice(0, K.length - 200).forEach(q => delete c.goneT[q]); }
   if (t === 'n') { s.nmt = s.nmt || {}; s.nmt[k] = now; }
 }
 export function stampChanges(s, before, now) { const ch = recDiff(before, s); for (const c of ch) mark(s, c.t, c.k, now); return ch; }
@@ -184,6 +185,7 @@ export function describe(changes) {
   return changes.slice(0, 30).map(c => {
     const sp = SPEC[c.t]; if (!sp) return '';
     if (c.t === 'p' || c.t === 's') return `${sp.name}: ${c.t === 'p' ? (PROF[c.k] || c.k) : c.k} ${short(c.b)} → ${short(c.a)}`;
+    if (c.t === 'fg') return `цель питания: ${{ kcal: 'калории', p: 'белки', f: 'жиры', c: 'углеводы', water: 'вода' }[c.k] || 'другое'} ${short(c.b)} → ${short(c.a)}`;
     if (c.t === 'w') return `расписание ${DN[+c.k] || c.k}: ${short(c.b)} → ${short(c.a)}`;
     if (c.t === 'fd') return `вода ${c.k}: ${(c.b && c.b.water) || 0} → ${(c.a && c.a.water) || 0} мл`;
     if (c.t === 'hb') { const i = c.k.indexOf('|'), q = c.k.slice(i + 1); return `${c.a ? '+' : '−'} привычка ${{ alc: 'алкоголь', energy: 'энергетик', smoke: 'курение', sweet: 'много сладкого', fast: 'фастфуд' }[q] || 'своя'}, ${c.k.slice(0, i)}`; }

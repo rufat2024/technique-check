@@ -55,9 +55,9 @@ document.addEventListener('click',async e=>{let b;if(e.target.closest('[data-hab
 {const rl=renderLife;renderLife=function(){if(LFS.pg==='hab'){if($('life').classList.contains('on'))renderHab();return}return rl.apply(this,arguments)}}
 {const rh=window.renderHealth;window.renderHealth=function(){rh.apply(this,arguments);try{const g=$('healthBox').querySelector('.hgrid');if(g&&!g.querySelector('[data-hab]'))g.insertAdjacentHTML('beforeend',habCard())}catch(e){}}}
 {const fs=forServer;forServer=function(){const o=fs.apply(this,arguments);try{o.habSum=habSummary(30)}catch(e){}return o}}
-{const mg=merge;merge=function(server,local){const m=mg.apply(this,arguments);try{const a=server.habits,b=local.habits;if(a||b){const A=a||{},B=b||{};const cs=new Map();(A.custom||[]).concat(B.custom||[]).forEach(c=>cs.set(c.id,c));const days={};new Set(Object.keys(A.days||{}).concat(Object.keys(B.days||{}))).forEach(d=>days[d]={});
- /* отметка за день: свежая правка побеждает, снятая не возвращается (6.27; раньше всегда побеждал телефон, и правка ИИ пропадала) */
- const fl=D=>{const o={};for(const d in (D||{}))for(const k in D[d]||{})o[d+'|'+k]=D[d][k]?1:0;return o},F=rvMergeFields('hb',fl(A.days),fl(B.days),server.fmt,local.fmt,m.tomb||{});for(const q in F)if(F[q]){const i=q.indexOf('|');days[q.slice(0,i)][q.slice(i+1)]=1}for(const d in days)if(!Object.keys(days[d]).length)delete days[d];m.habits={since:[A.since,B.since].filter(Boolean).sort()[0],custom:[...cs.values()],days}}}catch(e){}return m}}
+{const mg=merge;merge=function(server,local){const m=mg.apply(this,arguments);try{const a=server.habits,b=local.habits;if(a||b){const A=a||{},B=b||{};/* 6.27: снятая отметка и убранная привычка не возвращаются, свежая правка побеждает (rv.js) */
+ const tomb=m.tomb||{},F=rvMergeFields('hb',rvHab(A),rvHab(B),server.fmt,local.fmt,tomb),days={};for(const q in F){const i=q.indexOf('|'),d=q.slice(0,i);(days[d]=days[d]||{})[q.slice(i+1)]=F[q]}
+ m.habits=Object.assign({},B,A,{since:[A.since,B.since].filter(Boolean).sort()[0],custom:rvMergeObjs('hc',A.custom,B.custom,c=>c.id,tomb),days})}}catch(e){}return m}}
 /* достижения за привычки */
 (()=>{const add=(id,t,ico,n,d,f)=>ACH.push({id,t,ico,n,d,f:()=>{try{return f(habStats())}catch(e){return false}}});
  [[7,1,'Неделя без алкоголя'],[30,2,'Месяц без алкоголя'],[90,3,'Три месяца без алкоголя'],[180,3,'Полгода без алкоголя'],[365,4,'Год без алкоголя']].forEach(([n,t,nm])=>add('noalc'+n,t,'🍺',nm,n+' дней подряд без алкоголя',s=>s.alc.best>=n));

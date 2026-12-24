@@ -69,11 +69,11 @@ function cyDaySheet(d,only){const c=lifeState().cycle;const I=cyInfo();const x=c
   if((b=e.target.closest('[data-cyp]'))){x.pain=+b.dataset.cyp;el.querySelectorAll('[data-cyp]').forEach(q=>q.classList.toggle('on',q===b))}
   else if((b=e.target.closest('[data-cyf]'))){x.flow=+b.dataset.cyf;el.querySelectorAll('[data-cyf]').forEach(q=>q.classList.toggle('on',q===b))}
   else if((b=e.target.closest('[data-cys]'))){const k=b.dataset.cys;const i=x.sym.indexOf(k);if(i<0)x.sym.push(k);else x.sym.splice(i,1);b.classList.toggle('on')}
-  else if(e.target.closest('#cyS')){if(inP&&inP.s===d){c.periods=c.periods.filter(p=>p!==inP);c.gone=(c.gone||[]).concat(d).slice(-200);(c.goneT=c.goneT||{})[d]=Date.now()}else cyStart(d);save();closeSheet();renderLife()}
+  else if(e.target.closest('#cyS')){if(inP&&inP.s===d){c.periods=c.periods.filter(p=>p!==inP);c.gone=(c.gone||[]).concat(d).slice(-200)}else cyStart(d);save();closeSheet();renderLife()}
   else if(e.target.closest('#cyE')){const p=c.periods.filter(q=>q.s<=d).sort((a,b)=>a.s<b.s?1:-1)[0];if(!p||dDiff(d,p.s)>14){toast('Сначала отметь день начала');return}p.e=d;p.mt=Date.now();save();closeSheet();renderLife()}
   else if(e.target.closest('#cyOk')){if(x.pain||x.flow||x.sym.length)c.days[d]=x;else delete c.days[d];save();closeSheet();renderLife()}}})}
 const dLongL=d=>+d.slice(8)+' '+['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'][+d.slice(5,7)-1];
-function cyStart(d){const c=lifeState().cycle;if(c.periods.some(p=>Math.abs(dDiff(p.s,d))<10)){toast('Рядом уже есть отметка начала');return false}c.periods.push({s:d,e:null,mt:Date.now()});if(c.gone&&c.gone.includes(d)){c.gone=c.gone.filter(x=>x!==d);c.goneT=c.goneT||{};c.goneT[d]=c.goneT[d]||1/* удаляли раньше: возвращённое новее */}c.periods.sort((a,b)=>a.s<b.s?-1:1);return true}
+function cyStart(d){const c=lifeState().cycle;if(c.periods.some(p=>Math.abs(dDiff(p.s,d))<10)){toast('Рядом уже есть отметка начала');return false}c.periods.push({s:d,e:null,mt:Date.now()});if(c.gone)c.gone=c.gone.filter(x=>x!==d);c.periods.sort((a,b)=>a.s<b.s?-1:1);return true}
 function renderCycle(){const m=lifeMods(),I=cyInfo(),c=lifeState().cycle;const p=!!m.partner;const painDays=Object.entries(c.days).filter(([d,x])=>d>=dAgo(90)&&x.pain>=2).length;
  const big=!I.last?'—':I.on?'День '+I.day:I.late>0?'Задержка '+I.late+' дн.':'День '+I.day;const left=I.last?dDiff(I.next,today()):0;
  const prog=I.last?Math.min(100,I.day/I.len*100):0;

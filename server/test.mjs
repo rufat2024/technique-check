@@ -293,8 +293,8 @@ await t('6.27: каждая правка ИИ оставляет отметку,
  await mcp(B.mcp,'delete_exercise',{id:'u1'});let s=await getS();assert.ok(s.tomb['x:u1']>=t0);assert.ok(s.cx.find(c=>c.id==='c1').mt>=t0,'комплекс без отметки');
  await mcp(B.mcp,'delete_complex',{id:'c1'});s=await getS();assert.ok(s.tomb['c:c1']>=t0);assert.equal(s.week[0],null);assert.ok(s.fmt['w:0']>=t0);assert.ok(!s.fmt['w:1'],'отметка у нетронутого дня');
  await mcp(B.mcp,'save_complex',{id:'c2',name:'В',items:[{ex:'squat'}]});await mcp(B.mcp,'update_profile',{age:44,place:'gym'});await mcp(B.mcp,'set_app_settings',{settings:{rest:60},food_goals:{kcal:2500}});await mcp(B.mcp,'log_habit',{date:d,habit:'alc',on:false});await mcp(B.mcp,'log_cycle_periods',{periods:[{start:dA(30),end:dA(26)}],remove:[dA(60)]});
- s=await getS();assert.ok(s.cx[0].mt>=t0);for(const k of ['p:age','p:place','s:rest','S:foodGoals','S:inv','hb:'+d+'|alc'])assert.ok(s.fmt[k]>=t0,k);assert.ok(!s.fmt['p:height']);assert.ok(s.tomb['hb:'+d+'|alc']>=t0);
- const c=s.life.cycle;assert.ok(c.periods[0].mt>=t0&&c.goneT[dA(60)]>=t0&&c.gone.includes(dA(60)))});
+ s=await getS();assert.ok(s.cx[0].mt>=t0);for(const k of ['p:age','p:place','s:rest','fg:kcal','S:inv','hb:'+d+'|alc'])assert.ok(s.fmt[k]>=t0,k);assert.ok(!s.fmt['p:height']);assert.ok(s.tomb['hb:'+d+'|alc']>=t0);
+ const c=s.life.cycle;assert.ok(c.periods[0].mt>=t0&&s.tomb['cp:'+dA(60)]>=t0&&c.gone.includes(dA(60)))});
 await t('6.27: отмена срабатывает после синхронизации телефона, а если нечего отменять, правка остаётся неотменённой с причиной',async()=>{
  const undo=async tool=>{const e=(await call('/api/ai-edits',{token:B.token})).body.edits.find(x=>x.tool===tool&&!x.undone);assert.ok(e,'нет правки '+tool);const u=(await call('/api/ai-edits/'+e.id+'/undo',{method:'POST',token:B.token})).body;return{...u,left:!(await call('/api/ai-edits',{token:B.token})).body.edits.find(x=>x.id===e.id).undone}};
  const d=dA(1);await setS(st('Б',{share:{...ALLW(),set_rem:true,w_set_rem:true},settings:{rem:{food:{on:false}}},custom:[],food:{days:{[d]:{items:[],water:200,wl:[{id:'w1',ml:200}],w0:0}},shop:[]},habits:{days:{},custom:[]}}));
