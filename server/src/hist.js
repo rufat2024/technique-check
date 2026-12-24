@@ -14,8 +14,8 @@ export const PROTO = /__proto__|\\u00(5f|70|72|6f|74)/i;
 export const safeParse = t => (PROTO.test(t) ? JSON.parse(t, (k, v) => (k === '__proto__' ? undefined : v)) : JSON.parse(t));
 const J = x => JSON.stringify(x === undefined ? null : x);
 /* одинаковы ли две записи по смыслу: порядок полей не важен, отметки правки и то, что телефон дописывает сам (id тренировки,
-   расчётные калории), не считаются. Иначе после первой же синхронизации запись ИИ выглядела изменённой человеком */
-const MARKS = { h: ['mt', 'id', 'kcalSrc'], fr: ['mt', 'ts', 'id'], fs: ['mt', 'ts', 'id', 'ai'], sp: ['mt', 'ts', 'ai'], sn: ['mt', 'data', 'pic'], ap: ['mt', 'data', 'pic'] };
+   расчётные калории, решение про кардио wc), не считаются. Иначе после первой же синхронизации запись ИИ выглядела изменённой человеком */
+const MARKS = { h: ['mt', 'id', 'kcalSrc', 'wc'], fr: ['mt', 'ts', 'id'], fs: ['mt', 'ts', 'id', 'ai'], sp: ['mt', 'ts', 'ai'], sn: ['mt', 'data', 'pic'], ap: ['mt', 'data', 'pic'] };
 const sorted = (x, skip) => (Array.isArray(x) ? x.map(q => sorted(q, skip)) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).filter(k => !(skip && skip.includes(k))).sort().map(k => [k, sorted(x[k], k === 'i' ? ['mt'] : null)])) : x);
 /* точное равенство без сборки текста: почти все записи при правке ИИ не меняются, а текст собирать дорого */
 const eq = (a, b) => { if (a === b) return true; if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false; const k = Object.keys(a); if (k.length !== Object.keys(b).length) return false; for (const x of k) if (!eq(a[x], b[x])) return false; return true; };

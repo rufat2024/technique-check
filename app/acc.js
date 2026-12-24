@@ -38,7 +38,7 @@ async function sessSheet(){let r;try{r=await api('/api/sessions')}catch(e){toast
  const L=r.body.sessions,other=L.filter(x=>!x.cur).length,ai=r.body.mcpSeen;
  sheet(`<h2>Где выполнен вход</h2><div class="mut sm">Потерял или продал телефон? Выйди на нём отсюда: новых данных он больше не получит. Записи, которые на нём уже есть, там останутся.</div>
  <div class="list" style="margin-top:8px" id="seL">${L.map(x=>`<div class="row"><div class="sp"><b>${esc(x.dev||'Устройство')}</b><div class="mut xs">${x.cur?'это устройство':'последний раз: '+esc(sessDay(x.seen))}${x.first?' · вход: '+esc(sessDay(x.first)):''}</div></div>${x.cur?'':`<button class="pill" data-sex="${esc(x.id)}">Выйти</button>`}</div>`).join('')}
- <div class="row"><div class="sp"><b>ИИ по адресу MCP</b><div class="mut xs">${ai?'последний раз: '+esc(bkWhen(ai)):'пока не подключался'}</div></div></div></div>
+ <div class="row"><div class="sp"><b>ИИ по адресу MCP</b><div class="mut xs">${ai?'последний раз: '+esc(bkWhen(ai)):/* до 6.28 обращения не записывались: «не подключался» было бы неправдой */'данных о подключении нет'}</div></div></div></div>
  ${other?'<button class="btn" id="seAll" style="margin-top:14px">Выйти на остальных устройствах</button>':'<div class="mut sm" style="margin-top:12px">На других устройствах входа нет.</div>'}<button class="btn sec" data-close style="margin-top:12px">Закрыть</button>`,
   el=>{el.querySelector('#seL').onclick=e=>{const b=e.target.closest('[data-sex]');if(b)sessClose(b.dataset.sex,L.find(x=>x.id===b.dataset.sex).dev)};const a=el.querySelector('#seAll');if(a)a.onclick=()=>sessClose()})}
 /* на том устройстве был виден и адрес MCP: пока он прежний, по нему читают данные и без входа */

@@ -225,7 +225,7 @@ function healthReport(){const h=hcState();const td=today();const R={cards:[],tip
  R.tips=R.cards.flatMap(c=>c.tips.slice(0,1));return R}
 
 /* ---------- экран ---------- */
-function bars(list,val,goal,lab){const mx=Math.max(goal||0,...list.map(val),1);return`<div class="stp">${list.map(x=>`<div><i style="height:${Math.max(3,val(x)/mx*100)}%;${goal&&val(x)>=goal?'background:var(--ok)':''}"></i><span>${lab(x)}</span></div>`).join('')}</div>`}
+function bars(list,val,goal,lab){const mx=Math.max(goal||0,...list.map(val),1);return`<div class="stp">${list.map(x=>`<div><i style="height:${Math.max(3,val(x)/mx*100)}%;${goal&&val(x)>=goal?'background:var(--okF)':''}"></i><span>${lab(x)}</span></div>`).join('')}</div>`}
 /* ===== вкладка «Здоровье»: кольца дня, сводка, сетка карточек; всё открывается по нажатию ===== */
 const HL_C={kcal:'#f2683c',steps:'#58b947',min:'#3aa0e8'};
 function hlGoals(){const g=S.settings.hgoals=S.settings.hgoals||{};return{kcal:g.kcal||500,steps:g.steps||STEP_GOAL,min:g.min||30}}
@@ -308,7 +308,7 @@ let HP_D=7;
 function hpBlock(k,days){const P=HP[k];if(!P)return'';days=days||HP_D;const L=hpSeries(k,days),prev=hpSeries(k,days,days);const have=L.filter(x=>x.v>0),ph=prev.filter(x=>x.v>0);const goal=P.goal();const avg=a=>a.reduce((s,x)=>s+x.v,0)/a.length;
  const mx=Math.max(goal,...L.map(x=>x.v),1),mn=k==='body'||k==='hr'?Math.min(...have.map(x=>x.v),mx)*.9:0;
  const lab=(x,i)=>days<=7?DAYN[dow(x.d)]:(days<=30?(i%5===0?+x.d.slice(8):''):(i%15===0?dshort(x.d):''));
- const chart=`<div class="stp" style="gap:${days<=7?6:days<=30?3:1}px">${L.map((x,i)=>`<div><i style="height:${x.v?Math.max(4,(x.v-mn)/(mx-mn||1)*100):1}%;${x.v?'':'opacity:.2;'}${goal&&x.v>=goal?'background:var(--ok)':''}${days>30?';border-radius:2px':''}"></i><span style="white-space:nowrap">${lab(x,i)}</span></div>`).join('')}</div>`;
+ const chart=`<div class="stp" style="gap:${days<=7?6:days<=30?3:1}px">${L.map((x,i)=>`<div><i style="height:${x.v?Math.max(4,(x.v-mn)/(mx-mn||1)*100):1}%;${x.v?'':'opacity:.2;'}${goal&&x.v>=goal?'background:var(--okF)':''}${days>30?';border-radius:2px':''}"></i><span style="white-space:nowrap">${lab(x,i)}</span></div>`).join('')}</div>`;
  let sum='';if(!have.length)sum=`<div class="mut sm">За этот период данных пока нет. История копится с момента подключения.</div>`;
  else{const a=avg(have),best=have.reduce((p,x)=>(P.good<0?x.v<p.v:x.v>p.v)?x:p),it=[['в среднем',P.fmt(a)+P.unit]];
   if(k==='body'){const ch=have[have.length-1].v-have[0].v;it.push(['изменение',(ch>0?'+':ch<0?'−':'')+num(Math.abs(ch).toFixed(1))+' кг'],['замеров',have.length+''])}
