@@ -191,7 +191,11 @@ await t('свежая версия: записывает только владе
  assert.equal((await call('/api/app/latest')).body.rel,null);
  assert.equal((await call('/api/app/release',{method:'POST',token:env.PODHOD_TOKEN,body:R})).status,200);
  const g=(await call('/api/app/latest')).body.rel;assert.equal(g.code,230);assert.equal(g.sha256,R.sha256);assert.deepEqual(g.notes,['NookFit 5.93: обновление из приложения']);
- assert.equal((await call('/api/app/release',{method:'POST',token:env.PODHOD_TOKEN,body:{...R,code:229}})).status,409);assert.equal((await call('/api/app/latest')).body.rel.code,230)});
+ assert.equal((await call('/api/app/release',{method:'POST',token:env.PODHOD_TOKEN,body:{...R,code:229}})).status,409);assert.equal((await call('/api/app/latest')).body.rel.code,230);
+ /* описания прошлых версий: новые сверху, повтор сборки заменяет запись */
+ assert.equal((await call('/api/app/release',{method:'POST',token:env.PODHOD_TOKEN,body:{...R,code:231,ver:'5.94',url:R.url.replace('230','231'),notes:['NookFit 5.94: второе']}})).status,200);
+ assert.equal((await call('/api/app/release',{method:'POST',token:env.PODHOD_TOKEN,body:{...R,code:231,ver:'5.94',url:R.url.replace('230','231'),notes:['NookFit 5.94: второе, исправлено']}})).status,200);
+ const h=(await call('/api/app/latest')).body.hist;assert.deepEqual(h.map(x=>x.code),[231,230]);assert.equal(h[0].ver,'5.94');assert.deepEqual(h[0].notes,['NookFit 5.94: второе, исправлено']);assert.ok(!h[0].url&&!h[0].sha256)});
 await t('справочники: читают все без входа, отдаётся только изменившееся, записать нельзя',async()=>{
  const a=(await call('/api/cat')).body;assert.equal(a.fmt,1);assert.ok(/^[0-9a-f]{12}$/.test(a.v.food)&&a.v.ex&&a.v.cx);assert.ok(!a.items,'без get=1 записи не отдаются');assert.ok(a.n.food>300&&a.n.ex>150&&a.n.cx>=8);
  const b=(await call('/api/cat?get=1')).body;assert.equal(b.items.food.length,a.n.food);assert.equal(b.items.ex.length,a.n.ex);assert.equal(b.items.cx.length,a.n.cx);
