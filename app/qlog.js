@@ -1,4 +1,6 @@
-/* NookFit 6.17: «Запись» за любой прошедший день (день выбирается в окне, кнопка на прошедшем дне вкладки «Сегодня»),
+/* NookFit 6.18: плитка «Комплекс» в окне «+»: выбираешь свой комплекс, и открывается окно правки тренировки (editHist) с уже заполненными
+   упражнениями, подходами и весами; день и время меняются там же. В историю попадает только по «Сохранить». Сам комплекс и план недели не меняются.
+   NookFit 6.17: «Запись» за любой прошедший день (день выбирается в окне, кнопка на прошедшем дне вкладки «Сегодня»),
    «Записать и ещё» дописывает упражнения в ту же запись истории. План недели не меняется.
    NookFit 5.95 «Удобство записи» (Rufat выбрал карточкой 23.12: «Запись и Отдых»).
    1. «Запись»: плитка в окне «+». Упражнение, подходы, повторы, вес, и запись сразу уходит в историю без запуска тренировки
@@ -27,7 +29,7 @@ function qlPick(id){const E=EX(id),k=kindOf(E),l=lastFor(id),it=newItem(id);
  QL={id,k,sets:k==='cardio'?1:(l&&l.sets.length)||it.sets,reps:(l&&l.sets[0]&&l.sets[0].reps)||it.reps,w:/* гравитрон: в поле помощь без знака */Math.abs((l&&l.sets[0]&&l.sets[0].w)||(isAsst(EX(id))&&!l?asstStart():0)),last:l}}
 function qlLast(){for(let i=S.hist.length-1;i>=0;i--)if(S.hist[i].log&&S.hist[i].ex[0])return qlLive(S.hist[i].ex[0].id)?S.hist[i].ex[0].id:null;return null}
 function qlOpen(keep,day){if(!keep){/* «+» на вкладке «Сегодня» с выбранным прошедшим днём недели: запись сразу за этот день */
-  if(!day&&typeof view!=='undefined'&&view==='home'){const sd=weekDates()[selDay];if(sd<today())day=sd}QLD=day||'';QLR=null;QLT='';QLX={}}if(QLR&&(!S.hist.includes(QLR)||QLR.date!==qlDay()))QLR=null;
+  if(!day)day=qlDay0();QLD=day||'';QLR=null;QLT='';QLX={}}if(QLR&&(!S.hist.includes(QLR)||QLR.date!==qlDay()))QLR=null;
  if(!keep||!QL){const R=qlRecent();qlPick(qlLast()||R[0]||'pushup')}
  const E=EX(QL.id),k=QL.k,R=qlRecent(),chips=[QL.id].concat(R.filter(x=>x!==QL.id)).slice(0,4),l=QL.last;
  const was=l?(k==='cardio'?(l.sets[0].reps||0)+' мин':l.sets.length+' × '+l.sets[0].reps+(k==='time'?' с':'')+wx(l.sets[0].w)):'';
@@ -52,6 +54,18 @@ function qlOpen(keep,day){if(!keep){/* «+» на вкладке «Сегодн�
   el.querySelector('#qlD').onchange=e=>{const v=e.target.value;rd();QLD=/^\d{4}-\d\d-\d\d$/.test(v)&&v<today()?v:'';/* время «сейчас» относилось к сегодня */if(QLT===qlNow())QLT='';qlOpen(true)};
   el.querySelector('#qlOk').onclick=()=>{rd();const r=qlSave();if(r)toast(r)};
   el.querySelector('#qlMore').onclick=()=>{rd();const r=qlSave(true);if(r){toast(r);qlOpen(true)}}})}
+/* день по умолчанию: выбранный прошедший день недели на вкладке «Сегодня», иначе сегодня */
+function qlDay0(){if(typeof view!=='undefined'&&view==='home'){const sd=weekDates()[selDay];if(sd<today())return sd}return today()}
+/* черновик тренировки из комплекса (c=null: пустая): его ещё нет в истории, editHist добавит по «Сохранить» */
+function qlDraft(c,day){const d=day&&day<today()?day:today(),ts=d<today()?+new Date(d+'T12:00'):Date.now();
+ const ex=c?c.items.filter(i=>allEx().some(e=>e.id===i.ex)).map(i=>{const k=kindOf(EX(i.ex)),o={id:i.ex,kind:k,target:i.reps,full:true,sets:k==='cardio'?[{reps:i.reps}]:[...Array(Math.max(1,i.sets||1))].map(()=>k==='reps'?{reps:i.reps,w:i.w||0}:{reps:i.reps})};if(i.rest>0&&k!=='cardio')o.rp=i.rest;if(i.ss)o.ss=i.ss;return o}):[];
+ const rec={_new:1,id:'d'+Date.now().toString(36),date:d,ts,title:c?c.name:'Тренировка',dur:0,ex};if(c)rec.cx=c.id;
+ editHist(-1,false,{h:rec,d:rec,isNew:1})}
+function qlCxPick(){const day=qlDay0(),L=S.cx.filter(c=>c.items&&c.items.length);
+ sheet(`<h2 style="margin-bottom:4px">Комплекс</h2><div class="mut sm">Выбери комплекс: откроется тренировка${day<today()?' за '+qlDayTxt(day):''} с его упражнениями. День, подходы и вес там можно поправить.</div>
+ <div id="qlCx" style="margin-top:6px">${L.map(c=>`<button class="qle" data-qlc="${esc(c.id)}"><span class="sp"><b>${esc(c.name)}</b><span class="mut xs">${c.items.length} упр. · ${esc(c.items.slice(0,3).map(i=>EX(i.ex).n).join(', '))}${c.items.length>3?'…':''}</span></span><span class="mut">›</span></button>`).join('')||'<div class="mut" style="margin-top:12px">Своих комплексов пока нет.</div>'}
+ <button class="qle" data-qlc="" style="padding:8px 12px"><span class="sp"><b style="font-size:15px">Без комплекса</b><span class="mut xs">пустая тренировка, упражнения добавишь сам</span></span><span class="mut">›</span></button></div>`,el=>{
+  el.onclick=e=>{const b=e.target.closest('[data-qlc]');if(!b)return;qlDraft(b.dataset.qlc?S.cx.find(c=>c.id===b.dataset.qlc):null,day)}})}
 function qlSave(more){const q=QL,E=EX(q.id),k=q.k,sets=k==='cardio'?1:Math.round(q.sets),reps=Math.round(q.reps),w=k==='reps'?Math.round(q.w*100)/100:0;
  if(!(sets>=1&&sets<=20)){toast('Подходы: от 1 до 20');return''}if(!(reps>=1&&reps<=(k==='reps'?999:3600))){toast((k==='cardio'?'Минуты':k==='time'?'Секунды':'Повторы')+': число больше нуля');return''}if(!(w>=0&&w<=500)){toast('Вес: от 0 до 500 кг');return''}
  return qlSave2(q,E,k,sets,reps,isAsst(E)?-w||0:w,more)}
@@ -75,8 +89,8 @@ function qlSave2(q,E,k,sets,reps,w,more){
 {const f=window.renderHome;if(typeof f==='function')window.renderHome=function(){const r=f.apply(this,arguments);try{const sd=weekDates()[selDay];if(qlOn()&&sd<today()){const H=$('nextBox').querySelectorAll('.hero'),h=H[H.length-1];
   if(h&&!h.querySelector('[data-qld]')){const st=h.querySelector('[data-act="start"]'),b=`<button class="btn sec" data-qld="${sd}" style="margin-top:10px">✍️ Записать за ${qlDayTxt(sd)}</button>`;if(st)st.insertAdjacentHTML('afterend',b);else h.insertAdjacentHTML('beforeend',b)}}}catch(e){}return r}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-qld]');if(b)qlOpen(false,b.dataset.qld)});
-{const t0=qaTiles;qaTiles=function(){const T=t0();if(qlOn()){const i=T.findIndex(t=>t[0]==='wo');T.splice(i<0?T.length:i+1,0,['log','✍️','Запись','#e0862f'])}return T};
- const a0=qaAction;qaAction=function(k,fromSheet){if(k==='log'){closeSheet();return qlOpen()}return a0.apply(this,arguments)}}
+{const t0=qaTiles;qaTiles=function(){const T=t0(),i=T.findIndex(t=>t[0]==='wo'),N=[['cx','📋','Комплекс','#7a5cf0','tr']];if(qlOn())N.push(['log','✍️','Запись','#e0862f','tr']);T.splice(i<0?T.length:i+1,0,...N);return T};
+ const a0=qaAction;qaAction=function(k,fromSheet){if(k==='cx')return qlCxPick();if(k==='log'){closeSheet();return qlOpen()}return a0.apply(this,arguments)}}
 
 /* ===== «Отдых» ===== */
 function rsClose(a,end){const r=a.rs;if(!r)return;const s=a.ex[r.i]&&a.ex[r.i].sets[r.j],sec=Math.round((end-r.t)/1000);if(s&&s.done&&sec>=0&&sec<=1200)s.rs=sec;delete a.rs}

@@ -4,31 +4,24 @@
 /* ===== кнопка «+» ===== */
 const QA_WATER=250;
 function qaFab(){if($('qaFab'))return;const b=document.createElement('button');b.id='qaFab';b.className='qafab';b.setAttribute('aria-label','Быстро добавить');b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';b.onclick=()=>qaOpen();document.body.appendChild(b)}
-/* последние разные блюда за 2 недели: повтор в два нажатия (выбрал, сохранил) */
-function qaRecent(){const f=foodState(),out=[],seen=new Set();const ds_=Object.keys(f.days).filter(d=>d>=dAgo(14)).sort().reverse();
- for(const d of ds_){const L=(f.days[d].items||[]).slice().sort((a,b)=>(a.t||'')<(b.t||'')?1:-1);for(const it of L){const k=String(it.n||'').toLowerCase();if(!k||seen.has(k))continue;seen.add(k);out.push(it);if(out.length>=4)return out}}return out}
-const QA_UN={g:'г',ml:'мл',kg:'кг',l:'л',pc:'шт',por:'порц.'};
-function qaAmt(it){if(it.a>0&&it.u)return num(it.a)+' '+(QA_UN[it.u]||it.u);if(it.g>0)return Math.round(it.g)+' г';return(it.kcal||0)+' ккал'}
 function qaWaterNow(){return Math.round(foodSum(today()).water||0)}
+/* 6.18: плитки по группам (пятое поле: tr тренировки, eat питание, hl здоровье); «Недавнее» и нижняя полоска воды убраны по просьбе Rufat 24.12 */
+const QA_GRP=[['tr','Тренировки'],['eat','Питание'],['hl','Здоровье']];
 function qaTiles(){const m=typeof lifeMods==='function'?lifeMods():{};const T=[
- ['food','🍽','Еда','#f5683c'],['water','💧','Вода +'+QA_WATER,'#3a9be8'],['weight','⚖','Вес','#3bb273'],
- m.mood!==false?['mood','😊','Самочувствие','#f5a623']:null,['wo','🏋','Тренировка','#5b6cf0'],['cardio','🚴','Кардио','#ef6b5e'],
- ['habit','🌿','Привычки','#35c26b'],['scan',BC_I,'Штрихкод','#8b6cf0'],['meas','📏','Замеры','#19b5a5'],
- m.cycle?['cycle','🌸','Цикл','#ec6ead']:null].filter(Boolean);return T}
-function qaHtml(){const R=qaRecent(),g=foodGoals(),w=qaWaterNow();
- return`<h2 style="margin-bottom:4px">Добавить</h2>
- ${R.length?`<div class="mut xs" style="margin-top:8px">Недавнее</div><div class="qarc">${R.map((it,i)=>`<button data-qar="${i}"><b>${esc(it.n)}</b><span class="mut xs">${qaAmt(it)}</span></button>`).join('')}</div>`:''}
- <div class="qag">${qaTiles().map(([k,ic,n,c])=>`<button class="qs" data-qa="${k}"><span style="background:${c}">${ic}</span><b>${n}</b></button>`).join('')}</div>
- <div class="row qawl" id="qaWl"><span>💧</span><span class="sp"><b>${litr(w)} л</b> <span class="mut sm">из ${litr(g.water||2000)} л воды сегодня</span></span>${w>0?`<button class="lnk" id="qaWm">−${QA_WATER}</button>`:''}</div>`}
-function qaOpen(){if($('sheet').classList.contains('on')&&$('qaWl'))return;sheet(qaHtml(),el=>{
- el.onclick=e=>{let b;if((b=e.target.closest('[data-qa]')))qaAction(b.dataset.qa,true);
-  else if((b=e.target.closest('[data-qar]'))){const it=qaRecent()[+b.dataset.qar];if(it)qaFood(it)}
-  else if(e.target.closest('#qaWm')){qaWater(-QA_WATER)}}})}
-function qaFood(it){FD=today();closeSheet();if(it){window.REC_KEEP=it.u&&it.a>0?{n:it.n,u:it.u,a:it.a}:null;foodEdit(-1,{n:it.n})}else foodEdit(-1)}
-/* вода: одно нажатие, окно не закрывается, видно сколько уже и можно отменить */
+ ['wo','🏋','Тренировка','#5b6cf0','tr'],['cardio','🚴','Кардио','#ef6b5e','tr'],
+ ['food','🍽','Еда','#f5683c','eat'],['water','💧','Вода +'+QA_WATER,'#3a9be8','eat'],['scan',BC_I,'Штрихкод','#8b6cf0','eat'],
+ ['weight','⚖','Вес','#3bb273','hl'],['meas','📏','Замеры','#19b5a5','hl'],m.mood!==false?['mood','😊','Самочувствие','#f5a623','hl']:null,
+ ['habit','🌿','Привычки','#35c26b','hl'],m.cycle?['cycle','🌸','Цикл','#ec6ead','hl']:null].filter(Boolean);return T}
+function qaHtml(){const T=qaTiles();
+ return`<h2 style="margin-bottom:0">Добавить</h2><div id="qaG">${QA_GRP.map(([g,n])=>{const L=T.filter(t=>(t[4]||'hl')===g);return L.length?`<div class="qagr" data-qg="${g}"><div class="mut xs qagh">${n}</div><div class="qag">${L.map(([k,ic,n,c])=>`<button class="qs" data-qa="${k}"><span style="background:${c}">${ic}</span><b>${n}</b></button>`).join('')}</div></div>`:''}).join('')}</div>`}
+function qaOpen(){if($('sheet').classList.contains('on')&&$('qaG'))return;sheet(qaHtml(),el=>{
+ el.onclick=e=>{const b=e.target.closest('[data-qa]');if(b)qaAction(b.dataset.qa,true)}})}
+function qaFood(){FD=today();closeSheet();foodEdit(-1)}
+/* вода: одно нажатие, окно не закрывается; сколько уже выпито и «Отменить» показывает всплывающее сообщение */
 function qaWater(ml){const keep=FD;FD=today();try{foodWater(ml);wlSum(foodDay(today()))}finally{FD=keep}save();
- const box=$('qaWl');if(box){const t=document.createElement('div');t.innerHTML=qaHtml();const n=t.querySelector('#qaWl');if(n)box.replaceWith(n)}
- toast(ml>0?'💧 +'+ml+' мл · всего '+litr(qaWaterNow())+' л':'Убрал '+(-ml)+' мл');try{if(view==='eat')renderFood();else if(view==='sum')renderSum()}catch(e){}nfwPush()}
+ if(ml>0){toast('💧 +'+ml+' мл · всего '+litr(qaWaterNow())+' л');const e=$('toast'),u=document.createElement('button');u.id='qaWu';u.textContent='Отменить';u.style.cssText='margin-left:12px;padding:4px 10px;border-radius:10px;border:0;background:rgba(255,255,255,.22);color:inherit;font:inherit;font-weight:700;pointer-events:auto;cursor:pointer';
+  u.onclick=ev=>{ev.stopPropagation();e.style.pointerEvents='';qaWater(-ml)};e.appendChild(u);e.style.pointerEvents='auto';clearTimeout(toast.t);toast.t=setTimeout(()=>{e.classList.remove('on');e.style.pointerEvents=''},5000)}
+ else toast('Убрал '+(-ml)+' мл · всего '+litr(qaWaterNow())+' л');try{if(view==='eat')renderFood();else if(view==='sum')renderSum()}catch(e){}nfwPush()}
 function qaAction(k,fromSheet){
  if(k==='water'){if(!fromSheet)toast('💧 +'+QA_WATER+' мл');return qaWater(QA_WATER)}
  if(k==='food')return qaFood();
