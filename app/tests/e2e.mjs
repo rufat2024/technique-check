@@ -584,11 +584,14 @@ await test('Достижения: значок растёт по уровням'
  const t1=await pg.innerText('#achBox [data-fam=mood]');ok(t1.includes('2/4')&&t1.includes('50 отметок состояния')&&t1.includes('50 из 200'),'значок не вырос: '+t1);
  await pg.click('#achBox [data-fam=mood]');const s=await pg.innerText('#sheetIn');ok(s.includes('уровень 2 из 4')&&s.includes('200 отметок')&&s.includes('500 отметок'),'нет списка уровней: '+s.slice(0,200));});
 await test('Восстановление: фигура по телосложению и зоны мышц',async pg=>{
- await ev(pg,()=>{S.profile.sex='m';S.profile.height=181;S.meas=[{date:today(),weight:98,fat:28}];show('rec')});ok(await ev(pg,()=>document.querySelector('#bodyMap .bm').dataset.bd)==='m8','фигура '+await ev(pg,()=>document.querySelector('#bodyMap .bm').dataset.bd));
- ok(await ev(pg,()=>[...document.querySelectorAll('#bodyMap .bdf img')].map(i=>i.getAttribute('src')).join())==='img/bd/mf8.webp,img/bd/mb8.webp','картинки фигуры');
- ok(await pg.innerText('#bodyMap .bdcap')==='Телосложение: полное','подпись типа: '+await pg.innerText('#bodyMap .bdcap'));
- await ev(pg,()=>{S.meas=[{date:today(),weight:72,fat:11}];renderRec()});ok(await ev(pg,()=>bdType().n)===2,'худой атлет: '+await ev(pg,()=>bdType().n));
- await ev(pg,()=>{S.profile.sex='f';S.profile.height=165;S.meas=[{date:today(),weight:60,fat:27}];renderRec()});ok(await ev(pg,()=>document.querySelector('#bodyMap .bm').dataset.bd)==='f5','женская фигура');
+ await ev(pg,()=>{S.profile.sex='m';S.profile.height=181;S.meas=[{date:today(),weight:98,fat:28}];show('rec')});ok(await ev(pg,()=>document.querySelector('#bodyMap .bm').dataset.bd)==='m9','фигура '+await ev(pg,()=>document.querySelector('#bodyMap .bm').dataset.bd));
+ ok(await ev(pg,()=>[...document.querySelectorAll('#bodyMap .bdf img')].map(i=>i.getAttribute('src')).join())==='img/bd/mf9.webp,img/bd/mb9.webp','картинки фигуры');
+ ok(await pg.innerText('#bodyMap .bdcap')==='Телосложение: плотное','подпись типа: '+await pg.innerText('#bodyMap .bdcap'));
+ await ev(pg,()=>{S.meas=[{date:today(),weight:72,fat:11}];renderRec()});ok(await ev(pg,()=>bdType().n)===3,'худой атлет: '+await ev(pg,()=>bdType().n));
+ await ev(pg,()=>{S.profile.sex='f';S.profile.height=165;S.meas=[{date:today(),weight:60,fat:27}];renderRec()});ok(await ev(pg,()=>document.querySelector('#bodyMap .bm').dataset.bd)==='f2','женская фигура');
+ /* 6.17: тип для картинки и слово в «Составе тела» считаются одним расчётом */
+ for(const [w,f] of [[98,28],[72,11],[80,20],[60,30],[110,35]]){const r=await ev(pg,([w,f])=>{S.profile.sex='m';S.meas=[{date:today(),weight:w,fat:f}];return[bdName(),compLast().c.type]},[w,f]);ok(r[0]===r[1],'тип расходится: '+r)}
+ await ev(pg,()=>{S.profile.sex='f'});
  await ev(pg,()=>{S.meas=[];renderRec()});ok(await ev(pg,()=>bdType().n)===5,'без данных средняя');
  ok(await ev(pg,async()=>{const r=await fetch('img/bd/fb9.webp');return r.ok}),'файл фигуры не найден');
  await pg.locator('#bodyMap [data-m=glutes]').first().click({force:true});ok((await pg.innerText('#sheet.on h2')).includes('Ягодиц'),'не открылась мышца');});

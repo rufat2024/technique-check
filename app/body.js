@@ -6,10 +6,14 @@ const BD_PROF={"mf1":[0.035,0.088,0.096,0.108,0.096,0.069,0.069,0.142,0.25,0.269
 /* m, y (0 макушка .. 1 стопы), u (доля полуширины силуэта на высоте yw), ry, ru, yw */
 const BD_BLOB={f:[['shoulders',.235,.78,.03,.24],['chest',.29,.3,.036,.3],['biceps',.325,.84,.04,.15],['forearms',.455,.88,.05,.12],['abs',.4,0,.058,.2],['obliques',.405,.44,.045,.1],['quads',.655,.5,.075,.34,.655],['calves',.855,.5,.05,.26]],
  b:[['traps',.225,0,.035,.36,.235],['shoulders',.24,.8,.03,.22],['lats',.33,.36,.05,.24],['triceps',.325,.85,.04,.15],['forearms',.455,.88,.05,.12],['lowback',.425,0,.03,.3],['glutes',.525,.46,.042,.42,.64],['hams',.675,.5,.06,.32],['calves',.845,.5,.055,.3]]};
-function bdType(){const p=S.profile||{},f=p.sex==='f';let w=null,fat=null;try{w=curWeight();fat=lastM('fat');if(fat==null)fat=navyFat()}catch(e){}const h=(p.height||0)/100;let r=1,c=1;
- if(fat!=null){r=f?(fat<22?0:fat<32?1:2):(fat<15?0:fat<25?1:2);if(w&&h){const ffmi=w*(1-fat/100)/(h*h)-(r===2?1.5:r===1?.5:0);c=f?(ffmi<15.5?0:ffmi<17.5?1:2):(ffmi<18.5?0:ffmi<21?1:2)}}
- else if(w&&h){const b=w/(h*h);r=b<22?0:b<27?1:2}
- return{sex:f?'f':'m',n:r*3+c+1}}
+/* Тип телосложения считается в одном месте, bodyComp (comp.js): та же запись веса и жира, что на экране «Состав тела»,
+   поэтому картинка, подпись под ней и слово в составе тела всегда совпадают. Нет жира с весов — жир по обхватам; нет и его — по ИМТ. */
+function bdType(){const p=S.profile||{},f=p.sex==='f';let n=5;
+ try{let c=null;const L=typeof compLast==='function'?compLast():null;if(L&&L.c)c=L.c;
+  else{const w=curWeight(),nf=navyFat();if(w&&nf!=null&&typeof bodyComp==='function')c=bodyComp(w,nf,p);
+   if(!c&&w&&p.height){const b=w/(p.height/100)**2;n=(b<22?0:b<27?1:2)*3+2}}
+  if(c&&c.tn)n=c.tn}catch(e){}
+ return{sex:f?'f':'m',n}}
 function bdHw(P,y){const t=Math.max(0,Math.min(40,y*40)),i=Math.floor(t),j=Math.min(40,i+1);return P[i]+(P[j]-P[i])*(t-i)}
 function bdFig(rec,side,T){const key=T.sex+side+T.n,P=BD_PROF[key],W=260,H=560,src='img/bd/'+key+'.webp';
  const el=BD_BLOB[side].map(b=>{const hw=bdHw(P,b[5]||b[1])*W,cy=6+548*b[1],rx=Math.max(7,b[4]*hw),ry=b[3]*548,col=recColor(rec[b[0]]);return(b[2]?[-1,1]:[0]).map(s=>`<ellipse data-m="${b[0]}" cx="${(W/2+s*b[2]*hw).toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${col}"/>`).join('')}).join('');

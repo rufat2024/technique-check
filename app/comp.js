@@ -21,7 +21,7 @@ function bodyComp(w,fat,p){if(!(w>0)||fat==null||!p.height)return null;const f=p
  const fl=fat<fs[1]?0:fat<fs[2]?1:2,ml=muscle<ms[0]?0:muscle<ms[1]?1:2;
  const type=BD_NAMES[fl][ml];
  const r1=x=>Math.round(x*10)/10;
- return{score:Math.max(1,Math.round(100-d)),bmi:r1(bmi),fat:r1(fat),fatkg:r1(w*fat/100),water:r1(water),bmr:Math.round(bmr),bmrGoal:Math.round(bmrGoal),visc:Math.floor(visc),protein:r1(protein),muscle:r1(muscle),bone:Math.round(bone*100)/100,bodyAge,ideal:r1(ideal),type}}
+ return{score:Math.max(1,Math.round(100-d)),bmi:r1(bmi),fat:r1(fat),fatkg:r1(w*fat/100),water:r1(water),bmr:Math.round(bmr),bmrGoal:Math.round(bmrGoal),visc:Math.floor(visc),protein:r1(protein),muscle:r1(muscle),bone:Math.round(bone*100)/100,bodyAge,ideal:r1(ideal),type,tn:fl*3+ml+1}}
 const CK={fatkg:['Жир, кг','кг'],muscle:['Мышцы','кг'],water:['Вода','%'],visc:['Висцеральный жир',''],score:['Оценка тела','']};
 function mval(m,k){if(MKEYS[k])return m[k];if(m.weight==null||m.fat==null)return null;const c=bodyComp(m.weight,m.fat,S.profile);return c?c[k]:null}
 const ZC={b:'#4aa8ff',g:'#7ed957',y:'#f5b82e',r:'#ef5350'};
