@@ -170,14 +170,50 @@ function say(t){if(!S.settings.voice||!t)return;try{const T=window.Capacitor&&Ca
  if(window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';speechSynthesis.speak(u)}}catch(e){}}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)}
 
+/* ---------- единый список окон ---------- */
+/* Окно: всё, что закрывает экран, то есть шторка (#sheet), отдых (#rest) и полноэкранные окна (.full). Видимым считается окно с классом on,
+   если оно не свёрнуто (min), не встроено в страницу (emb) и не лежит внутри закрытого окна: отдых живёт внутри экрана тренировки.
+   По этому списку работают «Назад», свайпы (swipe.js), потягивание (art.js), запрет прокрутки страницы и место тостов (классы на body).
+   Новое окно: класс full и openFull(id), больше ничего. Закрывается оно своей стрелкой в шапке, а если её нет или закрытие особое, правило пишется в how */
+const WIN={
+ up:e=>e.parentNode.closest('.full'),
+ on:id=>{const e=$(id);return!!e&&e.classList.contains('on')},
+ z:e=>+getComputedStyle(WIN.up(e)||e).zIndex||0,
+ seen(e){const p=WIN.up(e);return!e.classList.contains('min')&&!e.classList.contains('emb')&&(!p||p.classList.contains('on'))},
+ list:()=>[...document.querySelectorAll('.full.on,.sheet.on')].filter(WIN.seen),
+ /* верхнее: по z-index, при равном последнее в разметке, как рисует браузер */
+ top(){WIN.sync();return WIN.list().reduce((t,e)=>!t||WIN.z(e)>=WIN.z(t)?e:t,null)},
+ /* :has() понимают WebView с версии 105, в Nox и на старых телефонах он молчит, поэтому состояние окон лежит классами на body */
+ sync(){const c=document.body.classList;c.toggle('win-on',!!WIN.list().length);for(const id of ['wo','onb','rest'])c.toggle(id+'-on',WIN.on(id))},
+ /* класс on местами ставят напрямую, мимо openFull и sheet: следим за самими окнами */
+ eye:new MutationObserver(()=>WIN.sync()),
+ watch(e){WIN.eye.observe(e,{attributes:true,attributeFilter:['class']})},
+ /* закрыть так, как закрывает своя кнопка окна: с сохранением, вопросом или возвратом туда, откуда открыли */
+ close(e){const f=WIN.how[e.id],b=f?null:e.querySelector('.topbar .ib');if(f)f();else if(b)b.click();else closeFull(e.id)},
+ how:{
+  /* в пошаговом окне «Назад» ведёт на шаг раньше */
+  sheet(){const b=$('sheetIn').querySelector('[data-sback]');if(b)b.click();else sheetLeave()},
+  /* «Назад» во время отдыха не отменяет отдых: таймер идёт дальше и вернётся при открытии тренировки */
+  rest(){if(S.active&&S.active.rest&&WIN.on('wo')){clearInterval(rest.t);$('rest').classList.remove('on');closeWorkout()}else stopRest()},
+  wo(){if(WIN.on('rest'))WIN.how.rest();else closeWorkout()},
+  onb(){const b=$('obBack');if(b)b.click();else onbClose()},
+  sld(){$('slX').click()}}};
+document.querySelectorAll('.full,.sheet').forEach(WIN.watch);
+
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
 const APP_VER='6.26';
-function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
+function sheet(html,onReady){ASK_R=null;sheetGone();{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
-function closeSheet(){$('sheet').classList.remove('on');const r=ASK_R;ASK_R=null;if(r)r(false);syncSoon()}
-$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet();if(e.target.closest('[data-close]'))closeSheet()});
+function closeSheet(){$('sheet').classList.remove('on');const r=ASK_R;ASK_R=null;if(r)r(false);sheetGone();syncSoon()}
+/* sheetOff(f) сразу после sheet(): f сработает один раз, когда это окно ушло с экрана любым способом (закрыли или открыли вместо него другое) */
+let SH_OFF=null;
+function sheetOff(f){SH_OFF=f}
+function sheetGone(){const f=SH_OFF;SH_OFF=null;if(f)f()}
+/* ушли из окна мимо его кнопок («Назад», касание фона, свайп). У формы с несохранёнными правками в sheetIn.leave лежит вопрос */
+function sheetLeave(){const q=$('sheetIn').leave;if(!q){closeSheet();return}ask(q,'Выйти','Продолжить',true)}
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')sheetLeave();if(e.target.closest('[data-close]'))closeSheet()});
 /* keep: вопрос задан поверх формы. При отказе форма возвращается той же, с тем, что в неё ввели */
 function ask(text,yes,no='Отмена',keep){const form=keep&&$('sheet').classList.contains('on')?$('sheetIn'):null,top=form?form.scrollTop:0;
  return new Promise(res=>{const r=v=>{ASK_R=null;if(!v&&form){$('sheetIn').replaceWith(form);$('sheet').classList.add('on');form.scrollTop=top}res(v)};
@@ -193,7 +229,7 @@ document.querySelector('nav').addEventListener('click',e=>{const b=e.target.clos
 function render(){({sum:()=>{if(typeof renderSum==='function')renderSum()},eat:()=>{if(typeof renderFood==='function')renderFood()},hl:()=>{if(typeof renderHealth==='function')renderHealth()},home:renderHome,cx:renderCx,lib:renderLib,rec:renderRec,me:renderMe})[view]()}
 function openFull(id){/* новое окно всегда выше уже открытых (раньше «Добавить упражнение» и «Инвентарь» открывались под тренировкой и мастером) */
  if(!$(id).classList.contains('on')&&!$(id).classList.contains('emb')){let z=15;/* встроенный в страницу справочник (.emb) окном не считается: из-за него тренировка вставала выше таймера кардио */document.querySelectorAll('.full.on:not(.emb)').forEach(e=>{const q=+e.style.zIndex||15;if(q<30)z=Math.max(z,q+1)});$(id).style.zIndex=Math.min(29,z)}
- $(id).classList.add('on');$(id).scrollTop=0}
+ WIN.watch($(id));$(id).classList.add('on');$(id).scrollTop=0}
 function closeFull(id){$(id).classList.remove('on');$(id).style.zIndex='';if(id==='exd')cancelAnimationFrame(animRaf);render();if(id==='cxe')syncSoon()}
 
 /* ================= аналитика ================= */
@@ -394,7 +430,7 @@ function renderHome(){
   <details style="margin-top:10px"${c.items.length<=3?' open':''}><summary class="mut sm" style="cursor:pointer;padding:6px 0">Что в тренировке</summary>${c.items.map(i=>{const E=EX(i.ex);const sg=suggestion(i);return`<div class="exr" data-ex="${E.id}"><div class="th">${thumb(E)}</div><div class="sp"><h3>${esc(E.n)}</h3><div class="mut sm">${itemLine(i)}</div>${sg?`<div class="tip ${sg.up?'up':''}">${esc(sg.t)}</div>`:''}</div><span class="mut">›</span></div>`}).join('')}</details></div>`}
  $('nextBox').innerHTML=html;if($('homePlan'))$('homePlan').onclick=()=>planWizard();
 }
-$('v-home').addEventListener('click',e=>{const b=e.target.closest('[data-hg]');if(!b)return;const g=b.dataset.hg;if(g==='rec')show('rec');else if(g==='cx')show('cx');else if(g==='hl'){if(typeof HLT!=='undefined')HLT='ov';show('hl')}else{window.ME_FROM=view;meGrp=g;show('me')}});
+$('v-home').addEventListener('click',e=>{const b=e.target.closest('[data-hg]');if(!b)return;const g=b.dataset.hg;if(g==='rec')show('rec');else if(g==='cx')show('cx');else if(g==='hl'){/* «Здоровье» скрыто: вместо вкладки сразу график кардиобаллов */if(!sectOn('hl')){openMet('load');return}if(typeof HLT!=='undefined')HLT='ov';show('hl')}else{window.ME_FROM=view;meGrp=g;show('me')}});
 $('recBack').onclick=()=>show('home');$('homeMore').onclick=homeMenu;
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;selDay=+b.dataset.i;renderHome()});
 $('streakPill').onclick=()=>{window.ME_FROM=view;meGrp='hist';show('me')};
@@ -690,6 +726,7 @@ function loadWeek(){const days=[];for(let i=6;i>=0;i--){const d=ds(new Date(Date
 /* упражнения комплекса в виде записи истории: подходы, повторы и веса как в комплексе (новая тренировка из комплекса, «Обновить из комплекса») */
 function cxToEx(c){return c.items.filter(i=>allEx().some(e=>e.id===i.ex)).map(i=>{const k=kindOf(EX(i.ex)),o={id:i.ex,kind:k,target:i.reps,full:true,sets:k==='cardio'?[{reps:i.reps}]:[...Array(Math.max(1,i.sets||1))].map(()=>k==='reps'?{reps:i.reps,w:i.w||0}:{reps:i.reps})};if(i.rest>0&&k!=='cardio')o.rp=i.rest;if(i.ss)o.ss=i.ss;return o})}
 /* 6.18: d._new — тренировка за день, собранная вручную (qlog.js): её ещё нет в истории, она попадает туда только по «Сохранить» */
+const HE_EDIT=new WeakSet();
 function editHist(idx,fresh,dr){const h=dr?dr.h:S.hist[idx];if(!h)return;const d=dr?dr.d:clone(h),dm0=Math.round((h.dur||0)/60),hm=t=>{const x=new Date(t);return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')},tm0=d.ts?hm(d.ts):'',/* 6.23: комплекс, из которого эта тренировка (удалённый или пустой не показываем) */hc=d.cx&&S.cx.find(c=>c.id===d.cx&&c.items&&c.items.length)||null;
  const at=()=>{const i=S.hist.indexOf(h);return i>=0?i:S.hist.findIndex(x=>rvIdH(x)===rvIdH(h))};
  const lost=()=>{closeSheet();render();toast('Этой тренировки уже нет в истории')};
@@ -709,6 +746,9 @@ function editHist(idx,fresh,dr){const h=dr?dr.h:S.hist[idx];if(!h)return;const d
   const q=s=>el.querySelector(s);const nv=s=>{const x=parseFloat(String(q(s).value).replace(',','.'));return x>0?x:null};
   const heK0=histKcal(d)||undefined;
   const read=()=>{d.title=q('#heT').value.trim()||h.title||'Тренировка';{const nt=q('#heN').value.trim();if(nt)d.note=nt;else delete d.note}/* другой день: время начала сдвигается вместе с датой, но не в будущее */{const nd=q('#heD').value;if(/^\d{4}-\d\d-\d\d$/.test(nd)&&(nd<=today()||d._new)&&nd!==d.date){const k=Math.round((new Date(nd+'T12:00')-new Date(d.date+'T12:00'))/864e5);if(d.ts){const t=new Date(d.ts);t.setDate(t.getDate()+k);d.ts=Math.min(+t,Date.now())}d.date=nd}}/* время начала поменяли руками: ставим его на день записи, но не в будущее */{const tv=q('#heTm').value.slice(0,5);if(/^\d\d:\d\d$/.test(tv)&&tv!==(d.ts?hm(d.ts):''))d.ts=Math.min(+new Date(d.date+'T'+tv),Date.now())}const dm=nv('#heDur')||0;/* минуты не трогали: секунды остаются точными (R4) */d.dur=dm===dm0?h.dur:Math.round(dm*60);{const kv=nv('#heKc')||undefined;if(kv!==heK0){d.kcal=kv;d.kcalMan=kv?1:undefined}}d.hrAvg=nv('#heHa')||undefined;d.hrMax=nv('#heHm')||undefined;el.querySelectorAll('[data-hs]').forEach(i=>{const[a,b,c]=i.dataset.hs.split('.');const v=parseFloat(String(i.value).replace(',','.'));d.ex[+a].sets[+b][c]=v>=0?(c==='w'&&isAsst(EX(d.ex[+a].id))?-v||0:v):0})};
+  /* окно с правками не закрывается молча: «Назад» и касание фона спрашивают. Пометка живёт на черновике d, он переживает перерисовки окна */
+  const LV='Выйти без сохранения? Правки в этой тренировке пропадут.',touch=()=>{HE_EDIT.add(d);el.leave=LV};if(HE_EDIT.has(d))el.leave=LV;
+  el.addEventListener('input',touch);el.addEventListener('click',ev=>{const b=ev.target.closest('button');if(b&&b.id!=='heCx'&&b.id!=='heDel'&&b.dataset.close==null)touch()},true);
   d.ex.forEach((e,i)=>rateBind(el,'heR'+i,v=>e.rate=v));
   el.addEventListener('click',ev=>{let b;if(b=ev.target.closest('[data-hx]')){read();const[a,j]=b.dataset.hx.split('.');if(d.ex[+a].sets.length>1){d.ex[+a].sets.splice(+j,1);editHist(idx,fresh,{h,d,isNew:dr&&dr.isNew})}else toast(d.ex.length>1?'Последний подход: упражнение целиком убирает кнопка «Убрать»':'Последний подход: удали упражнение через «Удалить тренировку» или оставь')}
    else if(b=ev.target.closest('[data-hxe]')){read();const a=+b.dataset.hxe;ask('Убрать «'+esc(EX(d.ex[a].id).n)+'» из этой тренировки?','Убрать','Отмена',true).then(y=>{if(y){d.ex.splice(a,1);editHist(idx,fresh,{h,d,isNew:dr&&dr.isNew})}})}
@@ -1140,16 +1180,14 @@ async function setupRemind(){const N=window.Capacitor&&Capacitor.Plugins&&Capaci
 function openCheck(id,name){if(typeof hrKeep==='function')hrKeep();try{if(localStorage.getItem('podhod-chk-facing-ch')){S.settings.camFace=localStorage.getItem('podhod-chk-facing')||'environment';localStorage.removeItem('podhod-chk-facing-ch')}localStorage.setItem('podhod-chk-facing',S.settings.camFace||'environment');localStorage.setItem('podhod-chk-voice',S.settings.camVoice===false?'0':'1');if(S.active&&$('wo').classList.contains('on'))localStorage.setItem('podhod-back-wo','1');else localStorage.removeItem('podhod-back-wo');localStorage.setItem('fitai-ex',id);localStorage.setItem('fitai-exname',name||'');{const A=allEx().find(e=>e.n===name&&EX_ANI.has(e.id));localStorage.setItem('podhod-chk-ani',A?A.id:EX_ANI.has(id)?id:'')}localStorage.setItem('podhod-chk-lock',id?'1':'');localStorage.setItem('podhod-chk-delay',S.settings.camDelay||0)}catch(e){}try{sessionStorage.setItem('nf-ret',JSON.stringify({v:view,ex:$('exd').classList.contains('on')?window.EXD_ID:''}))}catch(e){}S.flags.checked=true;save();location.href=CHECK_URL}
 
 /* кнопка «Назад» на Android */
-/* одно правило и для кнопки телефона, и для «Назад» в браузере: сначала закрыть окно, потом вернуться на главную вкладку */
+/* одно правило и для кнопки телефона, и для «Назад» в браузере: закрыть верхнее окно (WIN), выйти из раздела, вернуться на «Сводку», а с неё свернуть приложение */
 function backKey(){
-  if($('sheet').classList.contains('on')){/* в пошаговом окне «Назад» ведёт на шаг раньше */const sb=$('sheetIn').querySelector('[data-sback]');if(sb)sb.click();else closeSheet();return true}
-  /* «Назад» во время отдыха не отменяет отдых: таймер идёт дальше и вернётся при открытии тренировки */
-  if($('rest').classList.contains('on')){if(S.active&&S.active.rest&&$('wo').classList.contains('on')){clearInterval(rest.t);$('rest').classList.remove('on');closeWorkout()}else stopRest();return true}
-  if($('bk').classList.contains('on')){$('bkClose').click();return true}
-  if($('onb').classList.contains('on')){const bb=document.getElementById('obBack');if(bb)bb.click();else onbClose();return true}
-  for(const id of ['pick','exd','cxe','stg','fref','fnut','life','met','wo'])if($(id).classList.contains('on')){/* встроенный справочник на скрытой вкладке «Питание» — не окно (разбор 5.37, NF02) */if(id==='fref'&&$(id).classList.contains('emb')&&view!=='eat')continue;if(id==='wo')closeWorkout();else if(id==='cxe')$('cxeBack').click();else if(id==='stg'&&$('stBack'))$('stBack').click();/* как стрелка: из раздела к списку настроек (разбор 5.37, NF04) */else closeFull(id);return true}
+  const e=WIN.top();if(e){WIN.close(e);return true}
+  /* справочник встроен в «Питание» вкладкой: «Назад» ведёт к дневнику; на скрытой вкладке он ничего не перехватывает (разбор 5.37, NF02) */
+  if(view==='eat'&&$('fref').classList.contains('emb')&&WIN.on('fref')){closeFull('fref');return true}
   if(view==='me'&&meGrp){$('meBack').click();return true}
-  if(view!=='hl'){show(view==='rec'||view==='cx'?'home':'hl');return true}
+  /* «Сводка» есть всегда, остальные разделы можно скрыть; «Восстановление» — страница внутри «Тренировок» */
+  if(view!=='sum'){show(view==='rec'?'home':'sum');return true}
   return false}
 try{const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
  if(A)A.addListener('backButton',()=>{if(!backKey())A.minimizeApp?A.minimizeApp():A.exitApp()});
@@ -1181,11 +1219,14 @@ function yieldStock(){saveFlush();const D=stockSettings(),k=S.settings;['theme',
 async function googleLogin(){let id;try{id=await googleIdToken()}catch(e){const m=String(e&&e.message||e);toast(/cancel|отмен/i.test(m)?'Вход отменён':'Не получилось войти: '+m.slice(0,90));return false}
  let r;try{const f=await fetch(SERVER+'/api/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:id})});r={status:f.status,body:await f.json().catch(()=>null)}}catch(e){toast('Нет связи с сервером, попробуй позже');return false}
  if(r.status!==200||!r.body||!r.body.token){toast('Сервер не принял вход'+(r.body&&r.body.reason?': '+r.body.reason:''));return false}
- const b=r.body;S.sync={url:SERVER,token:b.token,mcp:b.mcp,user:b.user,base:0,google:true};if(!S.profile.name&&b.user&&b.user.name)S.profile.name=String(b.user.name).split(' ')[0];persist();
+ const b=r.body;let how='';
+ if(b.hasState&&!phoneEmpty()){/* вход записывается только после выбора: закрыл окно любым способом, значит, передумал. Прежний S.sync не тронут, выданный вход отзываем */
+  how=await new Promise(res=>{sheet(`<h2>В аккаунте уже есть данные</h2><div class="mut sm">На этом телефоне тоже есть тренировки и замеры. Что сделать?</div><button class="btn" data-h="merge" style="margin-top:14px">Объединить (ничего не потеряется)</button><button class="btn sec" data-h="server" style="margin-top:10px">Взять из аккаунта, заменить на телефоне</button><button class="btn sec" data-h="local" style="margin-top:10px">Оставить с телефона, заменить в аккаунте</button>`,el=>el.addEventListener('click',e=>{const x=e.target.closest('[data-h]');if(x){res(x.dataset.h);closeSheet()}}));sheetOff(()=>res(''))});
+  if(!how){fetch(SERVER+'/api/auth/logout',{method:'POST',headers:{'Authorization':'Bearer '+b.token,'Content-Type':'application/json'}}).catch(()=>{});toast('Вход отменён');return false}}
+ S.sync={url:SERVER,token:b.token,mcp:b.mcp,user:b.user,base:0,google:true};if(!S.profile.name&&b.user&&b.user.name)S.profile.name=String(b.user.name).split(' ')[0];persist();
  if(!b.hasState){/* первый вход: всё, что есть на телефоне, становится данными аккаунта; условно, на случай второго телефона */S.sync.base=0;await push();toast('Вход выполнен, данные сохранены в аккаунт')}
- else if(phoneEmpty()){S.sync.take='fresh';persist();await pull(true);toast('Вход выполнен, данные загружены из аккаунта')}
- else{const how=await new Promise(res=>sheet(`<h2>В аккаунте уже есть данные</h2><div class="mut sm">На этом телефоне тоже есть тренировки и замеры. Что сделать?</div><button class="btn" data-h="merge" style="margin-top:14px">Объединить (ничего не потеряется)</button><button class="btn sec" data-h="server" style="margin-top:10px">Взять из аккаунта, заменить на телефоне</button><button class="btn sec" data-h="local" style="margin-top:10px">Оставить с телефона, заменить в аккаунте</button>`,el=>el.addEventListener('click',e=>{const x=e.target.closest('[data-h]');if(x){closeSheet();res(x.dataset.h)}})));
-  if(how==='local')await push(true);else{if(how==='merge'){yieldStock();S.dirty=true}else S.sync.take='server';await pull(true);if(S.sync.take==='server')delete S.sync.take;fixSettings(S)}toast('Вход выполнен')}
+ else if(!how){S.sync.take='fresh';persist();await pull(true);toast('Вход выполнен, данные загружены из аккаунта')}
+ else{if(how==='local')await push(true);else{if(how==='merge'){yieldStock();S.dirty=true}else S.sync.take='server';await pull(true);if(S.sync.take==='server')delete S.sync.take;fixSettings(S)}toast('Вход выполнен')}
  render();return true}
 async function googleLogout(){try{await api('/api/auth/logout',{method:'POST'})}catch(e){}S.sync={url:'',token:'',base:0};syncMsg='';persist();render();toast('Ты вышел. Данные на телефоне остались')}
 const apiUrl=p=>S.sync.url.replace(/\/+$/,'')+p;

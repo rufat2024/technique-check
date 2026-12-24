@@ -53,7 +53,7 @@ function qlOpen(keep,day){if(!keep){/* «+» на вкладке «Сегодн�
    /* подставленное «сейчас» не трогали: время остаётся точным, запись встаёт в конец истории */QLT=/^\d\d:\d\d/.test(g('#qlT').value)&&!(g('#qlT').dataset.d&&g('#qlT').value===g('#qlT').defaultValue)?g('#qlT').value.slice(0,5):'';QLX={open:g('#qlX').open,dur:n('#qlXd',600),kcal:n('#qlXk',5000),ha:n('#qlXa',230),hm:n('#qlXm',230),note:g('#qlXn').value.trim()}};
   el.onclick=e=>{let b;if((b=e.target.closest('[data-ql]'))){rd();const[f,d]=b.dataset.ql.split(',');const mx=f==='sets'?20:f==='w'?500:f==='reps'&&QL.k!=='reps'?3600:999,mn=f==='w'?0:1;QL[f]=Math.min(mx,Math.max(mn,Math.round((QL[f]+ +d)*100)/100));el.querySelector('#ql_'+f).value=QL[f]}
    else if((b=e.target.closest('[data-qlx]'))){qlPick(b.dataset.qlx);qlOpen(true)}};
-  el.querySelector('#qlEx').onclick=()=>{closeSheet();openPicker(ids=>{qlPick(ids[0]);qlOpen(true)},{one:true,title:'Что записать',ok:'Выбрать'})};
+  el.querySelector('#qlEx').onclick=()=>{rd();closeSheet();openPicker(ids=>{qlPick(ids[0]);qlOpen(true)},{one:true,title:'Что записать',ok:'Выбрать',back:()=>qlOpen(true)})};
   el.querySelector('#qlD').onchange=e=>{const v=e.target.value;rd();QLD=/^\d{4}-\d\d-\d\d$/.test(v)&&v<today()?v:'';/* время «сейчас» относилось к сегодня */if(QLT===qlNow())QLT='';qlOpen(true)};
   el.querySelector('#qlOk').onclick=()=>{rd();const r=qlSave();if(r)toast(r)};
   el.querySelector('#qlMore').onclick=()=>{rd();const r=qlSave(true);if(r){toast(r);qlOpen(true)}}})}

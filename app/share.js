@@ -36,7 +36,8 @@ function slOpen(rec,prs){if(!$('sld')){const d=document.createElement('div');d.c
 function slDraw(){const s=SLD,x=s.L[s.i];$('sld').style.background=`linear-gradient(160deg,${x.c[0]},${x.c[1]})`;
  $('sld').innerHTML=`<div class="slp">${s.L.map((_,k)=>`<i class="${k<=s.i?'on':''}"></i>`).join('')}</div><button class="ib" id="slX" aria-label="закрыть">✕</button><div class="sls" data-sli="${s.i}">${x.h}</div><div class="slh">${s.i<s.L.length-1?'Нажми, чтобы листать':''}</div>`}
 function slClick(e){const s=SLD;if(!s)return;if(e.target.closest('#slX')||e.target.closest('#slDone')){closeFull('sld');SLD=null;return}
- if(e.target.closest('#slShare')){slShare(s.rec,s.prs);return}const w=$('sld').clientWidth,back=e.clientX<w*.3;s.i=Math.max(0,Math.min(s.L.length-1,s.i+(back?-1:1)));slDraw()}
+ if(e.target.closest('#slShare')){slShare(s.rec,s.prs);return}slGo(e.clientX<$('sld').clientWidth*.3?-1:1)}
+function slGo(k){const s=SLD;if(!s)return;s.i=Math.max(0,Math.min(s.L.length-1,s.i+k));slDraw()}
 /* картинка 1080×1350 */
 function slCanvas(rec,prs){const D=slData(rec,prs),c=document.createElement('canvas');c.width=1080;c.height=1350;const g=c.getContext('2d');
  const gr=g.createLinearGradient(0,0,1080,1350);gr.addColorStop(0,'#1f2340');gr.addColorStop(1,'#3b2f6b');g.fillStyle=gr;g.fillRect(0,0,1080,1350);
