@@ -2555,6 +2555,24 @@ await test('Комплекс 6.18: «+» → «Комплекс» → выбор
  await ev(pg,a=>editHist(S.hist.findIndex(h=>h.date===a[0]&&h.cx===a[1])),[d2,c.id]);await pg.fill('#heTm','06:05');await pg.click('#heOk');await pg.waitForTimeout(300);
  const t2=await ev(pg,a=>{const h=S.hist.find(h=>h.date===a[0]&&h.cx===a[1]);return new Date(h.ts).getHours()+':'+new Date(h.ts).getMinutes()+' '+ds(new Date(h.ts))},[d2,c.id]);ok(t2==='6:5 '+d2,'время в правке не поменялось: '+t2)});
 
+await test('План на дату 6.19: будущий день из окна правки ложится в план дня, виден на «Сегодня», правится, начинается и убирается',async pg=>{
+ const d3=await ev(pg,()=>dAgo(-3)),n0=await ev(pg,()=>S.hist.length),wk=await ev(pg,()=>JSON.stringify(S.week)),c=await ev(pg,()=>{const c=S.cx.find(x=>x.items.length>1&&x.items.every(i=>kindOf(EX(i.ex))!=='cardio'));return{id:c.id,name:c.name,n:c.items.length}});
+ await ev(pg,()=>{show('sum');qaAction('cx',true)});await pg.click('#qlCx [data-qlc="'+c.id+'"]');await pg.waitForSelector('#heOk');await pg.fill('#heD',d3);await pg.click('#heOk');await pg.waitForTimeout(300);
+ const p=await ev(pg,()=>S.dated&&S.dated[0]);ok(p&&p.date===d3&&p.title===c.name&&p.ex.length===c.n&&await ev(pg,n=>S.hist.length===n,n0),'будущая тренировка не легла в план дня или попала в историю: '+JSON.stringify(p));
+ ok(await ev(pg,w=>JSON.stringify(S.week)===w,wk),'план недели изменился');ok(await ev(pg,()=>rvList(S).some(x=>x[0]==='dp')),'план на дату не попадает в синхронизацию');
+ {const m=await ev(pg,x=>{const a={dated:[x],tomb:{}},b={dated:[],tomb:{}};return[merge(a,b,0,[]).dated.length,merge(b,a,0,[]).dated.length]},p);ok(m[0]===1&&m[1]===1,'слияние теряет план на дату: '+m)}
+ /* окно «Комплекс» показывает запланированное; правка меняет день на сегодня-план нельзя: сегодня значит история, поэтому переносим на завтра */
+ await ev(pg,()=>qaAction('cx',true));ok((await pg.innerText('#qlDp')).includes(c.name),'в окне «Комплекс» нет запланированного');await pg.click('#qlDp [data-dpe]');await pg.waitForSelector('#heOk');
+ const d1=await ev(pg,()=>dAgo(-1));await pg.fill('#heD',d1);await pg.fill('#heT','На завтра');await pg.click('#heOk');await pg.waitForTimeout(300);
+ ok(await ev(pg,x=>S.dated.length===1&&S.dated[0].date===x&&S.dated[0].title==='На завтра',d1),'правка плана на дату не сохранилась или задвоила');
+ /* на «Сегодня»: карточка на своём дне, «Убрать»; сегодняшняя начинается и после завершения уходит из плана в историю */
+ await ev(pg,()=>{S.dated[0].date=today();save();show('home');selDay=dow();renderHome()});ok(await pg.isVisible('#nextBox [data-dp]')&&await pg.isVisible('#nextBox [data-dps]'),'на дне нет карточки запланированной тренировки');
+ await ev(pg,()=>{S.settings.rate=false});await pg.click('#nextBox [data-dps]');await pg.waitForSelector('#woGo');ok(await ev(pg,()=>S.active&&S.active.title==='На завтра'&&S.active.dp),'запланированная тренировка не началась');
+ await ev(pg,()=>{S.active.ex.forEach(e=>e.sets.forEach(s=>s.done=true));finishWorkout()});await pg.waitForTimeout(900);await ev(pg,()=>{closeSheet();try{closeWorkout()}catch(e){}show('home');renderHome()});
+ ok(await ev(pg,n=>S.hist.length===n+1&&!S.dated.length,n0),'после выполнения план на дату остался или истории нет');
+ await ev(pg,x=>{closeSheet();try{closeWorkout()}catch(e){}S.dated=[{id:'t1',date:today(),title:'Лишняя',ex:[{id:'pushup',kind:'reps',target:10,sets:[{reps:10,w:0}]}],mt:Date.now()}];save();show('home');renderHome()});
+ await pg.click('#nextBox [data-dpx]');await pg.click('#askY');ok(await ev(pg,()=>!S.dated.length)&&await pg.locator('#nextBox [data-dp]').count()===0,'«Убрать» не убрало план на дату')});
+
 await test('Отдых 5.95: фактический отдых пишется в подход, виден в итогах, подсказка меняет отдых в плане, выключатель',async pg=>{
  await ev(pg,()=>startCx('c1'));await pg.waitForSelector('#woGo');await mark(pg);await pg.waitForSelector('#seOk,#rest.on');if(await pg.isVisible('#seOk'))await pg.click('#seOk');
  ok(await ev(pg,()=>S.active.rs&&S.active.rs.i===0&&S.active.rs.j===0),'отсчёт отдыха не начался');

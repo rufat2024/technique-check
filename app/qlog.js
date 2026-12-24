@@ -1,4 +1,7 @@
-/* NookFit 6.18: плитка «Комплекс» в окне «+»: выбираешь свой комплекс, и открывается окно правки тренировки (editHist) с уже заполненными
+/* NookFit 6.19: тренировка на будущую дату. Если в окне правки новой тренировки стоит будущий день, она ложится в S.dated
+   ({id,date,title,cx,ex,mt}), видна на этом дне вкладки «Сегодня» (начать, изменить, убрать) и в окне «Комплекс». План недели не меняется,
+   в историю попадает только после выполнения или когда её записали прошедшим днём.
+   NookFit 6.18: плитка «Комплекс» в окне «+»: выбираешь свой комплекс, и открывается окно правки тренировки (editHist) с уже заполненными
    упражнениями, подходами и весами; день и время меняются там же. В историю попадает только по «Сохранить». Сам комплекс и план недели не меняются.
    NookFit 6.17: «Запись» за любой прошедший день (день выбирается в окне, кнопка на прошедшем дне вкладки «Сегодня»),
    «Записать и ещё» дописывает упражнения в ту же запись истории. План недели не меняется.
@@ -55,16 +58,41 @@ function qlOpen(keep,day){if(!keep){/* «+» на вкладке «Сегодн�
   el.querySelector('#qlOk').onclick=()=>{rd();const r=qlSave();if(r)toast(r)};
   el.querySelector('#qlMore').onclick=()=>{rd();const r=qlSave(true);if(r){toast(r);qlOpen(true)}}})}
 /* день по умолчанию: выбранный прошедший день недели на вкладке «Сегодня», иначе сегодня */
-function qlDay0(){if(typeof view!=='undefined'&&view==='home'){const sd=weekDates()[selDay];if(sd<today())return sd}return today()}
+function qlDay0(){if(typeof view!=='undefined'&&view==='home'){const sd=weekDates()[selDay];if(sd!==today())return sd}return today()}
 /* черновик тренировки из комплекса (c=null: пустая): его ещё нет в истории, editHist добавит по «Сохранить» */
-function qlDraft(c,day){const d=day&&day<today()?day:today(),ts=d<today()?+new Date(d+'T12:00'):Date.now();
+function qlDraft(c,day){const d=/^\d{4}-\d\d-\d\d$/.test(day||'')?day:today(),ts=d!==today()?+new Date(d+'T12:00'):Date.now();
  const ex=c?c.items.filter(i=>allEx().some(e=>e.id===i.ex)).map(i=>{const k=kindOf(EX(i.ex)),o={id:i.ex,kind:k,target:i.reps,full:true,sets:k==='cardio'?[{reps:i.reps}]:[...Array(Math.max(1,i.sets||1))].map(()=>k==='reps'?{reps:i.reps,w:i.w||0}:{reps:i.reps})};if(i.rest>0&&k!=='cardio')o.rp=i.rest;if(i.ss)o.ss=i.ss;return o}):[];
  const rec={_new:1,id:'d'+Date.now().toString(36),date:d,ts,title:c?c.name:'Тренировка',dur:0,ex};if(c)rec.cx=c.id;
  editHist(-1,false,{h:rec,d:rec,isNew:1})}
+/* ===== тренировки на дату (6.19) ===== */
+function dpList(){return S.dated=Array.isArray(S.dated)?S.dated:[]}
+const dpDayTxt=d=>d===today()?'сегодня':d===dAgo(-1)?'завтра':d===dAgo(1)?'вчера':new Date(d+'T12:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
+function dpDel(id){S.dated=dpList().filter(p=>p.id!==id)}
+/* черновик окна правки → план на дату (новый или правка прежнего) */
+function dpPut(d){const id=d._dp||d.id||'d'+Date.now().toString(36),p={id,date:d.date,title:d.title||'Тренировка',ex:clone(d.ex),mt:Date.now()};if(d.cx)p.cx=d.cx;if(d.note)p.note=d.note;if(d.ts)p.tm=qlHm(d.ts);dpDel(id);dpList().push(p);save()}
+const qlHm=t=>{const x=new Date(t);return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')};
+function dpEdit(id){const p=dpList().find(x=>x.id===id);if(!p)return;const rec={_new:1,_dp:p.id,id:'d'+Date.now().toString(36),date:p.date,ts:+new Date(p.date+'T'+(p.tm||'12:00')),title:p.title,dur:0,ex:clone(p.ex)};if(p.cx)rec.cx=p.cx;if(p.note)rec.note=p.note;
+ if(rec.date<=today())rec.ts=Math.min(rec.ts,Date.now());editHist(-1,false,{h:rec,d:rec,isNew:1})}
+async function dpStart(id){const p=dpList().find(x=>x.id===id);if(!p)return;const items=p.ex.filter(e=>allEx().some(x=>x.id===e.id)).map(e=>{const k=kindOf(EX(e.id)),s0=e.sets[0]||{};return{ex:e.id,sets:Math.max(1,e.sets.length),reps:s0.reps||e.target||10,w:k==='reps'?(s0.w||0):0,rest:k==='cardio'?0:e.rp||90}});
+ if(!items.length){toast('В этой тренировке нет упражнений');return}await startItems(p.title,items,p.cx||null);if(S.active&&S.active.title===p.title){S.active.dp=p.id;p.run=S.active.start;save()}}
+/* выполнили: план на дату больше не нужен. Смотрим по истории, а не по концу finishWorkout: тот ещё ждёт ответа в окне итогов.
+   Тренировку отменили: план остаётся на своём дне */
+function dpSweep(){let ch=false;dpList().slice().forEach(p=>{if(!p.run||(S.active&&S.active.dp===p.id))return;if(S.hist.some(h=>(h.ts||0)>=p.run&&h.title===p.title))dpDel(p.id);else delete p.run;ch=true});if(ch)save();return ch}
+{const f=window.finishWorkout;if(typeof f==='function')window.finishWorkout=function(){const r=f.apply(this,arguments);try{Promise.resolve(r).then(()=>{if(dpSweep())render()},()=>{})}catch(e){}return r}}
+function dpCard(p,sd){const td=today(),names=p.ex.slice(0,3).map(e=>EX(e.id).n).join(', ')+(p.ex.length>3?'…':'');
+ return`<div class="hero" data-dp="${esc(p.id)}"><span class="pill acc">${sd<td?'Было запланировано':'Запланировано'} · ${dpDayTxt(sd)}</span><h2 style="margin:10px 0 2px">${esc(p.title)}</h2><div class="mut sm">${p.ex.length} упр. · ${esc(names)}</div>
+ ${sd>=td&&!S.active?`<button class="btn" style="margin-top:12px" data-dps="${esc(p.id)}">▶ ${sd===td?'Начать тренировку':'Выполнить сегодня'}</button>`:''}
+ <div class="grid2" style="margin-top:10px"><button class="btn sec" data-dpe="${esc(p.id)}">${sd<td?'Записать':'Изменить'}</button><button class="btn sec" data-dpx="${esc(p.id)}">Убрать</button></div></div>`}
+{const f=window.renderHome;if(typeof f==='function')window.renderHome=function(){const r=f.apply(this,arguments);try{dpSweep();const wd=weekDates(),L=dpList();if(L.length){
+  document.querySelectorAll('#days button').forEach((b,i)=>{if(L.some(p=>p.date===wd[i])&&wd[i]>=today()&&!b.classList.contains('done'))b.classList.add('plan')});
+  const sd=wd[selDay],P=L.filter(p=>p.date===sd),box=$('nextBox');if(P.length&&!box.querySelector('[data-dp]')){const H=box.querySelectorAll('.hero'),act=S.active&&H.length>1?H[0]:null,h=P.map(p=>dpCard(p,sd)).join('');if(act)act.insertAdjacentHTML('afterend',h);else box.insertAdjacentHTML('afterbegin',h)}}}catch(e){}return r}}
+document.addEventListener('click',async e=>{let b;if((b=e.target.closest('[data-dps]')))dpStart(b.dataset.dps);else if((b=e.target.closest('[data-dpe]')))dpEdit(b.dataset.dpe);
+ else if((b=e.target.closest('[data-dpx]'))){const id=b.dataset.dpx;if(await ask('Убрать запланированную тренировку?','Убрать','Отмена')){dpDel(id);save();render();toast('Убрано из плана на день')}}});
 function qlCxPick(){const day=qlDay0(),L=S.cx.filter(c=>c.items&&c.items.length);
- sheet(`<h2 style="margin-bottom:4px">Комплекс</h2><div class="mut sm">Выбери комплекс: откроется тренировка${day<today()?' за '+qlDayTxt(day):''} с его упражнениями. День, подходы и вес там можно поправить.</div>
+ sheet(`<h2 style="margin-bottom:4px">Комплекс</h2><div class="mut sm">Выбери комплекс: откроется тренировка${day!==today()?(day<today()?' за ':' на ')+qlDayTxt(day):''} с его упражнениями. День, подходы и вес там можно поправить.</div>
  <div id="qlCx" style="margin-top:6px">${L.map(c=>`<button class="qle" data-qlc="${esc(c.id)}"><span class="sp"><b>${esc(c.name)}</b><span class="mut xs">${c.items.length} упр. · ${esc(c.items.slice(0,3).map(i=>EX(i.ex).n).join(', '))}${c.items.length>3?'…':''}</span></span><span class="mut">›</span></button>`).join('')||'<div class="mut" style="margin-top:12px">Своих комплексов пока нет.</div>'}
- <button class="qle" data-qlc="" style="padding:8px 12px"><span class="sp"><b style="font-size:15px">Без комплекса</b><span class="mut xs">пустая тренировка, упражнения добавишь сам</span></span><span class="mut">›</span></button></div>`,el=>{
+ <button class="qle" data-qlc="" style="padding:8px 12px"><span class="sp"><b style="font-size:15px">Без комплекса</b><span class="mut xs">пустая тренировка, упражнения добавишь сам</span></span><span class="mut">›</span></button></div>
+ ${dpList().filter(p=>p.date>=today()).length?`<div class="mut xs" style="margin-top:14px">Запланировано</div><div id="qlDp">${dpList().filter(p=>p.date>=today()).sort((a,b)=>a.date<b.date?-1:1).map(p=>`<button class="qle" data-dpe="${esc(p.id)}" style="padding:8px 12px"><span class="sp"><b style="font-size:15px">${esc(p.title)}</b><span class="mut xs">${dpDayTxt(p.date)} · ${p.ex.length} упр.</span></span><span class="mut">›</span></button>`).join('')}</div>`:''}`,el=>{
   el.onclick=e=>{const b=e.target.closest('[data-qlc]');if(!b)return;qlDraft(b.dataset.qlc?S.cx.find(c=>c.id===b.dataset.qlc):null,day)}})}
 function qlSave(more){const q=QL,E=EX(q.id),k=q.k,sets=k==='cardio'?1:Math.round(q.sets),reps=Math.round(q.reps),w=k==='reps'?Math.round(q.w*100)/100:0;
  if(!(sets>=1&&sets<=20)){toast('Подходы: от 1 до 20');return''}if(!(reps>=1&&reps<=(k==='reps'?999:3600))){toast((k==='cardio'?'Минуты':k==='time'?'Секунды':'Повторы')+': число больше нуля');return''}if(!(w>=0&&w<=500)){toast('Вес: от 0 до 500 кг');return''}
