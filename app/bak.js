@@ -52,8 +52,10 @@ async function copyApply(d,o){o=o||{};saveFlush();
  /* в облаке могло появиться то, чего этот телефон не видел: оно тоже заменяется, а прежнее остаётся в «Копиях в облаке» */
  let cloud=null;if(syncOn())try{const r=await Promise.race([api('/api/state'),new Promise(q=>setTimeout(()=>q(null),8000))]);if(r&&r.status===200&&r.body&&r.body.state)cloud=r.body}catch(e){}
  saveFlush();await DBS.before(JSON.stringify(S));
+ /* доступ ИИ: на пустом телефоне из копии, иначе копия не открывает того, что сейчас закрыто */
+ const share=!d.share?clone(S.share||{}):phoneEmpty()&&!syncOn()?d.share:shKeep(d.share);
  const h0=S.health,own=S.settings||{},keep={sync:S.sync,active:o.active?S.active:null,_rv:S._rv,rev:S.rev},tomb=Object.assign({},d.tomb||{},S.tomb||{}),D=defaults();
- const N=Object.assign(D,clone(d),keep);N.flags=N.flags||{};N.flags.ach=N.flags.ach||[];N.tomb=tomb;S=N;srcKeep(h0);S.onb=true;fixSettings(S);
+ const N=Object.assign(D,clone(d),keep,{share:clone(share)});N.flags=N.flags||{};N.flags.ach=N.flags.ach||[];N.tomb=tomb;S=N;srcKeep(h0);S.onb=true;fixSettings(S);
  /* браслет, весы, камера и окно относятся к этому телефону, из копии берутся, только если здесь их не настраивали */
  RV_SET_LOCAL.forEach(k=>{if(k in own)S.settings[k]=own[k]});
  const now=Date.now(),have=new Set();rvList(S).forEach(([t,k,x])=>{const id=t+':'+k;have.add(id);delete S.tomb[id];rvSetMt(S,t,k,x,now)});
@@ -74,5 +76,5 @@ async function aiEdits(){if(!syncOn()){toast('Сначала войди в ак�
  const E=(r.body&&r.body.edits)||[];
  sheet(`<h2>Правки ИИ</h2><div class="mut sm">Всё, что твой ИИ поменял через MCP за 30 дней. Отмена возвращает как было, но не трогает то, что ты сам поменял позже.</div>${E.length?E.map(e=>`<div class="card" style="background:var(--card2);margin-top:10px"><div class="row"><div class="sp"><b>${esc(AI_TOOL[e.tool]?'ИИ '+AI_TOOL[e.tool]:e.tool)}</b><div class="mut xs">${esc(bkWhen(e.ts))} · изменений ${e.count}</div></div>${e.undone?'<span class="pill">отменено</span>':`<button class="pill acc" data-aiu="${e.id}">Отменить</button>`}</div><div class="mut xs" style="margin-top:6px;white-space:pre-line">${esc(e.lines.join('\n'))}</div></div>`).join(''):'<div class="mut sm" style="margin-top:12px">Пока ИИ ничего не менял.</div>'}<button class="btn sec" data-close style="margin-top:12px">Закрыть</button>`,
   el=>el.addEventListener('click',async e=>{const b=e.target.closest('[data-aiu]');if(!b)return;b.disabled=true;let u;try{u=await api('/api/ai-edits/'+b.dataset.aiu+'/undo',{method:'POST'})}catch(x){toast('Нет связи с сервером');b.disabled=false;return}
-   if(u.status!==200){toast('Не получилось отменить');b.disabled=false;return}await pull(true);const d=u.body||{};toast(d.already?'Уже отменено':'Отменено: '+(d.done||0)+(d.skipped?', не тронуто '+d.skipped+' (ты менял позже)':''));aiEdits()}))}
+   if(u.status!==200){toast('Не получилось отменить');b.disabled=false;return}await pull(true);const d=u.body||{};toast(d.already?'Уже отменено':d.done?'Отменено: '+d.done+(d.skipped?', не тронуто '+d.skipped+' (ты менял позже)':''):'Не отменено. '+(d.why||'Ты менял это позже, оставлено как есть'));aiEdits()}))}
 document.addEventListener('click',e=>{if(e.target.closest('#trashBtn'))trashSheet();else if(e.target.closest('#cvBtn'))cloudVersions();else if(e.target.closest('#aiEdBtn'))aiEdits()});

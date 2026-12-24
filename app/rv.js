@@ -15,6 +15,8 @@ function rvList(s){const L=[];
  /* 5.29: поля профиля, настроек, доступа ИИ, расписания; инвентарь и ограничения целиком (отметка в s.fmt) */
  RV_FIELDS.forEach(([t,sec])=>{const O=s[sec];if(O&&typeof O==='object')for(const k in O)if(!(t==='s'&&RV_SET_LOCAL.includes(k)))L.push([t,k,null,O[k]])});
  ['inv','med'].forEach(k=>{if(s[k]!=null)L.push(['S',k,null,s[k]])});
+ /* 6.27: цели питания (пустые не считаем правкой, пока их не задавали) и отметки привычек «день|привычка» */
+ {const G=s.food&&s.food.goals;if(G&&(Object.keys(G).length||s.fmt&&s.fmt['S:foodGoals']))L.push(['S','foodGoals',null,G]);const H=(s.habits&&s.habits.days)||{};for(const d in H)for(const k in H[d]||{})L.push(['hb',d+'|'+k,null,H[d][k]?1:0])}
  /* комплексы, свои упражнения, самочувствие, близость, справочник и избранное еды: отметка mt в самом объекте */
  RV_LISTS.forEach(([t,get,key])=>{(get(s)||[]).forEach(o=>{if(o&&typeof o==='object'){const k=key(o);if(k)L.push([t,k,o,o])}})});
  /* избранные упражнения: только присутствие */
@@ -26,7 +28,7 @@ const RV_FIELDS=[['p','profile'],['s','settings'],['sh','share'],['w','week']];
 const rvLow=t=>String(t||'').toLowerCase().replace(/ё/g,'е').trim();
 const RV_LISTS=[['c',s=>s.cx,o=>o.id],['dv',s=>Array.isArray(s.devices)?s.devices:[],o=>o.id],['x',s=>s.custom,o=>o.id],/* 6.23: тренировки на будущую дату */['dp',s=>s.dated,o=>o.id],['lm',s=>s.life&&s.life.mood,o=>o.id],['li',s=>s.life&&s.life.intim,o=>o.id],
  ['fr',s=>s.food&&s.food.ref,o=>o.n&&rvLow(o.n)],['fs',s=>s.food&&s.food.star,o=>o.n&&(o.t||'')+'|'+rvLow(o.n)],['fm',s=>s.food&&s.food.meals,o=>o.id]];
-const RV_FMT=new Set(['p','s','sh','w','S','fv']);
+const RV_FMT=new Set(['p','s','sh','w','S','fv','hb']);
 const rvMt=(s,t,k,o)=>t==='n'?((s.nmt&&s.nmt[k])||0):RV_FMT.has(t)?((s.fmt&&s.fmt[t+':'+k])||0):((o&&o.mt)||0);
 function rvSetMt(s,t,k,o,v){if(t==='n'){s.nmt=s.nmt||{};s.nmt[k]=v}else if(RV_FMT.has(t)){s.fmt=s.fmt||{};s.fmt[t+':'+k]=v}else o.mt=v}
 /* mode 'save': изменённым ставится mt, исчезнувшим отметка удаления; 'base': только запомнить текущее (после загрузки и слияния) */
