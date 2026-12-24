@@ -7,15 +7,16 @@ import { Buffer } from 'node:buffer';
 
 /* пределы в байтах: само состояние (столько телефон и сервер ещё разбирают быстро) и строка в базе (предел D1 2 000 000 с запасом на другие поля) */
 export const STATE_MAX = 4000000, ROW_MAX = 1900000;
-const MARK = 'gz1:', SMALL = 50000;
+/* сжимаем только то, что подходит к пределу строки: остальное лежит обычным текстом, его прочтёт и прежняя версия сервера, если выпуск придётся откатить */
+const MARK = 'gz1:', SMALL = 1400000;
 export class TooBigError extends Error { constructor(n) { super('Данных слишком много для облака: ' + (n / 1e6).toFixed(2) + ' МБ из ' + (STATE_MAX / 1e6).toFixed(1) + '.'); this.tooBig = true; this.size = n; } }
 /* ошибка самой базы о размере строки: то же, что наш предел */
 export const isTooBig = e => /too ?big/i.test(String((e && e.message) || e));
 
 /* текст JSON → то, что ложится в строку, и насколько занят предел, в процентах. Считаем байты: в кириллице их вдвое больше, чем букв */
 export function pack(j) {
-  if (j.length < SMALL) return { text: j, fill: Math.round(Buffer.byteLength(j) / STATE_MAX * 100) };
-  const raw = Buffer.from(j); if (raw.length > STATE_MAX) throw new TooBigError(raw.length);
+  const raw = Buffer.from(j); if (raw.length < SMALL) return { text: j, fill: Math.round(raw.length / STATE_MAX * 100) };
+  if (raw.length > STATE_MAX) throw new TooBigError(raw.length);
   const z = MARK + gzipSync(raw, { level: 1 }).toString('base64'), small = z.length < raw.length, size = small ? z.length : raw.length;
   if (size > ROW_MAX) throw new TooBigError(raw.length);
   return { text: small ? z : j, fill: Math.round(Math.max(raw.length / STATE_MAX, size / ROW_MAX) * 100) };

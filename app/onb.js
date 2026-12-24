@@ -22,7 +22,7 @@ function onbSave(k){const d=OB.d,p=S.profile,n=onbNum,K=ONB_KEYS[k];
    const G=S.settings.goalWeight,cw=n(d.weight)||curWeight();if(G&&cw&&((d.goal==='muscle'&&G<=cw)||(d.goal==='lose'&&G>=cw))){delete S.settings.goalWeight;d.goalW=''}}}
  if(k==='inv'){if(d.place&&d.place!==placeNow())placeSet(d.place);p.equip=[...d.equip];if(!p.equip.length)p.equip=['none'];/* набор второго места, отмеченный в мастере, тоже сохраняется */if(d.eqBy&&d.place)Object.keys(d.eqBy).forEach(o=>{if(o===d.place||!d.eqBy[o].size)return;S.inv.sets=S.inv.sets||{};const old=S.inv.sets[o]||{};S.inv.sets[o]={eq:[...d.eqBy[o]],mach:Array.isArray(old.mach)?old.mach:null}})}
  if(k==='med')S.med.limits=[...d.limits];
- if(K.includes('weight')){const w=n(d.weight),ws=k==='meas'?n(d.waist):null;if(w||ws){let r=S.meas.find(m=>m.date===today());if(!r){r={date:today()};S.meas.push(r)}if(w&&!(r.src&&r.src.weight==='ble'))r.weight=Math.round(w*10)/10;if(ws)r.waist=ws}}
+ if(K.includes('weight')){const w=n(d.weight),ws=k==='meas'?n(d.waist):null;if(w||ws){let r=S.meas.find(m=>m.date===today());if(!r){r={date:today()};S.meas.push(r)}if(w&&!(r.src&&r.src.weight==='ble')){const v=Math.round(w*10)/10;/* вписанное рукой больше не считается данными Health Connect, иначе следующее чтение вернёт прежнее */if(r.weight!==v){r.weight=v;if(r.src)delete r.src.weight}}if(ws)r.waist=ws}}
  if(k==='meas'&&n(d.goalW))S.settings.goalWeight=n(d.goalW);save()}
 /* все ошибки шага сразу, у своих полей */
 function onbErrs(k){const d=OB.d,n=onbNum,E={};
