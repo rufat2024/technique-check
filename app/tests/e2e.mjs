@@ -2689,12 +2689,12 @@ await test('Справочники 5.99: скачиваются с сервер�
  const b=await ev(pg,()=>({nm:EX('zz_test').n,te:FOOD_DB.some(x=>x.n==='Тестовая еда'),tpl:TEMPLATES.some(t=>t.name==='Тестовый комплекс'),tip:EX('squat').tips[0],ex:ALLX.length}));
  ok(b.nm==='Тестовая тяга'&&b.te&&b.tpl&&b.tip==='Новая подсказка с сервера'&&b.ex===n0.ex+1,'без интернета скачанная копия не применилась: '+JSON.stringify(b));
  off=false;hits=[];await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');await pg.click('#updChk');await pg.waitForTimeout(400);ok(hits.length===1&&hits[0].includes('bbbbbbbbbbb1'),'телефон не прислал свои версии: '+hits);ok(await ev(pg,()=>ALLX.length)===n0.ex+1,'справочник применился дважды');
- /* «Сами» выключено: о новом говорят строка, кнопка и карточка на «Сводке», само не качается */
- await pg.click('#catAutoTg');ok(await ev(pg,()=>S.settings.catAuto===false),'«Сами» не выключилось');
+ /* «Автообновление» выключено: о новом говорят строка, кнопка и карточка на «Сводке», само не качается */
+ await pg.click('#catAutoTg');ok(await ev(pg,()=>S.settings.catAuto===false),'«Автообновление» не выключилось');
  await ev(pg,()=>{S.cx.push({id:'c_t',name:'Мой',items:[{ex:'zz_test',sets:3,reps:10,w:10,rest:60}]});save()});
  cat={...cat,v:{...cat.v,ex:'bbbbbbbbbbb2'},items:{...cat.items,ex:cat.items.ex.filter(x=>x.id!=='zz_test').concat({id:'zz_two',n:'Второе с сервера',t:'core',eq:['none'],m:['abs'],m2:[],lv:1})}};
  await pg.click('#updChk');await pg.waitForTimeout(400);ok(await pg.isVisible('#catGet')&&(await pg.innerText('[data-cat=ex]')).includes('новое')&&(await pg.innerText('[data-cat=food]')).includes('свежие'),'устаревший справочник не помечен');
- ok(await ev(pg,()=>EX('zz_two').n==='zz_two'),'при выключенном «Сами» скачалось само');
+ ok(await ev(pg,()=>EX('zz_two').n==='zz_two'),'при выключенном «Автообновление» скачалось само');
  await pg.click('nav [data-v=sum]');await pg.waitForSelector('#catCard');ok((await pg.innerText('#catCard')).includes('упражнения'),'карточка на «Сводке» не называет справочник');
  await pg.click('#catCard [data-upd=catget]');await pg.waitForTimeout(500);ok(await ev(pg,()=>EX('zz_two').n==='Второе с сервера'),'кнопка на «Сводке» не обновила');ok(!(await pg.isVisible('#catCard')),'карточка осталась после обновления');
  /* упражнение убрали из общего справочника, а оно стоит в моём комплексе: название остаётся */
