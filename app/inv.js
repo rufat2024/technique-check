@@ -34,7 +34,7 @@ const LIM_ID={back:new Set(['standpress','x_barbell_shoulder_press','x_seated_ba
  elbow:new Set(['triceps','x_jm_press','x_tate_press','dips','x_weighted_bench_dip','x_dip_machine','x_muscle_up'])};
 /* ограничение срабатывает по названию упражнения, а для поясницы и грыжи ещё и по нагруженным мышцам; «Грыжа» включает всё, что опасно пояснице */
 function invLimit(E){const mm=(E.m||[]).concat(E.m2||[]);return(S.med.limits||[]).filter(k=>LIMITS[k]&&(LIMITS[k][1].test(E.n)||!!LIM_ID[k]&&LIM_ID[k].has(E.id)||k==='hernia'&&(LIMITS.back[1].test(E.n)||LIM_ID.back.has(E.id))||/* любой жим, где главная мышца плечи (жим нейтральным хватом, жим одной рукой): это жим над головой */k==='shoulder'&&/жим/i.test(E.n||'')&&(E.m||[])[0]==='shoulders'||(k==='back'||k==='hernia')&&((E.m||[]).includes('lowback')||(E.m2||[]).includes('lowback')&&!(E.eq||[]).every(q=>q==='none'||q==='bench')))).map(k=>LIMITS[k][0])}
-function invLimMark(E){const L=invLimit(E);return L.length?` <span class="xs limk" style="color:#f5a623;white-space:nowrap">⚠ ${L.join(', ').toLowerCase()}</span>`:''}
+function invLimMark(E){const L=invLimit(E);return L.length?` <span class="xs limk" style="color:var(--warn);white-space:nowrap">⚠ ${L.join(', ').toLowerCase()}</span>`:''}
 function invLine(E){const o=invOptions(E);if(!o||o.length<2)return'';return`Из твоего инвентаря собираются: ${o.slice(0,14).map(num).join(', ')}${o.length>14?' … до '+num(o[o.length-1]):''} кг`}
 /* сколько тренажёров отмечено из справочника */
 function machCount(){const eq=S.profile.equip||[];return EQ_MACH.filter(a=>eq.includes(a)).length+(eq.includes('mach')?machList().length:0)}

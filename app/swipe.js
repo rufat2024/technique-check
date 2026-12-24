@@ -3,7 +3,7 @@
 const SW_SEQ=[['sum','day'],['sum','week'],['sum','ach'],['hl','ov'],['hl','met'],['hl','body'],['hl','life'],['home'],['cx'],['lib'],['eat','today'],['eat','cal'],['eat','anal'],['eat','ref'],['me']];
 function swIdx(){const v=view==='rec'?'lib':view;const sub=v==='sum'?SMT:v==='hl'?HLT:v==='eat'?FT:undefined;return SW_SEQ.findIndex(q=>q[0]===v&&(q[1]===undefined||q[1]===sub))}
 function swGo(i,dir){const q=SW_SEQ[i];if(!q)return false;if(q[0]==='sum')SMT=q[1];else if(q[0]==='hl')HLT=q[1];else if(q[0]==='eat'){FT=q[1];if(!FD)FD=today();if(FT==='cal')FC=FD.slice(0,7)}
- show(q[0]);const sec=$('v-'+(q[0]==='eat'?'eat':q[0]));if(sec){sec.classList.remove('swl','swr');void sec.offsetWidth;sec.classList.add(dir>0?'swl':'swr')}return true}
+ show(q[0]);const sec=$('v-'+q[0]);if(sec){void sec.offsetWidth;sec.classList.add(dir>0?'swl':'swr')}return true}
 /* верхнее окно из общего списка (WIN в app.js); тренировку, отдых, таймер и мастер свайп не закрывает, слайды итогов листает (share.js) */
 const SW_LOCK=['rest','wo','bk','onb'];
 function swipe(dir){if(S.settings.swipe===false)return false;const t=WIN.top();if(t){if(SW_LOCK.includes(t.id))return false;if(t.id==='sld')slGo(dir);else WIN.close(t);return true}const i=swIdx();if(i<0)return false;const n=i+dir;if(n<0||n>=SW_SEQ.length)return false;return swGo(n,dir)}

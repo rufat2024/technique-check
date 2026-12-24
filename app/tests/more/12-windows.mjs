@@ -99,7 +99,6 @@ export default async({test,ok,ev,SRVR,fs,path,ROOT})=>{
   /* разрешённое: только украшения, без которых всё работает. Новое правило лучше сделать классом из кода (WIN.sync в app.js) */
   const OK={
    '#wo.resting .wobar:not(:has(#srDone,#woFin2,[data-cur],[data-bike]))':'без правила внизу во время отдыха остаётся пустая полоса',
-   '#v-sum:has(.layBtn:not(.tabOff)),#v-hl:has(.layBtn),#v-home:has(.layBtn),#v-eat:has(.layBtn)':'лишний отступ внизу страницы',
    '.wostage iframe{height:clamp(240px,calc(100dvh - 470px - var(--sab) - var(--sat)),56vh)}':'строкой выше у той же камеры стоит обычная высота 56vh',
    '@keyframes ptrs{to{rotate:360deg}}':'кружок обновления не крутится, но виден'};
   let css=html;for(const k in OK){ok(html.includes(k),'в списке исключений лишнее: '+k);css=css.split(k).join('')}

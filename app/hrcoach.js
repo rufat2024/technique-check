@@ -17,7 +17,7 @@ function coPct(el,total,st,short){const c=CO();if(!c.pct||!(total>0))return;cons
  coMsg(p===50?'Половина времени позади':p<100?`Прошло ${p} процентов времени`:`Прошло ${p} процентов от плана`,'t')}
 function coBikeTick(){if(!bike.run)return;const now=Date.now(),el=(now-bike.start)/1000;const total=bike.phases.reduce((a,x)=>a+x.s,0);if(el<1)COS.pk=0;coPct(el,total,COS,false);
  const c=CO();const ph=bike.phases[bike.idx]||null;if(bike.idx!==COS.idx){COS.idx=bike.idx;COS.at=now}const box=$('bkCoach');const v=coPulse();const R=coRange(bike.over?null:ph);
- if(box){box.innerHTML=c.hr?`<button class="pill" data-coach style="font-size:12.5px">${v?(v>R[1]?'<b style="color:#ef4444">↓ сбавь</b> · ':v<R[0]?'<b style="color:#3a9be8">↑ ускорься</b> · ':'<b style="color:#22c55e">✓ в зоне</b> · '):''}цель ${R[0]?R[0]+'–':'до '}${R[1]} уд/мин ⚙</button>`:'<button class="pill" data-coach style="font-size:12.5px">⚙ Подсказки по пульсу выключены</button>'}
+ if(box){box.innerHTML=c.hr?`<button class="pill" data-coach style="font-size:12.5px">${v?(v>R[1]?'<b style="color:var(--bad)">↓ сбавь</b> · ':v<R[0]?'<b style="color:#3a9be8">↑ ускорься</b> · ':'<b style="color:var(--ok)">✓ в зоне</b> · '):''}цель ${R[0]?R[0]+'–':'до '}${R[1]} уд/мин ⚙</button>`:'<button class="pill" data-coach style="font-size:12.5px">⚙ Подсказки по пульсу выключены</button>'}
  if(!c.hr||!v||now-COS.last<c.every*1000||now-COS.at<45000)return;
  if(v>R[1]){COS.last=now;coMsg(`Пульс ${v}, выше зоны. Сбавь темп`,'hi')}else if(v<R[0]){COS.last=now;coMsg(`Пульс ${v}, ниже зоны. Ускорься`,'lo')}else if(c.ok){COS.last=now;coMsg(`Пульс ${v}, в зоне. Так держать`,'ok')}}
 {const t0=tickBike;tickBike=function(){t0();try{coBikeTick()}catch(e){}};
