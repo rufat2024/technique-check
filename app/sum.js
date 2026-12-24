@@ -3,10 +3,12 @@
 const LAY_N={sum:'Сводка',hl:'Здоровье',home:'Тренировки',eat:'Питание'};
 function layGet(p){S.layout=S.layout||{};const L=S.layout[p]=S.layout[p]||{};L.ord=L.ord||[];L.off=L.off||[];return L}
 function layBlocks(p){return[...document.querySelectorAll('#v-'+p+' [data-blk]')]}
-function layApply(p){const root=$('v-'+p);if(!root)return;const L=(S.layout&&S.layout[p])||null;const els=layBlocks(p);
- els.forEach(e=>e.classList.toggle('blkOff',!!L&&L.off.includes(e.dataset.blk)));if(!L||!L.ord.length)return;
+/* блоки «Тренировок» лежат в самой странице, а не рисуются заново: их исходный порядок запоминаем, чтобы было к чему вернуться */
+let LAY_HOME=null;
+function layApply(p){const root=$('v-'+p);if(!root)return;const L=(S.layout&&S.layout[p])||null;const els=layBlocks(p);if(p==='home'&&!LAY_HOME)LAY_HOME=els.map(e=>e.dataset.blk);const ord=L&&L.ord.length?L.ord:p==='home'?LAY_HOME:null;
+ els.forEach(e=>e.classList.toggle('blkOff',!!L&&L.off.includes(e.dataset.blk)));if(!ord)return;
  const par=new Map();els.forEach(e=>{if(!par.has(e.parentNode))par.set(e.parentNode,[]);par.get(e.parentNode).push(e)});
- par.forEach(list=>{const key=(e,i)=>{const k=L.ord.indexOf(e.dataset.blk);return k<0?1000+i:k};const sorted=list.map((e,i)=>[key(e,i),i,e]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);
+ par.forEach(list=>{const key=(e,i)=>{const k=ord.indexOf(e.dataset.blk);return k<0?1000+i:k};const sorted=list.map((e,i)=>[key(e,i),i,e]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);
   if(sorted.every((e,i)=>e===list[i]))return;const marks=list.map(e=>{const m=document.createComment('');e.parentNode.insertBefore(m,e);return m});sorted.forEach((e,i)=>marks[i].parentNode.replaceChild(e,marks[i]))})}
 function layGroups(p){const g=new Map();layBlocks(p).forEach(e=>{if(!g.has(e.parentNode))g.set(e.parentNode,[]);g.get(e.parentNode).push(e)});return[...g.values()]}
 function layEdit(p){const L=layGet(p);const G=layGroups(p);const many=G.length>1;
@@ -26,22 +28,27 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-layedit]')
  w('renderHealth','hl');w('renderHome','home');w('renderFood','eat')}
 
 /* ---------- что требует внимания ---------- */
-function sumAttn(){const A=[];const add=(i,bg,t,sub,go)=>A.push({i,bg,t,sub,go});const td=today();
- if(hcNoAcc())add('⌚','#f0564f','Нет доступа: '+srcOn().n,'Данные здоровья не обновляются. Нажми, чтобы дать доступ или отключить','now:acc');
- if(S.active)add('▶','#5b8def','Тренировка не закончена',S.active.title,'now:resume');
+/* u: срочность. 0 чинить сейчас, 1 действие на сегодня, 2 плохой показатель, 3 записать или собрать план, 4 постоянное (ИМТ, шаги ниже нормы) */
+let ATT_ALL=false;const ATT_N=5;
+function sumAttn(){const A=[];const add=(i,bg,t,sub,go,u)=>A.push({i,bg,t,sub,go,u:u==null?3:u});const td=today();
+ if(hcNoAcc())add('⌚','#f0564f','Нет доступа: '+srcOn().n,'Данные здоровья не обновляются. Нажми, чтобы дать доступ или отключить','now:acc',0);
+ if(S.active)add('▶','#5b8def','Тренировка не закончена',S.active.title,'now:resume',0);
  let R=null;try{R=healthReport()}catch(e){}
- if(R)R.cards.filter(c=>/warn|bad/.test(c.col)&&c.k!=='wo'&&!(c.k==='steps'&&hcNoAcc())).forEach(c=>add(c.ico,/bad/.test(c.col)?'#f0564f':'#f5a623',c.n+': '+String(c.v).replace(/<[^>]+>/g,''),c.tips[0]||'',c.k==='body'?'body:weight':'met:'+c.k));
+ if(R)R.cards.filter(c=>/warn|bad/.test(c.col)&&c.k!=='wo'&&!(c.k==='steps'&&hcNoAcc())).forEach(c=>add(c.ico,/bad/.test(c.col)?'#f0564f':'#f5a623',c.n+': '+String(c.v).replace(/<[^>]+>/g,''),c.tips[0]||'',c.k==='body'?'body:weight':'met:'+c.k,/bad/.test(c.col)&&c.k!=='body'?2:4));
  try{const ws=S.meas.filter(m=>m.weight);if(ws.length){const days=Math.round((Date.now()-new Date(ws[ws.length-1].date+'T12:00'))/864e5);if(days>=7)add('⚖','#35c26b','Давно не взвешивался','Последний раз '+days+' '+plur(days,'день','дня','дней')+' назад','now:meas')}
   else add('⚖','#35c26b','Нет веса','Запиши вес: от него считаются калории и прогресс','now:meas')}catch(e){}
  try{const noPlan=!Object.values(S.week).some(Boolean);if(noPlan&&!S.active)add('🗓','#ef6b5e','Нет плана на неделю','Соберу за минуту под цель и инвентарь','now:plan')}catch(e){}
- try{const rec=recovery();const cid=S.week[dow()];const c=S.cx.find(x=>x.id===cid);if(c&&!doneOn(td).length){const tired=[...new Set(c.items.flatMap(i=>EX(i.ex).m||[]))].filter(m=>rec[m]!=null&&rec[m]<50);if(tired.length)add('💪','#19b5a5','Мышцы ещё не отдохнули',tired.slice(0,3).map(m=>MUS[m]?MUS[m].n:m).join(', ')+': сегодня лучше полегче','go:rec')}}catch(e){}
- try{const fs=foodSum(),fg=foodGoals(),hr=new Date().getHours();if(fs.n&&kcalOver(fs.kcal,fg.kcal))add('🔥','#f5a623','Перебор по калориям',`${fs.kcal.toLocaleString('ru-RU')} из ${fg.kcal.toLocaleString('ru-RU')} ккал`,'go:eat');else if((fs.n||fs.water)&&fs.water<fg.water*.5&&hr>=15)add('💧','#38bdf8','Мало воды',`${litr(fs.water)} из ${litr(fg.water)} л`,'go:eat')}catch(e){}
+ try{const rec=recovery();const cid=S.week[dow()];const c=S.cx.find(x=>x.id===cid);if(c&&!doneOn(td).length){const tired=[...new Set(c.items.flatMap(i=>EX(i.ex).m||[]))].filter(m=>rec[m]!=null&&rec[m]<50);if(tired.length)add('💪','#19b5a5','Мышцы ещё не отдохнули',tired.slice(0,3).map(m=>MUS[m]?MUS[m].n:m).join(', ')+': сегодня лучше полегче','go:rec',1)}}catch(e){}
+ try{const fs=foodSum(),fg=foodGoals(),hr=new Date().getHours();if(fs.n&&kcalOver(fs.kcal,fg.kcal))add('🔥','#f5a623','Перебор по калориям',`${fs.kcal.toLocaleString('ru-RU')} из ${fg.kcal.toLocaleString('ru-RU')} ккал`,'go:eat',1);else if((fs.n||fs.water)&&fs.water<fg.water*.5&&hr>=15)add('💧','#38bdf8','Мало воды',`${litr(fs.water)} из ${litr(fg.water)} л`,'go:eat',1)}catch(e){}
  try{const h=hcState();if(h.on&&!h.noAcc&&(h.read||h.last)&&Date.now()-(h.read||h.last)>36*36e5)add('⌚','#8b7cf6','Данные давно не обновлялись','Открой приложение своего устройства и нажми «Обновить»','go:hl')}catch(e){}
- return A}
+ return A.map((a,i)=>[a,i]).sort((x,y)=>x[0].u-y[0].u||x[1]-y[1]).map(x=>x[0])}
 function sumGo(go){tipGo(go)}
 /* справка «Как всё устроено»: sumHelp в help.js */
 /* своя картинка в шапке: солнце или луна, холмы и гантель */
 function sumArt(hr){const night=hr<6||hr>=21;return`<svg viewBox="0 0 160 120" width="160" height="120" aria-hidden="true"><circle cx="112" cy="38" r="22" fill="${night?'#e8e6ff':'#ffd666'}" opacity=".95"/>${night?'<circle cx="122" cy="32" r="19" fill="#6a5cf0"/>':'<circle cx="112" cy="38" r="31" fill="#ffd666" opacity=".25"/>'}<path d="M0 120V92c22-16 44-18 66-6 20 11 40 8 60-6 14-10 26-10 34-6v46z" fill="#fff" opacity=".2"/><path d="M0 120v-14c28-12 52-12 78-2 30 12 56 6 82-8v24z" fill="#fff" opacity=".28"/><g transform="translate(34 70) rotate(-18)"><rect x="12" y="9" width="46" height="6" rx="3" fill="#fff"/><rect x="2" y="0" width="9" height="24" rx="4" fill="#fff"/><rect x="59" y="0" width="9" height="24" rx="4" fill="#fff"/><rect x="-5" y="5" width="6" height="14" rx="3" fill="#fff" opacity=".8"/><rect x="69" y="5" width="6" height="14" rx="3" fill="#fff" opacity=".8"/></g></svg>`}
+/* истории ещё нет: вместо похвалы первый шаг */
+function sumFirst(){for(let i=0;i<7;i++){const c=S.cx.find(x=>x.id===S.week[(dow()+i)%7]);if(c)return'Первая тренировка '+(i?i===1?'завтра':DAYF[(dow()+i)%7]:'сегодня')+': '+esc(c.name)+'.'}return'Начни с плана на неделю.'}
+const DAYF=['в понедельник','во вторник','в среду','в четверг','в пятницу','в субботу','в воскресенье'];
 function renderSum(){const box=$('sumPage');if(!box)return;const hr=new Date().getHours();const nf=n=>n.toLocaleString('ru-RU');
  const N=dayNow('hl');const A=sumAttn();let t={kcal:0,steps:0,min:0,burn:{total:0}},g={kcal:1,steps:1,min:1};try{t=hlToday();g=hlGoals()}catch(e){}
  let R=null;try{R=healthReport()}catch(e){}const C=k=>R&&R.cards.find(c=>c.k===k);
@@ -58,7 +65,7 @@ function renderSum(){const box=$('sumPage');if(!box)return;const hr=new Date().g
  box.innerHTML=`<div class="sban"><div class="sbi">${sumArt(hr)}</div><div class="row"><div class="sp"><div class="sm" style="opacity:.85">${(hr<5?'Доброй ночи':hr<12?'Доброе утро':hr<18?'Добрый день':'Добрый вечер')+(S.profile.name?', '+esc(S.profile.name):'')}</div><h1 style="color:#fff">Сводка</h1></div><button class="pill" id="sumHelp" aria-label="Помощь" style="background:rgba(255,255,255,.22);color:#fff">? Помощь</button></div>
   <b style="display:block;margin-top:10px;font-size:16px;max-width:68%">${esc(N.head)}</b><div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap;max-width:66%"><button class="sbp" data-sm="me:hist" style="color:#fff">🔥 серия ${st.cur} нед. ›</button><button class="sbp" data-sm="go:home" style="color:#fff">🏋 ${st.thisWeek} из ${+S.profile.freq||3} за неделю ›</button>${R&&R.ready?`<button class="sbp" data-sm="now:ready" style="color:#fff">⚡ готовность ${R.ready.v} ›</button>`:''}</div></div>
  <div class="attn" data-blk="attn" data-bn="Требует внимания"><div class="row"><div class="hd sp" style="font-size:12px;letter-spacing:.06em;font-weight:700;color:${A.length?'var(--warn)':'var(--ok)'}">${A.length?'ТРЕБУЕТ ВНИМАНИЯ · '+A.length:'ВСЁ В ПОРЯДКЕ'}</div></div>
-  ${A.length?A.slice(0,5).map(a=>`<button class="ar" data-sm="${a.go}"><span class="ai" style="background:${a.bg};color:#fff">${a.i}</span><span class="sp"><b>${esc(a.t)}</b><div class="mut xs">${esc(a.sub||'')}</div></span><span class="mut">›</span></button>`).join(''):`<b style="display:block;margin-top:6px;font-size:17px">${esc(N.head)}</b><div class="mut sm">Ничего срочного. Продолжай в том же духе.</div>`}</div>
+  ${A.length?(ATT_ALL?A:A.slice(0,ATT_N)).map(a=>`<button class="ar" data-sm="${a.go}"><span class="ai" style="background:${a.bg};color:#fff">${a.i}</span><span class="sp"><b>${esc(a.t)}</b><div class="mut xs">${esc(a.sub||'')}</div></span><span class="mut">›</span></button>`).join('')+(A.length>ATT_N?`<button class="lnk" data-attall="1" style="display:block;margin:8px auto 0">${ATT_ALL?'Свернуть':'Ещё '+(A.length-ATT_N)}</button>`:''):`<b style="display:block;margin-top:6px;font-size:17px">${esc(N.head)}</b><div class="mut sm">Ничего срочного. ${S.hist.length?'Продолжай в том же духе.':sumFirst()}</div>`}</div>
  <div class="card sgc" data-blk="day" data-bn="День: кольца и цели" style="--c:#f0564f"><div class="row"><span class="sgi">🎯</span><h3 class="sp">Сегодня</h3><button class="lnk" data-sm="go:hl">Здоровье ›</button></div>
   <div class="row" style="gap:12px;margin-top:6px"><button data-hc="kcal" style="flex:none;transform:scale(.62);transform-origin:left center;margin:-34px -70px -34px 0" aria-label="Кольца дня">${typeof hlRings==='function'?hlRings(t,g):''}</button>
   <div class="sp" style="display:grid;gap:6px"><button data-hc="kcal" style="text-align:left"><span class="mut xs">🔥 Калории</span><div><b style="font-size:19px">${nf(t.kcal)}</b> <span class="mut xs">/ ${nf(g.kcal)}</span></div></button><button data-hx="steps" style="text-align:left"><span class="mut xs">👟 Шаги</span><div><b style="font-size:19px">${nf(t.steps)}</b> <span class="mut xs">/ ${nf(g.steps)}</span></div></button><button data-hx="min" style="text-align:left"><span class="mut xs">⏱ Минуты</span><div><b style="font-size:19px">${t.min}</b> <span class="mut xs">/ ${g.min}</span></div></button></div></div></div>
@@ -72,6 +79,6 @@ function renderSum(){const box=$('sumPage');if(!box)return;const hr=new Date().g
  <div class="now" data-blk="tips" data-bn="Подсказки"><div class="row"><div class="hd sp">ПОДСКАЗКИ</div><button class="nowAll mut xs" data-scope="hl">все советы ›</button></div>${tips.length?tips.map(tipRow).join(''):'<div class="mut sm" style="margin-top:6px">Подсказки появятся, когда накопятся данные.</div>'}</div>
  <div class="coach" data-blk="ai" data-bn="Помощь ИИ"><div class="hd">✦ ПОМОЩЬ ИИ</div>${n&&n.text?`<div class="mut xs">${new Date(n.ts).toLocaleDateString('ru-RU')}</div><div style="margin:6px 0 2px;font-size:14px;white-space:pre-wrap">${md(n.text)}</div>`:`<div class="mut sm" style="margin-top:6px">${ai?'Здесь появится ответ твоего ИИ. Выбери просьбу ниже и отправь ему.':'Подключи своего ИИ-помощника: он разберёт сон, нагрузку и питание и поправит план. Ты сам выбираешь, какие данные ему видны.'}</div>`}${ai?aiAsks():'<button class="btn sec s" data-sm="go:cloud" style="margin-top:10px">Подключить свой ИИ</button>'}</div>
  <button class="layBtn" data-layedit="sum">✎ Настроить страницу</button>`;
- $('sumHelp').onclick=sumHelp;$('smFood').onclick=()=>{show('eat');if(typeof foodEdit==='function')foodEdit(-1)};$('smWater').onclick=()=>{if(typeof foodWater==='function'){FD=today();foodWater(250);renderSum()}};
+ $('sumHelp').onclick=sumHelp;$('smFood').onclick=()=>{openFood();foodEdit(-1)};$('smWater').onclick=()=>{if(typeof foodWater==='function'){FD=today();foodWater(250);renderSum()}};
  layApply('sum');const at=box.querySelector('[data-blk=attn]'),f0=box.querySelector('[data-blk]');if(at&&f0&&at!==f0)f0.parentNode.insertBefore(at,f0)}
-document.addEventListener('click',e=>{const b=e.target.closest('#sumPage [data-sm]');if(b)sumGo(b.dataset.sm)});
+document.addEventListener('click',e=>{const b=e.target.closest('#sumPage [data-sm]');if(b)sumGo(b.dataset.sm);else if(e.target.closest('#sumPage [data-attall]')){ATT_ALL=!ATT_ALL;renderSum()}});

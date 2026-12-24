@@ -4,7 +4,7 @@
    Хеши содержимого лежат только на телефоне (S._rv), на сервер не уходят.
    Тип: h тренировка (ключ id), f запись еды (id, день входит в содержимое: перенос = правка), m замер (дата), n заметка (ключ). */
 const RV_KEEP_DAYS=120;
-function rvHash(x){const j=JSON.stringify(x,(k,v)=>k==='mt'||k==='kcalSrc'?undefined:v)||'';let h=5381;for(let i=0;i<j.length;i++)h=(h*33+j.charCodeAt(i))|0;return h}
+function rvHash(x){const j=JSON.stringify(x,(k,v)=>k==='mt'||k==='kcalSrc'||k==='wc'?undefined:v)||'';let h=5381;for(let i=0;i<j.length;i++)h=(h*33+j.charCodeAt(i))|0;return h}
 const rvIdH=h=>h.id||(h.ts?String(h.ts):h.date+'|'+h.title);
 /* все записи состояния: [тип, ключ, объект для mt, что хешировать] */
 function rvList(s){const L=[];
@@ -25,7 +25,7 @@ function rvList(s){const L=[];
 /* настройки, которые относятся к этому телефону и не синхронизируются */
 const RV_SET_LOCAL=['hrDevice','hrName','hrBg','hrDay','scaleName','camIn','camFace','pip','pipKind','pipA','awake','duck','debug','vc','vcWake'];
 /* 6.27: цели питания, раскладка страниц, параметры и отметки цикла, отметки привычек тоже по полям; сохранённые планы (settings.plans) по id, а не одним куском */
-const RV_FIELDS=[['p',s=>s.profile],['s',s=>s.settings],['sh',s=>s.share],['w',s=>s.week],['fg',s=>s.food&&s.food.goals],['ly',s=>rvLay(s.layout)],['cy',s=>rvCyc(s.life&&s.life.cycle)],['cd',s=>s.life&&s.life.cycle&&s.life.cycle.days],['hb',s=>rvHab(s.habits)]];
+const RV_FIELDS=[['p',s=>s.profile],['s',s=>s.settings],['sh',s=>s.share],['w',s=>s.week],['fg',s=>s.food&&s.food.goals],['ly',s=>rvLay(s.layout)],['cy',s=>rvCyc(s.life&&s.life.cycle)],['cd',s=>s.life&&s.life.cycle&&s.life.cycle.days],['hb',s=>rvHab(s.habits)],/* 6.28: журнал целей по дням */['nl',s=>s.norms]];
 /* разделы целиком */
 const RV_WHOLE=['inv','med','planFrom'];
 /* пустая раскладка — это «по умолчанию»: её создаёт само окно настройки страницы, правкой она не считается */
@@ -36,7 +36,7 @@ const rvHab=h=>{const o={},D=(h&&h.days)||{};for(const d in D)for(const k in (D[
 const rvLow=t=>String(t||'').toLowerCase().replace(/ё/g,'е').trim();
 const RV_LISTS=[['c',s=>s.cx,o=>o.id],['pl',s=>s.settings&&s.settings.plans,o=>o.id],['hc',s=>s.habits&&s.habits.custom,o=>o.id],['cp',s=>s.life&&s.life.cycle&&s.life.cycle.periods,o=>o.s],['dv',s=>Array.isArray(s.devices)?s.devices:[],o=>o.id],['x',s=>s.custom,o=>o.id],/* 6.23: тренировки на будущую дату */['dp',s=>s.dated,o=>o.id],['lm',s=>s.life&&s.life.mood,o=>o.id],['li',s=>s.life&&s.life.intim,o=>o.id],
  ['fr',s=>s.food&&s.food.ref,o=>o.n&&rvLow(o.n)],['fs',s=>s.food&&s.food.star,o=>o.n&&(o.t||'')+'|'+rvLow(o.n)],['fm',s=>s.food&&s.food.meals,o=>o.id]];
-const RV_FMT=new Set(['p','s','sh','w','S','fv','fg','ly','cy','cd','hb','fh']);
+const RV_FMT=new Set(['p','s','sh','w','S','fv','fg','ly','cy','cd','hb','fh','nl']);
 const rvMt=(s,t,k,o)=>t==='n'?((s.nmt&&s.nmt[k])||0):RV_FMT.has(t)?((s.fmt&&s.fmt[t+':'+k])||0):((o&&o.mt)||0);
 function rvSetMt(s,t,k,o,v){if(t==='n'){s.nmt=s.nmt||{};s.nmt[k]=v}else if(RV_FMT.has(t)){s.fmt=s.fmt||{};s.fmt[t+':'+k]=v}else o.mt=v}
 /* mode 'save': изменённым ставится mt, исчезнувшим отметка удаления; 'base': только запомнить текущее (после загрузки и слияния) */
@@ -49,8 +49,8 @@ function rvTrack(s,mode){const now=Date.now(),H=s._rv&&typeof s._rv==='object'?s
  const dead=[];for(const id in H)if(!seen[id]){if(sv){s.tomb[id]=now;dead.push(id)}delete H[id];if(s.fmt)delete s.fmt[id]}
  if(s.nmt)for(const k in s.nmt)if(!(s.notes&&k in s.notes))delete s.nmt[k];
  const old=now-RV_KEEP_DAYS*864e5;for(const id in s.tomb)if(!(s.tomb[id]>old))delete s.tomb[id];
- /* отметки правки по дням (привычки, цикл) нужны, пока живы отметки удаления: иначе они копились бы годами */
- if(s.fmt)for(const id in s.fmt)if(/^(hb|cd):/.test(id)&&!(s.fmt[id]>old))delete s.fmt[id];return dead}
+ /* отметки правки по дням (привычки, цикл, журнал целей) нужны, пока живы отметки удаления: иначе они копились бы годами */
+ if(s.fmt)for(const id in s.fmt)if(/^(hb|cd|nl):/.test(id)&&!(s.fmt[id]>old))delete s.fmt[id];return dead}
 /* слияние отметок удаления: берётся более поздняя */
 function rvTombs(a,b){const t=Object.assign({},a||{});for(const k in (b||{}))if(!(t[k]>=b[k]))t[k]=b[k];return t}
 const rvDead=(tomb,t,k,mt)=>tomb[t+':'+k]!=null&&tomb[t+':'+k]>=(mt||0);
@@ -61,7 +61,7 @@ function rvPick(t,k,sv,lv,since,conf,hashOf){if(!sv)return lv;if(!lv)return sv;c
 /* тренировки */
 function rvMergeHist(sh,lh,tomb,since,conf){const S2=new Map(),L2=new Map();(sh||[]).forEach(h=>S2.set(rvIdH(h),h));(lh||[]).forEach(h=>L2.set(rvIdH(h),h));
  const out=[];const hk=h=>Object.assign({},h,{kcal:h.kcalMan?h.kcal:0});
- new Set([...S2.keys(),...L2.keys()]).forEach(k=>{const w=rvPick('h',k,S2.get(k),L2.get(k),since,conf,hk);if(!rvDead(tomb,'h',k,w.mt)){if(!w.id)w.id=k;out.push(w)}});
+ new Set([...S2.keys(),...L2.keys()]).forEach(k=>{const w=rvPick('h',k,S2.get(k),L2.get(k),since,conf,hk);/* «кардио в зачёт» (h.wc) решено тогда, когда тренировка записана: не теряем его, если победила сторона без отметки */if(w.wc==null)for(const o of[S2.get(k),L2.get(k)])if(o&&o.wc!=null)w.wc=o.wc;if(!rvDead(tomb,'h',k,w.mt)){if(!w.id)w.id=k;out.push(w)}});
  return out.sort((a,b)=>(a.ts||Date.parse(a.date))-(b.ts||Date.parse(b.date)))}
 /* записи еды по id через весь дневник: правка, удаление и перенос на другой день */
 function rvMergeFood(sd,ld,tomb,since,conf){const all=(D,M,loose)=>{for(const d in (D||{}))((D[d]&&D[d].items)||[]).forEach(i=>{if(!i)return;if(i.id)M.set(i.id,{d,i,mt:i.mt||0});else loose.push({d,i})})};

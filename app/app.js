@@ -54,8 +54,10 @@ function load(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){
 function fixSettings(s,d){d=d||defaults();s.settings=Object.assign({},d.settings,s.settings||{});s.settings.remind=Object.assign({},d.settings.remind,s.settings.remind||{});s.profile.sex=s.profile.sex||'m';s.share=Object.assign({hist:true,plan:true,meas:true,profile:true,steps:true,sleep:true,hr:true,inv:true,med:false,spo2:true,food:true,photos:false,edit:true},s.share||{});delete s.photos;if(typeof fixInv==='function')fixInv(s);if(typeof nzState==='function')nzState(s)}
 function migrate(o,s){
  const map={0:'c1',2:'c2',4:'c3'};
+ /* 6.28: у обычного человека комплексов c1–c4 ещё нет: без них перенос обрывался до истории и замеров */
+ if(o.plan&&!s.cx.length){const d=demoDefaults();s.cx=d.cx;s.week=d.week}
  if(o.plan)for(const d in map){const p=o.plan[d];const c=s.cx.find(x=>x.id===map[d]);if(p&&p.items&&c)c.items=p.items.map(i=>({ex:i.id,sets:i.sets,reps:i.reps,w:i.w,rest:i.rest,step:i.step}))}
- if(o.plan&&o.plan[1]&&o.plan[1].bike)s.cx[3].items[0].reps=o.plan[1].bike;
+ {const c=s.cx.find(x=>x.id==='c4');if(c&&o.plan&&o.plan[1]&&o.plan[1].bike)c.items[0].reps=o.plan[1].bike}
  (o.hist||[]).forEach(h=>{if(h.type==='bike')s.hist.push({date:h.date,title:'Велотренажёр',dur:h.dur,ex:[{id:'bike',kind:'cardio',target:Math.round(h.dur/60),full:true,sets:[{reps:Math.round(h.dur/60),w:0}]}]});
   else s.hist.push({date:h.date,title:h.title,dur:h.dur,cx:map[h.day],ex:(h.ex||[]).map(e=>({id:e.id,target:e.target,full:!!e.full,sets:e.sets.filter(x=>x.done).map(x=>({reps:x.reps,w:x.w}))})).filter(e=>e.sets.length)})});
  (o.body||[]).forEach(b=>s.meas.push({date:b.date,weight:b.kg}));
@@ -71,17 +73,23 @@ function persist(){const j=JSON.stringify(S);lastJ=j;let ls=true;try{localStorag
  else{saveMark(ls);lastSaved=Promise.resolve(ls)}
  return ls||(storeUp&&DBS.ok)}
 let lastSaved=Promise.resolve(true);
+/* база с данными не прочиталась (см. storeReady): storeUp остаётся false, поэтому в неё ничего не пишется, пока человек не выберет копию или вход в аккаунт */
+let storeLost=false;
+function storeLostShow(ok){storeLost=true;const b=document.createElement('div');b.id='saveErr';/* под окнами: иначе закрывает кнопки списка копий */b.style.zIndex=14;b.setAttribute('role','alert');b.innerHTML=`<span class="sp"><b>Данные не прочитались</b><div class="xs">Новые записи пока не сохраняются</div></span><button class="pill" id="slRe">Повторить</button>${ok?'<button class="pill" id="slCp">Копии</button>':''}`;document.body.appendChild(b);
+ b.querySelector('#slRe').onclick=()=>location.reload();if(ok)b.querySelector('#slCp').onclick=()=>$('snapBtn').click();try{if(typeof dbgLog==='function')dbgLog('хранение','IndexedDB не прочиталась при запуске')}catch(e){}}
+function storeBack(){if(!storeLost)return;storeLost=false;storeUp=true;const b=document.getElementById('saveErr');if(b)b.remove()}
 /* плашка «Не сохранено»: держится, пока запись не пройдёт */
-function saveMark(ok){if(ok===!saveBad)return;saveBad=!ok;let b=document.getElementById('saveErr');
+function saveMark(ok){if(storeLost||ok===!saveBad)return;saveBad=!ok;let b=document.getElementById('saveErr');
  if(saveBad){if(!b){b=document.createElement('div');b.id='saveErr';b.setAttribute('role','alert');b.innerHTML='<b>Не сохранено</b><span class="sp"></span><button class="pill" id="seRe">Повторить</button><button class="pill" id="seEx">Экспорт</button>';document.body.appendChild(b);
    b.querySelector('#seRe').onclick=()=>persist();b.querySelector('#seEx').onclick=()=>{const e=document.getElementById('exp');if(e)e.click()}}
   try{if(typeof dbgLog==='function')dbgLog('хранение','запись не прошла ни в localStorage, ни в IndexedDB')}catch(e){}}
  else if(b)b.remove()}
-function save(){S.updated=Date.now();/* часовой пояс телефона: по нему сервер считает «сегодня» для ИИ (разбор 5.37, Б1) */try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;if(z&&S.tz!==z)S.tz=z}catch(e){}S.dirty=true;S.rev=(S.rev||0)+1;saveQ=true;clearTimeout(saveT);saveT=setTimeout(saveFlush,350);checkAch();schedulePush()}
+function save(){S.updated=Date.now();/* часовой пояс телефона: по нему сервер считает «сегодня» для ИИ (разбор 5.37, Б1) */try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;if(z&&S.tz!==z)S.tz=z}catch(e){}S.dirty=true;S.rev=(S.rev||0)+1;saveQ=true;clearTimeout(saveT);saveT=setTimeout(saveFlush,350);schedulePush()}
 /* разбор 5.37: запись на диск и отметки правок (rvTrack) — самое дорогое в save (до 170 мс на данных за 2 года).
-   Нажатия подряд копятся 350 мс и пишутся одним разом; при сворачивании, закрытии и перед синхронизацией — сразу */
+   Нажатия подряд копятся 350 мс и пишутся одним разом; при сворачивании, закрытии и перед синхронизацией — сразу.
+   6.28: достижения (вся история) считаются здесь же, а не на каждое нажатие; после записи: корзине нужен прежний lastJ */
 let saveQ=false,saveT=0;
-function saveFlush(){clearTimeout(saveT);if(!saveQ)return true;saveQ=false;try{const dead=rvTrack(S,'save');if(dead&&dead.length&&typeof trashAdd==='function')trashAdd(dead,lastJ||localStorage.getItem(KEY))}catch(e){}const ok=persist();if(!ok)toast('Не удалось сохранить');return ok}
+function saveFlush(){clearTimeout(saveT);if(!saveQ)return true;saveQ=false;normMark();try{const dead=rvTrack(S,'save');if(dead&&dead.length&&typeof trashAdd==='function')trashAdd(dead,lastJ||localStorage.getItem(KEY))}catch(e){}const ok=persist();if(!ok)toast('Не удалось сохранить');checkAch();return ok}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveFlush()});window.addEventListener('pagehide',saveFlush);window.addEventListener('beforeunload',saveFlush);
 
 /* ---------- упражнения ---------- */
@@ -110,7 +118,10 @@ Object.assign(LIB.find(e=>e.id==='bike')||{},{chk:'bike'});[['lunge','lunge'],['
 libFix();
 const allEx=()=>ALLX.concat(S.custom);
 /* удалённое своё упражнение: название и вид остаются для истории (S.gone) */
-const EX=id=>allEx().find(e=>e.id===id)||(S.gone&&S.gone[id])||{id,n:id,m:[],m2:[],eq:[],lv:1,t:'strength',p:'squat',tips:[],bad:[]};
+/* 6.28: встроенные ищутся по индексу (справочник на 500+ позиций перебирался на каждый подход истории). Каталог только растёт, тогда индекс собирается заново */
+let EXM=null,EXN=0;
+function exLib(id){if(EXN!==ALLX.length){EXM=new Map();ALLX.forEach(e=>{if(!EXM.has(e.id))EXM.set(e.id,e)});EXN=ALLX.length}return EXM.get(id)}
+const EX=id=>exLib(id)||S.custom.find(e=>e.id===id)||(S.gone&&S.gone[id])||{id,n:id,m:[],m2:[],eq:[],lv:1,t:'strength',p:'squat',tips:[],bad:[]};
 const kindOf=e=>e.k||(e.t==='cardio'&&e.p==='bike'?'cardio':'reps');
 const unitOf=k=>k==='time'?'с':k==='cardio'?'мин':'';
 const lvl=n=>`<span class="lvl">${[1,2,3].map(i=>`<i class="${i<=n?'f':''}"></i>`).join('')}</span>`;
@@ -162,18 +173,23 @@ function animate(el,e){cancelAnimationFrame(animRaf);const t0=performance.now();
 let AC=null;
 /* приглушить музыку других приложений на время сигнала (нативный плагин AudioFocus) */
 function duck(ms){if(!S.settings.duck)return;try{const A=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.AudioFocus;if(A)A.duck({ms:ms||2500,pause:S.settings.duck==='pause'}).catch(()=>{})}catch(e){}}
-/* сигнал конца отдыха при свёрнутом приложении или выключенном экране: уведомление со звуком */
+/* сигнал конца отдыха при свёрнутом приложении или выключенном экране: уведомление. 6.28: и без звука, если включена вибрация */
 function restNotify(sec,text){try{const N=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications;if(!N)return;N.cancel({notifications:[{id:900}]}).catch(()=>{});/* уже показанное старое уведомление убираем из шторки */try{if(N.removeDeliveredNotifications)N.removeDeliveredNotifications({notifications:[{id:900}]}).catch(()=>{})}catch(e){}
- if(sec>0&&S.settings.sound){restChan();N.schedule({notifications:[{id:900,channelId:'rest2',title:restNotify.title||'Отдых закончен',body:(text||'Следующий подход!').replace(/^Дальше: /,'Дальше: '),schedule:{at:new Date(Date.now()+sec*1000+300),allowWhileIdle:true}}]}).catch(()=>{})}restNotify.title=''}catch(e){}}
-/* канал уведомлений со звуком и вибрацией: сигнал конца отдыха слышен и при свёрнутом приложении или погашенном экране */
-function restChan(){if(restChan.ok)return;restChan.ok=true;try{const N=Capacitor.Plugins.LocalNotifications;N.createChannel({id:'rest2',name:'Таймер тренировки',description:'Конец отдыха и таймера подхода',importance:5,visibility:1,vibration:true,lights:true}).catch(()=>{});N.checkPermissions().then(p=>{if(p.display!=='granted')N.requestPermissions().catch(()=>{})}).catch(()=>{})}catch(e){}}
+ if(sec>0&&(S.settings.sound||S.settings.vibro)){N.schedule({notifications:[{id:900,channelId:restChan(),title:restNotify.title||'Отдых закончен',body:(text||'Следующий подход!').replace(/^Дальше: /,'Дальше: '),schedule:{at:new Date(Date.now()+sec*1000+300),allowWhileIdle:true}}]}).catch(()=>{})}restNotify.title=''}catch(e){}}
+/* каналы уведомлений о конце отдыха: сигнал слышен и при погашенном экране. Звук и вибрацию Android берёт из канала, а менять готовый канал
+   не даёт, поэтому на каждое сочетание настроек свой. Канал без звука играет тишину (res/raw/nf_silent.wav): иначе плагин ставит звук по умолчанию */
+const REST_CH={rest2:['Таймер тренировки',true],rest3s:['Таймер тренировки: только звук',false],rest3v:['Таймер тренировки: только вибрация',true,'nf_silent.wav']};
+function restChan(){const id=!S.settings.sound?'rest3v':S.settings.vibro?'rest2':'rest3s',c=REST_CH[id],D=restChan.done=restChan.done||{};if(D[id])return id;const ask=!Object.keys(D).length;D[id]=1;
+ try{const N=Capacitor.Plugins.LocalNotifications,o={id,name:c[0],description:'Конец отдыха и таймера подхода',importance:5,visibility:1,vibration:c[1],lights:true};if(c[2])o.sound=c[2];N.createChannel(o).catch(()=>{});if(ask)N.checkPermissions().then(p=>{if(p.display!=='granted')N.requestPermissions().catch(()=>{})}).catch(()=>{})}catch(e){}return id}
 /* звуки сигнала: форма волны, множитель высоты, длительность, призвуки [множитель, доля] */
 const SND={'':['Обычный','sine',1,1,[]],bell:['Колокольчик','sine',1.5,3.2,[[2.76,.35],[5.4,.12]]],soft:['Мягкий','sine',.6,1.9,[]],wood:['Стук','triangle',.75,.45,[[2.4,.3]]],horn:['Гудок','sawtooth',.45,1.7,[]],arcade:['Игровой','square',1.2,.7,[]]};
 const SND_V={1:.22,2:.5,3:.9};
 function beep(n=1,f=880,dur=.18){if(!S.settings.sound)return;const Z=SND[S.settings.snd]||SND[''],vol=(SND_V[S.settings.sndV]||.5)*(Z[1]==='square'||Z[1]==='sawtooth'?.45:1);f*=Z[2];dur*=Z[3];try{if(n>=3)duck(n*280+1800);AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
  for(let i=0;i<n;i++)for(const [mul,part] of [[1,1]].concat(Z[4])){const o=AC.createOscillator(),g=AC.createGain();o.type=Z[1];o.frequency.value=f*mul;o.connect(g);g.connect(AC.destination);const t=AC.currentTime+i*.28;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol*part,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.start(t);o.stop(t+dur+.05)}}catch(e){}}
 function buzz(p){if(!S.settings.vibro)return;try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
-let wl=null;async function wake(on){if(on&&!S.settings.awake)return;try{if(on&&!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}if(!on&&wl){wl.release();wl=null}}catch(e){}}
+/* 6.28: пока первый запрос не ответил, второй не отправляем: блокировок становилось две, снималась одна, и экран не гас после тренировки */
+let wl=null,wlAsk=false,wlOn=false;async function wake(on){if(on&&!S.settings.awake)return;wlOn=on;if(!on){if(wl){const w=wl;wl=null;try{await w.release()}catch(e){}}return}
+ if(wl||wlAsk||!navigator.wakeLock)return;wlAsk=true;try{const w=await navigator.wakeLock.request('screen');if(wlOn){wl=w;w.addEventListener('release',()=>{if(wl===w)wl=null})}else w.release()}catch(e){}wlAsk=false}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(S.active||bike.run))wake(true)});
 function say(t){if(!S.settings.voice||!t)return;try{const T=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.TextToSpeech;
  if(T){T.stop&&T.stop().catch(()=>{});T.speak({text:t,lang:'ru-RU',rate:1.05,category:'playback'}).catch(()=>{});return}
@@ -252,14 +268,18 @@ function closeFull(id){$(id).classList.remove('on');$(id).style.zIndex='';if(id=
 function weekStart(d){const x=new Date(d+'T12:00');x.setDate(x.getDate()-dow(d));return ds(x)}
 function weekDates(){const d=new Date();d.setDate(d.getDate()-dow());return[...Array(7)].map((_,i)=>{const x=new Date(d);x.setDate(d.getDate()+i);return ds(x)})}
 const doneOn=d=>S.hist.filter(h=>h.date===d);
-/* в цель недели идёт не всё: брошенная в начале тренировка (h.part) и кардио вне плана, когда в плане есть свои тренировки, не считаются */
-function woCounts(h){if(h.part||woFrag(h))return false;const ex=h.ex||[];if(ex.length&&ex.every(e=>e.kind==='cardio'||kindOf(EX(e.id))==='cardio')){const pl=Object.values(S.week||{}).filter(Boolean);if(pl.length&&!pl.includes(h.cx))return false}return true}
+/* в цель недели идёт не всё: брошенная в начале тренировка (h.part) и кардио вне плана, когда в плане есть свои тренировки, не считаются.
+   6.28: решение про кардио хранится в записи (h.wc, ставит normMark), чтобы новый план не менял прошлые недели */
+const woCardio=h=>{const ex=h.ex||[];return ex.length>0&&ex.every(e=>e.kind==='cardio'||kindOf(EX(e.id))==='cardio')};
+function woPlanned(h){const pl=Object.values(S.week||{}).filter(Boolean);return!pl.length||pl.includes(h.cx)}
+function woCounts(h){if(h.part||woFrag(h))return false;return!woCardio(h)||(h.wc!=null?!!h.wc:woPlanned(h))}
+/* серия недель с выполненной целью. Прошлая неделя судится по цели, которая действовала тогда (freqAt, calc.js); неделя с паузой серию не обрывает, но и не прибавляет (care.js) */
 function streaks(){const byW={};S.hist.forEach(h=>{if(!woCounts(h))return;const w=weekStart(h.date);byW[w]=byW[w]||new Set();byW[w].add(h.date)});
- const goal=S.profile.freq||3;const cur=weekStart(today());const keys=Object.keys(byW).sort();if(!keys.length)return{cur:0,best:0,thisWeek:0};
- let best=0,run=0;let w=keys[0];const end=new Date(cur+'T12:00');
- for(let d=new Date(w+'T12:00');d<=end;d.setDate(d.getDate()+7)){const k=ds(d);const ok=byW[k]&&byW[k].size>=goal;if(ok){run++;best=Math.max(best,run)}else if(k!==cur)run=0}
+ const cur=weekStart(today());const keys=Object.keys(byW).sort();if(!keys.length)return{cur:0,best:0,thisWeek:0};
+ let best=0,run=0;const pz=typeof carePzList==='function'&&carePzList().length;const end=new Date(cur+'T12:00');
+ for(let d=new Date(keys[0]+'T12:00');d<=end;d.setDate(d.getDate()+7)){const k=ds(d);const ok=byW[k]&&byW[k].size>=freqAt(k);if(ok){run++;best=Math.max(best,run)}else if(k!==cur&&!(pz&&carePzWeek(k)))run=0}
  return{cur:run,best,thisWeek:byW[cur]?byW[cur].size:0}}
-function totals(){let tons=0,bikeMin=0,km=0;S.hist.forEach(h=>(h.ex||[]).forEach(e=>{const k=kindOf(EX(e.id));e.sets.forEach(s=>{if(k==='reps')tons+=(s.w||0)*repsMul(s,e.id);if(k==='cardio')bikeMin+=s.reps});if(e.km)km+=e.km}));
+function totals(){let tons=0,bikeMin=0,km=0;S.hist.forEach(h=>(h.ex||[]).forEach(e=>{const k=kindOf(EX(e.id));const m=k==='reps'?wMul(e.id):0;e.sets.forEach(s=>{if(k==='reps')tons+=(s.w||0)*repsMul(s,e.id,m);if(k==='cardio')bikeMin+=s.reps});if(e.km)km+=e.km}));
  const first={};let ups=0;S.hist.forEach(h=>(h.ex||[]).forEach(e=>{const m=Math.max(0,...e.sets.map(s=>s.w||0));if(!m)return;if(first[e.id]==null)first[e.id]=m;else if(m>first[e.id]){ups++;first[e.id]=m}}));
  const ws=S.meas.filter(m=>m.weight);const lost=ws.length>1&&S.profile.goal!=='keep'&&!(typeof goalUp==='function'&&goalUp())?Math.max(0,ws[0].weight-ws[ws.length-1].weight):0;
  /* для долгих достижений: часы, активные месяцы, стаж, дни дневника питания */
@@ -273,10 +293,12 @@ function curWeight(){const ws=S.meas.filter(m=>m.weight);return ws.length?ws[ws.
 /* усталость считается по подходам: лёгкий подход (оценка до 5) весит мало, тяжёлый (8–10) больше;
    после тяжёлой работы мышца восстанавливается дольше (крупные до ~96 ч), после лёгкой быстрее */
 const rpeW=r=>!r?1:r<=3?.3:r<=5?.5:r<=7?1:r===8?1.15:1.3;
+/* кардио: нагрузка по минутам. Час на велотренажёре равен четырём подходам, ходьба в 2,5 раза легче, бег и скакалка тяжелее */
+function cardioLoad(E,min){const k=/ходьб/i.test(E.n)?.4:/бег|спринт|скакалк|прыж/i.test(E.n)?1.4:1;return Math.min(4,min/12)*k}
 function recovery(){const now=Date.now();const fat={};
  S.hist.forEach(h=>{const t=h.ts||new Date(h.date+'T19:00').getTime();const age=(now-t)/36e5;if(age>24*5||age<0)return;
   (h.ex||[]).forEach(e=>{const E=EX(e.id);const rs=e.sets.map(x=>x.rpe||e.rate||0);let load=rs.reduce((a,r)=>a+rpeW(r),0);const known=rs.filter(Boolean);const avg=known.length?known.reduce((a,b)=>a+b,0)/known.length:0;
-   if(E.id==='bike')load=Math.min(4,(e.sets[0]?e.sets[0].reps:0)/12);const hk=avg>=8?1.3:avg&&avg<=5?.7:1;
+   if(kindOf(E)==='cardio')load=cardioLoad(E,e.sets.reduce((a,x)=>a+(+x.reps||0),0));const hk=avg>=8?1.3:avg&&avg<=5?.7:1;
    const add=(m,k)=>{if(!MUS[m])return;if(S.recOv[m]&&t<=S.recOv[m])return;const left=Math.max(0,1-age/(MUS[m].h*hk));fat[m]=(fat[m]||0)+Math.min(1,load*k/8)*left};
    E.m.forEach(m=>add(m,1));(E.m2||[]).forEach(m=>add(m,.45))})});
  const r={};for(const m in MUS)r[m]=Math.round(100*(1-Math.min(1,fat[m]||0)));return r}
@@ -293,7 +315,7 @@ function perSide(X){return!!(X&&(X.alt||X.id==='row'||/поперемен|одн
 function sideLeg(X){return!!X&&/одной ног|(отведение|приведение|сгибание|разгибание) ноги|выпад|зашагив|пистолет/i.test(X.n||'')&&!/рук/i.test(X.n||'')}
 function wMul(id){const X=EX(id);/* помощь тренажёра в поднятые килограммы не идёт, как и подтягивания без веса */if(isAsst(X))return 0;if(perSide(X))return 2;return X&&X.eq&&X.eq.includes('db')&&!X.one&&!/одной|гоблет|пуловер/i.test(X.n||'')?2:1}
 /* повторы подхода с учётом снарядов и сторон: если левая и правая записаны отдельно, берём их сумму, а не меньшую ×2 */
-function repsMul(s,id){const m=wMul(id);return m===2&&typeof sdHas==='function'&&sdHas(s)&&perSide(EX(id))?s.l+s.r:(s.reps||0)*m}
+function repsMul(s,id,m){if(m==null)m=wMul(id);return m===2&&typeof sdHas==='function'&&sdHas(s)&&perSide(EX(id))?s.l+s.r:(s.reps||0)*m}
 function lastFor(id){for(let i=S.hist.length-1;i>=0;i--){const e=(S.hist[i].ex||[]).find(x=>x.id===id);if(e)return e}return null}
 function suggestion(item){const E=EX(item.ex);if(kindOf(E)!=='reps')return null;/* после перерыва прибавлять рано */if(typeof coGap==='function'&&coGap(item.ex)>=CO_GAP[0])return null;const e=lastFor(item.ex);if(!e||!e.full)return null;
  const used=topW(e.sets.map(s=>s.w||0));const rt=exRate(e);
@@ -305,17 +327,17 @@ function suggestion(item){const E=EX(item.ex);if(kindOf(E)!=='reps')return null;
 /* ИИ-тренер (правила) */
 function coachTips(){const t=[];const st=streaks();const goal=S.profile.freq||3;const d=dow();const td=today();
  /* итог прошлой недели: в понедельник и вторник */
- if(d<=1&&S.hist.length){const w0=weekStart(dAgo(7)),n=new Set(S.hist.filter(h=>weekStart(h.date)===w0&&woCounts(h)).map(h=>h.date)).size;const was=S.hist.some(h=>h.date<w0);if(n>=goal)t.push(`Прошлая неделя: ${n} из ${goal}, цель выполнена. Так держать!`);else if(n>0)t.push(`Прошлая неделя: ${n} из ${goal}.`+(st.thisWeek?'':' На этой добери: первая тренировка задаёт тон.'));else if(was)t.push('Прошлая неделя прошла без тренировок. С возвращением: начни с лёгкой, веса можно взять чуть меньше.')}
+ if(d<=1&&S.hist.length){const w0=weekStart(dAgo(7)),n=new Set(S.hist.filter(h=>weekStart(h.date)===w0&&woCounts(h)).map(h=>h.date)).size;const was=S.hist.some(h=>h.date<w0);const g0=freqAt(w0);if(n>=g0)t.push(`Прошлая неделя: ${n} из ${g0}, цель выполнена. Так держать!`);else if(n>0)t.push(`Прошлая неделя: ${n} из ${g0}.`+(st.thisWeek?'':' На этой добери: первая тренировка задаёт тон.'));else if(was)t.push('Прошлая неделя прошла без тренировок. С возвращением: начни с лёгкой, веса можно взять чуть меньше.')}
  const left=7-d;const need=goal-st.thisWeek;
  if(doneOn(td).length)t.push('Сегодня ты уже потренировался. Отдых и сон сейчас важнее всего.');
- else if(need>0)t.push(`На этой неделе ${st.thisWeek} из ${goal} тренировок.`+(need>=left?(S.cx.find(x=>x.id===S.week[dow()])?' Чтобы выполнить цель, тренируйся сегодня.':' Сегодня по плану отдых: цель недели можно добрать в другие дни.'):` Осталось ${need}, впереди ${left} ${left===1?'день':left<5?'дня':'дней'}.`));
+ else if(need>0)t.push(`На этой неделе ${st.thisWeek} из ${goal} тренировок.`+(need>left?' До воскресенья цель уже не закрыть, но любая тренировка пойдёт на пользу.':need===left?(left>1?' Чтобы закрыть цель, нужны тренировки сегодня и каждый день до воскресенья.':' Чтобы закрыть цель, нужна тренировка сегодня.'):` Осталось ${need}, впереди ${left} ${left===1?'день':left<5?'дня':'дней'}.`));
  else t.push(`Цель недели выполнена: ${st.thisWeek} из ${goal}. Так держать!`);
  const cid=S.week[d];const c=S.cx.find(x=>x.id===cid);const rec=recovery();
  if(c&&!doneOn(td).length){const ms=[...new Set(c.items.flatMap(i=>EX(i.ex).m))];const tired=ms.filter(m=>rec[m]<60);
   if(tired.length)t.push(`${tired.map(m=>MUS[m].n).join(', ')} ещё восстанавливаются (${tired.map(m=>rec[m]+'%').join(', ')}). Сегодня можно легче или выбрать тренировку на свежие мышцы.`);
   const ups=c.items.map(suggestion).filter(x=>x&&x.up);if(ups.length)t.push(ups[0].t.replace('Прошлый раз всё чисто. ',''));}
  try{if(typeof healthReport==='function'){const R=healthReport();if(R.ready&&!doneOn(td).length)t.unshift(`Готовность ${R.ready.v} из 100. ${R.ready.t}.`)}}catch(e){}
- const ws=S.meas.filter(m=>m.weight);if(!ws.length)t.push('Запиши свой вес во вкладке «Здоровье», чтобы видеть прогресс.');
+ const ws=S.meas.filter(m=>m.weight);if(!ws.length)t.push('Запиши вес, чтобы видеть прогресс и точнее считать калории.');
  else{const days=Math.round((Date.now()-new Date(ws[ws.length-1].date+'T12:00'))/864e5);if(days>=7)t.push(`Последнее взвешивание ${days} ${plur(days,'день','дня','дней')} назад. Встань на весы утром натощак.`);
   const ch=wChange(28);if(ch!=null){const g=S.profile.goal,per='За 4 недели'/* тот же срок, что в «Становлюсь ли я лучше» и на «Теле» */,a=num(Math.abs(ch).toFixed(1));t.push(g==='keep'?(Math.abs(ch)<=1?'Вес держится ровно: это и есть твоя цель.':`${per} вес ${ch<0?'снизился':'вырос'} на ${a} кг. Цель у тебя «держать форму»: проверь питание.`):g==='muscle'||(typeof goalUp==='function'&&goalUp())?(ch>0.2?`${per} вес вырос на ${a} кг. Идёшь к цели.`:ch<-0.5?`${per} вес снизился на ${a} кг, а цель набрать. Добавь калорий и белка.`:'Вес стоит на месте. Для набора добавь 200–300 ккал в день.'):(ch<0?`${per} ты сбросил ${a} кг. Отличный темп!`:ch>0.5?`${per} вес вырос на ${num(ch.toFixed(1))} кг. Проверь питание: дефицит 300–500 ккал в день.`:'Вес стоит на месте. Попробуй добавить ещё один день кардио или уменьшить порции.'))}}
  if(!S.flags.checked&&S.cx.some(c=>c.items.some(i=>EX(i.ex).chk)))t.push('Проверь технику камерой: кнопка «Техника» на «Тренировках».');
@@ -328,8 +350,10 @@ function coachCard(full){const t=coachTips();const n=S.coachNote;
 function coachSheet(){sheet(coachCard(true)+`<div class="grid2" style="margin-top:6px"><button class="btn sec" id="coGo">Облако и ИИ</button><button class="btn" data-close>Закрыть</button></div>`,el=>el.querySelector('#coGo').onclick=()=>{closeSheet();meGrp='cloud';show('me')})}
 document.addEventListener('click',e=>{if(e.target.closest('#coachOpen'))coachSheet()});
 /* ===== «Сейчас»: состояние дня, подбадривание и один следующий шаг ===== */
-function achNext(){const T=totals(),st=streaks();const L=[[S.hist.length,[1,10,50,100,250,500],n=>n+' '+plur(n,'тренировка','тренировки','тренировок'),'тренировок'],[T.tons,[1,25,100,500],n=>n+' '+plur(n,'тонна','тонны','тонн'),'т'],[st.cur,[2,4,8,12,26,52],n=>'серия '+n+' '+plur(n,'неделя','недели','недель'),'нед.']];
- let best=null;L.forEach(([cur,steps,nm,u])=>{const tg=steps.find(x=>x>cur);if(!tg||!cur)return;const p=cur/tg;if(p>=.6&&(!best||p>best.p))best={p,t:`До достижения «${nm(tg)}» осталось ${num((tg-cur).toFixed(u==='т'&&tg-cur<10?1:0))} ${u}.`}});return best&&best.t}
+/* 6.28: ступени и названия те же, что в «Достижениях» (ACH_FAM); полученное не предлагаем, даже если серия с тех пор оборвалась */
+function achNext(){const st=streaks(),x=Object.assign({bestStreak:st.best},totals());let best=null;
+ ['w','ton','streak'].forEach(k=>{const F=ACH_FAM.find(f=>f.k===k),q=achFam(F,x);if(!q.nx)return;const cur=k==='streak'?st.cur:q.val,p=cur/q.nx;if(p<.6||best&&p<=best.p)return;
+  const n=Math.max(.1,Math.round((q.nx-cur)*10)/10);best={p,t:`До достижения «${ACH.find(a=>a.id===F.L[q.lv][0]).n}»: ещё ${num(n)} ${achU(F,n)}.`}});return best&&best.t}
 function dayNow(scope){const td=today(),st=streaks(),goal=S.profile.freq||3,done=doneOn(td).length>0,need=goal-st.thisWeek;const hr=new Date().getHours();const tr=[],hl=[];
  /* заголовок: коротко о состоянии и с поддержкой */
  const head=/* пауза: не зовём на тренировку */typeof carePause==='function'&&carePause()&&!S.active&&!done?(carePause().why==='sick'?'Ты на паузе: выздоравливай, серии не сгорят':'Ты на паузе: отдыхай, серии не сгорят'):S.active?'Тренировка идёт. Продолжай!':done?(woPartDay(td)?'Тренировка сделана частично':'Тренировка сделана. Ты молодец!'):need<=0&&S.hist.length?'Цель недели выполнена. Так держать!':st.cur>=2?`Серия ${st.cur} нед. подряд. Не сбивай!`:!S.hist.length?(S.cx.find(x=>x.id===S.week[dow()])?'Начни с малого: одна тренировка сегодня':'Сегодня день отдыха. Начнёшь в день по плану'):hr<12?'Хорошее утро, чтобы сделать шаг к цели':'Каждый подход приближает к цели';
@@ -341,7 +365,7 @@ function dayNow(scope){const td=today(),st=streaks(),goal=S.profile.freq||3,done
  else if(!c&&!done)tr.push({i:'🌿',t:'Сегодня день отдыха. Прогулка 30–40 минут пойдёт в зачёт активности.',to:'go:rec'});
  /* тренировка уже сделана: сначала факт, затем одно действие — карта восстановления */
  else if(done)try{const L=doneOn(td).slice(-1)[0],m=L&&L.dur?Math.max(1,Math.round(L.dur/60)):0,R=recovery(),ks=Object.keys(MUS),fr=ks.filter(k=>R[k]>=90).length;tr.push({i:'💪',t:`Тренировка завершена${m?' · '+m+' мин':''}. Готовы ${fr} из ${ks.length} групп мышц, остальные восстанавливаются.`,b:'Восстановление',go:'rec'})}catch(e){}
- coachTips().forEach(t=>tr.push({i:'•',t,to:/^Готовность/.test(t)?'now:ready':/недел|потренировался/.test(t)?'me:hist':/восстанавлива/.test(t)?'go:rec':c&&!done?'now:today':'go:rec'}));const an=achNext();if(an)tr.push({i:'🏆',t:an,b:'Достижения',go:'hist'});
+ coachTips().forEach(t=>/^Запиши вес/.test(t)?tr.push({i:'⚖',t,b:'Записать вес',go:'meas'}):/камерой/.test(t)?tr.push({i:'📷',c:'#3a9be8',t,b:'Проверить технику',go:'chk'}):tr.push({i:'•',t,to:/^Готовность/.test(t)?'now:ready':/взвешивание|^За .*вес|^За .*сбросил|^Вес (держится|стоит)/.test(t)?'body:weight':/недел|потренировался/.test(t)?'me:hist':/восстанавлива/.test(t)?'go:rec':c&&!done?'now:today':'go:rec'}));const an=achNext();if(an)tr.push({i:'🏆',t:an,b:'Достижения',go:'hist'});
  /* здоровье */
  try{const h=hcState();const n=nightsLast(2).pop();if(n){const hh=n.min/60;hl.push({i:'🌙',t:hh<6?`Сон ${fmH(n.min)}: мало. Сегодня нагрузку лучше полегче и лечь пораньше.`:n.min<SLEEP_LOW?`Сон ${fmH(n.min)}: чуть меньше нормы. Постарайся лечь на полчаса раньше.`:`Сон ${fmH(n.min)}: выспался, сил на день хватит.`})}
   const t=hlToday(),g=hlGoals();/* без доступа число за день неполное: советовать по нему нельзя */if(hcNoAcc())hl.push({i:'⌚',t:'Нет доступа: '+(srcOn()||{n:''}).n+'. Данные здоровья не обновляются.',b:'Открыть',go:'acc'});else if(h.on||t.steps){const left=g.steps-t.steps;hl.push(left>0?{i:'👟',p:t.steps/g.steps,t:`Шаги: ${t.steps.toLocaleString('ru-RU')} из ${g.steps.toLocaleString('ru-RU')}. До цели около ${Math.max(5,Math.round(left/100/5)*5)} минут ходьбы.`}:{i:'👟',t:`Цель по шагам выполнена: ${t.steps.toLocaleString('ru-RU')}. Отлично!`})}
@@ -354,14 +378,14 @@ function dayNow(scope){const td=today(),st=streaks(),goal=S.profile.freq||3,done
   const gw=S.settings.goalWeight,cw=wNow();if(gw&&cw>gw)hl.push({i:'🎯',t:`До целевого веса осталось ${num((cw-gw).toFixed(1))} кг, по весу за 7 дней (${num(+cw.toFixed(1))} кг).`})}
  hl.push(...setupTips());
  let hHead=head;try{const t=hlToday(),g=hlGoals();const pr=(Math.min(1,t.kcal/g.kcal)+Math.min(1,t.steps/g.steps)+Math.min(1,t.min/g.min))/3;
-  hHead=typeof carePause==='function'&&carePause()&&!S.active&&!done?(carePause().why==='sick'?'Ты на паузе: выздоравливай, серии не сгорят':'Ты на паузе: отдыхай, серии не сгорят'):pr>=1?'Все цели дня закрыты. Отличный день!':done?(woPartDay(td)?'Тренировка сделана частично':'Тренировка сделана. Теперь отдых, вода и сон'):pr>=.6?'Больше половины дневной цели. Осталось немного!':pr>.05?'День начат. Добавь немного движения':(S.cx.find(x=>x.id===S.week[dow()])&&!done)?'Сегодня по плану: '+S.cx.find(x=>x.id===S.week[dow()]).name:hcState().on?(hr<12?'Новый день: начни с короткой прогулки':'Движения сегодня мало: пройдись 15 минут'):((typeof cycModeHead==='function'&&cycModeHead())||'Сегодня хороший день для тренировки')}catch(e){}
+  hHead=typeof carePause==='function'&&carePause()&&!S.active&&!done?(carePause().why==='sick'?'Ты на паузе: выздоравливай, серии не сгорят':'Ты на паузе: отдыхай, серии не сгорят'):pr>=1?'Все цели дня закрыты. Отличный день!':done?(woPartDay(td)?'Тренировка сделана частично':'Тренировка сделана. Теперь отдых, вода и сон'):pr>=.6?'Больше половины дневной цели. Осталось немного!':pr>.05?'День начат. Добавь немного движения':(S.cx.find(x=>x.id===S.week[dow()])&&!done)?'Сегодня по плану: '+S.cx.find(x=>x.id===S.week[dow()]).name:hcState().on?(hr<12?'Новый день: начни с короткой прогулки':'Движения сегодня мало: пройдись 15 минут'):((typeof cycModeHead==='function'&&cycModeHead())||(noPlan?'Начни с плана на неделю':need<=0?'Цель недели выполнена. Так держать!':'Сегодня день отдыха. Прогулка будет кстати'))}catch(e){}
  const tips=scope==='hl'?hl.concat(tr.slice(0,1)):tr;return{head:scope==='hl'?hHead:head,tips,all:scope==='hl'?hl.concat(tr):tr.concat(hl)}}
 /* подсказка карточкой: цветной значок, короткий заголовок, одна строка, кнопка-чип */
 const TIP_C={'💪':'#19b5a5','🌙':'#8b7cf6','👟':'#58b947','🥗':'#f2a33c','🏋':'#5b6cf0','💧':'#38bdf8','⚖':'#35c26b','❤':'#f0564f','🏆':'#f5a623','🎯':'#ec6ead','⌚':'#8b7cf6','🗓':'#ef6b5e','🌿':'#3bb273','▶':'#5b6cf0','🔥':'#f5683c','⚡':'#8b6cf0','⏱':'#3a9be8','💡':'#f5a623'};
 function tipSplit(t){t=String(t).trim();const c=[t.indexOf('. '),t.indexOf(': ')].filter(i=>i>=8&&i<=46).sort((a,b)=>a-b);if(!c.length){const j=t.indexOf(', ');if(j>=8&&j<=40&&t.length>44)c.push(j);else return[t.replace(/\.$/,''),'']}const i=c[0];let s=t.slice(i+2).trim().replace(/\.$/,'');return[t.slice(0,i),s.charAt(0).toUpperCase()+s.slice(1)]}
 const TIP_TO={'🌙':'met:sleep','👟':'met:steps','❤':'met:hr','🥗':'go:eat','💧':'go:eat','⚖':'body:weight','🎯':'body:weight','🏋':'go:home','🌿':'go:home','🏆':'me:hist','💡':'go:home','⌚':'now:hc','🗓':'now:plan','▶':'now:resume','🔥':'met:kcal','⚡':'met:load','⏱':'met:min'};
 /* единый переход: met:показатель, body:раздел тела, go:вкладка, me:раздел аккаунта, now:действие */
-function tipGo(go){if(!go)return;closeSheet();const[k,v]=go.split(':');if(k==='now')nowGo(v);else if(k==='met'){if(typeof openMet==='function')openMet(v)}else if(k==='body'){if(typeof openBody==='function')openBody(v)}else if(k==='me'){window.ME_FROM=view;meGrp=v;show('me')}else if(k==='go'){if(v==='cloud'){meGrp='cloud';show('me')}else{const same=view===v;/* 6.25: переход «на Здоровье» из других мест открывает «Обзор», а не последнюю выбранную вкладку (у Rufat открывалось «Личное») */if(v==='hl'&&!same&&typeof HLT!=='undefined')HLT='ov';show(v);if(same)setTimeout(()=>tipFlash(document.querySelector(v==='home'?'#nextBox':'#v-'+v+' .card')),60)}}}
+function tipGo(go){if(!go)return;closeSheet();const[k,v]=go.split(':');if(k==='now')nowGo(v);else if(k==='met'){if(typeof openMet==='function')openMet(v)}else if(k==='body'){if(typeof openBody==='function')openBody(v)}else if(k==='me'){/* это окна, а не страницы «Аккаунта»: раньше открывалась пустая */if(v==='dev'||v==='src')return nowGo(v==='dev'?'dev':'hc');window.ME_FROM=view;meGrp=v;show('me')}else if(k==='go'){if(v==='cloud'){meGrp='cloud';show('me')}else{const same=view===v;/* 6.25: переход «на Здоровье» из других мест открывает «Обзор», а не последнюю выбранную вкладку (у Rufat открывалось «Личное») */if(v==='hl'&&!same&&typeof HLT!=='undefined')HLT='ov';/* 6.28: дневник из других мест открывается на сегодня, а не на дне, который смотрели последним */if(v==='eat'&&!same)openFood();else show(v);if(same)setTimeout(()=>tipFlash(document.querySelector(v==='home'?'#nextBox':'#v-'+v+' .card')),60)}}}
 /* 5.57: Rufat 22.12 — напомнить про оборудование и сторонние данные, пока их нет. После подключения уходят сами, ✕ скрывает насовсем */
 function setupTips(){const off=S.settings.tipOff||{},L=[];try{
  if(!off.dev&&!devList().length)L.push({i:'⌚',set:'dev',t:'Добавь своё оборудование. Браслет, часы, весы, датчик пульса или тренажёр.',b:'Добавить',go:'dev',to:'now:dev'});
@@ -388,7 +412,7 @@ function nowGo(go){if(!go)return;closeSheet();if(go==='today'){show('home');setT
  else if(go==='plan')planWizard();
  else if(go==='hist'){window.ME_FROM=view;meGrp='hist';show('me')}else if(go==='hc')openSrc();else if(go==='dev')openStg('Мои устройства')
  else if(go==='acc')openSrc((srcOn()||{}).id)
- else if(go==='rec')show('rec');else if(go==='food')openFood();else if(go==='meas')addMeas()}
+ else if(go==='chk')chkPick();else if(go==='rec')show('rec');else if(go==='food')openFood();else if(go==='meas')addMeas()}
 function nowSheet(scope){const N=dayNow(scope);const n=S.coachNote;const note=n&&n.text?`<div class="coach"><div class="hd">✦ ОТ ТВОЕГО ИИ · ${new Date(n.ts).toLocaleDateString('ru-RU')}</div><div style="margin:6px 0 2px;font-size:14px;white-space:pre-wrap">${md(n.text)}</div></div>`:'';
  sheet(`<div class="sban" style="margin:0 0 10px;padding:14px 16px"><div class="sm" style="opacity:.85;position:relative">Советы на сегодня</div><b style="display:block;font-size:18px;margin-top:2px">${esc(N.head)}</b></div>${note}<div>${N.all.filter((x,i,a)=>a.findIndex(y=>String(y.t).slice(0,24)===String(x.t).slice(0,24))===i).map(tipRow).join('')}</div>${syncOn()?`<div class="coach" style="margin-top:10px"><div class="hd">✦ СПРОСИ СВОЙ ИИ</div>${aiAsks()}</div>`:`<div class="mut xs" style="margin-top:8px">${coachHint()}</div>`}
  <button class="btn" data-close style="margin-top:10px">Закрыть</button>`)}
@@ -409,9 +433,7 @@ function cxCard(c,opts={}){const lk=!opts.plain;const ms=[...new Set(c.items.fla
  return`<div class="mchips">${ms.slice(0,6).map(m=>`<span class="mchip"${lk?` data-msh="${m}" style="cursor:pointer"`:''}><i style="background:${recColor(rec[m])}"></i>${MUS[m].n}</span>`).join('')}</div>
  ${opts.noTh?'':`<div class="thumbs">${c.items.map(i=>`<div class="th"${lk?` data-ex="${i.ex}" style="cursor:pointer"`:''}>${thumb(EX(i.ex))}</div>`).join('')}</div>`}`}
 function itemLine(i){const E=EX(i.ex);const k=kindOf(E);if(k==='cardio')return`${i.reps} мин`;if(k==='time')return`${i.sets}×${i.reps} с`;const ps=perSide(E),db=i.w>0&&!ps&&wMul(i.ex)===2;return`${i.sets}×${i.reps}${ps?(sideLeg(E)?' на ногу':' на руку'):''} · ${kg(i.w)}${db?' ×2':''}`}
-function homeSum(){let R=null;try{R=healthReport()}catch(e){}const b=dayBurn();const st=((S.health&&S.health.steps)||[]).find(x=>x.d===today());const w=curWeight();
- const itOld=[['health',R&&R.ready?R.ready.v:'—','готовность'],['health',b.total.toLocaleString('ru-RU'),'ккал за день'],['health',st?st.v.toLocaleString('ru-RU'):'—','шагов'],['body',w?num(w):'—','вес, кг']];
- const sk=streaks(),rc=recovery(),LW=loadWeek();const it=[['hist',sk.thisWeek+' из '+(S.profile.freq||3),'трен. за неделю'],['hist',sk.cur,'серия, недель'],['hl',LW.total,'кардиобаллы'],['rec',Object.keys(MUS).filter(m=>rc[m]>=90).length,'мышц свежие']];
+function homeSum(){const sk=streaks(),rc=recovery(),LW=loadWeek();const it=[['hist',sk.thisWeek+' из '+(S.profile.freq||3),'трен. за неделю'],['hist',sk.cur,'серия, недель'],['hl',LW.total,'кардиобаллы'],['rec',Object.keys(MUS).filter(m=>rc[m]>=90).length,'мышц свежие']];
  const cs=['#5b6cf0','#f5683c','#8b6cf0','#19b5a5'];return`<div class="sum">${it.map(([g,v,n],i)=>`<button data-hg="${g}" class="smc" style="--c:${cs[i]}"><b>${v}</b><span>${n}</span></button>`).join('')}</div>`}
 
 /* быстрый старт, история и нагрузка на «Тренировках» */
@@ -456,7 +478,7 @@ function homeBind(){$('qsBike').onclick=()=>{if(S.active){toast('Сначала 
   /* велотренажёра в инвентаре нет: не подсовываем его молча */
   const noJump=S.settings.noJump||(S.med.limits||[]).some(k=>k==='knee'||k==='back'||k==='hernia')||/прыж/i.test((S.med.note||'')+' '+(S.inv.note||''))||invLimit(EX('jacks')).length>0;/* скакалка из инвентаря, если её не запрещают ограничения */const rope=S.profile.equip.includes('rope')&&!noJump&&!invLimit(EX('x_rope_jumping')).length;
   sheet(`<h2>Кардио</h2><div class="mut sm">Велотренажёра в твоём инвентаре нет. Что делаем?</div><button class="btn" id="cdW" style="margin-top:14px">Быстрая ходьба</button>${rope?'<button class="btn sec" id="cdR" style="margin-top:10px">Скакалка</button>':''}${noJump?'':'<button class="btn sec" id="cdJ" style="margin-top:10px">Прыжки «звёздочка»</button>'}<button class="btn sec" id="cdB" style="margin-top:10px">У меня есть велотренажёр</button><button class="btn sec" data-close style="margin-top:10px">Отмена</button>`,el=>{
-   el.querySelector('#cdW').onclick=()=>{closeSheet();go('walk')};if(el.querySelector('#cdJ'))el.querySelector('#cdJ').onclick=()=>{closeSheet();go('jacks')};if(el.querySelector('#cdR'))el.querySelector('#cdR').onclick=()=>{closeSheet();go('x_rope_jumping')};el.querySelector('#cdB').onclick=()=>{closeSheet();S.profile.equip.push('bike');save();go('bike')}})};$('qsChk').onclick=()=>chkPick(S.cx.find(c=>c.id===S.week[selDay]));$('qsPlan').onclick=()=>planWizard();document.querySelectorAll('#histBox [data-hh]').forEach(r=>r.onclick=()=>editHist(+r.dataset.hh));$('homeHistAll').onclick=()=>{window.ME_FROM=view;meGrp='hist';show('me')};if($('homeLoad'))$('homeLoad').onclick=()=>openMet('load','w');$('genBtn').onclick=()=>genFresh();$('freeBtn').onclick=()=>sheet(`<h2>Какой комплекс?</h2><div class="list">${S.cx.map(c=>`<div class="row" data-go="${c.id}" style="cursor:pointer"><div class="sp"><h3>${esc(c.name)}</h3><div class="mut sm">${esc(c.items.map(i=>EX(i.ex).n).join(', '))}</div></div><span class="pill acc">Начать</span></div>`).join('')}</div>`,el=>el.addEventListener('click',e=>{const r=e.target.closest('[data-go]');if(r){closeSheet();startCx(r.dataset.go)}}));
+   el.querySelector('#cdW').onclick=()=>{closeSheet();go('walk')};if(el.querySelector('#cdJ'))el.querySelector('#cdJ').onclick=()=>{closeSheet();go('jacks')};if(el.querySelector('#cdR'))el.querySelector('#cdR').onclick=()=>{closeSheet();go('x_rope_jumping')};el.querySelector('#cdB').onclick=()=>{closeSheet();S.profile.equip.push('bike');save();go('bike')}})};$('qsChk').onclick=()=>chkPick(S.cx.find(c=>c.id===S.week[selDay]));$('qsPlan').onclick=()=>planWizard();document.querySelectorAll('#histBox [data-hh]').forEach(r=>r.onclick=()=>editHist(+r.dataset.hh));$('homeHistAll').onclick=()=>{window.ME_FROM=view;meGrp='hist';show('me')};if($('homeLoad'))$('homeLoad').onclick=()=>openMet('load','w');$('genBtn').onclick=()=>genFresh();$('freeBtn').onclick=()=>sheet(!S.cx.length?`<h2>Комплексов пока нет</h2><div class="mut sm">Комплекс это готовый набор упражнений на тренировку. Собери план под себя или возьми готовую программу.</div><button class="btn" id="fbPlan" style="margin-top:14px">🗓 Собрать план</button><button class="btn sec" id="fbTpl" style="margin-top:10px">Готовые программы</button><button class="btn sec" data-close style="margin-top:10px">Отмена</button>`:`<h2>Какой комплекс?</h2><div class="list">${S.cx.map(c=>`<div class="row" data-go="${c.id}" style="cursor:pointer"><div class="sp"><h3>${esc(c.name)}</h3><div class="mut sm">${esc(c.items.map(i=>EX(i.ex).n).join(', '))}</div></div><span class="pill acc">Начать</span></div>`).join('')}</div><button class="btn sec" data-close style="margin-top:10px">Отмена</button>`,el=>el.addEventListener('click',e=>{if(e.target.id==='fbPlan'){closeSheet();planWizard();return}if(e.target.id==='fbTpl'){closeSheet();cxTab='tpl';show('cx');return}const r=e.target.closest('[data-go]');if(r){closeSheet();startCx(r.dataset.go)}}));
 }
 
 /* ================= КОМПЛЕКСЫ ================= */
@@ -684,7 +706,6 @@ function renderMe(){meOpen(meGrp);const p=S.profile;const w=curWeight();
  $('calBox').innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Календарь</h2><span class="pill acc">🔥 Серия: ${st.cur} нед.</span></div>
  <div class="wk" style="margin-top:12px">${wd.map((d,i)=>{const h=doneOn(d);const mins=Math.round(h.reduce((a,x)=>a+(x.dur||0),0)/60);return`<div>${DAYN[i]}<i class="${h.length?'s':''} ${d===td?'t':''}">${h.length?'✓':+d.slice(8)}</i><span class="xs">${h.length?mins+' мин':''}</span></div>`}).join('')}</div>
  <div class="smt" style="grid-template-columns:1.3fr 1fr 1fr"><div style="--c:#35c26b"><b>${st.thisWeek}<small> / ${+p.freq||3}</small></b><span>Цель недели</span><div class="bar"><i style="width:${Math.min(100,st.thisWeek/p.freq*100)}%;background:#35c26b"></i></div></div><div style="--c:#f5683c"><b>🔥 ${st.cur}<small> нед.</small></b><span>серия сейчас</span></div><div style="--c:#f5a623"><b>🏆 ${st.best}<small> нед.</small></b><span>Рекорд серии</span></div></div>`;
- const T=totals();const x=Object.assign({bestStreak:st.best},T);const got=ACH.filter(a=>a.f(achS(),x));
  $('achBox').innerHTML=achHtml();
  /* замеры */
  $('measBox').innerHTML=measHtml();$('measAdd').onclick=()=>addMeas();
@@ -696,13 +717,13 @@ function renderMe(){meOpen(meGrp);const p=S.profile;const w=curWeight();
 $('measBox').addEventListener('click',e=>{const t=e.target.closest('[data-mk],[data-per],[data-medit],[data-goalw],[data-fatinfo],[data-bodyopen]');if(!t)return;const d=t.dataset;if(d.bodyopen!=null){openBody('weight');return}
  if(d.mk){mKey=d.mk;renderMe()}else if(d.per!=null){mPer=+d.per;renderMe()}else if(d.medit)addMeas(d.medit);else if(d.goalw!=null)setGoalW();
  else if(d.fatinfo!=null)sheet(`<h2>Процент жира</h2><div class="mut">Если есть умные весы или калипер, впиши процент в замерах. Если нет, NookFit посчитает примерно по формуле ВМС США: нужны рост, обхват талии на уровне пупка и шеи под кадыком${S.profile.sex==='f'?', а также обхват бёдер':''}. Точность около ±3%.</div><button class="btn" data-close style="margin-top:14px">Понятно</button>`)});
-function achHtml(){const st=streaks(),T=totals();const x=Object.assign({bestStreak:st.best},T);const got=ACH.filter(a=>a.f(achS(),x));return`<div class="row"><h2 class="sp" style="margin:0">Достижения</h2><span class="mut sm">${got.length} из ${ACH.length}</span></div>
+function achHtml(){const st=streaks(),T=totals();const x=Object.assign({bestStreak:st.best},T);const s=achS(),got=ACH.filter(a=>a.f(s,x));return`<div class="row"><h2 class="sp" style="margin:0">Достижения</h2><span class="mut sm">${got.length} из ${ACH.length}</span></div>
  <div class="grid3" style="margin:12px 0;text-align:center"><div class="stat" style="background:${mixA('#f5683c',14)}"><b>🔥 ${st.cur}</b><span class="mut xs">серия недель</span></div><div class="stat" style="background:${mixA('#5b6cf0',14)}"><b>${woTotal()}</b><span class="mut xs">${plur(woTotal(),'тренировка','тренировки','тренировок')}</span></div><div class="stat" style="background:${mixA('#3a9be8',14)}"><b>${Math.round(T.bikeMin)}</b><span class="mut xs">мин кардио</span></div></div><div class="mut xs" style="margin:-4px 0 10px">Серия: недели подряд, где сделано не меньше ${+S.profile.freq||3} ${plur(+S.profile.freq||3,'тренировки','тренировок','тренировок')} в разные дни (цель недели). Обрывки короче 3 минут не считаются.</div>
  <div class="ach">${ACH_FAM.filter(F=>!(F.k==='lost'&&(S.profile.goal==='keep'||S.profile.goal==='muscle'))).map(F=>{const q=achFam(F,x);const a=ACH.find(z=>z.id===F.L[Math.max(0,q.lv-1)][0]);return`<div class="${q.lv?'':'no'}" data-fam="${F.k}" style="--c:${ACH_LC[q.lv]}"><i class="alv">${q.lv}/${F.L.length}</i><img class="amd" src="img/sp/${q.lv>=F.L.length?'m8':['m1','m1','m3','m6','m7','m4'][q.lv]}.webp" alt="">${esc(q.lv?a.n:F.n)}<span class="apr"><i style="width:${q.pc}%"></i></span><span class="xs mut" style="display:block">${q.nx?num(q.val)+' из '+q.nx+' '+achOf(F,q.nx):'максимум'}</span></div>`}).join('')}${ACH.filter(a=>!ACH_FAM.some(F=>F.L.some(l=>l[0]===a.id))).map(a=>`<div class="${got.includes(a)?'':'no'}" data-ach="${a.id}"><b>${a.ico}</b>${esc(a.n)}${a.t>1?`<span class="xs" style="display:block;color:${inkA(ACH_T[a.t][1])}">${ACH_T[a.t][0]}</span>`:''}</div>`).join('')}</div>`}
-const ACH_U={'тренировок':['тренировка','тренировки','тренировок'],'часов':['час','часа','часов'],'тонн':['тонна','тонны','тонн'],'прибавок':['прибавка','прибавки','прибавок'],'дней':['день','дня','дней'],'дней подряд':['день подряд','дня подряд','дней подряд'],'недель':['неделя','недели','недель']};
+const ACH_U={'тренировок':['тренировка','тренировки','тренировок'],'часов':['час','часа','часов'],'тонн':['тонна','тонны','тонн'],'прибавок':['прибавка','прибавки','прибавок'],'дней':['день','дня','дней'],'дней подряд':['день подряд','дня подряд','дней подряд'],'недель':['неделя','недели','недель'],'недель подряд':['неделя подряд','недели подряд','недель подряд'],'минут':['минута','минуты','минут'],'месяцев':['месяц','месяца','месяцев'],'отметок':['отметка','отметки','отметок']};
 /* после «из» родительный падеж: из 1 тонны, из 21 дня, но из 2 тонн */
 const achOf=(F,n)=>n%10===1&&n%100!==11&&ACH_U[F.u]?ACH_U[F.u][1]:F.u;
-function achU(F,n){const u=ACH_U[F.u];return u&&n===Math.floor(n)?plur(n,u[0],u[1],u[2]):F.u}
+function achU(F,n){const u=ACH_U[F.u];return u?n===Math.floor(n)?plur(n,u[0],u[1],u[2]):u[1]:F.u}
 /* достижения считают тренировки так же, как остальные экраны: обрывки короче 3 минут не идут */
 function achS(){const o=Object.create(S);o.hist=S.hist.filter(h=>!woFrag(h));return o}
 function achFam(F,x){const raw=+F.v(achS(),x)||0;const val=raw>=10?Math.floor(raw):Math.floor(raw*10)/10;let lv=0;F.L.forEach(l=>{if(raw>=l[1])lv++});const nx=lv<F.L.length?F.L[lv][1]:0;const pv=lv?F.L[lv-1][1]:0;return{val,lv,nx,pc:nx?Math.max(3,Math.min(100,(raw-pv)/(nx-pv)*100)):100}}
@@ -847,7 +868,7 @@ $('impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;let d=nul
  const r=await copyApply(d);$('onb').classList.remove('on');toast(copyDone(r,'Загружено'))};
 
 /* достижения: уведомление о новых */
-function checkAch(){try{const st=streaks();const x=Object.assign({bestStreak:st.best},totals());const got=ACH.filter(a=>a.f(achS(),x)).map(a=>a.id);const nw=got.filter(id=>!S.flags.ach.includes(id));
+function checkAch(){try{const st=streaks();const x=Object.assign({bestStreak:st.best},totals());const s=achS(),got=ACH.filter(a=>a.f(s,x)).map(a=>a.id);const nw=got.filter(id=>!S.flags.ach.includes(id));
  if(nw.length){S.flags.ach=got;persist();const a=ACH.find(q=>q.id===nw[0]);/* кнопку «Вернуть» в тосте поздравление не сбивает: ждёт, пока она уйдёт */const show=()=>{const w=(toast.act||0)-Date.now();if(w>0)return setTimeout(show,w);toast('🏆 Новое достижение: '+a.n);beep(2,1175,.12)};setTimeout(show,600)}}catch(e){}}
 
 /* ================= ПРОВЕДЕНИЕ ТРЕНИРОВКИ ================= */
@@ -1354,6 +1375,7 @@ function merge(server,local,since,conf){const m=clone(server);server=clone(serve
   if(server.profile||local.profile)m.profile=rvMergeFields('p',server.profile,local.profile,sf,lf,tomb,since,conf);
   if(server.settings||local.settings)m.settings=rvMergeFields('s',server.settings,local.settings,sf,lf,tomb,since,null,RV_SET_LOCAL);
   if(server.share||local.share)m.share=rvMergeFields('sh',server.share,local.share,sf,lf,tomb,since,null);
+  if(server.norms||local.norms)m.norms=rvMergeFields('nl',server.norms,local.norms,sf,lf,tomb,since,null);
   if(server.week||local.week)m.week=rvMergeFields('w',server.week,local.week,sf,lf,tomb,since,null);
   RV_WHOLE.forEach(k=>{if(local[k]!=null&&(lf['S:'+k]||0)>(sf['S:'+k]||0))m[k]=local[k]});
   /* 6.27: сохранённые планы по id, раскладка по страницам */
@@ -1393,11 +1415,11 @@ function merge(server,local,since,conf){const m=clone(server);server=clone(serve
  return m}
 /* dirty: принятое состояние ещё не отправлено (слияние с правками телефона) — признак и новый номер правки пишутся сразу, до записи на диск (отчёт 5.26, п. 1) */
 /* take: облако принимается целиком по выбору при входе ('server') или на чистый телефон ('fresh') */
-function adopt(st,updated,dirty,take){const h0=S.health,own=S.settings||{},of=S.fmt||{},cf=st.fmt||{},first=!S.sync.base,D=take==='server'?stockSettings():null,keep={sync:S.sync,active:S.active,_rv:S._rv,rev:S.rev};S=Object.assign(defaults(),st,keep);
+function adopt(st,updated,dirty,take){storeBack();const h0=S.health,own=S.settings||{},of=S.fmt||{},cf=st.fmt||{},first=!S.sync.base,D=take==='server'?stockSettings():null,keep={sync:S.sync,active:S.active,_rv:S._rv,rev:S.rev};S=Object.assign(defaults(),st,keep);
  /* прямые замеры, ещё не ушедшие в облако, и поминутный пульс (он только на телефоне) остаются */
  if(!take)S.health=rvHealth(S.health,h0);srcKeep(h0);S.onb=true;fixSettings(S);if(take!=='fresh')setKeep(own,of,cf,D,first);
  if(hlGap){hlGap=false;if(!take&&!S.health.on&&!S.health.last&&typeof hrOwnApply==='function')setTimeout(()=>hrOwnApply(true),0)}
- try{rvTrack(S,'base')}catch(e){}S.sync.base=updated;S.updated=updated;
+ normMark();try{rvTrack(S,'base')}catch(e){}S.sync.base=updated;S.updated=updated;
  if(dirty){S.dirty=true;S.rev=(S.rev||0)+1}else{S.dirty=false;S.sync.at=Date.now()}
  try{persist()}catch(e){}}
 /* 6.27: настройки этого телефона (браслет, камера, окно; RV_SET_LOCAL) облако не меняет. В облако они уходят (для копии и нового телефона),
@@ -1414,7 +1436,7 @@ let pushT=null,syncBusy=false,syncMsg='',pushAgain=false,syncConf=[];
 /* 6.27: первая синхронизация только после загрузки всех скриптов (слияние дополняют поздние файлы) и чтения IndexedDB.
    Кто пришёл раньше (возврат на экран, правка, вход), ждёт. syncStart зовёт последний скрипт в index.html */
 let syncUp=false,syncGoR;const syncGo=new Promise(r=>syncGoR=r);
-function syncStart(){const go=()=>{if(syncUp)return;try{if(!localStorage.getItem('nf-rv27')){if(S.dirty){rvFirst(S);persist()}localStorage.setItem('nf-rv27','1')}}catch(e){}syncUp=true;syncGoR();pull()};storeReady.then(go,go)}
+function syncStart(){const go=()=>{if(syncUp)return;normMark();try{if(!localStorage.getItem('nf-rv27')){if(S.dirty){rvFirst(S);persist()}localStorage.setItem('nf-rv27','1')}}catch(e){}syncUp=true;syncGoR();pull()};storeReady.then(go,go)}
 /* облако не принимает вход (401) или данные не помещаются (413): повторять отправку после каждой правки незачем. Почему стоим, видно на «Сводке» и в «Облако и ИИ» (sync.js).
    Вход проверяем одним чтением при открытии приложения; большую копию пробуем снова, когда она уменьшилась, через сутки или по кнопке */
 const syncOutMsg=()=>S.sync.google?'Нужно войти заново':'Неверный токен',SYNC_BIG='Данных слишком много для облака';
@@ -1521,8 +1543,12 @@ async function aiRun(mode,q){if(S.dirty)await push();
 function skinOnce(){const k=S.settings;if(k.mode)return;k.mode=S.flags.skin48||S.flags.skin411?(k.theme==='dark'&&S.flags.skin48?'dark':'light'):'auto';S.flags.skin411=1;S.flags.skin48=1;persist()}
 skinOnce();
 /* после старта сверяемся с IndexedDB: если там данные новее (или localStorage пуст/переполнен), берём их */
-const storeReady=DBS.ready.then(async ok=>{if(ok){let idb=null;try{idb=JSON.parse(await DBS.get('state'))}catch(e){}
-  let mark=null;try{mark=localStorage.getItem('podhod-idb')}catch(e){}
+const storeReady=DBS.ready.then(async ok=>{let idb=null,mark=null;try{mark=localStorage.getItem('podhod-idb')}catch(e){}
+ const read=async()=>{try{idb=JSON.parse(await DBS.get('state'))}catch(e){}};if(ok)await read();
+ /* 6.28: метка есть, значит, данные лежат только в базе, а она не прочиталась. Пустое состояние поверх не пишем: ещё одна попытка, потом вопрос человеку.
+    Записи state в базе и правда нет (систему очистили) — беречь нечего, работаем как обычно */
+ if(mark&&!idb){if(ok){await new Promise(r=>setTimeout(r,300));await read()}if(!idb){const ks=ok?await DBS.tx('readonly',s=>s.getAllKeys()):null;if(!Array.isArray(ks)||ks.includes('state')){storeLostShow(ok);return}}}
+ if(ok){
   if(idb&&(BOOT_EMPTY||mark||(idb.updated||0)>(S.updated||0))){if(idb.onb==null)idb.onb=true;S=hydrate(idb);skinOnce();applyTheme();render()}}
  storeUp=true;persist()});
 applyTheme();if(S.settings.remind.on)setupRemind(true);
