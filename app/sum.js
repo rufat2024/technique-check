@@ -35,7 +35,7 @@ function sumAttn(){const A=[];const add=(i,bg,t,sub,go)=>A.push({i,bg,t,sub,go})
   else add('⚖','#35c26b','Нет веса','Запиши вес: от него считаются калории и прогресс','now:meas')}catch(e){}
  try{const noPlan=!Object.values(S.week).some(Boolean);if(noPlan&&!S.active)add('🗓','#ef6b5e','Нет плана на неделю','Соберу за минуту под цель и инвентарь','now:plan')}catch(e){}
  try{const rec=recovery();const cid=S.week[dow()];const c=S.cx.find(x=>x.id===cid);if(c&&!doneOn(td).length){const tired=[...new Set(c.items.flatMap(i=>EX(i.ex).m||[]))].filter(m=>rec[m]!=null&&rec[m]<50);if(tired.length)add('💪','#19b5a5','Мышцы ещё не отдохнули',tired.slice(0,3).map(m=>MUS[m]?MUS[m].n:m).join(', ')+': сегодня лучше полегче','go:rec')}}catch(e){}
- try{const fs=foodSum(),fg=foodGoals(),hr=new Date().getHours();if(fs.n&&kcalOver(fs.kcal,fg.kcal))add('🔥','#f5a623','Перебор по калориям',`${fs.kcal} из ${fg.kcal} ккал`,'go:eat');else if((fs.n||fs.water)&&fs.water<fg.water*.5&&hr>=15)add('💧','#38bdf8','Мало воды',`${litr(fs.water)} из ${litr(fg.water)} л`,'go:eat')}catch(e){}
+ try{const fs=foodSum(),fg=foodGoals(),hr=new Date().getHours();if(fs.n&&kcalOver(fs.kcal,fg.kcal))add('🔥','#f5a623','Перебор по калориям',`${fs.kcal.toLocaleString('ru-RU')} из ${fg.kcal.toLocaleString('ru-RU')} ккал`,'go:eat');else if((fs.n||fs.water)&&fs.water<fg.water*.5&&hr>=15)add('💧','#38bdf8','Мало воды',`${litr(fs.water)} из ${litr(fg.water)} л`,'go:eat')}catch(e){}
  try{const h=hcState();if(h.on&&!h.noAcc&&(h.read||h.last)&&Date.now()-(h.read||h.last)>36*36e5)add('⌚','#8b7cf6','Данные давно не обновлялись','Открой приложение своего устройства и нажми «Обновить»','go:hl')}catch(e){}
  return A}
 function sumGo(go){tipGo(go)}

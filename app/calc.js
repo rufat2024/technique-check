@@ -31,6 +31,11 @@ function mixA(c,p){c=String(c||'').trim();if(c.startsWith('var(')){const v=getCo
  if(m){const n=parseInt(m[1],16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${(p/100).toFixed(2)})`}
  m=c.match(/^rgba?\(([^)]+)\)/);if(m){const q=m[1].split(',').map(s=>s.trim());return`rgba(${q[0]},${q[1]},${q[2]},${(p/100).toFixed(2)})`}return c}
 
+/* цвет раздела для мелкого текста: читается и на белом, и на тёмном */
+const inkA=c=>`color-mix(in srgb,${c} 45%,var(--tx))`;
+/* число со знаком: минус одинаковый во всём приложении. f — как писать само число */
+const sgnN=(v,f)=>(v>0?'+':v<0?'−':'')+(f||String)(Math.abs(v));
+
 /* одна шкала для дневных норм (калории, БЖУ, вода), одинаковая в Дневнике, на экранах показателей, в Анализе и в календаре.
    ok: от 85% до 108% нормы (при наборе массы 92–115%); over: выше (только для того, что ограничиваем: калории, жиры, углеводы);
    low: ниже, но только когда день закончен или уже вечер; open: сегодня ещё мало, вывода нет. */
@@ -70,11 +75,3 @@ if(typeof applyTheme==='function'){const _aT=applyTheme;applyTheme=function(){co
 setTimeout(sbSync,300);
 /* значок штрихкода: символ ▦ на Android выглядел как сетка, рисуем полоски */
 const BC_I='<svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-.12em" fill="currentColor" aria-hidden="true"><rect x="3" y="5" width="2" height="14"/><rect x="6.5" y="5" width="1" height="14"/><rect x="9" y="5" width="2.5" height="14"/><rect x="13" y="5" width="1" height="14"/><rect x="15.5" y="5" width="2" height="14"/><rect x="19" y="5" width="1" height="14"/><rect x="21" y="5" width="1" height="14"/></svg>';
-/* 5.39: обложки комплексов в 3D. Картинки кладутся в img/cover/<ключ>.webp; пока файла нет, остаётся прежнее фото упражнения */
-const CV_KEYS=['full','legs','chest','back','shoulders','arms','abs','hiit','cardio'];
-function cvKey(items,name){const n=String(name||'').toLowerCase();
- if(/кардио|велотр|велик|бег|ходьб|интервал/.test(n))return'cardio';if(/кругов|жиросж|hiit/.test(n))return'hiit';if(/пресс|кор\b/.test(n))return'abs';
- if(/ног|ягод|присед/.test(n))return'legs';if(/груд|жим/.test(n))return'chest';if(/спин|тяг/.test(n))return'back';if(/плеч/.test(n))return'shoulders';if(/рук|бицепс|трицепс/.test(n))return'arms';if(/всё тело|все тело|фулбади/.test(n))return'full';
- const G={quads:'legs',hams:'legs',glutes:'legs',calves:'legs',chest:'chest',triceps:'arms',biceps:'arms',forearms:'arms',lats:'back',traps:'back',lowback:'back',shoulders:'shoulders',abs:'abs',obliques:'abs'},C={};
- (items||[]).forEach(i=>{try{const E=EX(i.ex);if(kindOf(E)==='cardio'||E.t==='cardio'){C.cardio=(C.cardio||0)+1;return}const g=G[E.m[0]];if(g)C[g]=(C[g]||0)+1}catch(e){}});
- const K=Object.keys(C).sort((a,b)=>C[b]-C[a]);if(!K.length)return'full';if(K.length>=3&&C[K[0]]<(items||[]).length*.6)return'full';return K[0]}

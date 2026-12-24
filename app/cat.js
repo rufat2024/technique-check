@@ -119,7 +119,7 @@ function mediaMine(){const ids=new Set();try{(S.cx||[]).forEach(c=>(c.items||[])
 function mediaFallback(im,id){try{if(!im.dataset.at&&mediaIsAn(id)){im.dataset.at='1';delete im.dataset.mx;im.src='img/at/'+id+'.webp';return}if(typeof EX_ART!=='undefined'&&EX_ART.has(id)){im.src='img/ex/'+id+'-1.webp';return}const E=EX(id);if(E&&E.img){im.src='img/'+E.img+'/0.jpg';return}if(typeof svgFig==='function'){im.outerHTML=svgFig(E);return}}catch(e){}try{im.dispatchEvent(new Event('error'))}catch(x){}}
 /* картинка не нашлась в приложении: подставляем скачанную; не вышло — рисунок, фото или обычная замена */
 document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG'||im.dataset.mx)return;const p=mediaPath(im.getAttribute('src')||'');if(!p)return;const id=mediaAnId(p),an=mediaIsAn(id),at=mediaAtId(p);if(!an&&!at&&!CAT_MEDIA.has(p))return;
- e.stopImmediatePropagation();im.dataset.mx='1';im.style.visibility='hidden';
+ e.stopImmediatePropagation();im.dataset.mx='1';/* 6.28: у открытого упражнения пока качается, стоит неподвижный кадр: он лежит в приложении, и экран не прыгает */const big=an&&im.classList.contains('exani');if(big)im.src='img/at/'+id+'.webp';else im.style.visibility='hidden';
  /* кадра нет в приложении: берём обещанный сервером, иначе уже скачанную анимацию, иначе рисунок, фото или фигурку */
  if(at){im.dataset.at='1';const show=u=>{im.src=u;im.style.visibility=''};(CAT_MEDIA.has(p)?mediaGet(p):Promise.reject()).then(show).catch(()=>mediaGet('img/an/'+at+'.webp',true).then(show)).catch(()=>{im.style.visibility='';mediaFallback(im,at)});return}
  /* анимацию качаем, когда упражнение открыто (карточка, тренировка) или стоит в своём комплексе; в списках берём только скачанное */
