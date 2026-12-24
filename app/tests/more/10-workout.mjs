@@ -87,6 +87,6 @@ export default async({test,ok,ev,mark})=>{
   await go(pg,SQ);await mark(pg);if(await pg.isVisible('#seOk'))await pg.click('#seOk');await pg.waitForTimeout(200);const live=()=>ev(pg,()=>!!(S.active&&S.active.rest)&&rest.end>Date.now()&&$('rest').classList.contains('on'));ok(await live(),'отдых не начался');
   await pg.click('#wo .woinf h2');await pg.waitForSelector('#exd.on');await ev(pg,()=>backKey());ok(!(await pg.isVisible('#exd'))&&await pg.isVisible('#wo')&&await live(),'«Назад» закрыл не карточку упражнения');
   await ev(pg,()=>backKey());ok(!(await pg.isVisible('#wo'))&&await live(),'второй «Назад» не свернул тренировку или отменил отдых');
-  await ev(pg,()=>show('cx'));await ev(pg,()=>backKey());ok(await ev(pg,()=>view==='home')&&await live(),'«Назад» на вкладке ушёл на отдых: '+await ev(pg,()=>view));
-  await ev(pg,()=>openWorkout());await pg.waitForTimeout(200);ok(await pg.isVisible('#rest .rbox'),'отдых не вернулся');await pg.click('#woClose');await ev(pg,()=>{show('cx');backKey()});ok(await ev(pg,()=>view==='home')&&await live(),'после ✕ «Назад» отменил отдых')});
+  await ev(pg,()=>show('cx'));await ev(pg,()=>backKey());ok(await ev(pg,()=>view==='sum')&&await live(),'«Назад» на вкладке ушёл на отдых: '+await ev(pg,()=>view));
+  await ev(pg,()=>openWorkout());await pg.waitForTimeout(200);ok(await pg.isVisible('#rest .rbox'),'отдых не вернулся');await pg.click('#woClose');await ev(pg,()=>{show('cx');backKey()});ok(await ev(pg,()=>view==='sum')&&await live(),'после ✕ «Назад» отменил отдых')});
 };

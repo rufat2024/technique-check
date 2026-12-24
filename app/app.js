@@ -194,9 +194,9 @@ const WIN={
  how:{
   /* в пошаговом окне «Назад» ведёт на шаг раньше */
   sheet(){const b=$('sheetIn').querySelector('[data-sback]');if(b)b.click();else sheetLeave()},
-  /* «Назад» во время отдыха не отменяет отдых: таймер идёт дальше и вернётся при открытии тренировки */
-  rest(){if(S.active&&S.active.rest&&WIN.on('wo')){clearInterval(rest.t);$('rest').classList.remove('on');closeWorkout()}else stopRest()},
-  wo(){if(WIN.on('rest'))WIN.how.rest();else closeWorkout()},
+  /* отдых живёт внутри экрана тренировки, своей ступени у него нет: «Назад» сворачивает тренировку, как ✕, а отдых идёт дальше */
+  rest(){if(S.active&&WIN.on('wo'))closeWorkout();else stopRest()},
+  wo(){closeWorkout()},
   onb(){const b=$('obBack');if(b)b.click();else onbClose()},
   sld(){$('slX').click()}}};
 document.querySelectorAll('.full,.sheet').forEach(WIN.watch);
