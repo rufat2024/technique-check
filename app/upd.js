@@ -46,10 +46,10 @@ function catBoxHtml(){const c=catRead(),stale=catStale();
  return`<div class="card" id="catBox"><h2>Справочники</h2><div class="mut xs" style="margin-top:3px">Твои продукты, упражнения и комплексы не меняются</div><div class="list" style="margin-top:6px">${CAT_KINDS.map(k=>{const N=CAT_NAME[k],old=stale.includes(k),at=c[k]&&c[k].at;
   return`<div class="srow" data-cat="${k}"><span class="sgi" style="--c:${N[2]}">${N[0]}</span><div class="sp"><b>${N[1]}</b><div class="mut xs">${catCount(k)}${at?' · '+catDay(at):''}</div></div><span class="pill" style="${old?'color:var(--acc);font-weight:700':''}">${old?'новое':'свежие'}</span></div>`}).join('')}</div>
  ${stale.length?`<button class="btn" id="catGet" style="margin-top:12px">Обновить справочники</button>`:''}</div>
- <button class="btn sec" id="updChk">Проверить</button>
- <div class="card" style="margin-top:12px"><div class="srow" style="border-top:0;padding-top:0"><div class="sp"><b>Сами</b><div class="mut xs">Справочники обновляются без вопросов</div></div><button class="tg ${catAuto()?'on':''}" id="catAutoTg" aria-label="переключить"></button></div>
- <div class="srow" style="padding-bottom:0"><div class="sp"><b>Только Wi-Fi</b><div class="mut xs">Анимации упражнений не тратят мобильный интернет</div></div><button class="tg ${mediaWifi()?'on':''}" id="mediaWifiTg" aria-label="переключить"></button></div></div>`}
-/* спросить сервер. get=true: скачать новое; иначе качаем сами только при включённом «Сами» */
+ <button class="btn sec" id="updChk" style="color:var(--acc);border:1.5px solid var(--acc);background:transparent;font-weight:700">Проверить</button>
+ <div class="card" style="margin-top:12px"><div class="srow" style="border-top:0;padding-top:0"><div class="sp"><b>Автообновление</b><div class="mut xs">Справочники обновляются без вопросов</div></div><button class="tg ${catAuto()?'on':''}" id="catAutoTg" aria-label="переключить"></button></div>
+ <div class="srow" style="padding-bottom:0"><div class="sp"><b>Только Wi-Fi</b><div class="mut xs">Анимации упражнений не тратят мобильный интернет</div></div><button class="tg ${mediaWifi()?'on':''}" id="mediaWifiTg" aria-label="переключить"></button></div></div><div style="height:88px"></div>`}
+/* спросить сервер. get=true: скачать новое; иначе качаем сами только при включённом «Автообновление» */
 async function catCheck(get){const c=catRead();let j;
  try{const have=CAT_KINDS.map(k=>k+':'+((c[k]&&c[k].v)||'')).join(',');const r=await fetch(SERVER+'/api/cat?have='+encodeURIComponent(have)+'&get='+(get||catAuto()?1:0),{cache:'no-store'});if(!r.ok)throw new Error('http');j=await r.json()}catch(e){return null}
  if(!j||j.fmt!==CAT_FMT||!j.v||typeof j.v!=='object')return{got:0};
@@ -67,7 +67,7 @@ function updBoxAll(){return updBoxHtml()+catBoxHtml()}
 function updDraw(){try{const b=$('updBox');if(b)b.innerHTML=updBoxAll();if(typeof meGrp!=='undefined'&&!meGrp&&typeof meOpen==='function')meOpen(meGrp);updSumCard()}catch(e){}}
 /* «Сводка»: маленькая карточка, пока новая версия не поставлена; «Позже» прячет её до следующей версии */
 function updSumCard(){const box=$('sumPage');if(!box)return;const old=$('updCard');if(old)old.remove();const oc=$('catCard');if(oc)oc.remove();const f0=box.querySelector('[data-blk]');if(!f0)return;
- /* справочники устарели (при выключенном «Сами» или когда скачать не вышло) */
+ /* справочники устарели (при выключенном «Автообновление» или когда скачать не вышло) */
  const stl=catStale(),sk=catRead().srv;if(stl.length&&updSt().catSkip!==stl.map(k=>sk.v[k]).join())f0.insertAdjacentHTML('beforebegin',`<div class="tip" id="catCard" style="margin:0 0 10px;display:flex;gap:8px;align-items:center"><span class="sp">📚 <b>Справочники устарели</b><div class="mut xs">${stl.map(k=>CAT_NAME[k][1].toLowerCase()).join(', ')}</div></span><button class="pill" data-upd="catget">Обновить</button><button class="pill" data-upd="catskip" aria-label="Позже">✕</button></div>`);
  const n=updNew();if(!n||updSt().skip===n.code)return;
  f0.insertAdjacentHTML('beforebegin',`<div class="tip" id="updCard" style="margin:0 0 10px;display:flex;gap:8px;align-items:center"><span class="sp">⬇️ <b>Вышла NookFit ${esc(n.ver)}</b><div class="mut xs">${esc(n.notes[0]||'есть обновление')}</div></span><button class="pill" data-upd="open">Обновить</button><button class="pill" data-upd="skip" aria-label="Позже">✕</button></div>`)}
