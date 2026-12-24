@@ -12,7 +12,7 @@ function q3Ready(){let R=null;try{R=healthReport()}catch(e){}if(!R||!R.ready)ret
    (раньше плитка на «Сводке» вела на «Здоровье» с последней вкладкой, и Rufat попадал в «Личное») */
 function readySheet(){let R=null;try{R=healthReport()}catch(e){}const rd=R&&R.ready;
  const go=(to,t)=>`<button class="btn sec s" data-rg="${to}">${t}</button>`;
- if(!rd){sheet(`<h2>⚡ Готовность</h2><div class="mut sm">Готовность показывает числом от 10 до 100, насколько ты восстановился к тренировке. Она считается каждое утро из сна за ночь и пульса покоя.</div><div class="fat" style="--c:#8b93a1;margin-top:12px"><b>Пока не считается</b><div class="mut sm" style="margin-top:4px">Нет сна за прошлую ночь и пульса покоя хотя бы за три дня. Добавь браслет или часы либо подключи сторонние данные.</div></div><div class="grid2" style="gap:8px;margin-top:12px">${go('me:dev','⌚ Устройства')}${go('me:src','📊 Данные')}</div><button class="btn" data-close style="margin-top:10px">Понятно</button>`,rsBind);return}
+ if(!rd){sheet(`<h2>⚡ Готовность</h2><div class="mut sm">Готовность показывает числом от 10 до 100, насколько ты восстановился к тренировке. Она считается каждое утро из сна за ночь и пульса покоя.</div><div class="fat" style="--c:#8b93a1;margin-top:12px"><b>Пока не считается</b><div class="mut sm" style="margin-top:4px">Нет сна за прошлую ночь и пульса покоя хотя бы за три дня. Добавь браслет или часы либо подключи сторонние данные.</div></div><div class="grid2" style="gap:8px;margin-top:12px">${go('now:dev','⌚ Устройства')}${go('now:hc','📊 Данные')}</div><button class="btn" data-close style="margin-top:10px">Понятно</button>`,rsBind);return}
  const col=rd.v>=75?'#35c26b':rd.v>=55?'#f5a623':'#f0564f',n=rd.night;
  const tile=(to,c,ic,nm,v,sub,pts)=>`<button class="fat rsT" data-rg="${to}" style="--c:${c}"><div class="row"><span class="tpi" style="width:30px;height:30px;border-radius:15px;background:${c};font-size:15px">${ic}</span><span class="sp mut sm" style="margin-left:8px;text-align:left">${nm}</span><b style="color:${c}">${pts}</b></div><b style="font-size:20px;display:block;margin-top:6px;text-align:left">${v}</b><div class="mut xs" style="text-align:left">${sub}</div></button>`;
  const tS=n?tile('met:sleep','#8b7cf6','🌙','Сон за ночь',fmH(n.min),'оценка сна '+rd.sc+' из 100: '+scoreWord(rd.sc),rd.sc):tile('met:sleep','#8b7cf6','🌙','Сон за ночь','нет данных','без сна берём среднее: 75',75);
@@ -44,6 +44,8 @@ function q3Prog(){const from=dAgo(28),goal=S.profile.goal;
  if(wBad)return{t:goal==='lose'?'Вес растёт, а цель похудеть':'Вес идёт против цели',sub:parts.join(' · ')+' за 4 недели',col:'#f0564f'};
  if(pr.size||wGood)return{t:'Да, становишься лучше',sub:parts.join(' · ')+' за 4 недели',col:'#35c26b'};
  if(n>=4)return{t:'Держишь ритм',sub:parts.join(' · ')+' за 4 недели',col:'#f5a623'};
+ /* 6.28: в первые две недели вывод делать рано: после одной тренировки было красное «без сдвигов» */
+ const f=S.hist.concat(ws).reduce((a,x)=>x.date<a?x.date:a,today());if(f>dAgo(14)){const k=anDiff(dAgo(14),f);return{t:'Начало положено',sub:parts.join(' · ')+'. Первые выводы через '+k+' '+plur(k,'день','дня','дней'),col:'#8b93a1'}}
  return{t:'Пока без сдвигов',sub:parts.join(' · ')+' за 4 недели',col:'#f0564f'}}
 
 function q3Html(){const rd=q3Ready();const td=today(),cid=S.week[dow()],c=S.cx.find(x=>x.id===cid),done=doneOn(td).length>0,noPlan=!Object.values(S.week).some(Boolean);

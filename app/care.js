@@ -36,13 +36,6 @@ function carePzList(){return careS().pz||[]}
 function carePz(d){return carePzList().some(p=>d>=p.f&&(!p.t||d<=p.t))}
 function carePause(){const d=today();return carePzList().find(p=>d>=p.f&&(!p.t||d<=p.t))||null}
 function carePzWeek(k){const d=new Date(k+'T12:00');for(let i=0;i<7;i++,d.setDate(d.getDate()+1))if(carePz(ds(d)))return true;return false}
-/* серия недель: неделя, на которую попала пауза, серию не обрывает (но и не прибавляет, если цель не выполнена) */
-{const f=window.streaks;if(typeof f==='function')window.streaks=function(){if(!carePzList().length)return f.apply(this,arguments);
- const byW={};S.hist.forEach(h=>{if(!woCounts(h))return;const w=weekStart(h.date);byW[w]=byW[w]||new Set();byW[w].add(h.date)});
- const goal=S.profile.freq||3,cur=weekStart(today()),keys=Object.keys(byW).sort();if(!keys.length)return{cur:0,best:0,thisWeek:0};
- let best=0,run=0;const end=new Date(cur+'T12:00');
- for(let d=new Date(keys[0]+'T12:00');d<=end;d.setDate(d.getDate()+7)){const k=ds(d),ok=byW[k]&&byW[k].size>=goal;if(ok){run++;best=Math.max(best,run)}else if(k!==cur&&!carePzWeek(k))run=0}
- return{cur:run,best,thisWeek:byW[cur]?byW[cur].size:0}}}
 function carePzStart(why,len,rem,soft){const f=today(),t=len>0?dAgo(-(len-1)):null;const L=carePzList().filter(p=>p.t&&p.t<f).slice(-19);L.push({f,t,why,rem:rem?1:0,soft:soft?1:0});careSet({pz:L});careRem()}
 function carePzEnd(){const p=carePause();if(!p)return;const y=dAgo(1);let L=carePzList().slice();const i=L.indexOf(p);if(y<p.f)L.splice(i,1);else L[i]=Object.assign({},p,{t:y});careSet({pz:L});careRem()}
 function careRem(){try{if(typeof setupRemind==='function')setupRemind()}catch(e){}}

@@ -25,6 +25,24 @@ function woPartDay(d){const L=doneOn(d);return L.length>0&&L.every(h=>h.part||wo
 /* дни с засчитанной тренировкой за [a..b]: «5 из 6» считается по дням, как в шапке и в серии */
 function woDaysIn(a,b){return new Set(S.hist.filter(h=>h.date>=a&&h.date<=b&&woCounts(h)).map(h=>h.date)).size}
 
+/* ===== 6.28: журнал целей и плана S.norms. Ключ: день, с которого действует запись; '0' — всё, что было до журнала.
+   f тренировок в неделю, w дни недели с планом («1010100»), pf с какого дня этот план, k калории, p белок, a вода, s шаги, g набор массы.
+   Прошлые недели и дни судятся по тому, что действовало тогда: новая цель или новый план не обнуляют серию и привычки задним числом.
+   Новая запись появляется, только когда что-то поменялось. Пишется перед сохранением, при запуске и после приёма из облака */
+const NORM_KEEP=400;/* привычки смотрят на 400 дней назад; старше нужна только цель недели */
+function normNow(){const g=foodGoals();return{f:+S.profile.freq||3,w:[0,1,2,3,4,5,6].map(d=>S.cx.some(c=>c.id===S.week[d])?1:0).join(''),pf:S.planFrom||'',k:g.kcal,p:g.p,a:g.water,s:(S.settings.hgoals||{}).steps||STEP_GOAL,g:kcalGain()?1:0}}
+let NORM_K=[],NORM_O=null;
+function normKeys(){if(NORM_O!==S.norms){NORM_O=S.norms;NORM_K=Object.keys(S.norms||{}).sort()}return NORM_K}
+/* запись, которая действовала в день d; null, если журнала ещё нет */
+function normAt(d){const K=normKeys();let a=0,b=K.length;while(a<b){const m=(a+b)>>1;if(K[m]<=d)a=m+1;else b=m}return a?S.norms[K[a-1]]:null}
+/* цель недели, которая начинается в день w */
+function freqAt(w){const live=+S.profile.freq||3;if(w>=weekStart(today()))return live;const n=normAt(dShift(w,6));return(n&&n.f)||live}
+function normMark(){try{S.hist.forEach(h=>{if(h.wc==null&&woCardio(h))h.wc=woPlanned(h)?1:0});
+ const has=normKeys().length;if(!has&&!S.hist.length&&!Object.keys((S.food&&S.food.days)||{}).length)return;/* записей нет: и беречь нечего */
+ const v=normNow(),td=today(),o=has?normAt(td):null;if(o&&!Object.keys(v).some(k=>o[k]!==v[k]))return;
+ const N=S.norms=Object.assign({},S.norms,{[has?td:'0']:v});if(!has)return;
+ const lim=dAgo(NORM_KEEP),K=normKeys();let p=null;for(let i=0;i<K.length-1&&K[i+1]<lim;i++)if(p&&p.f===N[K[i]].f){delete N[K[i]];NORM_O=null}else p=N[K[i]]}catch(e){if(typeof dbgLog==='function')try{dbgLog('err','Журнал целей: '+e.message)}catch(x){}}}
+
 /* полупрозрачный цвет без color-mix(): он не работает в WebView Android до 111 (Nox, старые телефоны), и столбики графиков пропадали */
 function mixA(c,p){c=String(c||'').trim();if(c.startsWith('var(')){const v=getComputedStyle(document.documentElement).getPropertyValue(c.slice(4,-1).split(',')[0].trim()).trim();if(v)c=v}
  let m=c.match(/^#([0-9a-f]{3})$/i);if(m)c='#'+m[1].split('').map(x=>x+x).join('');m=c.match(/^#([0-9a-f]{6})/i);

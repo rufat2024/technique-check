@@ -4,25 +4,32 @@ const HB_BAD={alc:['🍺','Алкоголь',/^(?!.*безалког).*(пиво
 const HB_GOOD={wo:['🏋','Тренировка'],steps:['👟','Шаги по цели'],water:['💧','Вода по норме'],prot:['🥩','Белок по норме'],sleep:['🛌','Сон от 7 часов'],diary:['🥗','Дневник питания'],weigh:['⚖','Взвешивание']};
 const HB_MAN=['alc','energy','smoke','sweet','fast'];
 function habState(){const h=S.habits=S.habits||{};h.custom=h.custom||[];h.days=h.days||{};if(!h.since)h.since=today();return h}
-function habDay(d){const h=habState(),good=[],bad=[],m=h.days[d]||{};const fx=(S.food&&S.food.days&&S.food.days[d])||{items:[]};const its=fx.items||[];
- for(const k of['alc','energy','soda','fast','sweet']){const B=HB_BAD[k];const hit=its.filter(i=>typeof hbOf==='function'?hbOf(i).includes(k):B[2]&&B[2].test(String(i.n||''))&&!(k==='soda'&&/без сахара|zero|зеро|лайт/i.test(i.n)));if(hit.length||m[k])bad.push({k,why:hit.length?hit.map(i=>i.n).slice(0,2).join(', '):'отмечено вручную'})}
+/* 6.28: прошлый день судится по целям и плану того дня (S.norms, calc.js), сегодняшний по нынешним. X: заготовки для расчёта всех дней сразу (habPass) */
+function habDay(d,X){const h=habState(),good=[],bad=[],m=h.days[d]||{};const its=((S.food&&S.food.days&&S.food.days[d])||{}).items||[];
+ const n0=d<today()?normAt(d):null,N=n0||(X&&X.now)||normNow();
+ if(its.length||HB_MAN.some(k=>m[k])){const tg=its.map(i=>X?X.tags(i):typeof hbOf==='function'?hbOf(i):hbAuto(i.n));
+  for(const k of['alc','energy','soda','fast','sweet']){const hit=its.filter((i,q)=>tg[q].includes(k));if(hit.length||m[k])bad.push({k,why:hit.length?hit.map(i=>i.n).slice(0,2).join(', '):'отмечено вручную'})}}
  if(m.smoke)bad.push({k:'smoke',why:'отмечено вручную'});
  if(its.some(i=>i.t&&(i.t>='23:30'||i.t<'04:00')&&(+i.kcal||0)>=100))bad.push({k:'late',why:'после 23:30'});
- try{if(its.length){const s=foodSum(d),g=foodGoals();if(kcalOver(s.kcal,g.kcal))bad.push({k:'over',why:s.kcal+' из '+g.kcal+' ккал'});if(its.length>=2)good.push({k:'diary',why:its.length+' '+plur(its.length,'запись','записи','записей')});if(s.p>=g.p*.9)good.push({k:'prot',why:s.p+' г'});}
-  const s=foodSum(d),g=foodGoals();if(s.water>=g.water)good.push({k:'water',why:litr(s.water)+' л'})}catch(e){}
- const done=doneOn(d);if(done.length)good.push({k:'wo',why:'сделана'});else if(d<today()&&S.week&&S.week[dow(d)]&&S.cx.some(c=>c.id===S.week[dow(d)])&&/* день на паузе пропуском не считается */!(typeof carePz==='function'&&carePz(d)))bad.push({k:'skip',why:'была в плане'});
- try{const sv=stepsDay(d).v;if(sv&&sv>=hlGoals().steps)good.push({k:'steps',why:Math.round(sv).toLocaleString('ru-RU')});
+ try{const s=foodSum(d);if(its.length){if(normState(s.kcal,N.k,{gain:!!N.g})==='over')bad.push({k:'over',why:s.kcal+' из '+N.k+' ккал'});if(its.length>=2)good.push({k:'diary',why:its.length+' '+plur(its.length,'запись','записи','записей')});if(s.p>=N.p*.9)good.push({k:'prot',why:s.p+' г'});}
+  if(s.water>=N.a)good.push({k:'water',why:litr(s.water)+' л'})}catch(e){}
+ const done=X?X.wo.has(d):doneOn(d).length>0;if(done)good.push({k:'wo',why:'сделана'});else if(d<today()&&N.w[dow(d)]==='1'&&/* до начала плана пропускать было нечего */d>=N.pf&&/* день на паузе пропуском не считается */!(typeof carePz==='function'&&carePz(d)))bad.push({k:'skip',why:'была в плане'});
+ try{const sv=stepsDay(d).v;if(sv&&sv>=N.s)good.push({k:'steps',why:Math.round(sv).toLocaleString('ru-RU')});
   const n=nightDay(d);const sm=n?n.min:0;if(sm){if(sm>=420)good.push({k:'sleep',why:Math.floor(sm/60)+' ч '+(sm%60)+' мин'});else if(sm<360)bad.push({k:'nosleep',why:Math.floor(sm/60)+' ч '+(sm%60)+' мин'})}}catch(e){}
- if(S.meas.some(x=>x.date===d&&x.weight))good.push({k:'weigh',why:''});
+ if(X?X.we.has(d):S.meas.some(x=>x.date===d&&x.weight))good.push({k:'weigh',why:''});
  h.custom.forEach(c=>{if(m[c.id])(c.bad?bad:good).push({k:c.id,c,why:'отмечено'})});
  const pts=good.length-bad.reduce((s,b)=>s+((HB_BAD[b.k]||[])[3]||1),0);return{d,good,bad,pts}}
+/* заготовки на один проход по всем дням: иначе каждый день заново перебирал историю, замеры и справочник еды */
+function habPass(){const T=new Map();return{now:normNow(),wo:new Set(S.hist.map(h=>h.date)),we:new Set(S.meas.filter(m=>m.weight).map(m=>m.date)),
+ tags(i){if(Array.isArray(i.hb))return i.hb;let t=T.get(i.n);if(!t)T.set(i.n,t=typeof hbOf==='function'?hbOf({n:i.n}):hbAuto(i.n));return t}}}
 const habInfo=x=>x.c?[x.c.bad?'⚠️':'✅',x.c.n]:(HB_BAD[x.k]||HB_GOOD[x.k]);
 /* все дни с начала учёта; кэш до следующего сохранения */
-function habAll(){const h=habState();const key=(S.updated||0)+'|'+today();if(habAll.k===key)return habAll.v;const out=[];const start=h.since>dAgo(399)?h.since:dAgo(399);for(let d=new Date(start+'T12:00');ds(d)<=today();d.setDate(d.getDate()+1))out.push(habDay(ds(d)));habAll.k=key;habAll.v=out;return out}
+function habAll(){const h=habState();const key=(S.updated||0)+'|'+today();if(habAll.k===key)return habAll.v;const out=[],X=habPass(),td=today();const start=h.since>dAgo(399)?h.since:dAgo(399);for(let d=start;d<=td;d=dShift(d,1))out.push(habDay(d,X));habAll.k=key;habAll.v=out;return out}
 /* день считается в серии «без алкоголя/энергетиков», только если в этот день приложением пользовались */
 function habUsed(d){try{const f=foodState().days[d];if(f&&((f.items&&f.items.length)||f.water>0))return true;if(S.hist.some(h=>h.date===d)||S.meas.some(m=>m.date===d))return true;const h=habState();if(h.days&&h.days[d]&&Object.keys(h.days[d]).length)return true;const L=typeof lifeState==='function'?lifeState():null;if(L&&((L.mood||[]).some(m=>m.d===d)||(L.intim||[]).some(m=>m.d===d)))return true}catch(e){}return false}
-function habStats(){const A=habAll();const run=k=>{let cur=0,best=0;A.forEach(x=>{if(x.bad.some(b=>!k||b.k===k)){cur=0}else if(!(k==='alc'||k==='energy')||habUsed(x.d)){cur++;best=Math.max(best,cur)}});return{cur,best}};
- const last7=A.slice(-7);return{days:A.length,bal:A.reduce((s,x)=>s+x.pts,0),bal7:last7.reduce((s,x)=>s+x.pts,0),good:A.reduce((s,x)=>s+x.good.length,0),bad:A.reduce((s,x)=>s+x.bad.length,0),clean:A.filter(x=>!x.bad.length&&x.good.length).length,alc:run('alc'),energy:run('energy'),any:run(''),skip:run('skip')}}
+/* итог по тем же дням не пересчитываем: достижения спрашивают его десяток раз подряд */
+function habStats(){const A=habAll();if(habStats.a===A)return habStats.v;const run=k=>{let cur=0,best=0;A.forEach(x=>{if(x.bad.some(b=>!k||b.k===k)){cur=0}else if(!(k==='alc'||k==='energy')||habUsed(x.d)){cur++;best=Math.max(best,cur)}});return{cur,best}};
+ const last7=A.slice(-7);habStats.a=A;return habStats.v={days:A.length,bal:A.reduce((s,x)=>s+x.pts,0),bal7:last7.reduce((s,x)=>s+x.pts,0),good:A.reduce((s,x)=>s+x.good.length,0),bad:A.reduce((s,x)=>s+x.bad.length,0),clean:A.filter(x=>!x.bad.length&&x.good.length).length,alc:run('alc'),energy:run('energy'),any:run(''),skip:run('skip')}}
 /* для сервера и ИИ: короткая сводка за 30 дней */
 function habSummary(n){return habAll().slice(-(n||30)).map(x=>({d:x.d,good:x.good.map(g=>habInfo(g)[1]),bad:x.bad.map(b=>habInfo(b)[1]),pts:x.pts}))}
 function habCard(){const t=habDay(today()),s=habStats();return`<button class="hcd" data-hab="open" data-blk="c_hab" data-bn="Привычки" style="--c:#35c26b"><span class="hci" style="background:#35c26b">🌿</span><b class="hcn">Привычки</b><span class="hcv"><span style="color:var(--ok)">+${t.good.length}</span>${t.bad.length?` <span style="color:var(--bad)">−${t.bad.length}</span>`:''} <small style="font-size:13px;font-weight:600">сегодня</small></span><span class="mut xs">${s.any.cur>1?'без вредных '+s.any.cur+' дн.':'баланс недели '+(s.bal7>0?'+':'')+s.bal7}</span></button>`}
@@ -53,7 +60,7 @@ document.addEventListener('click',async e=>{let b;if(e.target.closest('[data-hab
  else if(e.target.closest('#hbAdd'))habAddSheet();
  else if((b=e.target.closest('[data-hbdel]'))){if(await ask('Убрать привычку? Её прошлые отметки перестанут считаться.','Убрать')){const h=habState();h.custom=h.custom.filter(c=>c.id!==b.dataset.hbdel);save();renderHab()}}});
 {const rl=renderLife;renderLife=function(){if(LFS.pg==='hab'){if($('life').classList.contains('on'))renderHab();return}return rl.apply(this,arguments)}}
-{const rh=window.renderHealth;window.renderHealth=function(){rh.apply(this,arguments);try{const g=$('healthBox').querySelector('.hgrid');if(g&&!g.querySelector('[data-hab]'))g.insertAdjacentHTML('beforeend',habCard())}catch(e){}}}
+{const rh=window.renderHealth;window.renderHealth=function(){rh.apply(this,arguments);try{const g=$('healthBox').querySelector('.hgrid');if(g&&!g.querySelector('[data-hab]')){g.insertAdjacentHTML('beforeend',habCard());/* карточка пришла после раскладки: выключенная в «Настроить страницу» оставалась видна */layApply('hl')}}catch(e){}}}
 {const fs=forServer;forServer=function(){const o=fs.apply(this,arguments);try{o.habSum=habSummary(30)}catch(e){}return o}}
 {const mg=merge;merge=function(server,local){const m=mg.apply(this,arguments);try{const a=server.habits,b=local.habits;if(a||b){const A=a||{},B=b||{};/* 6.27: снятая отметка и убранная привычка не возвращаются, свежая правка побеждает (rv.js) */
  const tomb=m.tomb||{},F=rvMergeFields('hb',rvHab(A),rvHab(B),server.fmt,local.fmt,tomb),days={};for(const q in F){const i=q.indexOf('|'),d=q.slice(0,i);(days[d]=days[d]||{})[q.slice(i+1)]=F[q]}

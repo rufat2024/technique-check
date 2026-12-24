@@ -51,7 +51,7 @@ const copyDone=(r,t)=>r==='wait'?t+'. В облако уйдёт, когда п�
 async function copyApply(d,o){o=o||{};saveFlush();
  /* в облаке могло появиться то, чего этот телефон не видел: оно тоже заменяется, а прежнее остаётся в «Копиях в облаке» */
  let cloud=null;if(syncOn())try{const r=await Promise.race([api('/api/state'),new Promise(q=>setTimeout(()=>q(null),8000))]);if(r&&r.status===200&&r.body&&r.body.state)cloud=r.body}catch(e){}
- saveFlush();await DBS.before(JSON.stringify(S));
+ saveFlush();await DBS.before(JSON.stringify(S));storeBack();
  /* доступ ИИ: на пустом телефоне из копии, иначе копия не открывает того, что сейчас закрыто */
  const share=!d.share?clone(S.share||{}):phoneEmpty()&&!syncOn()?d.share:shKeep(d.share);
  const h0=S.health,own=S.settings||{},keep={sync:S.sync,active:o.active?S.active:null,_rv:S._rv,rev:S.rev},tomb=Object.assign({},d.tomb||{},S.tomb||{}),D=defaults();
