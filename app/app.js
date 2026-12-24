@@ -172,7 +172,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='6.16';
+const APP_VER='6.17';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -548,7 +548,7 @@ function openEx(id){window.EXD_ID=id;const E=EX(id);S.recent=[id].concat(S.recen
 
 /* ================= ВОССТАНОВЛЕНИЕ ================= */
 function renderRec(){const rec=recovery();
- $('bodyMap').innerHTML=bodySvg(rec);
+ $('bodyMap').style.flexWrap='wrap';$('bodyMap').innerHTML=bodySvg(rec,1);
  const ms=Object.keys(MUS).sort((a,b)=>rec[a]-rec[b]);
  $('recList').innerHTML=`<div class="row"><h2 class="sp" style="margin:0">Мышцы</h2><span class="mut sm">Восстановление</span></div>`+`<div class="mtl">${ms.map(m=>`<button class="mtc" data-mu="${m}" style="--c:${recColor(rec[m])}"><div class="row"><span class="sp nm">${MUS[m].n}</span><span class="mut">›</span></div><b>${rec[m]}<small>%</small></b><div class="bar"><i style="width:${rec[m]}%;background:${recColor(rec[m])}"></i></div><em>${rec[m]>=90?'свежая, можно нагружать':rec[m]>=55?'восстанавливается':'уставшая, дай отдых'}</em></button>`).join('')}</div>`}
 $('bodyMap').addEventListener('click',e=>{const t=e.target.closest('[data-m]');if(t)muscleSheet(t.dataset.m)});

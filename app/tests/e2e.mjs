@@ -586,6 +586,7 @@ await test('Достижения: значок растёт по уровням'
 await test('Восстановление: фигура по телосложению и зоны мышц',async pg=>{
  await ev(pg,()=>{S.profile.sex='m';S.profile.height=181;S.meas=[{date:today(),weight:98,fat:28}];show('rec')});ok(await ev(pg,()=>document.querySelector('#bodyMap .bm').dataset.bd)==='m8','фигура '+await ev(pg,()=>document.querySelector('#bodyMap .bm').dataset.bd));
  ok(await ev(pg,()=>[...document.querySelectorAll('#bodyMap .bdf img')].map(i=>i.getAttribute('src')).join())==='img/bd/mf8.webp,img/bd/mb8.webp','картинки фигуры');
+ ok(await pg.innerText('#bodyMap .bdcap')==='Телосложение: полное','подпись типа: '+await pg.innerText('#bodyMap .bdcap'));
  await ev(pg,()=>{S.meas=[{date:today(),weight:72,fat:11}];renderRec()});ok(await ev(pg,()=>bdType().n)===2,'худой атлет: '+await ev(pg,()=>bdType().n));
  await ev(pg,()=>{S.profile.sex='f';S.profile.height=165;S.meas=[{date:today(),weight:60,fat:27}];renderRec()});ok(await ev(pg,()=>document.querySelector('#bodyMap .bm').dataset.bd)==='f5','женская фигура');
  await ev(pg,()=>{S.meas=[];renderRec()});ok(await ev(pg,()=>bdType().n)===5,'без данных средняя');

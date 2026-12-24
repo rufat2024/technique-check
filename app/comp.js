@@ -19,7 +19,7 @@ function bodyComp(w,fat,p){if(!(w>0)||fat==null||!p.height)return null;const f=p
  let d=0;d+=bmi>25?Math.min(20,(bmi-25)*3):bmi<18.5?Math.min(15,(18.5-bmi)*4):0;d+=fat>fs[2]?Math.min(28,(fat-fs[2])*1.9):fat<fs[0]?Math.min(10,(fs[0]-fat)*1.5):0;
  d+=visc>=9?Math.min(15,(Math.floor(visc)-9)*2.5):0;d+=water<55?Math.min(10,55-water):0;d+=bmr<bmrGoal?5:0;d+=muscle<ms[0]?Math.min(10,(ms[0]-muscle)*1):0;d+=protein<16?5:protein<17?2:0;d+=bone<boneNorm(p,w)-1?3:0;
  const fl=fat<fs[1]?0:fat<fs[2]?1:2,ml=muscle<ms[0]?0:muscle<ms[1]?1:2;
- const type=[['Худощавое','Худощавое с мышцами','Очень мускулистое'],['Недостаток мышц','Сбалансированное','Мускулистое'],['Скрытая полнота','Полное','Плотное']][fl][ml];
+ const type=BD_NAMES[fl][ml];
  const r1=x=>Math.round(x*10)/10;
  return{score:Math.max(1,Math.round(100-d)),bmi:r1(bmi),fat:r1(fat),fatkg:r1(w*fat/100),water:r1(water),bmr:Math.round(bmr),bmrGoal:Math.round(bmrGoal),visc:Math.floor(visc),protein:r1(protein),muscle:r1(muscle),bone:Math.round(bone*100)/100,bodyAge,ideal:r1(ideal),type}}
 const CK={fatkg:['Жир, кг','кг'],muscle:['Мышцы','кг'],water:['Вода','%'],visc:['Висцеральный жир',''],score:['Оценка тела','']};
