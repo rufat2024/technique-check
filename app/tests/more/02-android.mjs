@@ -1,6 +1,6 @@
 /* 6.27: приложение на телефоне: обновление, журнал файлом, доступы, собранный пакет и настройки сборки */
 import http from 'http';import os from 'os';import {spawnSync} from 'child_process';
-export default async({test,ok,ev,browser,ROOT,fs,path})=>{
+export default async({test,ok,ev,mode,browser,ROOT,fs,path})=>{
  const src=f=>fs.readFileSync(path.join(ROOT,f),'utf8').replace(/\r\n/g,'\n');
  const REL={code:9000,ver:'9.99',url:'https://github.com/rufat2024/technique-check/releases/download/podhod-9000/podhod.apk',sha256:'ab'.repeat(32),size:58*1048576,notes:['NookFit 9.99: Проверка']};
  /* телефон с нашим модулем обновления: загрузка идёт, пока тест сам её не закончит */
@@ -29,13 +29,13 @@ export default async({test,ok,ev,browser,ROOT,fs,path})=>{
   await pg.click('#updRetry');await pg.waitForSelector('#updStop');ok(await ev(pg,()=>window.__u.get===2),'повтор не начал загрузку');
   await ev(pg,()=>window.__u.bad('sign'));await pg.waitForTimeout(150);ok((await pg.innerText('#sheetIn')).includes('подписан не нами')&&await pg.locator('#updRetry').count()===0,'чужой файл предлагают качать снова')});
 
- await test('6.27: журнал отладки на телефоне сохраняется файлом и отправляется через «Поделиться»',async pg=>{
+ await test('6.27: журнал отладки на телефоне сохраняется файлом и отправляется через «Поделиться»',async pg=>{await mode(pg,'stg');
   await ev(pg,()=>{window.__f=[];window.__sh=[];window.Capacitor={isNativePlatform:()=>true,Plugins:{Filesystem:{writeFile:async o=>{window.__f.push(o);return{uri:'file:///'+o.path}},stat:async()=>({size:10})},Share:{share:async o=>{window.__sh.push(o)}}}};S.settings.debug=true;dbgLog('проверка','запись в журнале');openFull('stg');renderSet()});
   await pg.click('#dbgCard [data-dbg=share]');await pg.waitForSelector('#foSend');const f=await ev(pg,()=>window.__f[0]);
   ok(f&&f.directory==='DOCUMENTS'&&/^NookFit\/nookfit-log-[\d-]+\.json$/.test(f.path)&&JSON.parse(f.data).ev.some(x=>x[2]==='запись в журнале'),'журнал не записан файлом: '+JSON.stringify(f&&f.path));
   await pg.click('#foSend');await pg.waitForTimeout(100);const s=await ev(pg,()=>window.__sh);ok(s.length===1&&/nookfit-log-/.test(s[0].files[0]),'файл не отдан в «Поделиться»: '+JSON.stringify(s))});
 
- await test('6.27: доступ «Устройства рядом»: подсказка называет тот пункт настроек, которого не хватает',async pg=>{
+ await test('6.27: доступ «Устройства рядом»: подсказка называет тот пункт настроек, которого не хватает',async pg=>{await mode(pg,'stg');
   await ev(pg,()=>{window.M='loc';const st=()=>({cam:'granted',mic:'granted',ntf:'granted',bt:'denied',btMiss:window.M});window.PM_FAKE={check:async()=>st(),ask:async()=>st(),settings:async()=>{}};openFull('stg');renderSet();return pmCheck()});
   const tip=async m=>{await ev(pg,async m=>{closeSheet();window.M=m;await pmCheck();renderSet()},m);const row=await pg.innerText('#pmCard .pmrow:last-child');await pg.click('#pmCard [data-pmr=bt]');await pg.waitForSelector('#pmSet');return{row,t:await pg.innerText('#sheetIn')}};
   let r=await tip('loc');ok(/«Местоположение»/.test(r.t)&&!/Устройства поблизости/.test(r.t)&&/местоположение/.test(r.row),'не хватает местоположения: '+r.t);

@@ -9,6 +9,7 @@ import { CAT } from './cat.js';
 import { okDay, safeParse, PROTO, recordVersion, keepBefore, listVersions, getVersion, logAiEdit, listAiEdits, getAiEdit, markUndone, undoChanges, stampChanges, goneOut, wipeHist, nightly } from './hist.js';
 import { pack, packed, unpack, unpackBytes, isTooBig, TooBigError, STATE_MAX, ROW_MAX } from './pack.js';
 import { allow } from './rate.js';
+import { recoveryPct } from './recov.js';
 import { ARGS, clean, setting, fresh, mergeObj, field, PROFILE, GOALS } from './check.js';
 
 const CORS = {
@@ -105,17 +106,10 @@ async function needState(env) {
 
 /* ---------- вычисления (как в приложении) ---------- */
 const exOf = (s, id) => EXMAP[id] || (s.custom || []).find(e => e.id === id) || { id, n: id, m: [], m2: [], eq: [] };
+/* удалённое своё упражнение лежит в gone: мышцы от него устают так же (EX в app.js) */
 function recovery(s) {
-  const now = Date.now(); const fat = {};
-  (s.hist || []).forEach(h => {
-    const t = h.ts || localTs(s, h.date, '19:00'); const age = (now - t) / 36e5; if (age > 120 || age < 0) return;
-    (h.ex || []).forEach(e => {
-      const E = exOf(s, e.id); let load = e.sets.length; if (E.id === 'bike') load = Math.min(4, (e.sets[0] ? e.sets[0].reps : 0) / 12);
-      const add = (m, k) => { if (!MUS[m]) return; if (s.recOv && s.recOv[m] && t <= s.recOv[m]) return; fat[m] = (fat[m] || 0) + Math.min(1, load * k / 8) * Math.max(0, 1 - age / MUS[m].h); };
-      E.m.forEach(m => add(m, 1)); (E.m2 || []).forEach(m => add(m, .45));
-    });
-  });
-  const r = {}; for (const m in MUS) r[MUS[m].n] = Math.round(100 * (1 - Math.min(1, fat[m] || 0))); return r;
+  const p = recoveryPct(s, { MUS, ex: id => { const E = exOf(s, id); return E.m.length ? E : (s.gone || {})[id] || E; }, at: h => localTs(s, h.date, '19:00') });
+  const r = {}; for (const m in MUS) r[MUS[m].n] = p[m]; return r;
 }
 /* сон: не длиннее окна от засыпания до подъёма (старые версии приложения могли прислать задвоенные ночи); нет фаз = null, а не 0 */
 function sleepOut(n) {

@@ -1,5 +1,5 @@
 /* 6.28: внешний вид и удобство: таймер кардио без анимаций в приложении, сообщения, контраст, зоны нажатия, узкие экраны, старый движок, запуск */
-export default async({test,ok,ev,BASE})=>{
+export default async({test,ok,ev,mode,BASE})=>{
  const J=JSON.stringify,size=(pg,w,h)=>pg.setViewportSize({width:w,height:h});
  /* как в APK: папки img/an нет, а сеть недоступна */
  const noAnim=async pg=>{await pg.route('**/*',r=>{const u=new URL(r.request().url());return u.hostname!=='localhost'?r.abort():/\/img\/an\//.test(u.pathname)?r.fulfill({status:404,body:''}):r.continue()})};
@@ -35,7 +35,7 @@ export default async({test,ok,ev,BASE})=>{
   await ev(pg,()=>{show('me');show('home')});r=await st();ok(r[1]==='vwIn','после обычного перехода осталась анимация свайпа: '+J(r));
   await ev(pg,()=>{SMT='week';show('sum')});ok(await ev(pg,()=>document.querySelectorAll('#sumWeek .swk .sws').length)===4,'полоски «Недели» без своих стилей')});
 
- await test('6.28: экранный диктор: сообщение, окно и переключатели с именем и состоянием, строка настройки нажимается целиком',async pg=>{
+ await test('6.28: экранный диктор: сообщение, окно и переключатели с именем и состоянием, строка настройки нажимается целиком',async pg=>{await mode(pg,'stg');
   ok(await pg.getAttribute('#toast','role')==='status'&&await pg.getAttribute('#sheet','role')==='dialog','нет ролей');
   await ev(pg,()=>{closeSheet();openSettings()});await pg.waitForTimeout(100);const T='#stg [data-tg=vibro]',get=()=>ev(pg,q=>{const b=document.querySelector(q);return[b.getAttribute('role'),b.getAttribute('aria-label'),b.getAttribute('aria-checked'),S.settings.vibro]},T);
   let r=await get();ok(r[0]==='switch'&&r[1]==='Вибрация'&&r[2]===String(r[3]),'переключатель: '+J(r));const was=r[3];

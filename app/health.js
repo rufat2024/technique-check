@@ -10,7 +10,8 @@ const STEP_GOAL=8000;
 let hcBusy=false,hcMsg='';
 function hcState(){const h=S.health=S.health||{};h.steps=h.steps||[];h.hr=h.hr||[];h.sleep=h.sleep||[];return h}
 const isoDay=d=>new Date(d+'T00:00:00').toISOString();
-const dAgo=n=>ds(new Date(Date.now()-n*864e5));
+/* по календарю, а не по 24 часа: в ночь перевода часов сутки длятся 23 или 25 часов, и «вчера» оказывалось позавчера */
+const dAgo=n=>{const d=new Date(Date.now());d.setDate(d.getDate()-n);return ds(d)};
 const fmH=m=>m?Math.floor(m/60)+' ч '+String(Math.round(m%60)).padStart(2,'0')+' мин':'—';
 async function hcConnect(){const H=HC();if(!H){toast('Это работает в приложении на телефоне');return}
  try{const a=await H.isAvailable();if(!a.available){sheet(`<h2>Health Connect не найден</h2><div class="mut">На Android 14 и новее он встроен (Настройки → Безопасность и конфиденциальность → Health Connect). На старых версиях установи «Health Connect» из Google Play и вернись сюда.</div><button class="btn" data-close style="margin-top:14px">Понятно</button>`);return}
