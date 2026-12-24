@@ -1,6 +1,6 @@
 /* 6.27: данные от ИИ и из облака. Отметки правок ставит тот же код, что на сервере (server/src/hist.js), поэтому слияние проверяется целиком */
 import {stampChanges,undoChanges} from '../../../server/src/hist.js';
-export default async({test,ok,ev,SRVR,idle})=>{
+export default async({test,ok,ev,mode,SRVR,idle})=>{
 const cl=o=>JSON.parse(JSON.stringify(o)),J=JSON.stringify,dA=n=>{const d=new Date(Date.now()-n*864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 /* телефон, у которого всё отправлено, и облако с той же копией; seed задаёт начальные данные */
 const linked=async(pg,seed,arg)=>{const srv={state:null,updated:4,puts:[]};await SRVR(pg,srv);await ev(pg,seed,arg);
@@ -10,7 +10,7 @@ const ai=(srv,f)=>{const before=cl(srv.state);f(srv.state);const ch=stampChanges
 /* неотправленная правка телефона и обычная отправка: 409, слияние, повтор */
 const phone=async(pg,f,arg)=>{await ev(pg,f,arg);await ev(pg,async()=>{save();clearTimeout(pushT);await push()});await idle(pg)};
 
-await test('6.27: отметка самочувствия числом 1–5 и незнакомая не ломают «Самочувствие», «Здоровье» и «Сводку»',async pg=>{
+await test('6.27: отметка самочувствия числом 1–5 и незнакомая не ломают «Самочувствие», «Здоровье» и «Сводку»',async pg=>{await mode(pg,'tabs');
  const srv=await linked(pg,()=>{S.settings.mods=Object.assign({},S.settings.mods,{mood:true,cycle:true,intim:true});S.life={mood:[],intim:[],cycle:{periods:[],days:{}}}});
  srv.state.life.mood=[{id:'a',d:dA(1),t:'10:00',m:4},{id:'b',d:dA(0),t:'09:00',m:'zzz'},{id:'c',d:dA(0),t:'10:00',m:2,note:'мало спал'}];srv.updated++;await ev(pg,()=>pull());await idle(pg);
  ok(J(await ev(pg,()=>S.life.mood.map(x=>x.m)))==='["happy","zzz","tired"]','оценки не переведены: '+J(await ev(pg,()=>S.life.mood.map(x=>x.m))));
