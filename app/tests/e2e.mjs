@@ -2625,7 +2625,7 @@ await test('зал 5.98: тренажёры в каталоге, кнопка «
  for(const id of await ev(pg,()=>allEx().filter(e=>e.id.startsWith('x_m_')).map(e=>e.img)))ok(fs.existsSync(path.join(ROOT,'app/img',id,'0.jpg')),'нет файла фото '+id);
  await ev(pg,()=>editInv());await pg.waitForTimeout(200);await pg.click('#sheetIn #ivP [data-v=gym]');ok(await pg.locator('#ivE .eqt.on[data-e=cable]').count()===1&&await pg.locator('#ivE .eqt.on[data-e=grav]').count()===1,'«Хожу в зал» не отметила блоки и гравитрон');
  await pg.click('#ivOk');await pg.waitForTimeout(300);const m=await ev(pg,()=>({eq:S.profile.equip,mine:libFilter(allEx(),{q:'',fav:false,mine:true,t:[],m:[],eq:[]}).filter(e=>e.id.startsWith('x_m_')).length,sg:(S.hist.push({date:today(),ts:Date.now(),title:'т',dur:600,ex:[{id:'x_m_legpress',kind:'reps',target:12,full:true,sets:[{reps:12,w:60}]}]}),suggestion({ex:'x_m_legpress',sets:1,reps:12,w:60,rest:90,step:10}))}));
- ok(m.eq.includes('mach')&&m.eq.includes('rower'),'оборудование зала не сохранилось: '+m.eq);ok(m.mine>=36,'после отметки тренажёры не появились в «Моём инвентаре»: '+m.mine);ok(m.sg&&m.sg.nw===70,'подсказка прибавки для тренажёра: '+JSON.stringify(m.sg))});
+ ok(m.eq.includes('mach')&&m.eq.includes('rower'),'оборудование зала не сохранилось: '+m.eq);ok(m.mine>=36,'после отметки тренажёры не появились в «Моём инвентаре»: '+m.mine);/* 6.10: шаг 60 → 70 кг больше 15%, поэтому сначала растут повторы, а следующий вес назван в подсказке */ok(m.sg&&m.sg.nw===60&&m.sg.nr===14&&/70 кг/.test(m.sg.t),'подсказка прибавки для тренажёра: '+JSON.stringify(m.sg))});
 await test('зал 6.05: место тренировок, тренажёры по отдельности, план под зал, отбор по тренажёру',async pg=>{
  const r=await ev(pg,()=>{S.hist=[];S.profile.equip=['db','bb','bench','none','bike'];delete S.profile.place;S.inv.mach=null;S.inv.sets={};S.inv.bbBar=5;S.inv.plates=[{w:5,n:4}];const H=S.profile.equip.slice();
   const ids=a=>planBuild(a).filter(p=>p.c.name!=='Кардио').flatMap(p=>p.c.items).map(i=>EX(i.ex)),gy=e=>e.eq.some(x=>['mach','cable','smith','grav'].includes(x));
@@ -2833,6 +2833,70 @@ await test('Навыки: список, путь, «Уже умею», трен�
  await ev(pg,()=>openSettings());ok(await pg.locator('#stSkl .tg.on').count()===1,'нет строки в настройках');await ev(pg,()=>document.querySelector('#stSkl [data-xtg]').click());
  await ev(pg,()=>{closeFull('stg');show('home')});ok(await pg.locator('#sklCard').count()===0,'карточка осталась после выключения');await pg.click('#homeMore');ok(await pg.locator('#hmSkl').count()===0,'строка меню осталась после выключения');
  ok(await ev(pg,()=>stockSettings().sklSt===undefined&&stockSettings().skl===undefined&&stockSettings().circ===undefined),'умолчания пишутся в настройки')});
+
+await test('6.10: целевой вес ниже здорового не принимается, колени помечают разгибание одной ноги и запрыгивания',async pg=>{
+ const d=await ev(pg,()=>{S.profile.height=178;S.med.limits=['knee'];const nm=n=>allEx().find(e=>e.n===n);return{lo:goalWLow(30,178),ok:goalWLow(84,178),a:invLimit(nm('Разгибание одной ноги в тренажёре')).length,b:invLimit(nm('Запрыгивания на скамью')).length,c:invLimit(nm('Жим гантелей лёжа')||EX('bench')).length}});
+ ok(d.lo&&d.ok===''&&d.a>0&&d.b>0&&d.c===0,JSON.stringify(d));
+ await ev(pg,()=>{S.settings.goalWeight=0;setGoalW(()=>{})});await pg.fill('#gw','30');await pg.click('#gwOk');ok(await ev(pg,()=>!S.settings.goalWeight),'цель 30 кг сохранилась')});
+
+await test('6.10: «приём не записан → Добавить» ставит этот приём и его время',async pg=>{
+ const d=await ev(pg,()=>{show('eat');window.REC_T='13:30';window.REC_ML='l';const r=refAll()[0];foodEdit(-1,{n:r.n});const el=document.querySelector('#sheetIn'),on=el.querySelector('#feMl .on');return{t:el.querySelector('#feT').value,ml:on&&on.dataset.ml,left:window.REC_T}});
+ ok(d.t==='13:30'&&d.ml==='l'&&!d.left,JSON.stringify(d))});
+
+await test('6.10: «Главное» и «Анализ» есть на Сводке сразу после запуска',async pg=>{
+ await pg.reload();await pg.waitForTimeout(700);const d=await ev(pg,()=>({v:view,q:!!document.querySelector('#sumPage #q3'),a:!!document.querySelector('#sumPage #anSum')}));ok(d.v==='sum'&&d.q&&d.a,JSON.stringify(d))});
+
+await test('6.10: «Стороны» сохраняются в плане ещё не сделанного подхода',async pg=>{
+ const id=await ev(pg,()=>allEx().find(e=>perSide(e)&&kindOf(e)==='reps'&&/одной рук/i.test(e.n)).id);
+ await ev(pg,async id=>{await startItems('Т',[{ex:id,sets:3,reps:12,w:5,rest:60}])},id);await pg.waitForTimeout(400);
+ await ev(pg,()=>{const b=document.createElement('button');b.dataset.wed='0,0';b.style.display='none';document.querySelector('#wo .wrap').appendChild(b);b.click();b.remove()});
+ ok(await pg.locator('#sheetIn #sdBox').count()===1,'нет плиток сторон');
+ await ev(pg,()=>{for(let i=0;i<3;i++)document.querySelector('#sheetIn [data-sd="r,-1"]').click();document.querySelector('#sheetIn #seOk').click()});
+ const d=await ev(pg,()=>{const s=S.active.ex[0].sets[0];return{l:s.l,r:s.r,reps:s.reps,done:!!s.done}});ok(d.l===12&&d.r===9&&d.reps===9&&!d.done,JSON.stringify(d));
+ const leg=await ev(pg,()=>{const e=allEx().find(x=>x.n==='Разгибание одной ноги в тренажёре');return{ps:perSide(e),lg:sideLeg(e),ln:itemLine({ex:e.id,sets:3,reps:15,w:10})}});ok(leg.ps&&leg.lg&&leg.ln.includes('на ногу'),JSON.stringify(leg))});
+
+await test('6.10: прибавка веса мягче, быстрый подход не режет план, анализ не ругает за неделю до установки',async pg=>{
+ const d=await ev(pg,()=>{const id='x_m_legext';const mk=r=>({date:today(),ts:Date.now(),title:'т',dur:900,ex:[{id,kind:'reps',target:12,full:true,rate:r,sets:[1,2,3].map(()=>({reps:12,w:25,done:true}))}]});
+  S.hist=[mk(0)];const a=suggestion({ex:id,sets:3,reps:12,w:25,step:5});S.hist=[mk(8)];const b=suggestion({ex:id,sets:3,reps:12,w:25,step:5});
+  const e={id:'plank',kind:'time',sets:[{reps:2,w:0,done:true},{reps:40,w:0},{reps:40,w:0}]};coAdjust(e,0,40,0);
+  S.hist=[];S.meas=[{date:today(),weight:90}];S.food.days={};S.planFrom=today();const wd=anWeekDef()===weekStart(today());
+  S.hist=[{date:today(),ts:Date.now(),title:'т',dur:60,ex:[]},{date:today(),ts:Date.now(),title:'т',dur:900,ex:[]}];
+  return{a,b,adj:e.sets[1].reps,wd,ach:achS().hist.length}});
+ ok(d.a&&d.a.up&&d.a.nw===25&&d.a.nr===14,'шаг +20% должен идти повторами: '+JSON.stringify(d.a));ok(d.b&&!d.b.up,'при оценке 8 прибавки быть не должно: '+JSON.stringify(d.b));
+ ok(d.adj===40,'подход в 2 секунды срезал план: '+d.adj);ok(d.wd,'анализ открывается на неделе до первых данных');ok(d.ach===1,'обрывок попал в достижения: '+d.ach)});
+
+await test('6.10: «Запись» не предлагает удалённое упражнение, «Сбросить фильтры» очищает поиск',async pg=>{
+ const d=await ev(pg,()=>{S.gone=S.gone||{};S.gone.zz_gone={id:'zz_gone',n:'Удалённое',m:['chest'],m2:[],eq:[],lv:1,t:'strength'};S.hist.push({date:today(),ts:Date.now(),title:'з',log:1,dur:0,ex:[{id:'zz_gone',kind:'reps',target:10,sets:[{reps:10,w:0,done:true}]}]});return{r:qlRecent().includes('zz_gone'),l:qlLast()}});
+ ok(!d.r&&d.l!=='zz_gone',JSON.stringify(d));
+ await ev(pg,()=>show('lib'));await pg.fill('#libBox .lq','йцукенгшщз');await pg.waitForTimeout(200);await pg.click('#libBox [data-clr]');await pg.waitForTimeout(200);
+ const q=await ev(pg,()=>({q:LF.q,v:document.querySelector('#libBox .lq').value,n:document.querySelectorAll('#libBox .exr').length}));ok(q.q===''&&q.v===''&&q.n>50,JSON.stringify(q))});
+
+await test('6.11: плечи и давление помечают жимы над головой, скакалку и статику; один вес в инвентаре подгоняет программу',async pg=>{
+ const d=await ev(pg,()=>{S.med.limits=['shoulder','bp'];const L=n=>{const e=allEx().find(x=>x.n===n);return e?invLimit(e).join():'нет такого'};
+  const r={a:L('Жим гантели одной рукой нейтральным хватом'),b:L('Тяга гантелей к подбородку'),c:L('Подтягивание коленей лёжа'),d:L('Скакалка'),e:L('Сжатие ладоней перед грудью')};
+  S.profile.place='home';S.profile.equip=['none','db'];S.inv.plates=[];S.inv.dbHandle=0;S.inv.dbFixed=[3];r.snap=invSnap(EX('goblet'),16);return r});
+ ok(/Плечи/.test(d.a)&&/Плечи/.test(d.b)&&!/Плечи/.test(d.c)&&/давление/.test(d.d)&&/давление/.test(d.e),JSON.stringify(d));ok(d.snap===3,'16 кг не подогнались под гантели 3 кг: '+d.snap)});
+
+await test('6.11: вес, вписанный в несделанный подход, не затирается; стороны идут в итоги суммой; пауза не зовёт на тренировку',async pg=>{
+ await ev(pg,async()=>{await startItems('Т',[{ex:'goblet',sets:3,reps:10,w:20,rest:0}])});await pg.waitForTimeout(300);
+ const wed=(i,j)=>ev(pg,q=>{const b=document.createElement('button');b.dataset.wed=q;b.style.display='none';document.querySelector('#wo .wrap').appendChild(b);b.click();b.remove()},i+','+j);
+ await wed(0,2);await ev(pg,()=>{ed.w=16;document.querySelector('#sheetIn #seOk').click()});
+ const w=await ev(pg,()=>{[0,1].forEach(j=>{openSet(0,j,true);doneSet()});closeSheet();const r=document.getElementById('rest');if(r)r.classList.remove('on');return S.active.ex[0].sets.map(s=>s.w)});ok(w.join()==='20,20,16','вес третьего подхода: '+w);
+ const d=await ev(pg,()=>{const id=allEx().find(e=>perSide(e)&&kindOf(e)==='reps'&&wMul(e.id)===2).id;const h={date:today(),ts:Date.now(),title:'т',dur:600,ex:[{id,kind:'reps',sets:[{reps:9,l:9,r:11,w:3,done:true},{reps:8,l:8,r:12,w:3,done:true},{reps:3,l:3,r:7,w:3,done:true}]}]};const V=recVol(h);
+  S.active=null;carePzStart('sick',3,true,true);show('home');const t1=document.getElementById('v-home').innerText;show('sum');const t2=document.getElementById('v-sum').innerText;carePzEnd();
+  return{v:V.v,r:V.r,p1:/на паузе/.test(t1),p2:/на паузе/.test(t2),f1:femText('Лейла, твой план готов'),f2:femText('ещё не пробовал')}});
+ ok(d.v===150&&d.r===50,'итоги сторон: '+JSON.stringify(d));ok(d.p1&&d.p2,'на паузе приложение зовёт на тренировку: '+JSON.stringify(d));ok(d.f1==='Лейла, твой план готов'&&d.f2==='ещё не пробовала',JSON.stringify(d))});
+
+await test('6.12: план после 50 лет без упражнений уровня 3, одна гиря, поясница, подсказка при вписанном весе, пауза, память мастера',async pg=>{
+ const d=await ev(pg,()=>{S.profile.age=52;S.med.limits=['back'];S.profile.place='home';S.profile.equip=['none','kb','bar','band'];S.inv.kb=[16];
+  const hard=allEx().filter(e=>e.lv===3&&e.t!=='cardio');const two=allEx().filter(e=>/дв(ух|умя) гир/i.test(e.n));const L=n=>{const e=allEx().find(x=>x.n===n);return e?invLimit(e).join():'нет такого'};
+  const r={hard:hard.length,hardOk:hard.filter(e=>planOk(e,3)).length,two:two.length,twoOk:two.filter(eqOk).length,back:L('Тяга штанги обратным хватом')};
+  S.profile.age=30;S.med.limits=[];r.young=hard.filter(e=>planOk(e,3)).length;
+  const e={id:'squat_bb',kind:'reps',sets:[{reps:6,w:100,rpe:9,done:true},{reps:8,w:115,wm:1},{reps:8,w:115,wm:1}]};coAdjust(e,0,8,100);r.adjW=e.sets[1].w;r.adjT=e.adj?e.adj.t:'';
+  carePzStart('sick',3,true,true);r.q3=q3Html();carePzEnd();
+  S.profile.lv=3;S.settings.planA={dur:60,lv:3,focus:'all',days:null};const pd=planDefaults();r.pd=pd.dur+'/'+pd.lv;return r});
+ ok(d.hard>3&&d.hardOk===0&&d.young>0,'уровень 3 после 50: '+JSON.stringify(d));ok(d.two>0&&d.twoOk===0,'две гири при одной: '+JSON.stringify(d));ok(/Поясница/.test(d.back),'тяга обратным хватом без пометки: '+d.back);
+ ok(d.adjW===115&&!/ кг ×/.test(d.adjT)&&/Дальше по/.test(d.adjT),'подсказка расходится со строкой: '+JSON.stringify([d.adjW,d.adjT]));ok(/Пауза: сегодня без тренировки/.test(d.q3),'«Главное» на паузе зовёт тренироваться');ok(d.pd==='60/3','мастер не помнит ответы: '+d.pd)});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);

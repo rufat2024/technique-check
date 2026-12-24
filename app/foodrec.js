@@ -26,7 +26,7 @@ function recPick(opt){opt=opt||{};window.REC_DRAFT=null;const f=foodState();
   <button class="btn sec" id="rcpNew" style="margin-top:12px">＋ Новая позиция в справочник</button><button class="btn sec" data-close style="margin-top:10px">Отмена</button>`,el=>{draw(el);const q=el.querySelector('#rcpQ');
   q.oninput=()=>{RECQ=q.value;draw(el)};
   el.querySelector('#rcpL').onclick=e=>{const b=e.target.closest('[data-rcp]');if(!b)return;const x=(el._L||[]).find(q=>q.n===b.dataset.rcp)||{n:b.dataset.rcp};RECQ='';foodEdit(-1,refGet(x.n)?{n:x.n}:Object.assign({},x))};
-  el.querySelector('#rcpNew').onclick=()=>{FR.q=RECQ;const ml=window.REC_ML;refEdit(null,n=>{RECQ='';window.REC_ML=ml;foodEdit(-1,{n})})}})}
+  el.querySelector('#rcpNew').onclick=()=>{FR.q=RECQ;const ml=window.REC_ML,rt=window.REC_T;refEdit(null,n=>{RECQ='';window.REC_ML=ml;window.REC_T=rt;foodEdit(-1,{n})})}})}
 /* шаг 2: запись (новая или правка) */
 foodEdit=function(k,pre){const x=foodDay(FD);const it=k>=0?x.items[k]:null;
  if(!it&&!(pre&&pre.n)){recPick();return}
@@ -34,7 +34,7 @@ foodEdit=function(k,pre){const x=foodDay(FD);const it=k>=0?x.items[k]:null;
  const U=recUnits(R);let u=it&&it.u&&U.includes(it.u)?it.u:R.auto?'por':U[0],a;
  const KP=window.REC_KEEP;window.REC_KEEP=null;if(KP&&KP.n===R.n&&U.includes(KP.u)){u=KP.u;a=KP.a}else if(it){if(R.auto)a=it.q||1;else if(it.u&&it.a>0&&U.includes(it.u))a=it.a;else{u=U[0];a=it.g>0?it.g:(R.g||100)}}else a=R.auto?1:(R.g||100);
  let ph=it&&it.ph&&String(it.ph).startsWith('m')?snapTh(it.ph):'',phCh=false;
- const ml0=it?foodMl(it):window.REC_ML||foodMlAuto(hhmm(new Date()));window.REC_ML=null;
+ const ml0=it?foodMl(it):window.REC_ML||foodMlAuto(hhmm(new Date()));window.REC_ML=null;/* время из карточки «приём не записан» */const t0=window.REC_T||'';window.REC_T=null;
  const hb=hbOf(R),K=FR_KIND[R.kind||'d']||FR_KIND.d,u100=R.kind==='n'?'мл':'г';
  sheet(`<h2>${it?'Изменить запись':'Записать'}</h2>
   <div class="card" style="margin:8px 0 0;--c:${K[2]};background:${mixA(K[2],10)}"><div class="row" style="gap:12px"><button id="recOpen" class="row sp" style="gap:12px;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer">${recPic(R,56)}<div class="sp"><b style="font-size:18px">${esc(R.n)}${R.tmp?'':' <span class="mut">›</span>'}</b><div class="mut xs">${K[0]} ${K[1]} · ${R.auto?'на порцию':'на 100 '+u100}: ${num(R.k)} ккал · Б ${num(R.p)} · Ж ${num(R.f||0)} · У ${num(R.c||0)}</div>
@@ -45,7 +45,7 @@ foodEdit=function(k,pre){const x=foodDay(FD);const it=k>=0?x.items[k]:null;
   <div class="seg" id="recU" style="margin-top:8px">${U.map(q=>`<button data-ru="${q}" class="${q===u?'on':''}">${q==='por'?'порции':REC_U[q][0]}</button>`).join('')}</div>
   <div class="tlg" id="recSum" style="grid-template-columns:repeat(4,1fr)"></div>
   <label class="f">Приём пищи</label><div class="row wrapf" id="feMl" style="gap:6px">${FOOD_ML.map(([m,n,i])=>`<button class="chip ${m===ml0?'on':''}" data-ml="${m}">${i} ${n}</button>`).join('')}</div>
-  <div class="grid2"><div><label class="f">Дата</label><input id="feD" type="date" value="${FD}" max="${today()}"></div><div><label class="f">Время</label><input id="feT" type="time" value="${(it&&foodItT(it))||hhmm(new Date())}"></div></div>
+  <div class="grid2"><div><label class="f">Дата</label><input id="feD" type="date" value="${FD}" max="${today()}"></div><div><label class="f">Время</label><input id="feT" type="time" value="${(it&&foodItT(it))||t0||hhmm(new Date())}"></div></div>
   <label class="f">Фото съеденного</label><div class="row" style="gap:10px"><span id="recPh" style="width:64px;height:64px;border-radius:16px;flex:none;display:grid;place-items:center;background:var(--card2);font-size:24px;overflow:hidden">📷</span><div class="row wrapf sp" style="gap:8px"><button class="chip" id="recPhCam">📷 Снять</button><button class="chip" id="recPhGal">🖼 Из галереи</button><button class="chip hidden" id="recPhDel">Убрать</button></div></div><input type="file" id="recPhF1" accept="image/*" capture="environment" class="hidden"><input type="file" id="recPhF2" accept="image/*" class="hidden">
   <label class="f">Насколько понравилось</label><div class="tlg" id="recLk" style="grid-template-columns:repeat(5,1fr);gap:6px;margin-top:4px">${REC_LIKE.map((q,i)=>`<button class="tl ${it&&it.like===i+1?'on':''}" data-lk="${i+1}" style="--c:${q[2]};padding:8px 2px;text-align:center"><span style="font-size:26px">${q[0]}</span><span class="mut xs" style="display:block">${q[1]}</span></button>`).join('')}</div>
   <label class="f">Сытость после еды</label><div class="tlg" id="recFl" style="grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px">${REC_FULL.map((q,i)=>`<button class="tl ${it&&it.full===i+1?'on':''}" data-fl="${i+1}" style="--c:${q[2]};padding:8px 2px;text-align:center"><span style="font-size:26px">${q[0]}</span><span class="mut xs" style="display:block">${q[1]}</span></button>`).join('')}</div>
@@ -72,7 +72,7 @@ foodEdit=function(k,pre){const x=foodDay(FD);const it=k>=0?x.items[k]:null;
   /* правка позиции из окна «Скопировать»: дата, время и приём берутся из того окна, назад возвращает туда же */
   if(window.REC_DRAFT&&!it&&window.REC_DRAFT.n===R.n){['#feMl','#feD','#feT'].forEach(q=>{const n=el.querySelector(q);const w=q==='#feMl'?n:n.parentNode;w.style.display='none';if(q==='#feMl'&&w.previousElementSibling)w.previousElementSibling.style.display='none'});{const g=el.querySelector('#feD').closest('.grid2');if(g)g.style.display='none'}
    el.querySelector('#feOk').textContent='Готово';const back=()=>{window.REC_DRAFT=null;closeSheet();fcOpen()};if(bk){bk.textContent='‹ Назад';bk.onclick=back}const cl=el.querySelector('#feOk').parentNode.querySelector('[data-close]');if(cl){cl.removeAttribute('data-close');cl.onclick=back}}
-  el.querySelector('#feOk').onclick=()=>{const v=val();if(!(v>0)){toast('Укажи количество больше нуля');return}if(u==='pc'&&!(R.pc>0)){toast('Вес штуки не задан в справочнике');return}
+  el.querySelector('#feOk').onclick=()=>{const v=val();if(!(v>0)){toast('Укажи количество больше нуля');return}/* явная опечатка: больше 5 кг (5 л) или 30 порций за один приём */if(R.auto?v>30:recGrams(R,u,v)>5000){toast(R.auto?'Слишком много порций: проверь количество':'Слишком много: за один раз не больше 5 '+(R.kind==='n'?'л':'кг')+'. Проверь количество');return}if(u==='pc'&&!(R.pc>0)){toast('Вес штуки не задан в справочнике');return}
    const V=recVals(R,u,v),tm=T.value||hhmm(new Date()),mlb=M.querySelector('.on'),ml=mlb?mlb.dataset.ml:foodMlAuto(tm);
    const z=it||{id:uid()};['g','q','u','a','k100','p100','f100','c100','hb','f','c','like','full','note','fb','sg','sl'].forEach(q=>delete z[q]);{const nt=el.querySelector('#recNote').value.trim().slice(0,300);if(lk)z.like=lk;if(fl)z.full=fl;if(nt)z.note=nt}
    Object.assign(z,{n:R.n,kcal:Math.round(V.kcal),p:Math.round(V.p),f:Math.round(V.f),c:Math.round(V.c),t:tm,ml,u,a:recR1(v)});
