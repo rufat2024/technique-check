@@ -9,7 +9,7 @@ function qaWaterNow(){return Math.round(foodSum(today()).water||0)}
 const QA_GRP=[['tr','Тренировки'],['eat','Питание'],['hl','Здоровье']];
 function qaTiles(){const m=typeof lifeMods==='function'?lifeMods():{};const T=[
  ['wo','🏋','Тренировка','#5b6cf0','tr'],['cardio','🚴','Кардио','#ef6b5e','tr'],
- ['food','🍽','Еда','#f5683c','eat'],['water','💧','Вода +'+QA_WATER,'#3a9be8','eat'],['scan',BC_I,'Штрихкод','#8b6cf0','eat'],
+ ['food','🍽','Еда','#f5683c','eat'],['water','💧','Вода +'+QA_WATER,'#3a9be8','eat'],['scan',BC_I,'Штрихкод','#8b6cf0','eat'],/* 6.24: еда по фото, то же окно, что по кнопке «По фото» на вкладке питания */['snap','📷','По фото','#12a5b8','eat'],
  ['weight','⚖','Вес','#3bb273','hl'],['meas','📏','Замеры','#19b5a5','hl'],m.mood!==false?['mood','😊','Самочувствие','#f5a623','hl']:null,
  ['habit','🌿','Привычки','#35c26b','hl'],m.cycle?['cycle','🌸','Цикл','#ec6ead','hl']:null].filter(Boolean);return T}
 function qaHtml(){const T=qaTiles();
@@ -31,6 +31,7 @@ function qaAction(k,fromSheet){
  if(k==='meas')return addMeas();
  if(k==='habit')return openHabits();
  if(k==='scan'){FD=today();return fxScan('rec')}
+ if(k==='snap'){FD=today();return foodSnapStart()}
  if(k==='cycle')return typeof cyDaySheet==='function'&&cyDaySheet(today());
  if(k==='cardio'){show('home');setTimeout(()=>{const b=$('qsBike');if(b)b.click()},30);return}
  if(k==='wo'){if(S.active){openWorkout();return}show('home');setTimeout(()=>{const b=document.querySelector('#v-home [data-act=start][data-cx]:not([data-again])');if(b)b.click();else toast('На сегодня по плану отдых: выбери комплекс или «На свежие»')},30);return}
@@ -102,7 +103,7 @@ function nfwPush(){clearTimeout(nfwPush.t);nfwPush.t=setTimeout(()=>{const P=nfw
 async function nfwTake(){const P=nfwPlug();if(!P)return;let r;try{r=await P.take()}catch(e){return}if(!r)return;
  let tot=0;const keep=FD;try{for(const q of (r.pend||[])){const ml=Math.round(+q.ml||0),d=/^\d{4}-\d\d-\d\d$/.test(q.d)?q.d:today();if(!(ml>0&&ml<=20000))continue;FD=d;foodWater(ml);wlSum(foodDay(d));tot+=ml}}finally{FD=keep}
  if(tot){save();toast('💧 С виджета: +'+tot+' мл');try{render()}catch(e){}}
- const A=['food','water','weight','mood','wo','cardio','habit','scan','meas','plus'];if(r.action&&A.includes(r.action))setTimeout(()=>qaAction(r.action),300);nfwPush()}
+ const A=['food','water','weight','mood','wo','cardio','habit','scan','snap','meas','plus'];if(r.action&&A.includes(r.action))setTimeout(()=>qaAction(r.action),300);nfwPush()}
 {const _sv=save;save=function(){const r=_sv.apply(this,arguments);nfwPush();return r}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)nfwPush();else nfwTake()});
 window.addEventListener('nfquick',()=>nfwTake());
