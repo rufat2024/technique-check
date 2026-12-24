@@ -3153,5 +3153,7 @@ await test('6.26: возврат к прежнему плану не пусте�
  await ev(pg,()=>pull());await idle(pg);
  const q=await ev(pg,()=>({n:Object.values(S.week).filter(id=>id&&S.cx.some(c=>c.id===id)).length,note:S.notes.squat}));ok(q.n===r.days&&q.note==='правка ИИ','дней с комплексом '+q.n+' из '+r.days)});
 
+/* тесты по разделам: app/tests/more/*.mjs, каждый файл отдаёт функцию, которая получает общие помощники */
+for(const f of fs.readdirSync(new URL('./more/',import.meta.url)).filter(x=>x.endsWith('.mjs')).sort())await(await import('./more/'+f)).default({test,ok,ev,mark,fresh,SRVR,idle,recAdd,browser,BASE,ROOT,fs,path});
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
