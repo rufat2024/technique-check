@@ -41,6 +41,7 @@ const rvMt=(s,t,k,o)=>t==='n'?((s.nmt&&s.nmt[k])||0):RV_FMT.has(t)?((s.fmt&&s.fm
 function rvSetMt(s,t,k,o,v){if(t==='n'){s.nmt=s.nmt||{};s.nmt[k]=v}else if(RV_FMT.has(t)){s.fmt=s.fmt||{};s.fmt[t+':'+k]=v}else o.mt=v}
 /* mode 'save': изменённым ставится mt, исчезнувшим отметка удаления; 'base': только запомнить текущее (после загрузки и слияния) */
 function rvTrack(s,mode){const now=Date.now(),H=s._rv&&typeof s._rv==='object'?s._rv:(s._rv={}),seen={};s.tomb=s.tomb||{};const sv=mode==='save';
+ /* переход с 6.25: общая отметка планов раздаётся планам один раз, дальше у каждого своя */if(H['s:plans']!==undefined){rvPlans(s,(s.fmt||{})['s:plans']);delete H['s:plans']}
  rvList(s).forEach(([t,k,o,x])=>{const id=t+':'+k,h=rvHash(x);seen[id]=1;
   /* запись, которой в прошлый раз не было: новая или возвращённая после удаления (прежний план, копия). Возвращённой нужна свежая
      отметка правки, иначе старая проиграет отметке удаления и при слиянии запись снова исчезнет */
@@ -110,12 +111,14 @@ function rvHealth(w,o){if(!w||!o)return w||o;const r=Object.assign({},w);
 const rvHealth2=(sh,lh)=>((lh&&lh.last)||0)>((sh&&sh.last)||0)?rvHealth(lh,sh):rvHealth(sh,lh);
 /* версии до 6.27 не ставят отметок правки привычкам, дням и периодам цикла. Если в облаке есть и такая запись, и более поздняя отметка её
    удаления, значит, на старой версии её отметили заново уже после удаления: запись считается свежее, иначе она пропала бы на всех телефонах */
-function rvRemade(s){const T=s.tomb;if(!T)return s;const f=s.fmt=s.fmt||{},c=(s.life&&s.life.cycle)||{},up=(id,mt,set)=>{if(T[id]!=null&&T[id]>=(mt||0)){set(T[id]+1);delete T[id]}};
+/* сохранённые планы до 6.27 были одной настройкой с общей отметкой: планам без своей достаётся она, чтобы победила действительно последняя правка */
+function rvPlans(s,at){if(at)((s.settings&&s.settings.plans)||[]).forEach(p=>{if(p&&typeof p==='object'&&!p.mt)p.mt=at})}
+function rvRemade(s){rvPlans(s,(s.fmt||{})['s:plans']);const T=s.tomb;if(!T)return s;const f=s.fmt=s.fmt||{},c=(s.life&&s.life.cycle)||{},up=(id,mt,set)=>{if(T[id]!=null&&T[id]>=(mt||0)){set(T[id]+1);delete T[id]}};
  const H=(s.habits&&s.habits.days)||{};for(const d in H)for(const k in H[d]||{})if(H[d][k]){const id='hb:'+d+'|'+k;up(id,f[id],v=>f[id]=v)}
  for(const d in c.days||{}){const id='cd:'+d;up(id,f[id],v=>f[id]=v)}(c.periods||[]).forEach(p=>{if(p&&p.s)up('cp:'+p.s,p.mt,v=>p.mt=v)});return s}
 /* разделы, которые начали получать отметки только в 6.27. Правки, не ушедшие в облако до обновления, помечаются один раз временем последнего
    сохранения: без отметки с обеих сторон победило бы облако, и они молча пропали бы */
-function rvFirst(s){const at=s.updated||Date.now();rvList(s).forEach(([t,k,o])=>{if(['fg','cy','cd','hb','ly','pl','hc','cp'].includes(t)&&!rvMt(s,t,k,o))rvSetMt(s,t,k,o,at)})}
+function rvFirst(s){const at=s.updated||Date.now();rvList(s).forEach(([t,k,o])=>{if(['fg','cy','cd','hb','hc','cp'].includes(t)&&!rvMt(s,t,k,o))rvSetMt(s,t,k,o,at)})}
 /* общая точка слияния: основное merge (с дополнениями модулей) и затем правила удаления для того, что дописывают модули.
    push и pull вызывают только её (отчёт 5.26, п. 15) */
 function mergeAll(server,local,since,conf){server=rvRemade(clone(server));const m=merge(server,local,since,conf);try{rvPost(m,server,local)}catch(e){}return m}

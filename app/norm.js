@@ -7,7 +7,8 @@ const NZ_DAY=d=>{if(typeof d!=='string'||!/^(19|20|21)\d\d-\d\d-\d\d$/.test(d))r
 const NZ_TM=t=>typeof t==='string'&&/^([01]?\d|2[0-3]):[0-5]\d$/.test(t);
 const nzObj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const nzStr=v=>typeof v==='string'?v.replace(/[<>"'`]/g,''):v;
-const nzName=v=>typeof v==='string'?v.replace(/[<>]/g,''):v;
+/* в названии человека знак не пропадает, а заменяется похожим: «пульс <140» без знака означало бы обратное */
+const nzName=v=>typeof v==='string'?v.replace(/</g,'‹').replace(/>/g,'›'):v;
 /* число или undefined; «82,5» строкой тоже число */
 const nzNum=v=>{if(typeof v==='number')return Number.isFinite(v)?v:undefined;if(typeof v!=='string'||!/^\s*-?\d+([.,]\d+)?\s*$/.test(v))return undefined;return Number(v.replace(',','.'))};
 /* числовые поля объекта: не число — поле убирается (или получает запасное значение d) */

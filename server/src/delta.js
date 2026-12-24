@@ -41,7 +41,7 @@ export async function dtSum(t){const d=new Uint8Array(await crypto.subtle.digest
 const LOG_KEEP = 60, LOG_DAYS = 7, ROW = 30000, SEND = 200000;
 export async function dtLog(env, sid, updated, base, sum, ops) {
   try {
-    const text = JSON.stringify(ops); if (!base || text.length > ROW || text.includes('data:image')) return;
+    const text = JSON.stringify(ops); if (!base || text.length > ROW || text.includes('data:image') || /[A-Za-z0-9+\/]{500,}/.test(text)) return; /* второе: картинка, у которой начало совпало с прежней */
     await env.DB.batch([
       env.DB.prepare('INSERT INTO state_log (sid, updated, base, sum, ops) VALUES (?, ?, ?, ?, ?) ON CONFLICT(sid, updated) DO NOTHING').bind(sid, updated, base, sum, text),
       env.DB.prepare('DELETE FROM state_log WHERE sid = ? AND (updated < ? OR updated NOT IN (SELECT updated FROM state_log WHERE sid = ? ORDER BY updated DESC LIMIT ?))').bind(sid, updated - LOG_DAYS * 864e5, sid, LOG_KEEP),
