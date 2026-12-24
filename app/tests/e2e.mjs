@@ -1856,13 +1856,13 @@ await test('Питание 5.34: штрихкод находит продукт 
 await test('Удобство 5.35: кнопка «+», вода одним нажатием, вес и самочувствие в два, недавняя еда',async pg=>{const tap=async q=>{await pg.waitForSelector(q,{timeout:8000}).catch(()=>{throw new Error('нет элемента '+q)});await pg.$eval(q,e=>e.click())};
  await ev(pg,()=>{show('sum');const f=foodState();refState().push({id:'ov1',n:'Овсянка тест',k:120,p:4,g:100});f.days[dAgo(1)]={items:[{id:'a1',t:'08:00',n:'Овсянка тест',kcal:300,p:10,u:'g',a:250,g:250}],water:0};save()});
  ok(await pg.isVisible('#qaFab'),'нет кнопки «+»');{const top=await ev(pg,()=>{const r=$('qaFab').getBoundingClientRect(),e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return e&&(e.closest('#qaFab')?'':e.outerHTML.slice(0,120))});ok(!top,'кнопку «+» закрывает: '+top)}await tap('#qaFab');ok(await pg.isVisible('#sheet [data-qa=water]'),'окно не открылось');
- ok((await pg.innerText('#sheet .qarc')).includes('Овсянка тест'),'нет недавней еды');
- await tap('[data-qa=water]');await tap('[data-qa=water]');ok(await ev(pg,()=>qaWaterNow())===500,'вода не 500');ok(await pg.isVisible('#qaWl'),'окно закрылось после воды');
- await tap('#qaWm');ok(await ev(pg,()=>qaWaterNow())===250,'отмена воды не сработала');
+ ok(await pg.locator('#sheet .qarc,#sheet #qaWl').count()===0,'в окне «+» остались «Недавнее» или полоска воды');
+ {const g=await ev(pg,()=>[...document.querySelectorAll('#sheet [data-qg]')].map(x=>x.dataset.qg+':'+[...x.querySelectorAll('[data-qa]')].map(b=>b.dataset.qa).join('.')).join(' '));ok(g.startsWith('tr:wo.cx.log.cardio eat:food.water.scan hl:weight.meas.mood.habit'),'плитки не по группам: '+g)}
+ await tap('[data-qa=water]');await tap('[data-qa=water]');ok(await ev(pg,()=>qaWaterNow())===500,'вода не 500');ok(await pg.isVisible('#sheet [data-qa=water]'),'окно закрылось после воды');
+ await tap('#qaWu');ok(await ev(pg,()=>qaWaterNow())===250,'отмена воды не сработала');
  await tap('[data-qa=mood]');await tap('#sheet [data-mood=happy]');ok(await ev(pg,()=>lifeState().mood.some(x=>x.m==='happy'&&x.d===today())),'самочувствие не записалось');
  await ev(pg,()=>{S.meas=[{date:dAgo(3),weight:90}];save();qaAction('weight')});ok(+(await pg.inputValue('#qwV'))===90,'прошлый вес не подставлен');
- await tap('[data-qw="-0.1"]');await tap('[data-qw="-1"]');await tap('#qwOk');ok(await ev(pg,()=>(S.meas.find(m=>m.date===today())||{}).weight)===88.9,'вес не 88,9');
- await ev(pg,()=>qaOpen());await tap('[data-qar="0"]');await pg.waitForSelector('#recA');ok(+(await pg.inputValue('#recA'))===250,'недавнее: количество не перенеслось')});
+ await tap('[data-qw="-0.1"]');await tap('[data-qw="-1"]');await tap('#qwOk');ok(await ev(pg,()=>(S.meas.find(m=>m.date===today())||{}).weight)===88.9,'вес не 88,9');});
 await test('Удобство 5.35: сравнение двух периодов',async pg=>{
  const r=await ev(pg,()=>{S.hist=[{date:dAgo(2),title:'A',dur:1800,ex:[]},{date:dAgo(3),title:'B',dur:1200,ex:[]},{date:dAgo(9),title:'C',dur:600,ex:[]}];S.meas=[{date:dAgo(10),weight:82},{date:dAgo(1),weight:81}];
   const f=foodState();f.days[dAgo(1)]={items:[{id:'x',t:'09:00',n:'Еда',kcal:2000,p:120}],water:0};f.days[dAgo(8)]={items:[{id:'y',t:'09:00',n:'Еда',kcal:2400,p:80}],water:0};save();openCmp('w');
@@ -2536,6 +2536,25 @@ await test('Запись 6.17: за прошедший день с вкладк�
  await pg.click('#sheetIn [data-hxe="0"]');await pg.click('#askY');await pg.waitForSelector('#heOk');await pg.click('#heOk');await pg.waitForTimeout(300);
  const e2=await ev(pg,x=>S.hist.find(h=>h.date===x&&h.log).ex.map(e=>e.id).join(),day);ok(e2==='squat,plank','после правки в записи не те упражнения: '+e2)});
 
+await test('Комплекс 6.18: «+» → «Комплекс» → выбор → окно правки с упражнениями комплекса, в историю только после «Сохранить», время правится',async pg=>{
+ const d2=await ev(pg,()=>dAgo(2)),n0=await ev(pg,()=>S.hist.length),wk=await ev(pg,()=>JSON.stringify(S.week)),c0=await ev(pg,()=>JSON.stringify(S.cx)),c=await ev(pg,()=>{const c=S.cx.find(x=>x.items.length>1);return{id:c.id,name:c.name,ex:c.items.map(i=>i.ex).join(),sets:c.items[0].sets,reps:c.items[0].reps}});
+ await ev(pg,()=>{show('sum');qaOpen()});await pg.click('#sheet [data-qa=cx]');await pg.waitForSelector('#qlCx');await pg.click('#qlCx [data-qlc="'+c.id+'"]');await pg.waitForSelector('#heOk');
+ ok(await pg.inputValue('#heT')===c.name&&await pg.inputValue('#heD')===await ev(pg,()=>today()),'окно правки не с комплексом на сегодня: '+await pg.inputValue('#heT'));
+ ok(await pg.locator('#sheetIn [data-hxe]').count()===c.ex.split(',').length,'в окне не все упражнения комплекса');ok(await ev(pg,n=>S.hist.length===n,n0),'тренировка попала в историю до сохранения');ok(await pg.locator('#heDel').count()===0,'у несохранённой тренировки есть «Удалить»');
+ await pg.fill('#heD',d2);await pg.fill('#heTm','18:20');await pg.fill('#heDur','35');await pg.click('#heOk');await pg.waitForTimeout(300);
+ const r=await ev(pg,a=>{const L=S.hist.filter(h=>h.date===a[0]&&h.cx===a[1]),h=L[0];return{n:S.hist.length,l:L.length,ex:h&&h.ex.map(e=>e.id).join(),s:h&&h.ex[0].sets.length,r:h&&h.ex[0].sets[0].reps,dur:h&&h.dur,nw:h&&h._new,t:h&&new Date(h.ts).getHours()+':'+new Date(h.ts).getMinutes(),day:h&&ds(new Date(h.ts)),cnt:h&&woCounts(h),sorted:S.hist.every((h,i)=>!i||(S.hist[i-1].ts||0)<=(h.ts||0))}},[d2,c.id]);
+ ok(r.n===n0+1&&r.l===1&&r.ex===c.ex&&r.dur===2100&&!r.nw,'тренировка из комплекса не сохранилась как надо: '+JSON.stringify(r));ok(r.t==='18:20'&&r.day===d2&&r.sorted&&r.cnt,'время, порядок истории или зачёт тренировки: '+JSON.stringify(r));
+ ok(await ev(pg,a=>JSON.stringify(S.week)===a[0]&&JSON.stringify(S.cx)===a[1],[wk,c0]),'запись поменяла план или сам комплекс');
+ /* «Отмена» ничего не оставляет; пустая тренировка без упражнений не сохраняется; выбранный прошедший день подставляется */
+ await ev(pg,()=>qaAction('cx',true));await pg.click('#qlCx [data-qlc=""]');await pg.waitForSelector('#heOk');await pg.click('#heOk');ok(await pg.isVisible('#heOk')&&await ev(pg,n=>S.hist.length===n+1,n0),'тренировка без упражнений сохранилась');
+ await pg.click('#heAddEx');await pg.waitForSelector('#pkOk');await pg.click('#pick [data-ex="pushup"]');await pg.click('#pkOk');await pg.waitForSelector('#heOk');await pg.click('#sheetIn [data-close]');ok(await ev(pg,n=>S.hist.length===n+1,n0)&&!(await pg.isVisible('#heOk')),'«Отмена» оставила запись');
+ /* длительность можно не вписывать: считается по подходам */
+ await ev(pg,()=>qaAction('cx',true));await pg.click('#qlCx [data-qlc=""]');await pg.waitForSelector('#heOk');await pg.click('#heAddEx');await pg.waitForSelector('#pkOk');await pg.click('#pick [data-ex="pushup"]');await pg.click('#pkOk');await pg.waitForSelector('#heOk');await pg.fill('#heT','Без длительности');await pg.click('#heOk');await pg.waitForTimeout(300);
+ {const h=await ev(pg,()=>{const h=S.hist.find(x=>x.title==='Без длительности');return h&&{dur:h.dur,n:h.ex.length}});ok(h&&h.dur>0&&h.n===1,'тренировка с пустой длительностью не сохранилась: '+JSON.stringify(h))}
+ if(await ev(pg,()=>dow()>0)){await ev(pg,()=>{show('home');selDay=dow()-1;renderHome();qaAction('cx',true)});await pg.click('#qlCx [data-qlc="'+c.id+'"]');await pg.waitForSelector('#heOk');ok(await pg.inputValue('#heD')===await ev(pg,()=>weekDates()[dow()-1]),'выбранный прошедший день не подставился');await ev(pg,()=>closeSheet())}
+ await ev(pg,a=>editHist(S.hist.findIndex(h=>h.date===a[0]&&h.cx===a[1])),[d2,c.id]);await pg.fill('#heTm','06:05');await pg.click('#heOk');await pg.waitForTimeout(300);
+ const t2=await ev(pg,a=>{const h=S.hist.find(h=>h.date===a[0]&&h.cx===a[1]);return new Date(h.ts).getHours()+':'+new Date(h.ts).getMinutes()+' '+ds(new Date(h.ts))},[d2,c.id]);ok(t2==='6:5 '+d2,'время в правке не поменялось: '+t2)});
+
 await test('Отдых 5.95: фактический отдых пишется в подход, виден в итогах, подсказка меняет отдых в плане, выключатель',async pg=>{
  await ev(pg,()=>startCx('c1'));await pg.waitForSelector('#woGo');await mark(pg);await pg.waitForSelector('#seOk,#rest.on');if(await pg.isVisible('#seOk'))await pg.click('#seOk');
  ok(await ev(pg,()=>S.active.rs&&S.active.rs.i===0&&S.active.rs.j===0),'отсчёт отдыха не начался');
@@ -2611,6 +2630,7 @@ await test('Обновления 5.96: новая версия видна в «�
  await pg.click('[data-meg=upd]');ok(await pg.isVisible('#updChk'),'нет кнопки «Проверить»');
  rel={...REL,url:'https://evil.example/podhod.apk'};await pg.click('#updChk');await pg.waitForTimeout(400);ok(await pg.isVisible('#updChk')&&!(await pg.isVisible('#updGo')),'запись с чужим адресом принята');
  rel=REL;await pg.click('#updChk');await pg.waitForSelector('#updGo');const tx=await pg.innerText('#updApp');ok(tx.includes('NookFit 9.99')&&tx.includes('Гравитрон в упражнениях')&&!tx.includes('NookFit 9.99:')&&tx.includes('55 МБ'),'карточка новой версии: '+tx);
+ ok((await pg.innerText('#updRes')).includes('Вышла NookFit 9.99'),'под кнопкой нет итога проверки');
  await pg.click('nav [data-v=sum]');await pg.waitForSelector('#updCard');ok((await pg.innerText('#updCard')).includes('Вышла NookFit 9.99'),'на «Сводке» нет карточки');
  await pg.click('#updCard [data-upd=skip]');ok(!(await pg.isVisible('#updCard')),'«Позже» не убрало карточку');await ev(pg,()=>renderSum());ok(!(await pg.isVisible('#updCard')),'карточка вернулась после «Позже»');
  /* сборка вне магазина: скачать, сверить, открыть установку */
@@ -2694,6 +2714,19 @@ await test('зал 6.05: место тренировок, тренажёры п�
  await ev(pg,()=>{PW=null;planWizard()});await pg.waitForTimeout(200);ok((await pg.getAttribute('#pwP [data-v=gym]','class')).includes('on'),'мастер не показывает зал');
  await pg.click('#pwP [data-v=home]');await pg.waitForTimeout(200);const h=await ev(pg,()=>({pl:placeNow(),eq:S.profile.equip,inv:document.getElementById('pwInv').textContent}));ok(h.pl==='home'&&h.eq.includes('bike')&&!h.eq.includes('mach')&&!/Зал/.test(h.inv),'мастер не вернул дом: '+JSON.stringify(h));
  await pg.click('#pwP [data-v=gym]');await pg.waitForTimeout(200);await pg.click('#sheetIn #pwGo');await pg.waitForTimeout(200);const pv=await pg.textContent('#sheetIn');ok(!/Гакк/.test(pv)&&!/Смит/.test(pv)&&/блок|тренажёр|Жим ногами/i.test(pv),'план в мастере не под зал')});
+await test('Обновления: видно, что проверка идёт и чем закончилась; повисший сервер и полная память телефона не мешают',async pg=>{
+ const REL={code:9000,ver:'9.99',url:'https://github.com/rufat2024/technique-check/releases/download/podhod-9000/podhod.apk',sha256:'ab'.repeat(32),size:58e6,notes:[]};let mode='hang';
+ await pg.route('https://podhod.rufat2005.workers.dev/**',rt=>{const p=new URL(rt.request().url()).pathname;if(p==='/api/app/latest'){if(mode==='hang')return;if(mode==='500')return rt.fulfill({status:500,body:'x'});return rt.fulfill({contentType:'application/json',body:JSON.stringify({rel:mode==='new'?REL:null})})}
+  if(p==='/api/cat')return rt.fulfill({contentType:'application/json',body:JSON.stringify({fmt:1,v:{},items:{}})});return rt.fulfill({status:401,body:'{}'})});
+ await ev(pg,()=>{window.UPD_TMO=1200});await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');
+ /* сервер молчит: кнопка показывает ход, потом понятный итог, и её снова можно нажать */
+ await pg.click('#updChk');await pg.waitForTimeout(200);ok((await pg.innerText('#updChk')).includes('Проверяю')&&await pg.isDisabled('#updChk'),'не видно, что проверка идёт');
+ await pg.waitForSelector('#updRes',{timeout:4000});ok((await pg.innerText('#updRes')).includes('Сервер не ответил')&&(await pg.innerText('#updChk')).trim()==='Проверить'&&!(await pg.isDisabled('#updChk')),'повисший запрос: '+await pg.innerText('#updRes'));
+ mode='500';await pg.click('#updChk');await pg.waitForSelector('#updRes');ok((await pg.innerText('#updRes')).includes('ответил ошибкой'),'ошибка сервера: '+await pg.innerText('#updRes'));
+ mode='ok';await pg.click('#updChk');await pg.waitForSelector('#updRes');ok((await pg.innerText('#updRes')).includes('Всё свежее'),'свежее: '+await pg.innerText('#updRes'));
+ /* телефон не даёт сохранить запись (память заполнена): новая версия всё равно видна */
+ await ev(pg,()=>{const s0=Storage.prototype.setItem;Storage.prototype.setItem=function(k){if(k==='nf-upd')throw new DOMException('full','QuotaExceededError');return s0.apply(this,arguments)}});
+ mode='new';await pg.click('#updChk');await pg.waitForSelector('#updGo');ok((await pg.innerText('#updRes')).includes('Вышла NookFit 9.99')&&(await pg.innerText('#updApp')).includes('9.99'),'при полной памяти новая версия не видна')});
 await test('Справочники 5.99: скачиваются с сервера, работают без интернета, своё не трогают, чужое и незнакомое не принимают',async pg=>{
  const EXN={id:'zz_test',n:'Тестовая тяга',t:'strength',eq:['db'],m:['lats'],m2:['biceps'],lv:2,tips:['Спина ровная'],bad:[],evil:'<script>',img:'Нет_такой_папки'};
  let cat={fmt:1,v:{food:'aaaaaaaaaaa1',ex:'bbbbbbbbbbb1',cx:'ccccccccccc1'},items:{
@@ -2827,9 +2860,9 @@ await test('Картинки 6.00: анимация нового упражне�
 await test('Кадры 6.16: в списках у упражнения с анимацией наш неподвижный кадр, он лежит в приложении',async pg=>{
  const r=await ev(pg,()=>({ids:[...EX_ANI],th:thumb(EX('kneepush')),img:EX('kneepush').img||''}));const dir=path.join(ROOT,'app','img');
  const no=r.ids.filter(id=>fs.existsSync(path.join(dir,'an',id+'.webp'))&&!fs.existsSync(path.join(dir,'at',id+'.webp')));ok(!no.length,'нет кадра для списка (запусти python3 app/build/an_thumbs.py): '+no.join());
- /* в «Обновлениях» кнопка «+» слева и не закрывает переключатели; на других экранах «Аккаунта» она справа */
- await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');const fb=await ev(pg,()=>{const f=document.getElementById('qaFab').getBoundingClientRect(),t=document.getElementById('catAutoTg').getBoundingClientRect();return{left:document.getElementById('qaFab').classList.contains('qaleft'),over:f.left<t.right&&f.right>t.left}});ok(fb.left&&!fb.over,'«+» закрывает переключатели: '+JSON.stringify(fb));
- await ev(pg,()=>meOpen(''));ok(await ev(pg,()=>!document.getElementById('qaFab').classList.contains('qaleft')),'«+» остался слева вне «Обновлений»');await pg.click('nav [data-v=home]');
+ /* в «Обновлениях» кнопки «+» нет: она закрывала переключатели; на других экранах «Аккаунта» она на месте */
+ await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');ok(!(await pg.isVisible('#qaFab')),'«+» виден в «Обновлениях»');
+ await ev(pg,()=>meOpen(''));ok(await pg.isVisible('#qaFab'),'«+» пропал вне «Обновлений»');await pg.click('nav [data-v=home]');ok(await pg.isVisible('#qaFab'),'«+» пропал на «Тренировках»');
  ok(r.th.includes('img/at/kneepush.webp')&&!r.th.includes('img/an/'),'список берёт не кадр: '+r.th);ok(r.img!=='Incline_Push-Up','у отжиманий с колен фото другого упражнения');
  await ev(pg,()=>show('lib'));await pg.waitForTimeout(600);
  const l=await ev(pg,()=>{const a=[...document.querySelectorAll('#libBox img.exart')].filter(i=>/img\/at\//.test(i.getAttribute('src')||''));return{n:a.length,ok:a.filter(i=>i.complete&&i.naturalWidth>0).length,big:a.filter(i=>i.naturalWidth>240).length,an:document.querySelectorAll('#libBox img[src*="img/an/"]').length}});
@@ -2979,6 +3012,27 @@ await test('6.12: план после 50 лет без упражнений ур
   S.profile.lv=3;S.settings.planA={dur:60,lv:3,focus:'all',days:null};const pd=planDefaults();r.pd=pd.dur+'/'+pd.lv;return r});
  ok(d.hard>3&&d.hardOk===0&&d.young>0,'уровень 3 после 50: '+JSON.stringify(d));ok(d.two>0&&d.twoOk===0,'две гири при одной: '+JSON.stringify(d));ok(/Поясница/.test(d.back),'тяга обратным хватом без пометки: '+d.back);
  ok(d.adjW===115&&!/ кг ×/.test(d.adjT)&&/Дальше по/.test(d.adjT),'подсказка расходится со строкой: '+JSON.stringify([d.adjW,d.adjT]));ok(/Пауза: сегодня без тренировки/.test(d.q3),'«Главное» на паузе зовёт тренироваться');ok(d.pd==='60/3','мастер не помнит ответы: '+d.pd)});
+
+await test('Кардио в комплексе: таймер открывается поверх тренировки и запускается, даже если до этого открывали «Справочник» в «Питании»',async pg=>{
+ /* встроенный справочник остаётся .full.on.emb на скрытой вкладке: раньше из-за него окно тренировки вставало выше таймера кардио, и «Запустить таймер» будто не нажимался */
+ await pg.click('nav [data-v=eat]');await pg.click('#fdRef');await pg.waitForTimeout(200);ok(await ev(pg,()=>$('fref').classList.contains('emb')&&$('fref').classList.contains('on')),'справочник не встроился');
+ const top=id=>ev(pg,id=>{const e=document.getElementById(id),r=e.getBoundingClientRect();if(!r.width)return'скрыта';const t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return t===e||e.contains(t)?'':'закрыта: '+((t&&t.closest('.full,.sheet,nav')||{}).id||'?')},id);
+ for(const ids of [['x_m_ellip','squat','pushup'],['squat','x_m_ellip','pushup'],['squat','pushup','x_m_run'],['x_m_rower','squat'],['squat','bike'],['squat','x_m_treadwalk']]){
+  await ev(pg,async ids=>{S.active=null;bike.run=false;bike.paused=0;clearInterval(bike.t);show('home');await startItems('Зал',ids.map(id=>newItem(id)),null)},ids);await pg.waitForTimeout(250);
+  const ci=ids.findIndex(id=>id!=='squat'&&id!=='pushup');
+  if(ci>0){ok(!(await ev(pg,()=>$('bk').classList.contains('on'))),'таймер открылся сам: '+ids);const b=pg.locator(`#wo [data-bike="${ci}"]`).first();await b.scrollIntoViewIfNeeded();await b.click();await pg.waitForTimeout(150)}
+  ok(await ev(pg,()=>$('bk').classList.contains('on')),'таймер не открылся: '+ids);const c=await top('bkGo');ok(!c,'«Старт» '+c+' ('+ids+')');
+  ok(await ev(pg,()=>+$('bk').style.zIndex>(+$('wo').style.zIndex||15)),'таймер не выше тренировки: '+ids);
+  await pg.click('#bkGo');await pg.waitForTimeout(450);ok(await ev(pg,()=>bike.run&&$('bkGo').textContent==='Пауза'&&$('bkPhase').textContent!=='Готов?'),'таймер не пошёл: '+ids);
+  await pg.click('#bkClose');await pg.waitForTimeout(150);ok(await ev(pg,()=>!$('bk').classList.contains('on')&&!$('bk').style.zIndex),'таймер не свернулся');
+  /* свернули: тренировка показывает идущий таймер и открывает его обратно */
+  await ev(pg,ci=>{S.active.cur=ci;renderWo()},Math.max(0,ci));const o=pg.locator('#woBkOpen');ok(await o.count()===1,'нет кнопки «открыть таймер»: '+ids);await o.click();await pg.waitForTimeout(150);ok(!(await top('bkGo'))&&await ev(pg,()=>bike.run),'идущий таймер не открылся обратно: '+ids);
+  await ev(pg,()=>{clearInterval(bike.t);bike.run=false;bike.paused=0;bkHide();S.active=null;closeFull('wo')})}
+ /* маленький экран: кнопка на экране и ничем не закрыта */
+ await pg.setViewportSize({width:320,height:480});await ev(pg,async()=>{await startItems('Зал',[newItem('squat'),newItem('x_m_ellip')],null)});await pg.waitForTimeout(250);
+ const b=pg.locator('#wo [data-bike="1"]').first();await b.scrollIntoViewIfNeeded();await b.click();await pg.waitForTimeout(150);ok(!(await top('bkGo')),'маленький экран: «Старт» '+await top('bkGo'));
+ ok(await ev(pg,()=>{const r=$('bkGo').getBoundingClientRect();return r.bottom<=innerHeight&&r.height>=44}),'маленький экран: «Старт» ушёл за край');await pg.click('#bkGo');await pg.waitForTimeout(350);ok(await ev(pg,()=>bike.run),'маленький экран: таймер не пошёл');
+ await ev(pg,()=>{clearInterval(bike.t);bike.run=false;bike.paused=0;bkHide();S.active=null;closeFull('wo')})});
 
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
