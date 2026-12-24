@@ -484,7 +484,7 @@ $('oSpeed').onchange=()=>{vid.playbackRate=+$('oSpeed').value};
 $('bCam').onclick=startCam;
 $('bRec').onclick=()=>$('fRec').click();$('bOpen').onclick=()=>$('fOpen').click();
 $('fRec').onchange=e=>startFile(e.target.files[0]);$('fOpen').onchange=e=>startFile(e.target.files[0]);
-$('bStop').onclick=stop;
+$('bStop').onclick=()=>{stop();/* камера выключена: прежние «работает» и «не вижу тебя» больше не верны */lostTxt='';$('tip').style.display='none';$('status').textContent='Остановлено. Нажми «Камера», чтобы продолжить.'};
 function stop(){dbgEv('stop reps='+reps);dbgSave();camOp++;running=false;camBack=false;screenOn(false);cancelAnimationFrame(rafId);try{vid.pause()}catch(e){}vid.onloadeddata=null;vid.onended=null;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}if(fileURL){try{vid.removeAttribute('src');vid.load()}catch(e){}URL.revokeObjectURL(fileURL);fileURL=null}}
 
 /* новый запуск: другой вид, масштаб и часы. Сам счёт остаётся, замеры позы начинаем заново */
