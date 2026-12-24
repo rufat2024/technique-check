@@ -38,7 +38,7 @@ jobs:
         if: steps.chk.outputs.skip != '1'
         working-directory: server
         run: |
-          set -e
+          set -eo pipefail # без pipefail упавший wrangler deploy прятался за tee, и задание было зелёным
           node gen-data.mjs
           npm ci --no-audit --no-fund
           node test.mjs
@@ -53,6 +53,7 @@ jobs:
           echo "$PODHOD_TOKEN" | npx wrangler secret put PODHOD_TOKEN
           URL=$(grep -o 'https://[a-zA-Z0-9.-]*workers.dev' deploy.log | head -1)
           echo "URL: $URL"
+          test -n "$URL"
           BODY="Адрес сервера: $URL
           Обновлено: $(date -u +%Y-%m-%dT%H:%MZ)"
           if gh release view podhod-server >/dev/null 2>&1; then gh release edit podhod-server --notes "$BODY" --latest=false; else gh release create podhod-server --title "Подход: сервер" --notes "$BODY" --latest=false; fi

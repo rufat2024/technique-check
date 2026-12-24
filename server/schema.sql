@@ -6,5 +6,13 @@ CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, sub TEXT NOT NULL, c
 CREATE TABLE IF NOT EXISTS state_hist (sid TEXT NOT NULL, updated INTEGER NOT NULL, src TEXT, bucket INTEGER, info TEXT, json TEXT NOT NULL, PRIMARY KEY (sid, updated));
 CREATE TABLE IF NOT EXISTS ai_edits (id INTEGER PRIMARY KEY AUTOINCREMENT, sid TEXT NOT NULL, ts INTEGER NOT NULL, tool TEXT, changes TEXT NOT NULL, undone INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS ai_edits_sid ON ai_edits (sid, ts);
+/* 6.28: к правке ИИ готовые строки списка (n изменений, lines) и снимок еды на три дня (pics); размер правки для предела на человека */
+CREATE TABLE IF NOT EXISTS ai_info (eid INTEGER PRIMARY KEY, sid TEXT NOT NULL, ts INTEGER NOT NULL, n INTEGER NOT NULL, size INTEGER NOT NULL, lines TEXT NOT NULL, pics TEXT);
+CREATE INDEX IF NOT EXISTS ai_info_sid ON ai_info (sid, eid);
+/* 6.28: где выполнен вход: устройство и время входа; строка 'mcp:<аккаунт>' хранит, когда по адресу MCP обращался ИИ (seen) */
+CREATE TABLE IF NOT EXISTS session_info (hash TEXT PRIMARY KEY, sub TEXT NOT NULL, first INTEGER, seen INTEGER, dev TEXT);
+CREATE INDEX IF NOT EXISTS sessions_sub ON sessions (sub);
+CREATE INDEX IF NOT EXISTS session_info_sub ON session_info (sub);
+CREATE INDEX IF NOT EXISTS state_hist_updated ON state_hist (updated);
 /* общие записи без входа: свежая версия приложения (id 'app'), дальше общие справочники */
 CREATE TABLE IF NOT EXISTS pub (id TEXT PRIMARY KEY, json TEXT NOT NULL, updated INTEGER NOT NULL);
