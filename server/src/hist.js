@@ -3,6 +3,7 @@
    ИИ и «перед заменой» (по KEEP_LAST каждых) и по одной на каждый день. Фото прогресса в версии не кладутся.
    ai_edits — что изменила каждая правка ИИ через MCP: было → стало по записям; ai_info — готовые строки списка и снимок еды к ней. */
 import { pack, unpack } from './pack.js';
+import { dtNightly } from './delta.js';
 const DAY = 864e5, KEEP_DAYS = 30, KEEP_LAST = 15, PIC_DAYS = 3;
 const low = t => String(t || '').toLowerCase().replace(/ё/g, 'е').trim();
 const keyH = h => h.id || (h.ts ? String(h.ts) : h.date + '|' + h.title);
@@ -242,12 +243,13 @@ function noPhotos(state, j) {
 const insVer = (env, sid, updated, src, inf, text) => env.DB.prepare('INSERT INTO state_hist (sid, updated, src, bucket, info, json) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(sid, updated) DO UPDATE SET src = excluded.src').bind(sid, updated, src, Math.floor(updated / 6e5), inf, text);
 /* z: копия нового вида, без фото; по нему ночная чистка узнаёт старые */
 const infoZ = s => JSON.stringify({ ...info(s), z: 1 });
-/* j: только что записанный текст состояния. Без фото копию делает сама база из строки state: второй раз слать полтора мегабайта не нужно */
-export async function recordVersion(env, sid, j, state, updated, src) {
+/* inf: счётчики для списка копий, если состояние не разбирали (отправка частями).
+   j: только что записанный текст состояния. Без фото копию делает сама база из строки state: второй раз слать полтора мегабайта не нужно */
+export async function recordVersion(env, sid, j, state, updated, src, inf) {
   try {
-    const bucket = Math.floor(updated / 6e5), L = [];
-    L.push(state.photos ? insVer(env, sid, updated, src, infoZ(state), pack(noPhotos(state, j)).text)
-      : env.DB.prepare('INSERT INTO state_hist (sid, updated, src, bucket, info, json) SELECT id, updated, ?, ?, ?, json FROM state WHERE id = ? AND updated = ?').bind(src, bucket, infoZ(state), sid, updated));
+    const z = inf ? JSON.stringify({ ...inf, z: 1 }) : infoZ(state), bucket = Math.floor(updated / 6e5), L = [];
+    L.push(state.photos ? insVer(env, sid, updated, src, z, pack(noPhotos(state, j)).text)
+      : env.DB.prepare('INSERT INTO state_hist (sid, updated, src, bucket, info, json) SELECT id, updated, ?, ?, ?, json FROM state WHERE id = ? AND updated = ?').bind(src, bucket, z, sid, updated));
     /* прежняя копия телефона из тех же 10 минут уходит, только когда новая легла */
     if (src === 'app') L.push(env.DB.prepare("DELETE FROM state_hist WHERE sid = ? AND src = 'app' AND bucket = ? AND updated < ? AND EXISTS (SELECT 1 FROM state_hist WHERE sid = ? AND updated = ?)").bind(sid, bucket, updated, sid, updated));
     L.push(env.DB.prepare(PRUNE).bind(sid, updated - KEEP_DAYS * DAY, sid)); await env.DB.batch(L);
@@ -310,7 +312,7 @@ export async function getAiEdit(env, sid, id) {
 }
 export async function markUndone(env, sid, id) { await env.DB.prepare('UPDATE ai_edits SET undone = 1 WHERE sid = ? AND id = ?').bind(sid, id).run(); }
 /* стереть копии и журнал: по кнопке и при удалении аккаунта */
-export const wipeHist = (env, sid) => ['state_hist', 'ai_edits', 'ai_info'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE sid = ?`).bind(sid));
+export const wipeHist = (env, sid) => ['state_hist', 'ai_edits', 'ai_info', 'state_log'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE sid = ?`).bind(sid));
 
 /* ---------- ночная чистка по всем аккаунтам (6.28) ----------
    Раньше старое уходило только при следующей записи того же человека: кто бросил приложение, оставлял копии навсегда.
@@ -322,6 +324,7 @@ export async function nightly(env, now, sessionTtl) {
   await step('versions', () => lots(12, () => env.DB.prepare('DELETE FROM state_hist WHERE rowid IN (SELECT rowid FROM state_hist WHERE updated <= ? LIMIT 50)').bind(old).run()));
   await step('edits', () => lots(6, () => env.DB.prepare('DELETE FROM ai_edits WHERE id IN (SELECT id FROM ai_edits WHERE ts < ? LIMIT 200)').bind(old).run()));
   await step('info', async () => { await env.DB.prepare('UPDATE ai_info SET pics = NULL WHERE ts < ? AND pics IS NOT NULL').bind(now - PIC_DAYS * DAY).run(); return (await env.DB.prepare('DELETE FROM ai_info WHERE ts < ?').bind(old).run()).meta.changes; });
+  await step('log', async () => (await dtNightly(env, now)).meta.changes);
   await step('sessions', async () => { const n = (await env.DB.prepare('DELETE FROM sessions WHERE created < ?').bind(now - sessionTtl).run()).meta.changes; await env.DB.prepare("DELETE FROM session_info WHERE hash NOT LIKE 'mcp:%' AND hash NOT IN (SELECT hash FROM sessions)").run(); return n; });
   /* копии, записанные до 6.28, хранили и фото прогресса: убираем их оттуда. Через месяц таких копий не останется */
   await step('photos', () => lots(20, () => env.DB.prepare(`UPDATE state_hist SET json = CASE WHEN json_valid(json) THEN json_remove(json, '$.photos') ELSE json END, info = json_set(COALESCE(info, '{}'), '$.z', 1) WHERE rowid IN (SELECT rowid FROM state_hist WHERE info IS NULL OR info NOT LIKE '%"z":%' LIMIT 5)`).run()));

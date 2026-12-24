@@ -14,8 +14,9 @@ export class TooBigError extends Error { constructor(n) { super('Данных с
 export const isTooBig = e => /too ?big/i.test(String((e && e.message) || e));
 
 /* текст JSON → то, что ложится в строку, и насколько занят предел, в процентах. Считаем байты: в кириллице их вдвое больше, чем букв */
-export function pack(j) {
-  const raw = Buffer.from(j); if (raw.length < SMALL) return { text: j, fill: Math.round(raw.length / STATE_MAX * 100) };
+/* raw: те же байты, если они уже посчитаны */
+export function pack(j, raw = Buffer.from(j)) {
+  if (raw.length < SMALL) return { text: j, fill: Math.round(raw.length / STATE_MAX * 100) };
   if (raw.length > STATE_MAX) throw new TooBigError(raw.length);
   const z = MARK + gzipSync(raw, { level: 1 }).toString('base64'), small = z.length < raw.length, size = small ? z.length : raw.length;
   if (size > ROW_MAX) throw new TooBigError(raw.length);
