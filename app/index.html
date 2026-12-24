@@ -161,6 +161,8 @@ body::before,.full.on::before{content:'';position:fixed;top:0;left:0;right:0;hei
 @media(max-height:640px){#wo.resting #woStage{min-height:400px}#wo.resting .wocue{display:none}#wo .wohr{left:56px}}
 @media(max-width:360px){#woStage #rest .rrow{gap:4px}#woStage #rest .rpm{width:46px;height:46px;flex:none}#woStage #rest .ring{width:72px;height:72px}#woStage #rest .ring .t b{font-size:20px}#woStage #rest .rbox>.row{justify-content:flex-start!important;flex-wrap:wrap;gap:0 6px!important;padding:0 40px 0 0}}
 #woClose,#bkClose,#rMin{font-size:24px!important;line-height:1;padding-bottom:10px}
+/* шрифты на телефонах разной ширины: если карточка отдыха не помещается в кадр, прокручивается она сама, а «свернуть» остаётся видна; длинное слово в плитке переносится */
+body.rest-on .wocue{z-index:5!important;pointer-events:none}#woStage #rest>div.rbox{max-height:100%;overflow-y:auto}#woStage #rest .rmin{z-index:2}.sum button{min-width:0}.sum button *{overflow-wrap:anywhere;max-width:100%}
 .step button,.qlt button{min-width:44px;height:44px!important}#sheetIn [data-sew]{min-height:44px}.rate input[type=range]{height:44px;margin:0}
 
 #rest{align-items:center;background:rgba(10,12,20,.55)}#rest>div.rbox{width:min(92%,360px);max-width:360px;border-radius:26px;background:rgba(22,25,38,.94);color:#fff;padding:16px;max-height:none;height:auto;display:block;text-align:center}
