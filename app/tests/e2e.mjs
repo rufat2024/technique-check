@@ -649,7 +649,7 @@ await test('Карточка тренировки: картинки и мышц�
 await test('Гифка упражнения и значки цикла',async pg=>{
  await ev(pg,()=>openEx('bench'));ok(await pg.isVisible('#exAnim img.exani')&&await pg.locator('#exMode [data-md=v].on').count()===1,'гифка не показана первой');
  ok(await ev(pg,async()=>(await fetch('img/an/bench.webp')).ok&&(await fetch('img/cy/cramp.webp')).ok&&(await fetch('img/cy/sick.webp')).ok),'нет файлов');
- ok(await pg.locator('#exMode [data-md=a],#exMode [data-md=p]').count()===0&&await pg.locator('#exMode [data-md=g]').count()===0,'схема, фото или картинка не убраны');const nid2=(await ev(pg,()=>allEx().find(e=>hasAnim(e)&&!EX_ANI.has(e.id)&&!EX_ART.has(e.id)).id));await ev(pg,id=>openEx(id),nid2);ok(await pg.locator('#exMode [data-md=a]').count()===1&&await pg.locator('#exAnim svg').count()===1,'у упражнения без картинки нет схемы');
+ ok(await pg.locator('#exMode [data-md=a],#exMode [data-md=p]').count()===0&&await pg.locator('#exMode [data-md=g]').count()===0,'схема, фото или картинка не убраны');/* с 6.22 у всех встроенных упражнений есть анимация: если упражнения без картинки нет, на время проверки убираем анимацию у «Молотков» */const nid2=await ev(pg,()=>{const e=allEx().find(e=>hasAnim(e)&&!EX_ANI.has(e.id)&&!EX_ART.has(e.id));if(e)return e.id;EX_ANI.delete('hammer');window.__noAn=1;return 'hammer'});await ev(pg,id=>openEx(id),nid2);ok(await pg.locator('#exMode [data-md=a]').count()===1&&await pg.locator('#exAnim svg').count()===1,'у упражнения без картинки нет схемы');await ev(pg,()=>{if(window.__noAn){EX_ANI.add('hammer');delete window.__noAn}});
  await ev(pg,()=>{closeFull('exd');lifeMods().cycle=true;openLife('cycle');cyDaySheet(today(),1)});ok(await pg.locator('#sheetIn .cysy img').count()===10&&await pg.locator('#sheetIn .seg img.cyi').count()===8,'нет значков симптомов');
  await ev(pg,()=>{closeSheet();openLife('mood')});ok(await pg.locator('#life img.cyi').count()>5,'нет лиц самочувствия');
 });
@@ -2555,7 +2555,7 @@ await test('Комплекс 6.18: «+» → «Комплекс» → выбор
  await ev(pg,a=>editHist(S.hist.findIndex(h=>h.date===a[0]&&h.cx===a[1])),[d2,c.id]);await pg.fill('#heTm','06:05');await pg.click('#heOk');await pg.waitForTimeout(300);
  const t2=await ev(pg,a=>{const h=S.hist.find(h=>h.date===a[0]&&h.cx===a[1]);return new Date(h.ts).getHours()+':'+new Date(h.ts).getMinutes()+' '+ds(new Date(h.ts))},[d2,c.id]);ok(t2==='6:5 '+d2,'время в правке не поменялось: '+t2)});
 
-await test('План на дату 6.21: будущий день из окна правки ложится в план дня, виден на «Сегодня», правится, начинается и убирается',async pg=>{
+await test('План на дату 6.23: будущий день из окна правки ложится в план дня, виден на «Сегодня», правится, начинается и убирается',async pg=>{
  const d3=await ev(pg,()=>dAgo(-3)),n0=await ev(pg,()=>S.hist.length),wk=await ev(pg,()=>JSON.stringify(S.week)),c=await ev(pg,()=>{const c=S.cx.find(x=>x.items.length>1&&x.items.every(i=>kindOf(EX(i.ex))!=='cardio'));return{id:c.id,name:c.name,n:c.items.length}});
  await ev(pg,()=>{show('sum');qaAction('cx',true)});await pg.click('#qlCx [data-qlc="'+c.id+'"]');await pg.waitForSelector('#heOk');await pg.fill('#heD',d3);await pg.click('#heOk');await pg.waitForTimeout(300);
  const p=await ev(pg,()=>S.dated&&S.dated[0]);ok(p&&p.date===d3&&p.title===c.name&&p.ex.length===c.n&&await ev(pg,n=>S.hist.length===n,n0),'будущая тренировка не легла в план дня или попала в историю: '+JSON.stringify(p));
@@ -2573,7 +2573,7 @@ await test('План на дату 6.21: будущий день из окна �
  await ev(pg,x=>{closeSheet();try{closeWorkout()}catch(e){}S.dated=[{id:'t1',date:today(),title:'Лишняя',ex:[{id:'pushup',kind:'reps',target:10,sets:[{reps:10,w:0}]}],mt:Date.now()}];save();show('home');renderHome()});
  await pg.click('#nextBox [data-dpx]');await pg.click('#askY');ok(await ev(pg,()=>!S.dated.length)&&await pg.locator('#nextBox [data-dp]').count()===0,'«Убрать» не убрало план на дату')});
 
-await test('Правка 6.21: в окне тренировки виден комплекс, он открывается без потери правок, «Обновить из комплекса» спрашивает и возвращает данные',async pg=>{
+await test('Правка 6.23: в окне тренировки виден комплекс, он открывается без потери правок, «Обновить из комплекса» спрашивает и возвращает данные',async pg=>{
  const c=await ev(pg,()=>{const c=S.cx.find(x=>x.items.length>1&&x.items.every(i=>kindOf(EX(i.ex))==='reps'));return{id:c.id,name:c.name,ex:c.items.map(i=>i.ex).join(),sets:c.items[0].sets,reps:c.items[0].reps}}),c0=await ev(pg,()=>JSON.stringify(S.cx));
  await ev(pg,id=>qlDraft(S.cx.find(x=>x.id===id),today()),c.id);await pg.waitForSelector('#heOk');ok(await pg.isVisible('#heCx')&&(await pg.innerText('#heCx')).includes(c.name)&&await pg.isVisible('#heCxRe'),'в окне нет строки комплекса или кнопки «Обновить из комплекса»');
  /* правим, смотрим комплекс, возвращаемся: правки на месте */

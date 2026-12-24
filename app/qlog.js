@@ -1,4 +1,4 @@
-/* NookFit 6.21: тренировка на будущую дату. Если в окне правки новой тренировки стоит будущий день, она ложится в S.dated
+/* NookFit 6.23: тренировка на будущую дату. Если в окне правки новой тренировки стоит будущий день, она ложится в S.dated
    ({id,date,title,cx,ex,mt}), видна на этом дне вкладки «Сегодня» (начать, изменить, убрать) и в окне «Комплекс». План недели не меняется,
    в историю попадает только после выполнения или когда её записали прошедшим днём.
    NookFit 6.18: плитка «Комплекс» в окне «+»: выбираешь свой комплекс, и открывается окно правки тренировки (editHist) с уже заполненными
@@ -64,7 +64,7 @@ function qlDraft(c,day){const d=/^\d{4}-\d\d-\d\d$/.test(day||'')?day:today(),ts
  const ex=c?cxToEx(c):[];
  const rec={_new:1,id:'d'+Date.now().toString(36),date:d,ts,title:c?c.name:'Тренировка',dur:0,ex};if(c)rec.cx=c.id;
  editHist(-1,false,{h:rec,d:rec,isNew:1})}
-/* ===== тренировки на дату (6.21) ===== */
+/* ===== тренировки на дату (6.23) ===== */
 function dpList(){return S.dated=Array.isArray(S.dated)?S.dated:[]}
 const dpDayTxt=d=>d===today()?'сегодня':d===dAgo(-1)?'завтра':d===dAgo(1)?'вчера':new Date(d+'T12:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
 function dpDel(id){S.dated=dpList().filter(p=>p.id!==id)}
