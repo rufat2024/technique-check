@@ -172,7 +172,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='6.16';
+const APP_VER='6.17';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -509,7 +509,7 @@ function renderPick(listOnly){const p=$('pick');const sk=pickOpt.skip||[];let li
  const lh=list.map(e=>libRow(e,pickSel)).join('')||'<div class="mut">Ничего не нашлось</div>';
  if(listOnly&&p.querySelector('.libl')){p.querySelector('.libl').innerHTML=lh;p.querySelector('#pkOk').textContent=okT();return}
  p.innerHTML=`<div class="topbar"><button class="ib" id="pkBack">←</button><h2>${esc(pickOpt.title||'Добавить упражнение')}</h2></div><div class="wrap" style="padding-top:0;padding-bottom:90px">${libControls(PF)}<div class="card libl">${lh}</div></div><button class="btn fab" id="pkOk">${okT()}</button>`;
- $('pkBack').onclick=()=>closeFull('pick');
+ $('pkBack').onclick=()=>{closeFull('pick');if(pickOpt.back)pickOpt.back()};
  $('pkOk').onclick=()=>{const ids=[...pickSel];if(!ids.length){toast(pickOpt.one?'Нажми на упражнение в списке':'Отметь хотя бы одно упражнение или нажми ←');return}closeFull('pick');pickCb&&pickCb(ids)};
  bindLib(p,PF,lo=>renderPick(lo));
  /* обработчик нажатий вешаем один раз: раньше он копился и каждое второе открытие нажатия гасили друг друга */
@@ -696,16 +696,21 @@ function editHist(idx,fresh,dr){const h=dr?dr.h:S.hist[idx];if(!h)return;const d
  <label class="f">Заметка</label><textarea id="heN" maxlength="300" rows="2" placeholder="Как прошло, что запомнить">${esc(d.note||'')}</textarea>${!fresh&&d.hrZ&&typeof hrBlock==='function'?hrBlock(d):''}
  <div class="grid2"><div><label class="f">Длительность, мин</label>${inp('heDur',Math.round((d.dur||0)/60))}</div><div><label class="f">Калории, ккал</label>${inp('heKc',histKcal(d)||'','≈ '+kcalEst(d))}<div class="mut xs">${d.kcalMan?'вписано вручную':bandKcal(d)?'из сторонних данных':d.hrAvg>=90?'посчитано по пульсу':'оценка по типу нагрузки и весу'}</div></div>
  <div><label class="f">Пульс средний</label>${inp('heHa',d.hrAvg,'нет данных')}</div><div><label class="f">Пульс макс.</label>${inp('heHm',d.hrMax,'нет данных')}</div></div>
- ${d.ex.map((e,i)=>{const E=EX(e.id),k=kindOf(E);return`<div style="border-top:1px solid rgba(128,128,128,.18);margin-top:12px;padding-top:10px"><b>${esc(E.n)}</b>
+ ${d.ex.map((e,i)=>{const E=EX(e.id),k=kindOf(E);return`<div style="border-top:1px solid rgba(128,128,128,.18);margin-top:12px;padding-top:10px"><div class="row"><b class="sp">${esc(E.n)}</b>${d.ex.length>1?`<button class="pill" data-hxe="${i}" aria-label="убрать упражнение">Убрать</button>`:''}</div>
   ${k==='cardio'?`<div class="grid2"><div><label class="f">Минут</label>${inp('heM'+i,e.sets[0]?e.sets[0].reps:0)}</div><div><label class="f">Дистанция, км</label>${inp('heK'+i,e.km,'',0.1)}</div></div>`
   :e.sets.map((s,j)=>`<div class="row" style="gap:8px;margin-top:6px"><span class="mut xs" style="width:18px">${j+1}</span><input data-hs="${i}.${j}.reps" type="number" inputmode="numeric" value="${s.reps}" aria-label="повторы"><span class="mut xs">${k==='time'?'с':'повт'}</span>${k==='reps'?`<input data-hs="${i}.${j}.w" type="number" inputmode="decimal" step="0.25" value="${Math.abs(s.w||0)}" aria-label="${isAsst(EX(e.id))?'помощь':'вес'}"><span class="mut xs">${isAsst(EX(e.id))?'кг помощи':'кг'}</span>`:''}<button class="pill" data-hx="${i}.${j}">✕</button></div>`).join('')+`<button class="btn s out" data-ha="${i}" style="margin-top:8px">+ подход</button>`}
   ${S.settings.rate&&k!=='cardio'?rateHtml('heR'+i,e.rate||0,'Тяжесть упражнения'):''}</div>`}).join('')}
+ <button class="btn s out" id="heAddEx" style="margin-top:14px">+ упражнение</button>
  <button class="btn" id="heOk" style="margin-top:16px">${fresh?'Готово':'Сохранить'}</button><div class="grid2" style="margin-top:10px"><button class="btn sec" id="heDel">Удалить тренировку</button><button class="btn sec" data-close>${fresh?'Закрыть':'Отмена'}</button></div>`,el=>{
   const q=s=>el.querySelector(s);const nv=s=>{const x=parseFloat(String(q(s).value).replace(',','.'));return x>0?x:null};
   const heK0=histKcal(d)||undefined;
   const read=()=>{d.title=q('#heT').value.trim()||h.title||'Тренировка';{const nt=q('#heN').value.trim();if(nt)d.note=nt;else delete d.note}/* другой день: время начала сдвигается вместе с датой, но не в будущее */{const nd=q('#heD').value;if(/^\d{4}-\d\d-\d\d$/.test(nd)&&nd<=today()&&nd!==d.date){const k=Math.round((new Date(nd+'T12:00')-new Date(d.date+'T12:00'))/864e5);if(d.ts){const t=new Date(d.ts);t.setDate(t.getDate()+k);d.ts=Math.min(+t,Date.now())}d.date=nd}}const dm=nv('#heDur')||0;/* минуты не трогали: секунды остаются точными (R4) */d.dur=dm===dm0?h.dur:Math.round(dm*60);{const kv=nv('#heKc')||undefined;if(kv!==heK0){d.kcal=kv;d.kcalMan=kv?1:undefined}}d.hrAvg=nv('#heHa')||undefined;d.hrMax=nv('#heHm')||undefined;el.querySelectorAll('[data-hs]').forEach(i=>{const[a,b,c]=i.dataset.hs.split('.');const v=parseFloat(String(i.value).replace(',','.'));d.ex[+a].sets[+b][c]=v>=0?(c==='w'&&isAsst(EX(d.ex[+a].id))?-v||0:v):0})};
   d.ex.forEach((e,i)=>rateBind(el,'heR'+i,v=>e.rate=v));
-  el.addEventListener('click',ev=>{let b;if(b=ev.target.closest('[data-hx]')){read();const[a,j]=b.dataset.hx.split('.');if(d.ex[+a].sets.length>1){d.ex[+a].sets.splice(+j,1);editHist(idx,fresh,{h,d})}else toast('Последний подход: удали упражнение через «Удалить тренировку» или оставь')}
+  el.addEventListener('click',ev=>{let b;if(b=ev.target.closest('[data-hx]')){read();const[a,j]=b.dataset.hx.split('.');if(d.ex[+a].sets.length>1){d.ex[+a].sets.splice(+j,1);editHist(idx,fresh,{h,d})}else toast(d.ex.length>1?'Последний подход: упражнение целиком убирает кнопка «Убрать»':'Последний подход: удали упражнение через «Удалить тренировку» или оставь')}
+   else if(b=ev.target.closest('[data-hxe]')){read();const a=+b.dataset.hxe;ask('Убрать «'+esc(EX(d.ex[a].id).n)+'» из этой тренировки?','Убрать','Отмена',true).then(y=>{if(y){d.ex.splice(a,1);editHist(idx,fresh,{h,d})}})}
+   /* 6.17: в запись истории можно добавить упражнение (подходы и вес как в прошлый раз) */
+   else if(ev.target.closest('#heAddEx')){read();closeSheet();openPicker(ids=>{const id=ids[0],k=kindOf(EX(id)),it=newItem(id),l=lastFor(id),s0=l&&l.sets[0],reps=(s0&&s0.reps)||it.reps,w=k==='reps'?(s0?s0.w||0:it.w||0):0;
+    d.ex.push({id,kind:k,target:reps,full:true,sets:[...Array(k==='cardio'?1:(l&&l.sets.length)||it.sets)].map(()=>k==='reps'?{reps,w}:{reps})});editHist(idx,fresh,{h,d})},{one:true,title:'Что добавить',ok:'Добавить',back:()=>editHist(idx,fresh,{h,d})})}
    else if(b=ev.target.closest('[data-ha]')){read();const e=d.ex[+b.dataset.ha];const l=e.sets[e.sets.length-1]||{reps:10,w:0};e.sets.push({reps:l.reps,w:l.w});editHist(idx,fresh,{h,d})}});
   q('#heOk').onclick=()=>{read();
    d.ex.forEach((e,i)=>{if(q('#heM'+i)){e.sets=[{reps:nv('#heM'+i)||1}];e.km=nv('#heK'+i)||undefined}e.full=!e.low&&e.sets.every(s=>s.reps>=(e.target||0))});if(!d.kcalMan)d.kcal=kcalEst(d)||undefined;const k=at();if(k<0){lost();return}d.id=d.id||rvIdH(h);S.hist[k]=d;(window.ARC_X=window.ARC_X||[]).push(d.date);if(h.date!==d.date){window.ARC_X.push(h.date);S.hist.sort((a,b)=>(a.ts||Date.parse(a.date))-(b.ts||Date.parse(b.date)))}if(typeof hcArc==='function')try{hcArc()}catch(e){}save();closeSheet();render();toast('Сохранено')};
