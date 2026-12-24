@@ -85,7 +85,7 @@ function careDlNo(){careSet({dl:Object.assign({},careDl(),{no:weekStart(today())
 /* облегчение: вес на шаг ниже и на подход меньше (deep), либо только на шаг ниже; кардио не трогаем */
 function careLightItems(items,deep){const L=lightItems(items,deep?39:50);return L.map((o,k)=>kindOf(EX(items[k].ex))==='cardio'?Object.assign({},items[k]):o)}
 {const f=window.coGoals;if(typeof f==='function')window.coGoals=function(){if(window.CARE_SOFT)return;return f.apply(this,arguments)}}
-{const f=window.startItems;if(typeof f==='function')window.startItems=async function(title,items,cxId){
+{const f=window.startItems;if(typeof f==='function')window.startItems=async function(title,items,cxId){if(!(await woReady(items)))return;
  let L=null,why='';try{if(!S.active){if(careLight()){L=careLightItems(items,true);why='dl'}else if(careSoft()){L=careLightItems(items,false);why='sick'}if(L&&!lightDesc(items,L).length)L=null}}catch(e){L=null}
  if(!L)return f.apply(this,arguments);
  /* уже облегчили: про готовность не спрашиваем, цель на подход не пересчитываем */

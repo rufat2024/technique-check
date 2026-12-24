@@ -80,7 +80,7 @@ function lightDesc(items,L){const ch=[];items.forEach((i,k)=>{const o=L[k];if(o.
 function lightAsk(rd,ch){return new Promise(res=>{sheet(`<h2>⚡ Готовность ${rd.v} из 100</h2><div class="mut sm">${esc(rd.why?rd.why[0].toUpperCase()+rd.why.slice(1)+'. ':'')}Сегодня лучше полегче. Только эта тренировка, план не меняется:</div>
  <div class="list" style="margin-top:8px">${ch.slice(0,8).map(x=>`<div class="sm">${esc(x)}</div>`).join('')}${ch.length>8?`<div class="mut xs">и ещё ${ch.length-8}</div>`:''}</div>
  <button class="btn" id="lgY" style="margin-top:12px">Облегчить</button><button class="btn sec" style="margin-top:10px" id="lgN">Как в плане</button>`,el=>{el.querySelector('#lgY').onclick=()=>{closeSheet();res(true)};el.querySelector('#lgN').onclick=()=>{closeSheet();res(false)}})})}
-{const f=window.startItems;if(typeof f==='function')window.startItems=async function(title,items,cxId){
+{const f=window.startItems;if(typeof f==='function')window.startItems=async function(title,items,cxId){if(!(await woReady(items)))return;
  try{if(!S.active&&!window.CO_SKIP&&S.settings.readyLight!==false&&!doneOn(today()).length){const rd=q3Ready();if(rd&&rd.v<55){const L=lightItems(items,rd.v);const ch=lightDesc(items,L);
   if(ch.length&&await lightAsk(rd,ch)){const r=await f.call(this,title,L,cxId);
    /* цель упражнения оставляем плановой: облегчённая тренировка не станет поводом прибавлять */

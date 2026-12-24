@@ -40,7 +40,7 @@ function coAdjust(e,j,g0,w0){if(S.settings.coAdj===false||e.noAdj||e.kind==='car
 function coUndo(i){const e=S.active&&S.active.ex[i];if(!e||!e.adj)return;e.sets.forEach((s,k)=>{const p=e.adj.prev[k];if(!s.done&&p){s.reps=p.reps;s.w=p.w}});if(!e.adj.low)delete e.low;delete e.adj;e.noAdj=1;save();renderWo();
  const b=$('rNextBox');if(b&&$('rest').classList.contains('on')&&b.innerHTML)b.innerHTML=restNextCard();toast('Вернул как было, это упражнение больше не меняю')}
 function coLine(e){return e.sets.every(s=>s.done)?'':e.adj?e.adj.t:e.why&&!e.sets[0].done?e.why:e.back&&!e.sets[0].done?'После перерыва чуть легче обычного.':''}
-{const f=window.startItems;window.startItems=async function(title,items,cxId){
+{const f=window.startItems;window.startItems=async function(title,items,cxId){if(!(await woReady(items)))return;
  if(S.active)return after(await f.apply(this,arguments));
  let L=null;try{if(!window.T_NOASK){const B=coBack(items),ch=lightDesc(items,B);if(ch.length&&await coBackAsk(B,ch))L=B}}catch(x){}
  if(!L)return after(await f.apply(this,arguments));
