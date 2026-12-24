@@ -9,6 +9,14 @@ import org.junit.Test;
 
 /** Правила нативной части: числа из приложения, нажатие на виджете, мини-окно, плавающее окно. */
 public class NfLogicTest {
+    @Test public void hrLinkIsRebuiltAfterLongLoss() {
+        long m = 60000L, now = 100 * m;
+        assertFalse(NfLogic.hrRebuild(true, now, 0, 0)); /* на связи: не трогаем */
+        assertFalse(NfLogic.hrRebuild(false, now, now - 2 * m, 0)); /* датчик мог отойти ненадолго */
+        assertTrue(NfLogic.hrRebuild(false, now, now - 3 * m, now - 5 * m));
+        assertFalse(NfLogic.hrRebuild(false, now, now - 30 * m, now - 4 * m)); /* только что пробовали */
+    }
+
     @Test public void numberOfAnyKind() {
         assertEquals(Long.valueOf(23), NfLogic.num(Integer.valueOf(23)));
         assertEquals(Long.valueOf(1790000000000L), NfLogic.num(Long.valueOf(1790000000000L)));

@@ -20,7 +20,7 @@ async function hcConnect(){const H=HC();if(!H){toast('Это работает в
   if(!got){if(noWin){await hcOpenPerm();return}
    sheet(`<h2>Доступ не выдан</h2><div class="mut">Без него шаги, сон, пульс и вес не обновляются. Открой доступ и включи всё для NookFit.</div><button class="btn" id="hcOpenSet" style="margin-top:14px">Открыть доступ</button><button class="btn sec" data-close style="margin-top:10px">Позже</button>`,el=>el.querySelector('#hcOpenSet').onclick=()=>{closeSheet();hcOpenPerm()});return}
   if(noWin)await hcOpenPerm();
-  h.on=true;save();await hcSync(true)}catch(e){toast('Health Connect: '+(e.message||'ошибка'))}}
+  HCR.raw=[];h.on=true;save();await hcSync(true)}catch(e){toast('Health Connect: '+(e.message||'ошибка'))}}
 /* разрешения именно NookFit в Health Connect; где такого экрана нет — общий экран Health Connect. После возврата данные читаются сами */
 let hcWait=false;
 async function hcOpenPerm(){const H=HC();if(!H)return;hcWait=true;const P=Capacitor.Plugins.HcPerm;
@@ -31,80 +31,110 @@ async function hcReturn(){hcWait=false;const h=hcState();if(!h.on)try{const a=aw
 /* разбор сырых записей: вынесено отдельно, чтобы проверять автотестами */
 function hcParseSleep(samples){
  /* 1) каждая запись -> отрезок сна с минутами по фазам */
- const ss=samples.map(s=>{const o={s:new Date(s.startDate).getTime(),e:new Date(s.endDate).getTime(),sd:s.startDate,ed:s.endDate,deep:0,light:0,rem:0,awake:0,tl:[]};
+ const ss=samples.map(s=>{const o={s:new Date(s.startDate).getTime(),e:new Date(s.endDate).getTime(),sd:s.startDate,ed:s.endDate,src:s.sourceName||'',deep:0,light:0,rem:0,awake:0,tl:[]};
   if(s.stages&&s.stages.length)s.stages.forEach(g=>{const m=g.durationMinutes||0;{const a=Date.parse(g.startDate),b=Date.parse(g.endDate);if(a&&b>a)o.tl.push([a,b,g.stage==='deep'?'d':g.stage==='rem'?'r':g.stage==='awake'||g.stage==='inBed'?'a':'l'])}if(g.stage==='deep')o.deep+=m;else if(g.stage==='rem')o.rem+=m;else if(g.stage==='awake'||g.stage==='inBed')o.awake+=m;else o.light+=m});
   else if(s.sleepState==='awake'||s.sleepState==='inBed')o.awake+=s.value||0;else o.light+=s.value||0;
   o.sum=o.deep+o.light+o.rem+o.awake;o.staged=o.deep+o.rem>0;return o}).filter(o=>o.e>o.s).sort((x,y)=>x.s-y.s);
- /* 2) одну и ту же ночь могут записать два приложения (или запись продублирована): из пересекающихся по времени берём одну, самую подробную */
- const keep=[];let cl=null;const best=c=>c.items.slice().sort((x,y)=>(y.staged-x.staged)||(y.sum-x.sum))[0];
- ss.forEach(o=>{if(cl&&o.s<cl.e-6e4){cl.items.push(o);cl.e=Math.max(cl.e,o.e)}else{if(cl)keep.push(best(cl));cl={e:o.e,items:[o]}}});if(cl)keep.push(best(cl));
- /* 3) по ночам; сон не может быть длиннее времени от засыпания до подъёма */
- const by={};keep.forEach(o=>{const d=ds(new Date(o.e));const n=by[d]=by[d]||{d,min:0,deep:0,light:0,rem:0,awake:0,start:o.sd,end:o.ed,s:o.s,e:o.e,tl:[]};n.tl=n.tl.concat(o.tl||[]);
-  if(o.s<n.s){n.s=o.s;n.start=o.sd}if(o.e>n.e){n.e=o.e;n.end=o.ed}['deep','light','rem','awake'].forEach(k=>n[k]+=o[k])});
- return Object.values(by).map(n=>{const span=(n.e-n.s)/6e4,tot=n.deep+n.light+n.rem+n.awake;if(tot>span*1.02&&tot>0){const k=span/tot;['deep','light','rem','awake'].forEach(x=>n[x]*=k)}
-  n.staged=n.deep+n.rem>0;n.tl=n.tl.sort((a,b)=>a[0]-b[0]).map(x=>[Math.round((x[0]-n.s)/6e4),Math.max(1,Math.round((x[1]-x[0])/6e4)),x[2]]);if(!n.tl.length)delete n.tl;n.min=Math.round(n.deep+n.light+n.rem);['deep','light','rem','awake'].forEach(k=>n[k]=Math.round(n[k]));delete n.s;delete n.e;return n}).filter(n=>n.min>=60).sort((a,b)=>a.d<b.d?-1:1)}
+ /* 2) одну и ту же ночь могут записать два приложения (или запись продублирована): из пересекающихся по времени берём одну, самую подробную.
+    Источник берётся целиком: если браслет разбил ночь на части, нужны все его части, а не одна (раньше из 8 часов оставалось 4) */
+ const groups=L=>{const g=[];let c=null;L.forEach(o=>{if(c&&o.s<c.e-6e4){c.items.push(o);c.e=Math.max(c.e,o.e)}else g.push(c={e:o.e,items:[o]})});return g};
+ const one=c=>c.items.slice().sort((x,y)=>(y.staged-x.staged)||(y.sum-x.sum))[0];
+ const best=c=>{const by={};c.items.forEach((o,i)=>(by[o.src||'#'+i]=by[o.src||'#'+i]||[]).push(o));const V=Object.values(by).map(L=>{const p=groups(L).map(one);return{p,sum:p.reduce((a,o)=>a+o.sum,0),st:p.some(o=>o.staged)}}),mx=Math.max(...V.map(v=>v.sum));
+  /* фазы важнее, но не ценой половины ночи */V.forEach(v=>{v.ok=v.st&&v.sum>=mx*.6});return V.sort((x,y)=>(y.ok-x.ok)||(y.sum-x.sum))[0].p};
+ const keep=[].concat(...groups(ss).map(best));
+ /* 3) по ночам. Ночь — это утро, когда проснулся: отрезок, начатый и законченный вечером, относится уже к следующему дню.
+    «Заснул» и «проснулся» — от самой длинной части ночи и того, что рядом с ней (перерыв до 3 часов); дневной сон входит в сумму, но время подъёма не сдвигает */
+ const days={};keep.forEach(o=>{const a=new Date(o.s),b=new Date(o.e);let d=ds(b);if(b.getHours()>=18&&a.getHours()>=18&&ds(a)===d){const t=new Date(o.e);t.setDate(t.getDate()+1);d=ds(t)}(days[d]=days[d]||[]).push(o)});
+ return Object.keys(days).map(d=>{const L=days[d].sort((x,y)=>x.s-y.s);let a=L.reduce((p,o,i)=>o.sum>L[p].sum?i:p,0),b=a;while(a>0&&L[a].s-L[a-1].e<3*36e5)a--;while(b<L.length-1&&L[b+1].s-L[b].e<3*36e5)b++;
+  const n={d,min:0,deep:0,light:0,rem:0,awake:0,start:L[a].sd,end:L[b].ed,s:L[a].s,tl:[],len:0,nap:0};
+  L.forEach((o,i)=>{n.len+=(o.e-o.s)/6e4;if(i<a||i>b)n.nap+=Math.min(o.deep+o.light+o.rem,(o.e-o.s)/6e4);else n.tl=n.tl.concat(o.tl);['deep','light','rem','awake'].forEach(k=>n[k]+=o[k])});return n})
+ /* сон не может быть длиннее самих записей */
+ .map(n=>{const span=n.len,tot=n.deep+n.light+n.rem+n.awake;if(tot>span*1.02&&tot>0){const k=span/tot;['deep','light','rem','awake'].forEach(x=>n[x]*=k)}
+  n.staged=n.deep+n.rem>0;n.tl=n.tl.sort((a,b)=>a[0]-b[0]).map(x=>[Math.round((x[0]-n.s)/6e4),Math.max(1,Math.round((x[1]-x[0])/6e4)),x[2]]);if(!n.tl.length)delete n.tl;n.min=Math.round(n.deep+n.light+n.rem);['deep','light','rem','awake'].forEach(k=>n[k]=Math.round(n[k]));if(n.nap>0)n.nap=Math.round(n.nap);else delete n.nap;delete n.s;delete n.len;return n}).filter(n=>n.min>=60).sort((a,b)=>a.d<b.d?-1:1)}
 function hcParseHr(samples,nights,age,wos){const by={};const inWo=t=>(wos||[]).some(w=>t>=w[0]-3e5&&t<=w[1]+18e5);const mx=220-(age||35);samples.forEach(s=>{const v=s.value;if(!(v>25&&v<240))return;const d=ds(new Date(s.startDate));const n=by[d]=by[d]||{d,sum:0,n:0,min:999,max:0,last:0,lastT:'',all:[],hrs:{},sl:[],z:[0,0,0,0,0],zm:[0,0,0,0,0],pt:0};n.sum+=v;n.n++;{const t0=Date.parse(s.startDate);if(!inWo(t0)){n.all.push(v);n.hrs[new Date(t0).getHours()]=1}}const p=v/mx;const zi=p<.6?0:p<.7?1:p<.8?2:p<.9?3:4;n.z[zi]++;
   const tt=Date.parse(s.startDate);const gap=n.pt?Math.min(5,Math.max(0,(tt-n.pt)/6e4)):1;n.pt=tt;n.zm[zi]+=gap;
   const ng=(nights||[]).find(x=>x.d===d);if(ng&&s.startDate>=ng.start&&s.startDate<=ng.end)n.sl.push(v);n.min=Math.min(n.min,v);n.max=Math.max(n.max,v);if(s.startDate>=n.lastT){n.lastT=s.startDate;n.last=v}});
  /* пульс в покое считаем сами: среднее по самым спокойным 20% замеров во сне, а если сна нет, по 10% за день */
  const low=(a,f)=>{if(a.length<5)return null;const s=a.slice().sort((x,y)=>x-y);const k=Math.max(3,Math.round(s.length*f));return Math.round(s.slice(0,k).reduce((x,y)=>x+y,0)/k)};
- return Object.values(by).map(n=>({d:n.d,avg:Math.round(n.sum/n.n),min:Math.round(n.min),max:Math.round(n.max),last:Math.round(n.last),lastT:n.lastT,calc:low(n.sl,.2)||((Object.keys(n.hrs).length>=8&&n.all.length>=40)||(Object.keys(n.hrs).length>=2&&n.all.length>=30)?low(n.all,.1):null),cover:Object.keys(n.hrs).length,zones:n.z.map(x=>Math.round(x/n.n*100)),zmin:n.zm.map(x=>Math.round(x))})).sort((a,b)=>a.d<b.d?-1:1)}
+ return Object.values(by).map(n=>({d:n.d,n:n.n,avg:Math.round(n.sum/n.n),min:Math.round(n.min),max:Math.round(n.max),last:Math.round(n.last),lastT:n.lastT,calc:low(n.sl,.2)||((Object.keys(n.hrs).length>=8&&n.all.length>=40)||(Object.keys(n.hrs).length>=2&&n.all.length>=30)?low(n.all,.1):null),cover:Object.keys(n.hrs).length,zones:n.z.map(x=>Math.round(x/n.n*100)),zmin:n.zm.map(x=>Math.round(x))})).sort((a,b)=>a.d<b.d?-1:1)}
 const hcTail=r=>r.slice(-3).map(x=>[String(x.endDate||x.startDate).slice(5,16),typeof x.value==='number'?Math.round(x.value*10)/10:x.value,x.sourceName||'']);
 let hcLastRun=0;
-async function hcSync(loud,force){const H=HC();const h=hcState();if(!H||!h.on||hcBusy)return;
+/* сырой пульс источника за сегодня и вчера с последнего чтения: свои замеры с датчика пересчитываются вместе с ним, без нового чтения (hrOwnApply) */
+const HCR={raw:[]};
+/* всё, что чтение может поменять и что видно на экранах или уходит в облако: не изменилось — не отправляем и не перерисовываем */
+const hcSig=()=>{const h=hcState();return JSON.stringify([S.meas,h.steps,h.sleep,h.hr,h.kcal,h.wo,h.spo2,h.spo2D,h.hh,h.arc,!!h.noAcc])};
+/* день, посчитанный по большему числу замеров, на обрывок не меняем: свои замеры старше полутора суток прорежены (hrOwnTrim). Края дня только расширяются */
+function hrJoin(prev,next){const by={},lim=dAgo(14);(prev||[]).forEach(x=>{if(x.d>=lim)by[x.d]=x});next.forEach(n=>{if(n.d<lim)return;const o=by[n.d];by[n.d]=o&&(o.n!=null?o.n>n.n*1.1:(o.cover||0)>(n.cover||0))?Object.assign({},o,{min:Math.min(o.min||n.min,n.min),max:Math.max(o.max||0,n.max)},n.lastT>(o.lastT||'')?{last:n.last,lastT:n.lastT}:{}):n});return Object.values(by).sort((a,b)=>a.d<b.d?-1:1)}
+/* 6.28: сначала всё читаем, потом разом записываем. Чтение идёт десятки обращений, и за это время ответ облака мог заменить S: прочитанное уходило в старую копию и терялось.
+   Возвращает true, если данные изменились или обновление просил человек */
+async function hcSync(loud,force){const H=HC(),h0=hcState();if(!H||!h0.on||hcBusy)return false;
  /* в свёрнутом виде система не даёт читать данные здоровья: пустой ответ затирал бы сон и шаги; подряд без нужды тоже не читаем */
- if(!loud&&(document.hidden||(!force&&Date.now()-hcLastRun<15000)))return;hcLastRun=Date.now();hcBusy=true;hcMsg='Обновляю…';renderHealth();
+ if(!loud&&(document.hidden||(!force&&Date.now()-hcLastRun<15000)))return false;hcLastRun=Date.now();hcBusy=true;hcMsg='Обновляю…';renderHealth();
  const diag={at:Date.now(),types:{},auth:null};
  try{const end=new Date().toISOString();
   try{diag.auth=await H.checkAuthorization({read:hcNeed(),write:[]})}catch(e){diag.authErr=String(e.message||e)}
-  const rd=async(t,start,limit,end2)=>{if(hcOffT(t)){diag.types[t]={n:0,off:1};return[]}try{const r=(await H.readSamples({dataType:t,startDate:start,endDate:end2||end,limit:limit||1000,ascending:true})).samples||[];
+  /* доступа нет ни к чему: проверка доступа одна и дешёвая, опрашивать показатели и отправлять то же самое в облако незачем */
+  if(diag.auth&&!(diag.auth.readAuthorized||[]).length&&(diag.auth.readDenied||[]).length){const h=hcState(),was=!!h.noAcc;h.noAcc=true;h.diag=diag;hcMsg='Нет доступа: данные не обновляются';if(!was){save();render()}if(loud)toast('Нет доступа к данным здоровья');return!was}
+  const rd=async(t,start,limit,end2,desc)=>{if(hcOffT(t)){diag.types[t]={n:0,off:1};return[]}try{const r=(await H.readSamples({dataType:t,startDate:start,endDate:end2||end,limit:limit||1000,ascending:!desc})).samples||[];
     diag.types[t]={n:r.length,from:start,last:r.length?r[r.length-1].endDate||r[r.length-1].startDate:null,src:[...new Set(r.map(x=>x.sourceName).filter(Boolean))].slice(0,4),tail:hcTail(r)};return r}
    catch(e){diag.types[t]={n:0,err:String(e.message||e).slice(0,120)};return[]}};
   const agg=async(t,start,a)=>{if(hcOffT(t))return[];try{const r=(await H.queryAggregated({dataType:t,startDate:start,endDate:end,bucket:'day',aggregation:a})).samples||[];diag.agg=diag.agg||{};diag.agg[t]=r.slice(-3).map(x=>[String(x.startDate).slice(0,10),x.values?x.values:Math.round(x.value||0)]);return r}catch(e){diag.types[t+'Agg']={n:0,err:String(e.message||e).slice(0,120)};return[]}};
   /* 5.47: отказ в чтении — это не «данных нет». Раньше при отказе шаги, сон и калории за 14 дней затирались пустотой */
   /* выключенный пользователем показатель тоже не читаем и старое не стираем */
   const bad=t=>hcOffT(t)||!!((diag.types[t]&&diag.types[t].err)||(diag.types[t+'Agg']&&diag.types[t+'Agg'].err)),lim14=dAgo(14);
-  /* вес и жир -> замеры (ручные записи не трогаем) */
-  let added=0;const put=key=>s=>{const d=ds(new Date(s.startDate));let v=s.value;if(!(v>0))return;v=Math.round(v*10)/10;
-   let r=S.meas.find(m=>m.date===d);if(!r){r={date:d};S.meas.push(r)}r.src=r.src||{};
-   if(r[key]==null||r.src[key]==='hc'){if(r[key]!==v)added++;r[key]=v;r.src[key]='hc'}};
-  (await rd('weight',isoDay(dAgo(90)),500)).forEach(put('weight'));(await rd('bodyFat',isoDay(dAgo(90)),500)).forEach(put('fat'));
-  S.meas.sort((a,b)=>a.date<b.date?-1:1);
-  /* шаги и расстояние по дням за 14 дней */
+  /* ---- чтение ---- */
+  const rW=await rd('weight',isoDay(dAgo(90)),500),rF=await rd('bodyFat',isoDay(dAgo(90)),500);
   const st=await agg('steps',isoDay(dAgo(13)),'sum');const di=await agg('distance',isoDay(dAgo(13)),'sum');
   diag.types.steps={n:st.filter(x=>x.value>0).length};diag.types.distance={n:di.filter(x=>x.value>0).length};
-  const km={};if(bad('distance'))h.steps.forEach(x=>km[x.d]=x.km||0);else di.forEach(x=>km[ds(new Date(x.startDate))]=Math.round((x.value||0)/100)/10);
-  if(bad('steps'))h.steps=h.steps.filter(x=>x.d>=lim14);else h.steps=st.map(x=>{const d=ds(new Date(x.startDate));return{d,v:Math.round(x.value||0),km:km[d]||0}});
-  /* пульс: все замеры за 7 дней, по дням */
-  {const n=hcParseSleep(await rd('sleep',isoDay(dAgo(14)),3000));h.sleep=bad('sleep')?h.sleep.filter(x=>x.d>=lim14):n}
+  const rS=await rd('sleep',isoDay(dAgo(14)),3000);
+  /* сырой пульс: обычно только сегодня и вчера, все 14 дней — по просьбе человека и раз в 6 часов (часы могли дописать прошлые дни позже) */
+  const full=!!(loud||force||!h0.hr.length||Date.now()-(h0.full||0)>6*36e5),k0=full?13:1,since=dAgo(k0);
   /* пульс читаем по дням: одним запросом за 14 дней упирались в предел числа записей, и свежие замеры (сегодня) отрезались */
-  let hrRaw=[];{const src=new Set();let err='';for(let k=13;k>=0;k--){const a=isoDay(dAgo(k)),b=k?isoDay(dAgo(k-1)):end;let from=a,part=[],guard=0,pages=[];
+  let hrRaw=[];{const src=new Set();let err='';for(let k=k0;k>=0;k--){const a=isoDay(dAgo(k)),b=k?isoDay(dAgo(k-1)):end;let from=a,part=[],guard=0,pages=[];
      /* хранилище отдаёт записи порциями: читаем дальше с последней записи, пока порция не станет неполной (тренировка пишет пульс каждую секунду, и день не помещался в одну порцию) */
      do{part=await rd('heartRate',from,10000,b);const x=diag.types.heartRate||{};if(x.err)err=x.err;(x.src||[]).forEach(q=>src.add(q));pages.push(part.length);if(!part.length)break;hrRaw=hrRaw.concat(part);const lt=Date.parse(part[part.length-1].startDate);if(!(lt>=Date.parse(from)))break;from=new Date(lt+1).toISOString()}while(part.length>=500&&++guard<40);
      if(pages.length>1){diag.hrPages=diag.hrPages||{};diag.hrPages[a.slice(0,10)]=pages}}
-   const lastS=hrRaw.length?hrRaw[hrRaw.length-1]:null,dayAgo=Date.now()-864e5;diag.types.heartRate={n:hrRaw.length,last:lastS?lastS.endDate||lastS.startDate:null,src:[...src].slice(0,4),from:isoDay(dAgo(13)),tail:hcTail(hrRaw),day:hrRaw.filter(s=>Date.parse(s.startDate)>=dayAgo).length};if(err&&!hrRaw.length)diag.types.heartRate.err=err}if(Array.isArray(h.own)&&h.own.length){const lim0=Date.parse(isoDay(dAgo(13)));const own=h.own.filter(x=>x[0]*1000>=lim0).map(x=>({startDate:new Date(x[0]*1000).toISOString(),value:x[1],sourceName:'браслет напрямую'}));if(own.length){hrRaw=hrRaw.concat(own).sort((a,b)=>a.startDate<b.startDate?-1:1);diag.types.heartRate.own=own.length}}
-  let hr=hcParseHr(hrRaw,h.sleep,S.profile.age,hrWoSpans());
-  try{let sb=[];if(!hcOffT('steps'))try{sb=(await H.queryAggregated({dataType:'steps',startDate:isoDay(dAgo(13)),endDate:end,bucket:'hour',aggregation:'sum'})).samples||[]}catch(e){diag.types.stepsHour={n:0,err:String(e.message||e).slice(0,120)}}if(typeof hcHours==='function')hcHours(hrRaw,sb,bad('heartRate'))}catch(e){}
-  if(!hr.length){const a=await agg('heartRate',isoDay(dAgo(13)),['average','min','max']);
-   hr=a.filter(x=>(x.values&&x.values.average)||x.value).map(x=>({d:ds(new Date(x.startDate)),avg:Math.round((x.values&&x.values.average)||x.value),min:Math.round((x.values&&x.values.min)||0),max:Math.round((x.values&&x.values.max)||0)}))}
-  const rh=await rd('restingHeartRate',isoDay(dAgo(13)),200);const rby={};rh.forEach(s=>rby[ds(new Date(s.startDate))]=Math.round(s.value));
-  hr.forEach(x=>{const r=rby[x.d];x.rest=(r&&r>=30&&r<=110&&(x.calc||x.cover>=8||r<=x.avg-10)?r:null)||x.calc||null});
+   const lastS=hrRaw.length?hrRaw[hrRaw.length-1]:null,dayAgo=Date.now()-864e5,was=((h0.diag||{}).types||{}).heartRate;diag.types.heartRate={n:hrRaw.length,last:lastS?lastS.endDate||lastS.startDate:null,src:[...src].slice(0,4),from:isoDay(since),tail:hcTail(hrRaw),day:hrRaw.filter(s=>Date.parse(s.startDate)>=dayAgo).length};if(!full&&!lastS&&was&&was.n)Object.assign(diag.types.heartRate,{n:was.n,last:was.last,src:was.src});if(err&&!hrRaw.length)diag.types.heartRate.err=err}
+  let sb=[];if(!hcOffT('steps'))try{sb=(await H.queryAggregated({dataType:'steps',startDate:isoDay(since),endDate:end,bucket:'hour',aggregation:'sum'})).samples||[]}catch(e){diag.types.stepsHour={n:0,err:String(e.message||e).slice(0,120)}}
+  const rA=full&&!hrRaw.length&&!(h0.own||[]).length?await agg('heartRate',isoDay(dAgo(13)),['average','min','max']):[];
+  const rh=await rd('restingHeartRate',isoDay(dAgo(13)),200);
+  const ka=await agg('calories',isoDay(dAgo(13)),'sum'),kt=await agg('totalCalories',isoDay(dAgo(13)),'sum');
+  /* предел отрезает конец списка: читаем с новых, чтобы не потерять сегодняшние */
+  let w=null;if(!hcOffT('workouts'))try{w=(await H.queryWorkouts({startDate:isoDay(dAgo(29)),endDate:end,limit:100,ascending:false})).workouts||[];diag.types.workouts={n:w.length,src:[...new Set(w.map(x=>x.sourceName).filter(Boolean))].slice(0,3)}}
+  catch(e){diag.types.workouts={n:0,err:String(e.message||e).slice(0,120)}}else diag.types.workouts={n:0,off:1};
+  const ox=await rd('oxygenSaturation',isoDay(dAgo(13)),20,null,true);
+  /* ---- запись: без единого ожидания, в то состояние, которое есть сейчас ---- */
+  const h=hcState();if(!h.on){hcMsg='';return false}const sig=hcSig();let added=0;
+  /* вес и жир -> замеры (ручные записи не трогаем) */
+  rW.forEach(s=>{if(hcPutMeas('weight',s))added++});rF.forEach(s=>{if(hcPutMeas('fat',s))added++});S.meas.sort((a,b)=>a.date<b.date?-1:1);
+  /* шаги и расстояние по дням за 14 дней */
+  const km={};if(bad('distance'))h.steps.forEach(x=>km[x.d]=x.km||0);else di.forEach(x=>km[ds(new Date(x.startDate))]=Math.round((x.value||0)/100)/10);
+  if(bad('steps'))h.steps=h.steps.filter(x=>x.d>=lim14);else h.steps=st.map(x=>{const d=ds(new Date(x.startDate));return{d,v:Math.round(x.value||0),km:km[d]||0}});
+  h.sleep=bad('sleep')?h.sleep.filter(x=>x.d>=lim14):hcParseSleep(rS);
+  /* тренировки, записанные браслетом: раньше пульса, их отрезки не годятся для пульса покоя */
+  if(w){h.wo=w.map(x=>({t:x.workoutType,s:x.startDate,min:Math.round((x.duration||(Date.parse(x.endDate)-Date.parse(x.startDate))/1000)/60),kcal:x.totalEnergyBurned?Math.round(x.totalEnergyBurned):null,km:x.totalDistance?Math.round(x.totalDistance/100)/10:null,src:x.sourceName})).filter(x=>x.min>0).sort((a,b)=>a.s<b.s?-1:1);woFixApply(h)}
+  /* пульс: прочитанное и свои замеры вместе */
+  const lim0=Date.parse(isoDay(since)),own=hrOwnSamples().filter(x=>Date.parse(x.startDate)>=lim0);if(own.length)diag.types.heartRate.own=own.length;
+  const raw=own.length?hrRaw.concat(own).sort((a,b)=>a.startDate<b.startDate?-1:1):hrRaw;
+  let hr=hcParseHr(raw,h.sleep,S.profile.age,hrWoSpans());try{hcHours(raw,sb)}catch(e){}
+  if(!hr.length)hr=rA.filter(x=>(x.values&&x.values.average)||x.value).map(x=>({d:ds(new Date(x.startDate)),avg:Math.round((x.values&&x.values.average)||x.value),min:Math.round((x.values&&x.values.min)||0),max:Math.round((x.values&&x.values.max)||0)}));
+  if(!bad('heartRate'))hr=hrJoin(h.hr,hr);else if(!full)hr=h.hr.filter(x=>x.d<since).concat(hr);
+  const rby={},rBad=bad('restingHeartRate');rh.forEach(s=>rby[ds(new Date(s.startDate))]=Math.round(s.value));
+  hr.forEach(x=>{const r=rby[x.d];x.rest=(r&&r>=30&&r<=110&&(x.calc||x.cover>=8||r<=x.avg-10)?r:rBad?x.rest:null)||x.calc||null});
   /* пульс не прочитался: день, где раньше замеров было больше, не меняем на обрывок из своих замеров */
   if(bad('heartRate')){const by={};hr.forEach(x=>by[x.d]=x);h.hr.forEach(o=>{const n=by[o.d];if(o.d<lim14)return;if(!n)by[o.d]=o;else if((o.cover||0)>(n.cover||0))by[o.d]=Object.assign({},o,{min:Math.min(o.min||n.min,n.min),max:Math.max(o.max||0,n.max)},n.lastT>(o.lastT||'')?{last:n.last,lastT:n.lastT}:{})});hr=Object.values(by).sort((a,b)=>a.d<b.d?-1:1)}
+  else{const y=isoDay(dAgo(1));HCR.raw=hrRaw.filter(s=>Date.parse(s.startDate)>=Date.parse(y));if(full)h.full=Date.now()}
   h.hr=hr;
-  /* калории по дням и тренировки, записанные браслетом */
-  const ka=await agg('calories',isoDay(dAgo(13)),'sum'),kt=await agg('totalCalories',isoDay(dAgo(13)),'sum');const kby={};
-  ka.forEach(x=>{const d=ds(new Date(x.startDate));(kby[d]=kby[d]||{d}).act=Math.round(x.value||0)});kt.forEach(x=>{const d=ds(new Date(x.startDate));(kby[d]=kby[d]||{d}).total=Math.round(x.value||0)});
+  /* калории по дням */
+  const kby={};ka.forEach(x=>{const d=ds(new Date(x.startDate));(kby[d]=kby[d]||{d}).act=Math.round(x.value||0)});kt.forEach(x=>{const d=ds(new Date(x.startDate));(kby[d]=kby[d]||{d}).total=Math.round(x.value||0)});
   if(bad('calories'))h.kcal=(h.kcal||[]).filter(x=>x.d>=lim14);else h.kcal=Object.values(kby).filter(x=>x.act>0||x.total>0).sort((a,b)=>a.d<b.d?-1:1);diag.types.calories={n:h.kcal.filter(x=>x.act>0).length};diag.types.totalCalories={n:h.kcal.filter(x=>x.total>0).length};
-  if(!hcOffT('workouts'))try{const w=(await H.queryWorkouts({startDate:isoDay(dAgo(29)),endDate:end,limit:100,ascending:true})).workouts||[];diag.types.workouts={n:w.length,src:[...new Set(w.map(x=>x.sourceName).filter(Boolean))].slice(0,3)};
-   h.wo=w.map(x=>({t:x.workoutType,s:x.startDate,min:Math.round((x.duration||(Date.parse(x.endDate)-Date.parse(x.startDate))/1000)/60),kcal:x.totalEnergyBurned?Math.round(x.totalEnergyBurned):null,km:x.totalDistance?Math.round(x.totalDistance/100)/10:null,src:x.sourceName})).filter(x=>x.min>0);woFixApply(h)}
-  catch(e){diag.types.workouts={n:0,err:String(e.message||e).slice(0,120)}}else diag.types.workouts={n:0,off:1};
-  const ox=await rd('oxygenSaturation',isoDay(dAgo(13)),500);if(!bad('oxygenSaturation'))h.spo2=ox.length?Math.round(ox[ox.length-1].value):null;
+  if(!bad('oxygenSaturation')){const t=x=>Date.parse(x.endDate||x.startDate)||0,o=ox.reduce((p,x)=>!p||t(x)>t(p)?x:p,null);h.spo2=o?Math.round(o.value):null;h.spo2D=o?ds(new Date(t(o))):null}
   if(typeof kcalFix==='function')kcalFix();try{hcArc()}catch(e){}h.last=Date.now();
   /* h.last — когда считали, h.read — когда хоть что-то реально прочитали */
-  h.noAcc=diag.auth?!(diag.auth.readAuthorized||[]).length&&(diag.auth.readDenied||[]).length>0:(L=>L.length>0&&L.every(bad))(['weight','steps','sleep','heartRate'].filter(t=>!hcOffT(t)));if(!h.noAcc)h.read=h.last;diag.took=Date.now()-diag.at;diag.hrDays=h.hr.slice(-3).map(x=>({d:x.d,avg:x.avg,rest:x.rest,calc:x.calc,cover:x.cover,last:x.last,lastT:x.lastT}));diag.nights=h.sleep.slice(-2).map(n=>({d:n.d,start:n.start,end:n.end,min:n.min}));diag.today={steps:(h.steps.find(x=>x.d===today())||{}).v,kcal:h.kcal.find(x=>x.d===today())||null,hr:h.hr.find(x=>x.d===today())||null};h.diag=diag;hcMsg=h.noAcc?'Нет доступа: данные не обновляются':'';save();
-  if(loud)toast(h.noAcc?'Нет доступа к данным здоровья':added?`Из весов добавлено записей: ${added}`:'Данные обновлены');if(typeof render==='function')render()}
- catch(e){hcMsg='Не получилось прочитать данные: '+String(e.message||e).slice(0,80);h.diag=diag}finally{hcBusy=false;hcLastRun=Date.now();renderHealth();srcPaint()}}
+  h.noAcc=diag.auth?!(diag.auth.readAuthorized||[]).length&&(diag.auth.readDenied||[]).length>0:(L=>L.length>0&&L.every(bad))(['weight','steps','sleep','heartRate'].filter(t=>!hcOffT(t)));if(!h.noAcc)h.read=h.last;diag.took=Date.now()-diag.at;diag.hrDays=h.hr.slice(-3).map(x=>({d:x.d,avg:x.avg,rest:x.rest,calc:x.calc,cover:x.cover,last:x.last,lastT:x.lastT}));diag.nights=h.sleep.slice(-2).map(n=>({d:n.d,start:n.start,end:n.end,min:n.min}));diag.today={steps:(h.steps.find(x=>x.d===today())||{}).v,kcal:h.kcal.find(x=>x.d===today())||null,hr:h.hr.find(x=>x.d===today())||null};h.diag=diag;hcMsg=h.noAcc?'Нет доступа: данные не обновляются':'';
+  const ch=!!loud||sig!==hcSig();if(ch)save();else persist();
+  if(loud)toast(h.noAcc?'Нет доступа к данным здоровья':added?`Из весов добавлено записей: ${added}`:'Данные обновлены');if(ch&&typeof render==='function')render();return ch}
+ catch(e){hcMsg='Не получилось прочитать данные: '+String(e.message||e).slice(0,80);hcState().diag=diag;return false}finally{hcBusy=false;hcLastRun=Date.now();renderHealth();srcPaint()}}
 
 /* ---------- анализ ---------- */
 const avgOf=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
@@ -114,7 +144,7 @@ function restHr(x){if(!x||!x.rest)return null;if(x.rest>=90||(x.min&&x.min>=75))
 /* отрезки тренировок (свои и записанные браслетом): замеры в них не годятся для пульса покоя */
 function hrWoSpans(){const a=[];(S.hist||[]).forEach(h=>{if(h.ts&&h.dur)a.push([h.ts-h.dur*1000,h.ts])});((S.health&&S.health.wo)||[]).forEach(w=>{const t=Date.parse(w.s);if(t)a.push([t,t+(w.min||0)*6e4])});return a}
 /* старые записи сна: не длиннее времени от засыпания до подъёма */
-function sleepFix(){const h=S.health;if(!h||!h.sleep)return;h.sleep.forEach(n=>{const span=(Date.parse(n.end)-Date.parse(n.start))/6e4;const tot=(n.deep||0)+(n.light||0)+(n.rem||0)+(n.awake||0);if(span>0&&(tot>span*1.02||n.min>span*1.02)){const k=span/Math.max(tot,n.min);['deep','light','rem','awake'].forEach(x=>n[x]=Math.round((n[x]||0)*k));n.min=Math.min(Math.round(span),tot>0?n.deep+n.light+n.rem:Math.round(n.min*k))}});
+function sleepFix(){const h=S.health;if(!h||!h.sleep)return;h.sleep.forEach(n=>{const span=(Date.parse(n.end)-Date.parse(n.start))/6e4+(n.nap||0);const tot=(n.deep||0)+(n.light||0)+(n.rem||0)+(n.awake||0);if(span>0&&(tot>span*1.02||n.min>span*1.02)){const k=span/Math.max(tot,n.min);['deep','light','rem','awake'].forEach(x=>n[x]=Math.round((n[x]||0)*k));n.min=Math.min(Math.round(span),tot>0?n.deep+n.light+n.rem:Math.round(n.min*k))}});
  (h.hr||[]).forEach(x=>{if(x.rest&&x.cover==null&&(x.rest>90||x.rest>=x.avg-3))x.rest=null})}
 function sleepScore(n){if(!n)return null;const h=n.min/60;let s=h>=7&&h<=9?60:h<7?Math.max(0,60-(7-h)*22):Math.max(40,60-(h-9)*10);
  if(n.staged){const dp=n.deep/n.min,rm=n.rem/n.min;s+=dp>=.15?16:dp>=.1?10:dp>=.05?5:0;s+=!(n.rem>0)?8:rm>=.18?12:rm>=.12?8:rm>=.06?4:0}else s+=18;
@@ -127,7 +157,7 @@ function healthReport(){const h=hcState();const td=today();const R={cards:[],tip
  const sl=nightsLast(8);const last=sl[sl.length-1];
  if(last){const sc=sleepScore(last);const av=avgOf(sl.map(n=>n.min));const t=[];
   if(last.min<360)t.push('Меньше 6 часов сна: сегодня тренируйся легче или возьми только велик. Мышцы и вес уходят лучше, когда спишь 7–9 часов.');
-  else if(last.min<420)t.push('Сна чуть меньше нормы. Попробуй лечь на 30–40 минут раньше.');
+  else if(last.min<SLEEP_LOW)t.push(sc>=85?'Сон качественный, но короче 7 часов. Попробуй лечь на 30–40 минут раньше.':'Сна чуть меньше нормы. Попробуй лечь на 30–40 минут раньше.');
   else t.push('По длительности сон в норме, организм восстановился.');
   if(last.staged){const dp=Math.round(last.deep/last.min*100);if(dp<10)t.push(`Глубокого сна мало (${dp}%). Помогают: прохладная спальня, без экрана и еды за час до сна, без кофе после обеда.`);else if(dp>=15)t.push(`Глубокий сон ${dp}%: хороший показатель, это главное время восстановления мышц.`)}
   if(last.awake>40)t.push(`Ночью ты не спал около ${last.awake} мин. Частые пробуждения бывают от духоты, алкоголя и плотного ужина.`);
@@ -138,7 +168,7 @@ function healthReport(){const h=hcState();const td=today();const R={cards:[],tip
  const st7=stepsLast(7),stPrev=stepsLast(7,7).filter(x=>x.v>0),SG=hlGoals().steps;
  if(st7.some(x=>x.v>0)){const av=stepsAvg(st7);const pv=stPrev.length>=4?stepsAvg(stPrev):null;const hit=st7.filter(x=>x.v>=SG).length;const t=[];
   if(av<4000)t.push(`В среднем ${av.toLocaleString('ru-RU')} шагов в день: это мало. Для похудения шаги важны не меньше тренировок. Начни с +1 500 шагов в день: 15 минут пешком после еды.`);
-  else if(av<SG)t.push(`В среднем ${av.toLocaleString('ru-RU')} шагов. До цели ${SG.toLocaleString('ru-RU')} не хватает около ${Math.round((SG-av)/100)} минут ходьбы в день.`);
+  else if(av<SG)t.push(`В среднем ${av.toLocaleString('ru-RU')} шагов в день. До цели ${SG.toLocaleString('ru-RU')} не хватает около ${Math.round((SG-av)/100)} минут ходьбы в день.`);
   else t.push(`В среднем ${av.toLocaleString('ru-RU')} шагов в день: цель выполняется, это около ${Math.round(av*.045)} ккал в день дополнительно.`);
   if(pv){const ch=Math.round((av-pv)/Math.max(1,pv)*100);if(ch>=10)t.push(`Ты ходишь на ${ch}% больше, чем неделей раньше. Так держать!`);else if(ch<=-15)t.push(`Шагов на ${-ch}% меньше, чем неделей раньше.`)}
   const low=st7.filter(x=>x.d!==td&&x.v>0&&x.v<2500).length;if(low>=2)t.push(`${low} дня почти без движения. В дни без тренировки добавь прогулку 30 минут.`);
@@ -148,11 +178,11 @@ function healthReport(){const h=hcState();const td=today();const R={cards:[],tip
  const hr=h.hr.filter(x=>x.d>=dAgo(6));const hL=hr[hr.length-1];
  if(hL){const rNow=restHr(hL);const rb=restBase(),base=rb?Math.round(rb):null;const t=[];
   if(rNow){if(rNow<60)t.push(`Пульс в покое ${rNow}: как у тренированного человека.`);else if(rNow<=75)t.push(`Пульс в покое ${rNow}: норма. По мере тренировок он будет снижаться, это признак роста выносливости.`);else t.push(`Пульс в покое ${rNow}: выше желаемого (до 75). Регулярный велотренажёр 3 раза в неделю обычно снижает его на 5–10 ударов за 2–3 месяца.`);
-   if(base&&rNow-base>=7)t.push(`Сегодня пульс в покое на ${rNow-base} выше обычного. Так бывает при недосыпе, стрессе или начале простуды: снизь нагрузку.`)}
+   if(base&&hL.d>=dAgo(1)&&rNow-base>=7)t.push(`${hL.d===td?'Сегодня':'Вчера'} пульс в покое на ${rNow-base} выше обычного. Так бывает при недосыпе, стрессе или начале простуды: снизь нагрузку.`)}
   if(!rNow)t.push('Пульса покоя нет: устройство передало пульс только за короткие отрезки (обычно это тренировки). Включи «Пульс в фоне» в «Аккаунт» → «Мои устройства»: после получаса замеров появится оценка, а после ночи точное значение.');
   const age=S.profile.age||35;const mx=220-age;t.push(`Твои зоны для велотренажёра: жиросжигание ${Math.round(mx*.6)}–${Math.round(mx*.7)}, кардио ${Math.round(mx*.7)}–${Math.round(mx*.8)} ударов в минуту.`);
   if(hL.max>mx*.95)t.push(`Максимум за день ${hL.max}: близко к пределу (${mx}). Если это не интенсивная тренировка, следи за самочувствием.`);
-  R.cards.push({k:'hr',ico:'❤️',n:'Пульс',v:(rNow||hL.avg)+'',sub:`${rNow?'в покое':'средний за замеры, покоя нет'} · ${hL.min&&hL.max?'за день '+hL.min+'–'+hL.max:'среднее '+hL.avg}`,col:!rNow||rNow<=75?'var(--ok)':rNow<=85?'var(--warn)':'var(--bad)',week:hr,tips:t})}
+  R.cards.push({k:'hr',ico:'❤️',n:'Пульс',v:(rNow||hL.avg)+'',sub:`${rNow?'в покое':'средний за замеры, покоя нет'}${hL.d===td?'':' · '+dshort(hL.d)} · ${hL.min&&hL.max?'за день '+hL.min+'–'+hL.max:'среднее '+hL.avg}`,col:!rNow||rNow<=75?'var(--ok)':rNow<=85?'var(--warn)':'var(--bad)',week:hr,tips:t})}
  /* расход калорий: свой расчёт (обмен + шаги + тренировки), данные браслета как справка */
  {const b=dayBurn(td);const kc=(h.kcal||[]).filter(x=>x.d>=dAgo(6));const wk=[];for(let i=6;i>=0;i--){const d=dAgo(i);const x=dayBurn(d);wk.push({d,v:x.total,b:x})}const t=[];
   t.push(`Сегодня: основной обмен ${b.bmr.toLocaleString('ru-RU')} + шаги ${b.steps} + тренировки ${b.wo} = ${b.total.toLocaleString('ru-RU')} ккал. Расход растёт в течение дня: к основному обмену прибавляются шаги и тренировки.`);t.push(lastM('fat')!=null?'Основной обмен посчитан по составу тела (вес и процент жира).':'Основной обмен посчитан по весу, росту, возрасту и полу. Запишешь процент жира в «Теле», расчёт станет точнее и число может измениться.');
@@ -183,9 +213,10 @@ function healthReport(){const h=hcState();const td=today();const R={cards:[],tip
   t.push(`Белок: ${Math.round((G||w)*1.6)}–${Math.round((G||w)*2)} г в день, чтобы при похудении сохранялись мышцы.`);
   R.cards.push({k:'body',ico:'⚖️',n:'Состав тела',v:num(w)+' кг',sub:(b?'ИМТ '+num(b.toFixed(1)):'')+(f!=null?' · жир '+Math.round(f)+'%':''),col:b&&b<25?'var(--ok)':b&&b<30?'var(--warn)':'var(--bad)',tips:t})}
  /* готовность к тренировке */
- const sc=last&&last.d>=dAgo(1)?sleepScore(last):null;const rN=restHr(hL),rB=restBase();
- if(sc!=null||(rN&&rB)){let r=sc!=null?sc:75;if(rN&&rB)r-=Math.max(0,rN-rB)*3;r=Math.max(10,Math.min(100,Math.round(r)));
-  R.ready={v:r,t:r>=75?'Готов к полной тренировке':r>=55?'Тренируйся, но без рекордов':'Сегодня лучше лёгкая нагрузка или отдых',/* 6.25: из чего сложилось число, для окна readySheet */sc,night:sc!=null?last:null,rN:rN&&rB?rN:null,rB:rN&&rB?rB:null,pen:rN&&rB?Math.round(Math.max(0,rN-rB)*3):0}}
+ const sc=last&&last.d>=dAgo(1)?sleepScore(last):null;const rN=restNow(),rB=restBase();
+ /* штраф за пульс считается один раз целым числом: слагаемые в окне «Готовность» должны давать показанное */
+ if(sc!=null||(rN&&rB)){const pen=rN&&rB?Math.round(Math.max(0,rN-rB)*3):0,r=Math.max(10,Math.min(100,(sc!=null?sc:75)-pen));
+  R.ready={v:r,t:r>=75?'Готов к полной тренировке':r>=55?'Тренируйся, но без рекордов':'Сегодня лучше лёгкая нагрузка или отдых',/* 6.25: из чего сложилось число, для окна readySheet */sc,night:sc!=null?last:null,rN:rN&&rB?rN:null,rB:rN&&rB?rB:null,pen}}
  R.tips=R.cards.flatMap(c=>c.tips.slice(0,1));return R}
 
 /* ---------- экран ---------- */
@@ -193,9 +224,8 @@ function bars(list,val,goal,lab){const mx=Math.max(goal||0,...list.map(val),1);r
 /* ===== вкладка «Здоровье»: кольца дня, сводка, сетка карточек; всё открывается по нажатию ===== */
 const HL_C={kcal:'#f2683c',steps:'#58b947',min:'#3aa0e8'};
 function hlGoals(){const g=S.settings.hgoals=S.settings.hgoals||{};return{kcal:g.kcal||500,steps:g.steps||STEP_GOAL,min:g.min||30}}
-function hlToday(){const td=today(),h=hcState(),b=dayBurn(td),st=stepsDay(td);
- const app=S.hist.filter(x=>x.date===td).reduce((a,x)=>a+(x.dur||0)/60,0);const band=(h.wo||[]).filter(x=>ds(new Date(x.s))===td).reduce((a,x)=>a+(x.min||0),0);
- return{kcal:b.steps+b.wo,steps:st.v,km:st.km,min:Math.round(Math.max(app,band)),burn:b}}
+function hlToday(){const td=today(),b=dayBurn(td),st=stepsDay(td);
+ return{kcal:b.steps+b.wo,steps:st.v,km:st.km,min:woMinDay(td),burn:b}}
 /* кольцо может идти на второй и третий круг: каждый круг ярче, у конца дуги тень, чтобы было видно, где она сейчас */
 const HL_LAP={kcal:['#f2683c','#ff9a3d','#ffd24a','#fff09a'],steps:['#58b947','#8be04e','#d4f25a','#f2ffa0'],min:['#3aa0e8','#4fd0f5','#9af0ff','#d8fbff']};
 function hlRings(t,g){const rr=[80,59,38],k=['kcal','steps','min'];return`<svg viewBox="0 0 200 200" width="210" height="210" role="img" aria-label="Кольца дня">${k.map((x,i)=>{const r=rr[i],c=2*Math.PI*r,q=Math.max(0,Math.min(3.999,t[x]/g[x])),lap=Math.floor(q),p=lap?q-lap:q>0?Math.max(.015,q):0,col=n=>HL_LAP[x][Math.min(n,3)];
@@ -220,9 +250,9 @@ function renderHealth(){const box=$('healthBox');if(!box)return;const h=hcState(
  let c;
  html+=(c=C('sleep'))?card('data-hc="sleep"','🛏','#8b7cf6','Сон',c.v,dshort(c.night.d)+' · '+scoreWord(c.score),`<div class="qbar"><i style="left:${Math.max(3,Math.min(97,c.score))}%"></i></div>`):none('sleep','🛏','#8b7cf6','Сон','из сторонних данных');
  html+=(c=C('hr'))?card('data-hc="hr"','❤','#f0564f','Пульс',c.v+' <small style="font-size:13px;font-weight:600">уд/мин</small>',c.sub,hlMini(c.week.map(x=>restHr(x)||0),'#f0564f')):none('hr','❤','#f0564f','Пульс','нужно устройство с пульсом');
- html+=h.spo2?card('data-hn="spo2"','O₂','#ef6a5b','Кислород в крови',h.spo2+'%',h.spo2>=95?'норма':'ниже нормы'):none('spo2','O₂','#ef6a5b','Кислород в крови','нужен датчик кислорода');
+ html+=h.spo2?card('data-hn="spo2"','O₂','#ef6a5b','Кислород в крови',h.spo2+'%',(h.spo2>=95?'норма':'ниже нормы')+(h.spo2D&&h.spo2D!==today()?' · '+dshort(h.spo2D):'')):none('spo2','O₂','#ef6a5b','Кислород в крови','нужен датчик кислорода');
  {const ws=S.meas.filter(m=>m.weight).slice(-12);const w=ws.length?ws[ws.length-1]:null;const cl=compLast(),bc=cl&&cl.c;
-  html+=w?card('data-hc="body"','⚖','#35c26b','Вес',num(w.weight)+' кг',dshort(w.date)+(cl?' · жир '+num(cl.m.fat)+'%':''),ws.length>1?hlMini(ws.map(x=>x.weight-Math.min(...ws.map(y=>y.weight))+1),'#35c26b'):''):card('data-body="weight" data-x="body"','⚖','#35c26b','Вес','<span class="mut" style="font-size:15px;font-weight:600">нет данных</span>','запиши вес или встань на весы');
+  html+=w?card('data-hc="body"','⚖','#35c26b','Вес',num(w.weight)+' кг',dshort(w.date)+(cl?' · жир '+num(cl.m.fat)+'%'+(cl.m.date!==w.date?' ('+dshort(cl.m.date)+')':''):''),ws.length>1?hlMini(ws.map(x=>x.weight-Math.min(...ws.map(y=>y.weight))+1),'#35c26b'):''):card('data-body="weight" data-x="body"','⚖','#35c26b','Вес','<span class="mut" style="font-size:15px;font-weight:600">нет данных</span>','запиши вес или встань на весы');
   if(bc)html+=card('data-body="score"','🧍','#19b5a5','Оценка тела',bc.score+' <small style="font-size:13px;font-weight:600">из 100</small>',bc.type+' · '+dshort(cl.m.date),`<div class="qbar"><i style="left:${Math.max(3,Math.min(97,bc.score))}%"></i></div>`)}
  html+=(c=C('load'))?card('data-hc="load"','⚡','#8b7cf6','Кардиобаллы',c.v,c.sub,hlMini(c.week.map(x=>x.v),'#8b7cf6')):none('load','⚡','#8b7cf6','Кардиобаллы','нужен пульс или тренировки');
  if((c=C('steps')))html+=card('data-hc="steps"','👟','#58b947','Шаги за неделю',nf(c.avg),'в среднем за день',hlMini(c.week.map(x=>x.v),'#58b947'));
@@ -260,7 +290,7 @@ document.addEventListener('click',e=>{let b;
 function hcArc(){const h=hcState();const a=h.arc=h.arc||{};['st','km','sl','rh','kc','hn','hx','ha','mn','ld'].forEach(k=>a[k]=a[k]||{});(h.steps||[]).forEach(x=>{if(x.v>0)a.st[x.d]=x.v;if(x.km>0)a.km[x.d]=x.km});(h.sleep||[]).forEach(n=>{if(n.min>0)a.sl[n.d]=n.min});
  (h.hr||[]).forEach(x=>{const r=restHr(x);if(r)a.rh[x.d]=r;else delete a.rh[x.d];if(x.max){a.hn[x.d]=x.min;a.hx[x.d]=x.max;a.ha[x.d]=x.avg}});/* свежие 14 дней пересчитываем всегда; старые дни с тренировкой дозаполняем, если их нет в архиве; дни с удалённой тренировкой (ARC_X) пересчитываем заново */
  {const DS=new Set(),NEW=new Set(),FX=new Set(window.ARC_X||[]);window.ARC_X=[];for(let i=0;i<14;i++){DS.add(dAgo(i));NEW.add(dAgo(i))}(S.hist||[]).forEach(x=>{if(x.date&&(a.mn[x.date]==null||a.kc[x.date]==null))DS.add(x.date)});FX.forEach(d=>DS.add(d));
- DS.forEach(d=>{try{const fx=FX.has(d),nw=NEW.has(d)||fx;const b=dayBurn(d);if(a.st[d]||b.wo){if(nw||a.kc[d]==null)a.kc[d]=b.total}else if(fx)delete a.kc[d];const ap=S.hist.filter(x=>x.date===d).reduce((s,x)=>s+(x.dur||0)/60,0),bd=(h.wo||[]).filter(x=>ds(new Date(x.s))===d).reduce((s,x)=>s+(x.min||0),0);const mn=Math.round(Math.max(ap,bd));if(mn){if(nw||a.mn[d]==null)a.mn[d]=mn}else if(fx)delete a.mn[d];const ld=loadDay(d);if(ld){if(nw||a.ld[d]==null)a.ld[d]=ld}else if(fx)delete a.ld[d]}catch(e){}})}
+ DS.forEach(d=>{try{const fx=FX.has(d),nw=NEW.has(d)||fx;const b=dayBurn(d);if(a.st[d]||b.wo){if(nw||a.kc[d]==null)a.kc[d]=b.total}else if(fx)delete a.kc[d];const mn=woMinDay(d);if(mn){if(nw||a.mn[d]==null)a.mn[d]=mn}else if(fx)delete a.mn[d];const ld=loadDay(d);if(ld){if(nw||a.ld[d]==null)a.ld[d]=ld}else if(fx)delete a.ld[d]}catch(e){}})}
  /* история, загруженная через ИИ (S.himp): заполняет только пустые дни, свежие данные с устройства не трогает */
  try{const I=(S.himp||{}).days||{};const KS=['st','km','sl','rh','kc','hn','hx','ha','mn'];for(const d in I){const x=I[d];KS.forEach(k=>{if(x[k]!=null&&x[k]>0&&a[k][d]==null)a[k][d]=x[k]})}
   const W={};((S.himp||{}).wo||[]).forEach(w=>{W[w.d]=(W[w.d]||0)+(w.min||0)});for(const d in W)if(W[d]&&a.mn[d]==null)a.mn[d]=Math.round(W[d])}catch(e){}
@@ -311,21 +341,24 @@ if(hcState().on)setTimeout(()=>hcSync(),1500);
 
 /* ---------- загрузка истории с выбранной даты ---------- */
 let hcHistBusy=false;
-async function hcHistory(from){const H=HC(),h=hcState();if(!H||!h.on)throw new Error('Сторонние данные не подключены');if(hcHistBusy)return null;hcHistBusy=true;
- const R={from,st:0,sl:0,hr:0,rh:0,w:0,wo:0,first:null,err:[]};const a=hcArc();const end=new Date().toISOString();const start=isoDay(from);
+async function hcHistory(from){const H=HC();if(!H||!hcState().on)throw new Error('Сторонние данные не подключены');if(hcHistBusy)return null;hcHistBusy=true;
+ const R={from,st:0,sl:0,hr:0,rh:0,w:0,wo:0,first:null,err:[]};const end=new Date().toISOString();const start=isoDay(from);
  const seen=d=>{if(!R.first||d<R.first)R.first=d};
  try{
   const ag=async(t,agr)=>{if(hcOffT(t))return[];try{return(await H.queryAggregated({dataType:t,startDate:start,endDate:end,bucket:'day',aggregation:agr})).samples||[]}catch(e){R.err.push(t+': '+String(e.message||e).slice(0,80));return[]}};
-  (await ag('steps','sum')).forEach(x=>{const d=ds(new Date(x.startDate)),v=Math.round(x.value||0);if(v>0){if(!a.st[d]||a.st[d]<v){a.st[d]=v}R.st++;seen(d)}});
-  (await ag('heartRate',['average','min','max'])).forEach(x=>{const v=x.values||{};const d=ds(new Date(x.startDate));if(v.max>0&&!a.hx[d]){a.ha[d]=Math.round(v.average||0);a.hn[d]=Math.round(v.min||0);a.hx[d]=Math.round(v.max)}if(v.max>0){R.hr++;seen(d)}});
+  /* сначала всё читаем, потом записываем: за время чтения облако могло заменить S, и загруженное пропадало */const rSt=await ag('steps','sum'),rHr=await ag('heartRate',['average','min','max']);
   /* чтение записей кусками по 30 дней */
   const chunks=[];for(let t=Date.parse(start);t<Date.now();t+=30*864e5)chunks.push([new Date(t).toISOString(),new Date(Math.min(t+30*864e5,Date.now())).toISOString()]);
   const rd=async(t,lim)=>{let out=[];if(hcOffT(t))return out;for(const c of chunks){try{out=out.concat((await H.readSamples({dataType:t,startDate:c[0],endDate:c[1],limit:lim,ascending:true})).samples||[])}catch(e){R.err.push(t+': '+String(e.message||e).slice(0,80));break}}return out};
-  hcParseSleep(await rd('sleep',5000)).forEach(n=>{if(n.min>0){if(!a.sl[n.d])a.sl[n.d]=n.min;R.sl++;seen(n.d)}});
-  (await rd('restingHeartRate',1000)).forEach(s=>{const d=ds(new Date(s.startDate)),v=Math.round(s.value);if(v>=30&&v<=110){if(!a.rh[d])a.rh[d]=v;R.rh++}});
-  const put=key=>s=>{const d=ds(new Date(s.startDate));let v=s.value;if(!(v>0))return;v=Math.round(v*10)/10;let r=S.meas.find(m=>m.date===d);if(!r){r={date:d};S.meas.push(r)}r.src=r.src||{};if(r[key]==null||r.src[key]==='hc'){if(r[key]!==v)R.w++;r[key]=v;r.src[key]='hc';seen(d)}};
-  (await rd('weight',1000)).forEach(put('weight'));(await rd('bodyFat',1000)).forEach(put('fat'));S.meas.sort((x,y)=>x.date<y.date?-1:1);
-  if(!hcOffT('workouts'))try{const w=(await H.queryWorkouts({startDate:start,endDate:end,limit:1000,ascending:true})).workouts||[];const by={};w.forEach(x=>{const d=ds(new Date(x.startDate)),m=Math.round((x.duration||(Date.parse(x.endDate)-Date.parse(x.startDate))/1000)/60);if(m>0){by[d]=(by[d]||0)+m;R.wo++;seen(d)}});Object.keys(by).forEach(d=>{if(!a.mn[d]||a.mn[d]<by[d])a.mn[d]=by[d]})}catch(e){R.err.push('workouts: '+String(e.message||e).slice(0,80))}
+  const rS=await rd('sleep',5000),rRh=await rd('restingHeartRate',1000),rW=await rd('weight',1000),rF=await rd('bodyFat',1000);let rWo=[];
+  if(!hcOffT('workouts'))try{for(const c of chunks)rWo=rWo.concat((await H.queryWorkouts({startDate:c[0],endDate:c[1],limit:1000,ascending:true})).workouts||[])}catch(e){R.err.push('workouts: '+String(e.message||e).slice(0,80))}
+  const h=hcState(),a=hcArc();
+  rSt.forEach(x=>{const d=ds(new Date(x.startDate)),v=Math.round(x.value||0);if(v>0){if(!a.st[d]||a.st[d]<v){a.st[d]=v}R.st++;seen(d)}});
+  rHr.forEach(x=>{const v=x.values||{};const d=ds(new Date(x.startDate));if(v.max>0&&!a.hx[d]){a.ha[d]=Math.round(v.average||0);a.hn[d]=Math.round(v.min||0);a.hx[d]=Math.round(v.max)}if(v.max>0){R.hr++;seen(d)}});
+  hcParseSleep(rS).forEach(n=>{if(n.min>0){if(!a.sl[n.d])a.sl[n.d]=n.min;R.sl++;seen(n.d)}});
+  rRh.forEach(s=>{const d=ds(new Date(s.startDate)),v=Math.round(s.value);if(v>=30&&v<=110){if(!a.rh[d])a.rh[d]=v;R.rh++}});
+  const put=key=>s=>{const d=hcPutMeas(key,s);if(d){R.w++;seen(d)}};rW.forEach(put('weight'));rF.forEach(put('fat'));S.meas.sort((x,y)=>x.date<y.date?-1:1);
+  {const by={},sn=new Set();/* запись на границе кусков приходит дважды */rWo.filter(x=>!sn.has(x.startDate)&&sn.add(x.startDate)).forEach(x=>{const d=ds(new Date(x.startDate)),m=Math.round((x.duration||(Date.parse(x.endDate)-Date.parse(x.startDate))/1000)/60);if(m>0){by[d]=(by[d]||0)+m;R.wo++;seen(d)}});Object.keys(by).forEach(d=>{if(!a.mn[d]||a.mn[d]<by[d])a.mn[d]=by[d]})}
   h.histFrom=from;h.histRes=R;save();if(typeof dbgLog==='function')dbgLog('health','история с '+from+': '+JSON.stringify(R).slice(0,300));return R}
  finally{hcHistBusy=false}}
 function hcHistSheet(){const h=hcState();const def=h.histFrom||dAgo(90);const fd=d=>d.slice(8)+'.'+d.slice(5,7)+'.'+d.slice(0,4);
@@ -347,6 +380,22 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-dev=hcHist]')||
 function woFixApply(h){const F=S.woFix||{};if(!h||!h.wo)return;h.wo=h.wo.filter(w=>!(F[w.s]&&F[w.s].del)).map(w=>{const f=F[w.s];if(!f)return w;const o=Object.assign({},w,f);o.fx=1;return o})}
 /* похоже на ошибку браслета: долго, но почти без калорий */
 const woOdd=w=>w.min>=150&&(!w.kcal||w.kcal/w.min<1.5);
+/* 6.28: тренировки, которые записало только устройство: в истории NookFit их нет, но энергию на них потратили. Калории берём с устройства,
+   а без них оцениваем по виду и минутам. Совпавшие по времени с историей не считаем второй раз: их калории уже в histKcal.
+   steps — сколько шагов прошло внутри ходьбы или бега (темп в минуту): эти шаги в расходе за шаги не повторяются */
+const WO_MET={running:8,walking:3.5,cycling:6,biking:6,hiking:5.5,swimming:6,yoga:2.5,elliptical:5,rowing:6,stairClimbing:6,other:4},WO_CAD={walking:100,hiking:100,running:160};
+function bandOnly(d,all){/* all — без сверки с историей, только без повторов из двух приложений */const L=((S.health&&S.health.wo)||[]).filter(x=>x.s&&x.min>0&&ds(new Date(x.s))===d&&(all||!(woOdd(x)&&!x.kcal)));if(!L.length)return[];
+ /* у записи без времени (вписана вручную) пересечение не проверить: считаем, что это она и есть */if(!all&&S.hist.some(h=>h.date===d&&!h.ts))return[];
+ const T=all?[]:S.hist.filter(h=>h.ts&&h.dur&&Math.abs(h.ts-Date.parse(d+'T12:00'))<2*864e5).map(h=>[h.ts-h.dur*1000,h.ts]),out=[],w=wAt(d)||80;
+ L.map(x=>({x,a:Date.parse(x.s),b:Date.parse(x.s)+x.min*6e4})).sort((p,q)=>(q.x.kcal||0)-(p.x.kcal||0)).forEach(({x,a,b})=>{if(T.some(t=>Math.min(b,t[1])-Math.max(a,t[0])>=Math.min(b-a,t[1]-t[0],6e5)*.5))return;T.push([a,b]);
+  out.push({min:x.min,kcal:x.kcal||Math.round((WO_MET[x.t]||4.5)*w*x.min/60),steps:(WO_CAD[x.t]||0)*x.min})});return out}
+/* минуты активности за день: свои тренировки и то, что записало только устройство */
+function woMinDay(d){const ap=S.hist.filter(x=>x.date===d).reduce((s,x)=>s+(x.dur||0)/60,0)+bandOnly(d).reduce((s,x)=>s+x.min,0),bd=bandOnly(d,1).reduce((s,x)=>s+x.min,0);return Math.round(Math.max(ap,bd))}
+/* замеры, которые человек удалил или исправил: источник отдаёт их при каждом чтении заново, поэтому помним «день|показатель|значение» (S.measX) */
+function measGone(m,keep){['weight','fat'].forEach(k=>{if(m[k]!=null&&m[k]!==keep[k])(S.measX=S.measX||{})[m.date+'|'+k+'|'+m[k]]=1})}
+/* вес и жир из источника в замеры; ручные записи не трогаем. Возвращает дату, если что-то записано */
+function hcPutMeas(key,s){const d=ds(new Date(s.startDate));let v=s.value;if(!(v>0))return'';v=Math.round(v*10)/10;if((S.measX||{})[d+'|'+key+'|'+v])return'';
+ let r=S.meas.find(m=>m.date===d);if(!r){r={date:d};S.meas.push(r)}r.src=r.src||{};/* запомненное значение, которое снова стоит в записи, вернули из корзины: оно уже решение человека */if(r[key]!=null&&(r.src[key]!=='hc'||(S.measX||{})[d+'|'+key+'|'+r[key]]))return'';const ch=r[key]!==v;r[key]=v;r.src[key]='hc';return ch?d:''}
 function bandWoEdit(s){const h=hcState(),w=(h.wo||[]).find(x=>x.s===s);if(!w)return;const d=ds(new Date(w.s)),T=['running','walking','cycling','strengthTraining','hiking','swimming','yoga','elliptical','rowing','stairClimbing','other'];let t=WO_N[w.t]?w.t:'other';
  const tm=new Date(w.s).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
  sheet(`<h2>Тренировка</h2><div class="mut sm">${dshort(d)}, начало ${tm}${w.src?' · '+esc(w.src):''}. Пришла из сторонних данных. Устройства иногда пишут лишнее: правка или удаление сохранятся и при следующей загрузке данных.</div>

@@ -50,11 +50,17 @@ function normDays(L,goal,o){const F=L.filter(q=>q.v>0&&normState(q.v,goal,Object
 function stepsDay(d){const h=hcState(),x=h.steps.find(q=>q.d===d),a=h.arc||{},v=x&&x.v>0?x.v:+(a.st||{})[d]||0;return{d,v,km:(x&&x.km)||+(a.km||{})[d]||0}}
 /* последние n дней по порядку, пропуски = 0 */
 function stepsLast(n,off){const out=[];for(let i=n-1;i>=0;i--)out.push(stepsDay(dAgo(i+(off||0))));return out}
-/* среднее везде одинаково: по дням, где есть данные, вместе с сегодняшним */
-function stepsAvg(L){const a=L.filter(x=>x.v>0);return a.length?Math.round(a.reduce((s,x)=>s+x.v,0)/a.length):0}
+/* меньше этого сна (минут) советуем лечь раньше. Ровно с 7 часов совет спорил с оценкой: 6 ч 59 мин — «100 из 100» и «чуть меньше нормы» */
+const SLEEP_LOW=405;
+/* среднее шагов, расхода и активности везде одинаково: по законченным дням с данными. Сегодняшний неполный день каждое утро тянул
+   его вниз («до цели не хватает», «на 12% меньше»), а к вечеру всё проходило само. Он в счёте, только если других дней нет */
+function daysFull(L){const a=L.filter(x=>x.v>0),p=a.filter(x=>x.d!==today());return p.length?p:a}
+function stepsAvg(L){const a=daysFull(L);return a.length?Math.round(a.reduce((s,x)=>s+x.v,0)/a.length):0}
 /* ночь: с фазами, если они есть, иначе только длительность из архива */
 function nightDay(d){const h=hcState(),n=h.sleep.find(q=>q.d===d);if(n)return n;const m=+((h.arc||{}).sl||{})[d]||0;return m?{d,min:m,arc:true}:null}
 function nightsLast(n){const out=[];for(let i=n-1;i>=0;i--){const x=nightDay(dAgo(i));if(x)out.push(x)}return out}
+/* пульс покоя «сейчас»: только за сегодня или вчера, как и сон. Если браслет не носили, старое число за сегодняшнее не выдаём */
+function restNow(){const L=hcState().hr,x=L[L.length-1];return x&&x.d>=dAgo(1)?restHr(x):null}
 /* обычный пульс покоя: среднее за 7 дней без последнего дня; одно число для готовности и подсказок */
 function restBase(){const L=hcState().hr.filter(x=>x.d>=dAgo(6));if(L.length<3)return null;return avgOf(L.slice(0,-1).map(restHr).filter(Boolean))}
 /* нет доступа к данным здоровья ни по одному пункту: числа на экранах старые, об этом надо сказать */

@@ -33,14 +33,14 @@ function dvAfter(){if($('stg').classList.contains('on'))renderSet();if($('onb').
 /* подключение пульса с проверкой: ждём живое значение */
 async function dvHr(x){const B=BLE();
  /* прежний датчик не теряем: если новый не дал пульс, возвращаем его */
- const old={id:S.settings.hrDevice||'',name:S.settings.hrName||''};let back=async()=>{back=()=>{};if(!old.id||old.id===x.id||S.settings.hrDevice!==x.id)return;if(HR.id===x.id)await hrDisconnect();S.settings.hrDevice=old.id;S.settings.hrName=old.name;save();dvLog('возвращён прежний датчик');dvAfter()};
+ const old={id:S.settings.hrDevice||'',name:S.settings.hrName||''};let back=async()=>{back=()=>{};if(!old.id||old.id===x.id||S.settings.hrDevice!==x.id)return;if(HR.id===x.id)await hrDisconnect();S.settings.hrDevice=old.id;S.settings.hrName=old.name;save();dvLog('возвращён прежний датчик');hbgDev();dvAfter()};
  const type=/band|watch|часы|браслет|amazfit|fit/i.test(x.name)?'band':'hr';
  sheet(`<div style="text-align:center"><h2>❤ ${esc(x.name)}</h2><div style="font-size:64px;font-weight:800;margin:10px 0 0" id="dvBpm">—</div><div class="mut" id="dvHs">Подключаюсь…</div><div class="mut xs" id="dvBat" style="margin-top:6px"></div></div><button class="btn sec" id="dvX" style="margin-top:16px">Закрыть</button>`,el=>{el.querySelector('#dvX').onclick=()=>{clearInterval(dvHr.t);const no=!dvHr.ok&&HR.id;closeSheet();dvAfter();if(no)back()}});
  try{if(HR.id&&HR.id!==x.id)await hrDisconnect();S.settings.hrDevice=x.id;S.settings.hrName=x.name;const d=dvSaveDev(type,x);
   if(!HR.id)await hrConnect(false,true);
   if(!HR.id){back();const s=$('dvHs');if(s)s.textContent='Не удалось подключиться. Проверь, что устройство рядом и не занято другим приложением.';dvLog('пульс: нет подключения');return}
   const t0=Date.now();clearInterval(dvHr.t);dvHr.ok=0;dvHr.no=0;dvHr.t=setInterval(()=>{const b=$('dvBpm'),s=$('dvHs');if(!b){clearInterval(dvHr.t);if(!dvHr.ok)back();return}const v=hrLive();
-   if(v&&Date.now()-HR.at<5000){b.textContent=v;s.textContent='Подключено, пульс идёт ✓';s.style.color='var(--ok)';if(!dvHr.ok){dvHr.ok=1;d.seen=Date.now();save();dvLog('пульс идёт: '+v)}}
+   if(v&&Date.now()-HR.at<5000){b.textContent=v;s.textContent='Подключено, пульс идёт ✓';s.style.color='var(--ok)';if(!dvHr.ok){dvHr.ok=1;d.seen=Date.now();save();hbgDev();dvLog('пульс идёт: '+v)}}
    else if(Date.now()-t0>20000){s.textContent='Связь есть, но пульс не приходит. Включи на устройстве передачу пульса и попробуй снова.';s.style.color='var(--warn)';if(!dvHr.no){dvHr.no=1;dvLog('связь есть, пульса нет')}}
    else s.textContent='Связь есть, жду пульс…'},700);
   try{const r=await B.read({deviceId:x.id,service:DV_BAT_S,characteristic:DV_BAT_C});const b=hexBytes(r.value)[0];if(b>=0&&b<=100){d.bat=b;save();const e=$('dvBat');if(e)e.textContent='Заряд '+b+'%';dvLog('заряд '+b+'%')}}catch(e){dvLog('заряд не читается: '+String(e&&e.message||e).slice(0,80))}}

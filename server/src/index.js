@@ -114,7 +114,7 @@ function recovery(s) {
 }
 /* сон: не длиннее окна от засыпания до подъёма (старые версии приложения могли прислать задвоенные ночи); нет фаз = null, а не 0 */
 function sleepOut(n) {
-  const span = (Date.parse(n.end) - Date.parse(n.start)) / 6e4; let min = n.min, f = { deep: n.deep || 0, light: n.light || 0, rem: n.rem || 0, awake: n.awake || 0 };
+  const span = (Date.parse(n.end) - Date.parse(n.start)) / 6e4 + (+n.nap || 0) /* дневной сон входит в сумму, но не в «заснул – проснулся» */; let min = n.min, f = { deep: n.deep || 0, light: n.light || 0, rem: n.rem || 0, awake: n.awake || 0 };
   const tot = f.deep + f.light + f.rem + f.awake;
   if (span > 0 && Math.max(tot, min) > span * 1.02) { const k = span / Math.max(tot, min); for (const x in f) f[x] = Math.round(f[x] * k); min = Math.min(Math.round(span), tot > 0 ? f.deep + f.light + f.rem : Math.round(min * k)); }
   const st = !!n.staged;

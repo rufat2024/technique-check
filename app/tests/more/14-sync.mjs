@@ -47,7 +47,7 @@ export default async({test,ok,ev,fresh,SRVR,idle,browser,BASE,fs,path,ROOT})=>{
   const r=await ev(pg,()=>{const n=Math.floor(Date.now()/60000)*60;const A={health:{own:[[n-600,60],[n-540,61]],hh:{a:{st:[1]}}}},B={health:{own:[[n-590,70],[n-480,62],[n-20*86400,50]],last:5,steps:[{d:'x',v:1}],hh:{b:{st:[2]}}}};
    const ab=merge(A,B),ba=merge(B,A),J=x=>JSON.stringify(x.health.own),big=[];for(let i=0;i<7000;i++)big.push([n-i*60,60]);
    return{ab:J(ab),same:J(ab)===J(ba),again:J(merge(ab,B))===J(ab)&&J(merge(A,ab))===J(ab),n:ab.health.own.length,v:ab.health.own[0][1],hh:Object.keys(ab.health.hh).sort().join(),st:ab.health.steps.length,big:merge({health:{own:big}},{health:{own:big.map(x=>[x[0]-7000*60,x[1]])}}).health.own.length}});
-  ok(r.n===3&&r.v===60&&r.same&&r.again,'объединение: '+JSON.stringify(r));ok(r.hh==='a,b'&&r.st===1&&r.big===6000,'часы, шаги, предел: '+JSON.stringify(r))});
+  ok(r.n===3&&r.v===60&&r.same&&r.again,'объединение: '+JSON.stringify(r));ok(r.hh==='a,b'&&r.st===1&&r.big<=6000&&r.big>4000/* 6.28: старше полутора суток один замер на 5 минут */,'часы, шаги, предел: '+JSON.stringify(r))});
  await test('6.27: обычный приём облака оставляет поминутный пульс и замер, который ещё не отправлен',async pg=>{
   const r=await ev(pg,()=>{const n=Math.floor(Date.now()/1000);S.health={steps:[],hr:[],sleep:[],own:[[n-60,77]],hm:{[today()]:{5:66}}};const c=forServer();c.health={steps:[],hr:[],sleep:[],own:[[n-600,60]]};S.sync={url:'x',token:'',base:3};adopt(c,9);return{o:S.health.own.map(x=>x[1]).join(),hm:S.health.hm&&S.health.hm[today()][5]}});
   ok(r.o==='60,77'&&r.hm===66,JSON.stringify(r))});

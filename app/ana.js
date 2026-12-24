@@ -119,7 +119,7 @@ function anWeek(ws){const we=dShift(ws,6),to=we>today()?today():we,D=anDays(ws,t
  const A=wo(ws,to),B=wo(pa,dShift(ws,-1)),fr=+S.profile.freq||3,g=foodGoals();
  const wd=wChange(7,to);
  const fA=D.map(anFood).filter(Boolean),fB=PD.map(anFood).filter(Boolean);const fm=(L,k)=>({v:anAvg(L.map(f=>f[k])),n:L.length});
- const R={ws,we,to,done:we<today(),A,B,fr,prs:anPRs(ws,to),sl:m(D,anSleep),slB:m(PD,anSleep),st:m(D,anSteps),stB:m(PD,anSteps),rh:m(D,anRest),rhB:m(PD,anRest),
+ const R={ws,we,to,done:we<today(),A,B,fr,prs:anPRs(ws,to),sl:m(D,anSleep),slB:m(PD,anSleep),st:m(D.length>1?D.filter(d=>d!==today()):D,anSteps),stB:m(PD,anSteps),rh:m(D,anRest),rhB:m(PD,anRest),
   kc:fm(fA,'kcal'),kcB:fm(fB,'kcal'),pr:fm(fA,'p'),prB:fm(fB,'p'),md:m(D,anMood),mdB:m(PD,anMood),wd,g,fd:fA.length,nd:D.length};
  /* выводы: что хорошо, на что смотреть, что сделать на следующей неделе */
  const good=[],bad=[],next=[];const goal=S.profile.goal;
