@@ -2629,7 +2629,7 @@ await test('Обновления 5.96: новая версия видна в «�
  await pg.click('nav [data-v=me]');ok((await pg.innerText('[data-meg=upd]')).includes('свежая'),'плитка «Обновления» не показывает свежую версию');
  await pg.click('[data-meg=upd]');ok(await pg.isVisible('#updChk'),'нет кнопки «Проверить»');
  rel={...REL,url:'https://evil.example/podhod.apk'};await pg.click('#updChk');await pg.waitForTimeout(400);ok(await pg.isVisible('#updChk')&&!(await pg.isVisible('#updGo')),'запись с чужим адресом принята');
- rel=REL;await pg.click('#updChk');await pg.waitForSelector('#updGo');const tx=await pg.innerText('#updApp');ok(tx.includes('NookFit 9.99')&&tx.includes('Гравитрон в упражнениях')&&!tx.includes('NookFit 9.99:')&&tx.includes('55 МБ'),'карточка новой версии: '+tx);
+ rel=REL;await pg.click('#updChk');await pg.waitForSelector('#updWhat');ok(!(await pg.isVisible('#updGo')),'«Обновить» видно до описания версии');await pg.click('#updWhat');await pg.waitForSelector('#updGo');const tx=await pg.innerText('#updInfo');ok(tx.includes('NookFit 9.99')&&tx.includes('Гравитрон в упражнениях')&&!tx.includes('NookFit 9.99:')&&tx.includes('55 МБ'),'окно новой версии: '+tx);await pg.click('#updInfo [data-close]');
  ok((await pg.innerText('#updRes')).includes('Вышла NookFit 9.99'),'под кнопкой нет итога проверки');
  await pg.click('nav [data-v=sum]');await pg.waitForSelector('#updCard');ok((await pg.innerText('#updCard')).includes('Вышла NookFit 9.99'),'на «Сводке» нет карточки');
  await pg.click('#updCard [data-upd=skip]');ok(!(await pg.isVisible('#updCard')),'«Позже» не убрало карточку');await ev(pg,()=>renderSum());ok(!(await pg.isVisible('#updCard')),'карточка вернулась после «Позже»');
@@ -2638,14 +2638,14 @@ await test('Обновления 5.96: новая версия видна в «�
   window.Capacitor={Plugins:{NfUpdate:{ready:async()=>({ok:false}),addListener:async(n,f)=>{window.__u.prog=f;return{remove(){}}},cancel:async()=>{},clean:async()=>{},
    get:async a=>{window.__u.get.push(a);window.__u.prog({done:29e6,total:58e6});if(window.__u.fail)throw new Error(window.__u.fail);return{size:58e6}},install:async()=>{window.__u.inst++}}}};window.open=u=>{window.__u.open.push(u)}});
  await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');ok((await pg.innerText('#meTitle')).includes('Обновления'),'заголовок раздела');
- await ev(pg,()=>{window.__u.fail='hash'});await pg.click('#updGo');await pg.waitForTimeout(300);ok((await pg.innerText('#sheetIn')).includes('не прошёл проверку'),'нет сообщения о плохом файле');ok(await ev(pg,()=>window.__u.inst===0),'установка открылась для файла с чужим отпечатком');await pg.click('#sheetIn [data-close]');
- await ev(pg,()=>{window.__u.fail=''});await pg.click('#updGo');await pg.waitForTimeout(300);const u=await ev(pg,()=>window.__u);ok(u.get.length===2&&u.get[1].url===REL.url&&u.get[1].sha256===REL.sha256,'в модуль ушли не те адрес и отпечаток');ok(u.inst===1,'установка не открылась');
+ await ev(pg,()=>{window.__u.fail='hash'});await pg.click('#updWhat');await pg.click('#updGo');await pg.waitForTimeout(300);ok((await pg.innerText('#sheetIn')).includes('не прошёл проверку'),'нет сообщения о плохом файле');ok(await ev(pg,()=>window.__u.inst===0),'установка открылась для файла с чужим отпечатком');await pg.click('#sheetIn [data-close]');
+ await ev(pg,()=>{window.__u.fail=''});await pg.click('#updWhat');await pg.click('#updGo');await pg.waitForTimeout(300);const u=await ev(pg,()=>window.__u);ok(u.get.length===2&&u.get[1].url===REL.url&&u.get[1].sha256===REL.sha256,'в модуль ушли не те адрес и отпечаток');ok(u.inst===1,'установка не открылась');
  ok((await pg.innerText('#sheetIn')).includes('Файл проверен'),'нет подсказки после проверки');await pg.click('#sheetIn [data-close]');
  /* сборка из магазина: сама не качает, открывает страницу магазина */
- await ev(pg,()=>{UPD_ME={code:224,ver:APP_VER,canInstall:false,store:true,native:true}});await pg.click('#updGo');await pg.waitForTimeout(200);const u2=await ev(pg,()=>window.__u);
+ await ev(pg,()=>{UPD_ME={code:224,ver:APP_VER,canInstall:false,store:true,native:true}});await pg.click('#updWhat');await pg.click('#updGo');await pg.waitForTimeout(200);const u2=await ev(pg,()=>window.__u);
  ok(u2.get.length===2&&u2.open.length===1&&u2.open[0].includes('play.google.com/store/apps/details?id=com.rufat.podhod'),'сборка из магазина должна открывать магазин');
  /* версия не новее установленной: обновления нет */
- await ev(pg,()=>{UPD_ME={code:9000,ver:APP_VER,canInstall:true,store:false,native:true};updDraw()});ok(await pg.isVisible('#updChk')&&!(await pg.isVisible('#updGo')),'та же сборка предложена как новая')});
+ await ev(pg,()=>{closeSheet();UPD_ME={code:9000,ver:APP_VER,canInstall:true,store:false,native:true};updDraw()});ok(await pg.isVisible('#updChk')&&!(await pg.isVisible('#updWhat')),'та же сборка предложена как новая')});
 await test('Доступы 5.97: без доступа кнопки «Голос», «Камера» и пульс выключены и помечены замком, нажатие даёт доступ и включает их',async pg=>{
  await ev(pg,()=>{window.PM_ST={cam:'prompt',mic:'denied',ntf:'prompt',bt:'prompt'};window.PM_ASKED=[];window.PM_SET=0;
   window.PM_FAKE={check:async()=>({...PM_ST}),ask:async o=>{PM_ASKED.push(o.name);if(o.name!=='mic')PM_ST[o.name]='granted';return{...PM_ST}},settings:async()=>{PM_SET++}};
@@ -2726,7 +2726,25 @@ await test('Обновления: видно, что проверка идёт �
  mode='ok';await pg.click('#updChk');await pg.waitForSelector('#updRes');ok((await pg.innerText('#updRes')).includes('Всё свежее'),'свежее: '+await pg.innerText('#updRes'));
  /* телефон не даёт сохранить запись (память заполнена): новая версия всё равно видна */
  await ev(pg,()=>{const s0=Storage.prototype.setItem;Storage.prototype.setItem=function(k){if(k==='nf-upd')throw new DOMException('full','QuotaExceededError');return s0.apply(this,arguments)}});
- mode='new';await pg.click('#updChk');await pg.waitForSelector('#updGo');ok((await pg.innerText('#updRes')).includes('Вышла NookFit 9.99')&&(await pg.innerText('#updApp')).includes('9.99'),'при полной памяти новая версия не видна')});
+ mode='new';await pg.click('#updChk');await pg.waitForSelector('#updWhat');ok((await pg.innerText('#updRes')).includes('Вышла NookFit 9.99')&&(await pg.innerText('#updApp')).includes('9.99'),'при полной памяти новая версия не видна')});
+await test('Обновления 6.20: карточка версии открывает описание; у свежей «Проверить обновления», у новой описание пропущенных версий и «Обновить»',async pg=>{
+ const url=n=>'https://github.com/rufat2024/technique-check/releases/download/podhod-'+n+'/podhod.apk',mk=(code,ver,notes)=>({code,ver,url:url(code),sha256:'ab'.repeat(32),size:58e6,notes});
+ let rel=mk(300,'7.00',['NookFit 7.00: описание версии в обновлениях']),hist=[{code:300,ver:'7.00',notes:rel.notes},{code:299,ver:'7.00',notes:['NookFit 7.00: кадры в списке']},{code:298,ver:'6.99',notes:['NookFit 6.99: старое']},{code:'x',ver:'<b>',notes:['плохая запись']}],off=false;
+ await pg.route('https://podhod.rufat2005.workers.dev/**',rt=>{const p=new URL(rt.request().url()).pathname;if(off)return rt.abort();if(p==='/api/app/latest')return rt.fulfill({contentType:'application/json',body:JSON.stringify({rel,hist})});
+  if(p==='/api/cat')return rt.fulfill({contentType:'application/json',body:JSON.stringify({fmt:1,v:{},items:{}})});return rt.fulfill({status:401,body:'{}'})});
+ await ev(pg,()=>{UPD_ME={code:300,ver:'7.00',canInstall:true,store:false,native:true};updDraw()});await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');
+ /* до первой проверки описания нет, окно честно говорит об этом; кнопка в окне проверяет */
+ await pg.click('#updApp');await pg.waitForSelector('#updChk2');ok((await pg.innerText('#updInfo')).includes('пока нет'),'без описания: '+await pg.innerText('#updInfo'));
+ await pg.click('#updChk2');await pg.waitForSelector('#updRes2');let tx=await pg.innerText('#updInfo');
+ ok(tx.includes('NookFit 7.00')&&tx.includes('Описание версии в обновлениях')&&tx.includes('Кадры в списке')&&!tx.includes('Старое')&&!tx.includes('плохая')&&tx.includes('Всё свежее'),'описание установленной версии: '+tx);
+ /* без интернета после перезапуска описание на месте */
+ off=true;await pg.reload();await pg.waitForTimeout(700);await ev(pg,()=>{UPD_ME={code:300,ver:'7.00',canInstall:true,store:false,native:true};updDraw()});await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');await pg.click('#updApp');
+ ok((await pg.innerText('#updInfo')).includes('Кадры в списке'),'без интернета описания нет');await pg.click('#updChk2');await pg.waitForSelector('#updRes2');ok((await pg.innerText('#updRes2')).includes('Нет связи'),'нет итога проверки в окне');
+ /* вышли две версии: окно новой показывает обе по порядку и «Обновить» */
+ off=false;rel=mk(303,'7.02',['NookFit 7.02: третье']);hist=[{code:303,ver:'7.02',notes:rel.notes},{code:302,ver:'7.01',notes:['NookFit 7.01: второе']}].concat(hist);
+ await pg.click('#updChk2');await pg.waitForSelector('#updGo');tx=await pg.innerText('#updInfo');
+ ok(tx.includes('NookFit 7.02')&&tx.includes('7.01')&&tx.indexOf('Третье')>0&&tx.indexOf('Третье')<tx.indexOf('Второе')&&!tx.includes('Кадры в списке'),'окно новой версии: '+tx);
+ await pg.click('#updInfo [data-close]');ok(await pg.isVisible('#updWhat')&&!(await pg.isVisible('#updGo')),'на карточке нет «Что нового»');await pg.click('#updApp .sp');await pg.waitForSelector('#updGo')});
 await test('Справочники 5.99: скачиваются с сервера, работают без интернета, своё не трогают, чужое и незнакомое не принимают',async pg=>{
  const EXN={id:'zz_test',n:'Тестовая тяга',t:'strength',eq:['db'],m:['lats'],m2:['biceps'],lv:2,tips:['Спина ровная'],bad:[],evil:'<script>',img:'Нет_такой_папки'};
  let cat={fmt:1,v:{food:'aaaaaaaaaaa1',ex:'bbbbbbbbbbb1',cx:'ccccccccccc1'},items:{

@@ -596,10 +596,14 @@ function relClean(b) {
   return { rel: { code, ver: String(b.ver), url: String(b.url), sha256: String(b.sha256), size, notes, ts: Date.now() } };
 }
 async function relGet(env) { const r = await env.DB.prepare('SELECT json FROM pub WHERE id = ?').bind('app').first(); try { return r ? JSON.parse(r.json) : null; } catch (e) { return null; } }
+async function relHist(env) { const r = await env.DB.prepare('SELECT json FROM pub WHERE id = ?').bind('apphist').first(); try { const a = r ? JSON.parse(r.json) : []; return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 async function relPut(req, env) {
   const c = relClean(await req.json().catch(() => null)); if (c.error) return json({ error: 'bad_' + c.error }, 400);
   const old = await relGet(env); if (old && old.code > c.rel.code) return json({ error: 'older', code: old.code }, 409);
   await env.DB.prepare('INSERT INTO pub (id, json, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated = excluded.updated').bind('app', JSON.stringify(c.rel), c.rel.ts).run();
+  /* описания прошлых версий (6.20): телефон показывает, что изменилось в установленной и в пропущенных */
+  const hist = [{ code: c.rel.code, ver: c.rel.ver, notes: c.rel.notes, ts: c.rel.ts }].concat((await relHist(env)).filter(x => x.code !== c.rel.code)).slice(0, 40);
+  await env.DB.prepare('INSERT INTO pub (id, json, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated = excluded.updated').bind('apphist', JSON.stringify(hist), c.rel.ts).run();
   return json({ ok: true, rel: c.rel });
 }
 
@@ -623,7 +627,7 @@ export default {
     try {
       if (m) { const w = await whoByMcp(env, m[1]); if (!w) return json({ error: 'unauthorized' }, 401); return mcp(req, withUser(env, w.sid)); }
       if (url.pathname === '/api/auth/google' && req.method === 'POST') return authGoogle(req, env);
-      if (url.pathname === '/api/app/latest' && req.method === 'GET') return json({ rel: await relGet(env) });
+      if (url.pathname === '/api/app/latest' && req.method === 'GET') return json({ rel: await relGet(env), hist: await relHist(env) });
       if (url.pathname === '/api/cat' && req.method === 'GET') return json(catAnswer(url.searchParams.get('have'), url.searchParams.get('get') === '1'));
     } catch (e) { return json({ error: 'server', message: e.message }, 500); }
     const tok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
