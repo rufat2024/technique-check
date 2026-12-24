@@ -88,7 +88,7 @@ function rvMergeNotes(server,local,tomb){const sn=server.notes||{},ln=local.note
 /* поля объекта (профиль, настройки, доступ ИИ, расписание): по каждому ключу побеждает более свежая правка.
    Без отметок с обеих сторон остаётся серверное, как раньше; настройки этого телефона всегда свои */
 function rvMergeFields(t,so,lo,sf,lf,tomb,since,conf,localKeys){so=so||{};lo=lo||{};sf=sf||{};lf=lf||{};const out={};
- new Set([...Object.keys(so),...Object.keys(lo)]).forEach(k=>{if(localKeys&&localKeys.includes(k)){/* отметку правки у такой настройки ставит только ИИ: его более свежее значение принимается */if(k in lo&&!(k in so&&(sf[t+':'+k]||0)>(lf[t+':'+k]||0)))out[k]=lo[k];else out[k]=so[k];return}
+ new Set([...Object.keys(so),...Object.keys(lo)]).forEach(k=>{if(localKeys&&localKeys.includes(k)){/* отметку правки у такой настройки ставит только ИИ: его более свежее значение принимается. Нет в облаке, а отметка свежее: правку ИИ отменили (6.28) */if(k in lo&&!((sf[t+':'+k]||0)>(lf[t+':'+k]||0)))out[k]=lo[k];else if(k in so)out[k]=so[k];return}
   const a=k in so?(sf[t+':'+k]||0):-1,b=k in lo?(lf[t+':'+k]||0):-1;const useL=b>a;const v=useL?lo[k]:so[k],mt=Math.max(0,useL?b:a);
   if(conf&&t==='p'&&since&&a>since&&b>since&&JSON.stringify(so[k])!==JSON.stringify(lo[k]))conf.push({t,k,mine:{v:lo[k],mt:b},cloud:{v:so[k],mt:a},win:useL?'mine':'cloud'});
   if(rvDead(tomb,t,k,mt))return;out[k]=v});return out}
