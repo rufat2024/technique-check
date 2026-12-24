@@ -2,7 +2,7 @@ name: Deploy Podhod server
 on:
   push:
     branches: [main]
-    paths: ['server/**', 'app/data.js', 'app/lib.js', 'app/fooddb.js', 'app/nutdb.js', 'app/cat.js', 'app/app.js', 'app/img/an/**', 'app/img/ex/**', '.github/workflows/deploy-server.yml']
+    paths: ['server/**', 'app/data.js', 'app/lib.js', 'app/fooddb.js', 'app/nutdb.js', 'app/cat.js', 'app/app.js', 'app/img/an/**', 'app/img/at/**', 'app/img/ex/**', '.github/workflows/deploy-server.yml']
   workflow_dispatch:
 permissions:
   contents: write
