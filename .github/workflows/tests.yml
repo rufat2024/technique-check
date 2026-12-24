@@ -4,6 +4,7 @@ on:
   pull_request:
     paths: ['app/**', 'server/**', 'index.html', 'vision_bundle.js', '.github/workflows/**']
   workflow_call:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
