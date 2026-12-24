@@ -584,10 +584,14 @@ await test('Достижения: значок растёт по уровням'
  const t1=await pg.innerText('#achBox [data-fam=mood]');ok(t1.includes('2/4')&&t1.includes('50 отметок состояния')&&t1.includes('50 из 200'),'значок не вырос: '+t1);
  await pg.click('#achBox [data-fam=mood]');const s=await pg.innerText('#sheetIn');ok(s.includes('уровень 2 из 4')&&s.includes('200 отметок')&&s.includes('500 отметок'),'нет списка уровней: '+s.slice(0,200));});
 await test('Восстановление: фигура по телосложению и зоны мышц',async pg=>{
- await ev(pg,()=>{S.profile.sex='m';S.profile.height=181;S.meas=[{date:today(),weight:98,fat:28}];show('rec')});ok(await ev(pg,()=>document.querySelector('#bodyMap .bm').dataset.bd)==='m8','фигура '+await ev(pg,()=>document.querySelector('#bodyMap .bm').dataset.bd));
- ok(await ev(pg,()=>[...document.querySelectorAll('#bodyMap .bdf img')].map(i=>i.getAttribute('src')).join())==='img/bd/mf8.webp,img/bd/mb8.webp','картинки фигуры');
- await ev(pg,()=>{S.meas=[{date:today(),weight:72,fat:11}];renderRec()});ok(await ev(pg,()=>bdType().n)===2,'худой атлет: '+await ev(pg,()=>bdType().n));
- await ev(pg,()=>{S.profile.sex='f';S.profile.height=165;S.meas=[{date:today(),weight:60,fat:27}];renderRec()});ok(await ev(pg,()=>document.querySelector('#bodyMap .bm').dataset.bd)==='f5','женская фигура');
+ await ev(pg,()=>{S.profile.sex='m';S.profile.height=181;S.meas=[{date:today(),weight:98,fat:28}];show('rec')});ok(await ev(pg,()=>document.querySelector('#bodyMap .bm').dataset.bd)==='m9','фигура '+await ev(pg,()=>document.querySelector('#bodyMap .bm').dataset.bd));
+ ok(await ev(pg,()=>[...document.querySelectorAll('#bodyMap .bdf img')].map(i=>i.getAttribute('src')).join())==='img/bd/mf9.webp,img/bd/mb9.webp','картинки фигуры');
+ ok(await pg.innerText('#bodyMap .bdcap')==='Телосложение: плотное','подпись типа: '+await pg.innerText('#bodyMap .bdcap'));
+ await ev(pg,()=>{S.meas=[{date:today(),weight:72,fat:11}];renderRec()});ok(await ev(pg,()=>bdType().n)===3,'худой атлет: '+await ev(pg,()=>bdType().n));
+ await ev(pg,()=>{S.profile.sex='f';S.profile.height=165;S.meas=[{date:today(),weight:60,fat:27}];renderRec()});ok(await ev(pg,()=>document.querySelector('#bodyMap .bm').dataset.bd)==='f2','женская фигура');
+ /* 6.17: тип для картинки и слово в «Составе тела» считаются одним расчётом */
+ for(const [w,f] of [[98,28],[72,11],[80,20],[60,30],[110,35]]){const r=await ev(pg,([w,f])=>{S.profile.sex='m';S.meas=[{date:today(),weight:w,fat:f}];return[bdName(),compLast().c.type]},[w,f]);ok(r[0]===r[1],'тип расходится: '+r)}
+ await ev(pg,()=>{S.profile.sex='f'});
  await ev(pg,()=>{S.meas=[];renderRec()});ok(await ev(pg,()=>bdType().n)===5,'без данных средняя');
  ok(await ev(pg,async()=>{const r=await fetch('img/bd/fb9.webp');return r.ok}),'файл фигуры не найден');
  await pg.locator('#bodyMap [data-m=glutes]').first().click({force:true});ok((await pg.innerText('#sheet.on h2')).includes('Ягодиц'),'не открылась мышца');});
@@ -2499,6 +2503,38 @@ await test('Запись 5.95: плитка в «+» пишет упражнен
  await ev(pg,()=>{qaOpen();qaAction('log',true)});await pg.fill('#ql_reps','0');await pg.click('#qlOk');ok(await ev(pg,n=>S.hist.length===n+1,n0)&&await pg.isVisible('#qlOk'),'ноль повторов записался');
  await ev(pg,()=>{closeSheet();openSettings()});ok(await pg.isVisible('#stQlog'),'нет выключателя «Запись»');await pg.click('#stQlog .tg');ok(await ev(pg,()=>S.settings.qlog===false),'выключатель не выключил');
  await ev(pg,()=>{closeFull('stg');qaOpen()});ok(await pg.locator('#sheet [data-qa=log]').count()===0&&await pg.locator('#sheet [data-qa=wo]').count()===1,'плитка осталась после выключения')});
+
+await test('Запись 6.17: за прошедший день с вкладки «Сегодня», «Записать и ещё» в одну запись, упражнение в правке истории',async pg=>{
+ /* прошедший день недели без плана: кнопка открывает «Запись» с этим днём */
+ const d=await ev(pg,()=>{const i=dow()>0?dow()-1:null;if(i==null)return null;S.week[i]=null;S.hist=S.hist.filter(h=>h.date!==weekDates()[i]);selDay=i;save();renderHome();return weekDates()[i]});
+ const day=d||await ev(pg,()=>dAgo(1));
+ if(d){ok(await pg.isVisible('#nextBox [data-qld="'+d+'"]'),'на прошедшем дне без плана нет кнопки записи');await pg.click('#nextBox [data-qld="'+d+'"]')}
+ else await ev(pg,x=>qlOpen(false,x),day);/* понедельник: прошедших дней на этой неделе нет, день задаём сами */
+ await pg.waitForSelector('#qlOk');ok(await pg.inputValue('#qlD')===day&&(await pg.innerText('#qlDt')).trim()==='вчера','в окне не тот день: '+await pg.inputValue('#qlD'));
+ const n0=await ev(pg,()=>S.hist.length),wk=await ev(pg,()=>JSON.stringify(S.week));
+ await ev(pg,()=>{qlPick('pushup');qlOpen(true)});ok(await pg.inputValue('#qlD')===day,'день сбросился после выбора упражнения');
+ await pg.fill('#ql_sets','2');await pg.fill('#ql_reps','12');await pg.click('#qlMore');ok(await pg.isVisible('#qlMore')&&await pg.isVisible('#qlDone'),'окно закрылось после «Записать и ещё»');
+ await ev(pg,()=>{qlPick('squat');qlOpen(true)});await pg.fill('#ql_sets','3');await pg.fill('#ql_reps','15');await pg.click('#qlOk');await pg.waitForTimeout(200);
+ const r=await ev(pg,x=>{const L=S.hist.filter(h=>h.date===x);return{n:S.hist.length,l:L.length,ex:L[0]&&L[0].ex.map(e=>e.id+':'+e.sets.length),log:L[0]&&L[0].log,ts:L[0]&&ds(new Date(L[0].ts)),sorted:S.hist.every((h,i)=>!i||(S.hist[i-1].ts||0)<=(h.ts||0)),open:document.getElementById('sheet').classList.contains('on')}},day);
+ ok(r.n===n0+1&&r.l===1&&r.log===1&&r.ex.join()==='pushup:2,squat:3','два упражнения не легли в одну запись за прошлый день: '+JSON.stringify(r));ok(r.ts===day&&r.sorted,'время записи не в том дне или история не по порядку: '+JSON.stringify(r));ok(!r.open,'окно не закрылось после «Записать»');
+ ok(await ev(pg,w=>JSON.stringify(S.week)===w,wk),'запись за прошлый день поменяла план недели');
+ /* день меняется и в самом окне; будущий день не принимается */
+ await ev(pg,()=>{selDay=dow();renderHome();qlOpen()});ok(await pg.inputValue('#qlD')===await ev(pg,()=>today()),'обычная «Запись» открылась не на сегодня');
+ const d5=await ev(pg,()=>dAgo(5));await pg.fill('#qlD',d5);await pg.waitForTimeout(100);await pg.click('#qlOk');await pg.waitForTimeout(200);ok(await ev(pg,x=>S.hist.filter(h=>h.date===x&&h.log).length===1,d5),'день из поля даты не записался');
+ /* время и «Подробнее»: длительность, калории, пульс и заметка ложатся на запись */
+ const d3=await ev(pg,()=>dAgo(3));await ev(pg,x=>qlOpen(false,x),d3);ok(await pg.inputValue('#qlT')==='','у прошедшего дня подставлено время');await pg.fill('#qlT','07:30');await pg.click('#qlX summary');
+ await pg.fill('#qlXd','42');await pg.fill('#qlXk','310');await pg.fill('#qlXa','121');await pg.fill('#qlXm','155');await pg.fill('#qlXn','дома утром');await pg.click('#qlOk');await pg.waitForTimeout(200);
+ const x3=await ev(pg,x=>{const h=S.hist.find(h=>h.date===x&&h.log);return h&&{t:new Date(h.ts).getHours()+':'+new Date(h.ts).getMinutes(),dur:h.dur,kcal:h.kcal,man:h.kcalMan,ha:h.hrAvg,hm:h.hrMax,note:h.note}},d3);
+ ok(x3&&x3.t==='7:30'&&x3.dur===2520&&x3.kcal===310&&x3.man===1&&x3.ha===121&&x3.hm===155&&x3.note==='дома утром','данные из «Подробнее» не записались: '+JSON.stringify(x3));
+ /* «+» при выбранном прошедшем дне недели открывает «Запись» за этот день */
+ if(d){await ev(pg,()=>{closeSheet();show('home');selDay=dow()-1;renderHome();qaAction('log',true)});ok(await pg.inputValue('#qlD')===d,'«+» не подставил выбранный день');await ev(pg,()=>{selDay=dow();renderHome();qaAction('log',true)})}
+ else await ev(pg,()=>qlOpen());
+ ok(await pg.inputValue('#qlD')===await ev(pg,()=>today())&&/^\d\d:\d\d$/.test(await pg.inputValue('#qlT')),'сегодняшняя «Запись» без дня или времени');await ev(pg,()=>closeSheet());
+ /* правка истории: добавить и убрать упражнение */
+ await ev(pg,x=>editHist(S.hist.findIndex(h=>h.date===x&&h.log)),day);await pg.waitForSelector('#heAddEx');await pg.click('#heAddEx');await pg.waitForSelector('#pkOk');
+ await pg.click('#pick [data-ex="plank"]');await pg.click('#pkOk');await pg.waitForSelector('#heOk');ok(await pg.locator('#sheetIn [data-hxe]').count()===3,'упражнение не добавилось в правку');
+ await pg.click('#sheetIn [data-hxe="0"]');await pg.click('#askY');await pg.waitForSelector('#heOk');await pg.click('#heOk');await pg.waitForTimeout(300);
+ const e2=await ev(pg,x=>S.hist.find(h=>h.date===x&&h.log).ex.map(e=>e.id).join(),day);ok(e2==='squat,plank','после правки в записи не те упражнения: '+e2)});
 
 await test('Отдых 5.95: фактический отдых пишется в подход, виден в итогах, подсказка меняет отдых в плане, выключатель',async pg=>{
  await ev(pg,()=>startCx('c1'));await pg.waitForSelector('#woGo');await mark(pg);await pg.waitForSelector('#seOk,#rest.on');if(await pg.isVisible('#seOk'))await pg.click('#seOk');
