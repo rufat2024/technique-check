@@ -69,7 +69,8 @@ const CMP_M=[
 function cmpWo(r){const L=S.hist.filter(h=>h.date>=r[0]&&h.date<=r[1]&&!woFrag(h));let ton=0,min=0;L.forEach(h=>{try{ton+=recVol(h).v}catch(e){}min+=(h.dur||0)/60});return{n:L.length,ton:Math.round(ton),min:Math.round(min)}}
 function cmpCalc(){const[A,B]=cmpRanges(),dA=cmpDays(A),dB=cmpDays(B);try{hcArc()}catch(e){}const out=[];
  const goal=S.profile.goal;
- for(const[k,ic,n,c,good,f,fm,u]of CMP_M){const va=[],vb=[];dA.forEach(d=>{let v=0;try{v=+f(d)||0}catch(e){}if(v>0)va.push(v)});dB.forEach(d=>{let v=0;try{v=+f(d)||0}catch(e){}if(v>0)vb.push(v)});if(!va.length&&!vb.length)continue;
+ /* сегодняшний день ещё идёт: для того, что копится за день, в среднее он не входит (как daysFull в calc.js) */const part=['steps','min','burn','eat','prot','water'];
+ for(const[k,ic,n,c,good,f,fm,u]of CMP_M){const va=[],vb=[],skip=d=>part.includes(k)&&d===today()&&dA.length>1;dA.filter(d=>!skip(d)).forEach(d=>{let v=0;try{v=+f(d)||0}catch(e){}if(v>0)va.push(v)});dB.forEach(d=>{let v=0;try{v=+f(d)||0}catch(e){}if(v>0)vb.push(v)});if(!va.length&&!vb.length)continue;
   const av=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;let g=good;if(k==='weight'||k==='eat')g=goal==='lose'?-1:goal==='muscle'?1:0;out.push({k,ic,n,c,good:g,a:av(va),b:av(vb),na:va.length,nb:vb.length,fm,u})}
  const wa=cmpWo(A),wb=cmpWo(B);if(wa.n||wb.n){out.unshift({k:'wo',ic:'🏋',n:'Тренировки',c:'#5b6cf0',good:1,a:wa.n,b:wb.n,na:1,nb:1,fm:v=>Math.round(v)+'',u:'за период'},{k:'wmin',ic:'⏳',n:'Время тренировок',c:'#8b6cf0',good:1,a:wa.min,b:wb.min,na:1,nb:1,fm:v=>Math.round(v)+' мин',u:'за период'});if(wa.ton||wb.ton)out.splice(2,0,{k:'ton',ic:'🏆',n:'Поднято',c:'#19b5a5',good:1,a:wa.ton,b:wb.ton,na:1,nb:1,fm:v=>v>=1000?num((v/1000).toFixed(1))+' т':Math.round(v)+' кг',u:'за период'})}
  return{A,B,L:out}}

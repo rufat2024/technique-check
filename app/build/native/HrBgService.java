@@ -14,8 +14,10 @@ import android.bluetooth.BluetoothGattDescriptor;
 import android.bluetooth.BluetoothGattService;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
@@ -41,9 +43,22 @@ public class HrBgService extends Service {
     static volatile long lastAt = 0;
     static volatile String lastErr = "";
     static volatile boolean full = false; /* файл замеров заполнен, ждём, пока приложение заберёт */
-    private BluetoothGatt gatt;
+    private volatile BluetoothGatt gatt;
     private long lastSaved = 0;
     static volatile int rearm = 0;
+    private String mac = null;
+    private long downSince = 0; /* с какого времени нет связи */
+    private long lastTry = 0; /* когда создавали связь */
+    private boolean heard = false; /* приёмник состояния Bluetooth подключён */
+    /** Bluetooth выключили и включили (или был режим полёта): старая связь уже не оживёт, нужна новая. */
+    private final BroadcastReceiver btState = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            int s = i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1);
+            if (s == BluetoothAdapter.STATE_TURNING_OFF || s == BluetoothAdapter.STATE_OFF) { drop(); show("Пульс с браслета: Bluetooth выключен"); }
+            else if (s == BluetoothAdapter.STATE_ON && mac != null) { drop(); connect(mac); show("Пульс с браслета: жду браслет"); }
+        }
+    };
     private final Handler handler = new Handler(Looper.getMainLooper());
     /** Сторож: если связь есть, а значений нет полторы минуты (другая часть приложения или браслет выключили передачу), включаем уведомления заново. */
     private final Runnable watchdog = new Runnable() {
@@ -54,6 +69,7 @@ public class HrBgService extends Service {
                     rearm++;
                     if (!enable(gatt)) gatt.discoverServices();
                 }
+                if (mac != null && NfLogic.hrRebuild(connected, System.currentTimeMillis(), downSince, lastTry)) { drop(); connect(mac); }
             } catch (SecurityException e) { lastErr = "нет разрешения Bluetooth";
             } catch (Exception e) { lastErr = String.valueOf(e.getMessage()); }
             handler.postDelayed(this, 60000);
@@ -76,9 +92,11 @@ public class HrBgService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         SharedPreferences sp = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        String mac = intent != null ? intent.getStringExtra("mac") : null;
+        String was = mac;
+        mac = intent != null ? intent.getStringExtra("mac") : null;
         if (mac == null) mac = sp.getString("mac", null);
         if (mac == null) { stopSelf(); return START_NOT_STICKY; }
+        if (was != null && !was.equals(mac)) drop(); /* выбрали другое устройство */
         sp.edit().putString("mac", mac).apply();
         try {
             Notification n = note("Пульс с браслета: подключаюсь");
@@ -86,6 +104,8 @@ public class HrBgService extends Service {
             else startForeground(7411, n);
         } catch (Exception e) { lastErr = "служба: " + e.getMessage(); stopSelf(); return START_NOT_STICKY; }
         running = true;
+        if (downSince == 0) downSince = System.currentTimeMillis();
+        if (!heard) try { registerReceiver(btState, new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)); heard = true; } catch (Exception e) { /* останется сторож */ }
         connect(mac);
         handler.removeCallbacks(watchdog);
         handler.postDelayed(watchdog, 60000);
@@ -112,9 +132,18 @@ public class HrBgService extends Service {
         } catch (Exception e) { /* уведомления запрещены: работаем без текста */ }
     }
 
+    /** Закрыть связь: дальше либо новая связь, либо остановка. */
+    private void drop() {
+        try { if (gatt != null) { gatt.disconnect(); gatt.close(); } } catch (Exception e) { /* уже закрыто */ }
+        gatt = null;
+        if (connected || downSince == 0) downSince = System.currentTimeMillis();
+        connected = false;
+    }
+
     private void connect(String mac) {
         try {
             if (gatt != null) return;
+            lastTry = System.currentTimeMillis();
             BluetoothManager bm = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
             BluetoothAdapter ad = bm != null ? bm.getAdapter() : null;
             if (ad == null) { lastErr = "нет Bluetooth"; return; }
@@ -128,9 +157,10 @@ public class HrBgService extends Service {
     private final BluetoothGattCallback cb = new BluetoothGattCallback() {
         @Override
         public void onConnectionStateChange(BluetoothGatt g, int status, int state) {
+            if (gatt != null && g != gatt) return; /* запоздалый ответ закрытой связи */
             try {
                 if (state == BluetoothProfile.STATE_CONNECTED) { connected = true; g.discoverServices(); show("Пульс с браслета: на связи"); }
-                else if (state == BluetoothProfile.STATE_DISCONNECTED) { connected = false; show("Пульс с браслета: жду браслет"); }
+                else if (state == BluetoothProfile.STATE_DISCONNECTED) { if (connected) downSince = System.currentTimeMillis(); connected = false; show("Пульс с браслета: жду браслет"); }
             } catch (SecurityException e) { lastErr = "нет разрешения Bluetooth"; }
         }
 
@@ -169,10 +199,11 @@ public class HrBgService extends Service {
 
     @Override
     public void onDestroy() {
-        running = false; connected = false;
+        running = false;
         handler.removeCallbacks(watchdog);
-        try { if (gatt != null) { gatt.disconnect(); gatt.close(); } } catch (Exception e) { /* уже закрыто */ }
-        gatt = null;
+        if (heard) try { unregisterReceiver(btState); } catch (Exception e) { /* уже снят */ }
+        heard = false;
+        drop();
         super.onDestroy();
     }
 }

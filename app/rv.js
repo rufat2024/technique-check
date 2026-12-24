@@ -100,9 +100,9 @@ function rvFmt(a,b){const o=Object.assign({},a||{});for(const k in (b||{}))if(!(
 /* ===== 6.27: здоровье. Показания источника целиком с одной стороны (w, где они свежее), а снятое с браслета напрямую (own),
    архив по дням (arc), почасовые и поминутные данные (hh, hm) и дни пульса, которых там нет, складываются с обеих ===== */
 let hlGap=false;/* в w не было части прямых замеров: дневной пульс нужно пересчитать (adopt) */
-/* прямые замеры [секунды, пульс]: один на минуту, как их снимает служба; срок и предел те же, что в hrOwnAdd */
+/* прямые замеры [секунды, пульс]: один на минуту, как их снимает служба; срок, прореживание и предел — hrOwnTrim */
 function rvOwn(a,b){const M=new Map(),lim=Date.now()/1000-14*86400;[a,b].forEach(L=>(Array.isArray(L)?L:[]).forEach(x=>{if(!Array.isArray(x)||!(x[0]>=lim))return;const k=Math.floor(x[0]/60),o=M.get(k);if(!o||x[0]<o[0]||(x[0]===o[0]&&x[1]<o[1]))M.set(k,x)}));
- return[...M.values()].sort((p,q)=>p[0]-q[0]).slice(-6000)}
+ return hrOwnTrim([...M.values()].sort((p,q)=>p[0]-q[0]))}
 function rvHealth(w,o){if(!w||!o)return w||o;const r=Object.assign({},w);
  if(Array.isArray(w.own)||Array.isArray(o.own)){r.own=rvOwn(w.own,o.own);if(r.own.length>rvOwn(w.own).length)hlGap=true}
  const have=new Set((w.hr||[]).map(x=>x&&x.d)),add=(o.hr||[]).filter(x=>x&&x.d&&!have.has(x.d));if(add.length)r.hr=(w.hr||[]).concat(add).sort((p,q)=>p.d<q.d?-1:1).slice(-15);

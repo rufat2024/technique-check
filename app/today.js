@@ -4,8 +4,8 @@
 /* готовность сегодня и из чего она сложилась */
 function q3Ready(){let R=null;try{R=healthReport()}catch(e){}if(!R||!R.ready)return null;const why=[];
  try{const h=hcState();const n=nightsLast(2).pop();if(n&&n.min)why.push('сон '+fmH(n.min));
-  const hr=h.hr||[];const L=hr[hr.length-1];const rN=restHr(L);const rB=restBase();
-  if(rN&&L.d>=dAgo(1))why.push('пульс покоя '+rN+(rB?', обычно '+Math.round(rB):''))}catch(e){}
+  const rN=restNow(),rB=restBase();
+  if(rN)why.push('пульс покоя '+rN+(rB?', обычно '+Math.round(rB):''))}catch(e){}
  return{v:R.ready.v,t:R.ready.t,why:why.join(' · ')}}
 
 /* 6.25: окно «Готовность»: само число, из чего оно сложилось и что советует. Открывается из всех мест, где показана готовность
@@ -16,8 +16,8 @@ function readySheet(){let R=null;try{R=healthReport()}catch(e){}const rd=R&&R.re
  const col=rd.v>=75?'#35c26b':rd.v>=55?'#f5a623':'#f0564f',n=rd.night;
  const tile=(to,c,ic,nm,v,sub,pts)=>`<button class="fat rsT" data-rg="${to}" style="--c:${c}"><div class="row"><span class="tpi" style="width:30px;height:30px;border-radius:15px;background:${c};font-size:15px">${ic}</span><span class="sp mut sm" style="margin-left:8px;text-align:left">${nm}</span><b style="color:${c}">${pts}</b></div><b style="font-size:20px;display:block;margin-top:6px;text-align:left">${v}</b><div class="mut xs" style="text-align:left">${sub}</div></button>`;
  const tS=n?tile('met:sleep','#8b7cf6','🌙','Сон за ночь',fmH(n.min),'оценка сна '+rd.sc+' из 100: '+scoreWord(rd.sc),rd.sc):tile('met:sleep','#8b7cf6','🌙','Сон за ночь','нет данных','без сна берём среднее: 75',75);
- const d=rd.rN?Math.round(rd.rN-rd.rB):0;
- const tH=rd.rN?tile('met:hr','#f0564f','❤','Пульс покоя',rd.rN+' уд/мин','обычно '+Math.round(rd.rB)+(rd.pen?': выше на '+d+', это −3 за каждый удар':': не выше обычного, баллы не снимаются'),rd.pen?'−'+rd.pen:'0'):tile('met:hr','#f0564f','❤','Пульс покоя','нет данных','нужен пульс покоя хотя бы за три дня','0');
+ /* с одним знаком: 11,7 удара по −3 дают показанные −35, а «на 12» с этим числом спорило */const d=rd.rN?num(+(rd.rN-rd.rB).toFixed(1)):0;
+ const tH=rd.rN?tile('met:hr','#f0564f','❤','Пульс покоя',rd.rN+' уд/мин','обычно '+num(+rd.rB.toFixed(1))+(rd.pen?': выше на '+d+', это −3 за каждый удар':': не выше обычного, баллы не снимаются'),rd.pen?'−'+rd.pen:'0'):tile('met:hr','#f0564f','❤','Пульс покоя','нет данных','нужен пульс покоя хотя бы за три дня','0');
  const sc=[[75,100,'#35c26b','Полная тренировка'],[55,74,'#f5a623','Тренируйся, но без рекордов'],[10,54,'#f0564f','Лёгкая нагрузка или отдых']];
  sheet(`<h2>⚡ Готовность</h2><div class="rdy" id="rsTop" style="margin-top:6px"><div class="rdn" style="color:${col}">${rd.v}</div><div><b>${esc(rd.t)}</b><div class="mut sm">из 100 · насколько ты восстановился к тренировке</div></div></div>
  <div class="rsH">ИЗ ЧЕГО СЛОЖИЛАСЬ</div><div class="grid2" style="gap:8px" id="rsParts">${tS}${tH}</div>

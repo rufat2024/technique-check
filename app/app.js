@@ -304,7 +304,7 @@ function coachTips(){const t=[];const st=streaks();const goal=S.profile.freq||3;
  try{if(typeof healthReport==='function'){const R=healthReport();if(R.ready&&!doneOn(td).length)t.unshift(`Готовность ${R.ready.v} из 100. ${R.ready.t}.`)}}catch(e){}
  const ws=S.meas.filter(m=>m.weight);if(!ws.length)t.push('Запиши свой вес во вкладке «Здоровье», чтобы видеть прогресс.');
  else{const days=Math.round((Date.now()-new Date(ws[ws.length-1].date+'T12:00'))/864e5);if(days>=7)t.push(`Последнее взвешивание ${days} ${plur(days,'день','дня','дней')} назад. Встань на весы утром натощак.`);
-  const ch=wChange(30);if(ch!=null){const g=S.profile.goal,per='За месяц',a=num(Math.abs(ch).toFixed(1));t.push(g==='keep'?(Math.abs(ch)<=1?'Вес держится ровно: это и есть твоя цель.':`${per} вес ${ch<0?'снизился':'вырос'} на ${a} кг. Цель у тебя «держать форму»: проверь питание.`):g==='muscle'||(typeof goalUp==='function'&&goalUp())?(ch>0.2?`${per} вес вырос на ${a} кг. Идёшь к цели.`:ch<-0.5?`${per} вес снизился на ${a} кг, а цель набрать. Добавь калорий и белка.`:'Вес стоит на месте. Для набора добавь 200–300 ккал в день.'):(ch<0?`${per} ты сбросил ${a} кг. Отличный темп!`:ch>0.5?`${per} вес вырос на ${num(ch.toFixed(1))} кг. Проверь питание: дефицит 300–500 ккал в день.`:'Вес стоит на месте. Попробуй добавить ещё один день кардио или уменьшить порции.'))}}
+  const ch=wChange(28);if(ch!=null){const g=S.profile.goal,per='За 4 недели'/* тот же срок, что в «Становлюсь ли я лучше» и на «Теле» */,a=num(Math.abs(ch).toFixed(1));t.push(g==='keep'?(Math.abs(ch)<=1?'Вес держится ровно: это и есть твоя цель.':`${per} вес ${ch<0?'снизился':'вырос'} на ${a} кг. Цель у тебя «держать форму»: проверь питание.`):g==='muscle'||(typeof goalUp==='function'&&goalUp())?(ch>0.2?`${per} вес вырос на ${a} кг. Идёшь к цели.`:ch<-0.5?`${per} вес снизился на ${a} кг, а цель набрать. Добавь калорий и белка.`:'Вес стоит на месте. Для набора добавь 200–300 ккал в день.'):(ch<0?`${per} ты сбросил ${a} кг. Отличный темп!`:ch>0.5?`${per} вес вырос на ${num(ch.toFixed(1))} кг. Проверь питание: дефицит 300–500 ккал в день.`:'Вес стоит на месте. Попробуй добавить ещё один день кардио или уменьшить порции.'))}}
  if(!S.flags.checked&&S.cx.some(c=>c.items.some(i=>EX(i.ex).chk)))t.push('Проверь технику камерой: кнопка «Техника» на «Тренировках».');
  return t}
 const coachHint=()=>syncOn()?'Свой ИИ подключён: он видит твои данные (те, что ты разрешил галочками) и может менять план.':'Хочешь разбор от своего ИИ? Подключи его: «Аккаунт» → «Облако и ИИ».';
@@ -330,15 +330,15 @@ function dayNow(scope){const td=today(),st=streaks(),goal=S.profile.freq||3,done
  else if(done)try{const L=doneOn(td).slice(-1)[0],m=L&&L.dur?Math.max(1,Math.round(L.dur/60)):0,R=recovery(),ks=Object.keys(MUS),fr=ks.filter(k=>R[k]>=90).length;tr.push({i:'💪',t:`Тренировка завершена${m?' · '+m+' мин':''}. Готовы ${fr} из ${ks.length} групп мышц, остальные восстанавливаются.`,b:'Восстановление',go:'rec'})}catch(e){}
  coachTips().forEach(t=>tr.push({i:'•',t,to:/^Готовность/.test(t)?'now:ready':/недел|потренировался/.test(t)?'me:hist':/восстанавлива/.test(t)?'go:rec':c&&!done?'now:today':'go:rec'}));const an=achNext();if(an)tr.push({i:'🏆',t:an,b:'Достижения',go:'hist'});
  /* здоровье */
- try{const h=hcState();const n=nightsLast(2).pop();if(n){const hh=n.min/60;hl.push({i:'🌙',t:hh<6?`Сон ${fmH(n.min)}: мало. Сегодня нагрузку лучше полегче и лечь пораньше.`:hh<7?`Сон ${fmH(n.min)}: чуть меньше нормы. Постарайся лечь на полчаса раньше.`:`Сон ${fmH(n.min)}: выспался, сил на день хватит.`})}
+ try{const h=hcState();const n=nightsLast(2).pop();if(n){const hh=n.min/60;hl.push({i:'🌙',t:hh<6?`Сон ${fmH(n.min)}: мало. Сегодня нагрузку лучше полегче и лечь пораньше.`:n.min<SLEEP_LOW?`Сон ${fmH(n.min)}: чуть меньше нормы. Постарайся лечь на полчаса раньше.`:`Сон ${fmH(n.min)}: выспался, сил на день хватит.`})}
   const t=hlToday(),g=hlGoals();/* без доступа число за день неполное: советовать по нему нельзя */if(hcNoAcc())hl.push({i:'⌚',t:'Нет доступа: '+(srcOn()||{n:''}).n+'. Данные здоровья не обновляются.',b:'Открыть',go:'acc'});else if(h.on||t.steps){const left=g.steps-t.steps;hl.push(left>0?{i:'👟',p:t.steps/g.steps,t:`Шаги: ${t.steps.toLocaleString('ru-RU')} из ${g.steps.toLocaleString('ru-RU')}. До цели около ${Math.max(5,Math.round(left/100/5)*5)} минут ходьбы.`}:{i:'👟',t:`Цель по шагам выполнена: ${t.steps.toLocaleString('ru-RU')}. Отлично!`})}
-  const hd=(h.hr||[]).slice(-1)[0];const base=restBase();if(hd&&restHr(hd)&&base){if(restHr(hd)-base>=7)hl.push({i:'❤',t:`Пульс покоя на ${Math.round(restHr(hd)-base)} выше обычного: так бывает при недосыпе или начале простуды. Не перегружайся.`})}
+  const rn=restNow(),base=restBase();if(rn&&base){if(rn-base>=7)hl.push({i:'❤',t:`Пульс покоя на ${Math.round(rn-base)} выше обычного: так бывает при недосыпе или начале простуды. Не перегружайся.`})}
   }catch(e){}
  try{const fs=foodSum(),fg=foodGoals();if(fs.n||fs.water){if(fs.water<fg.water*.5&&hr>=13)hl.push({i:'💧',t:`Воды ${litr(fs.water)} из ${litr(fg.water)} л. Выпей стакан сейчас.`,b:'Записать',go:'food'});if(fs.n&&fs.p<fg.p*.5&&hr>=17)hl.push({i:'🥗',t:`Белка ${fs.p} из ${fg.p} г. Добавь творог, яйца, мясо или рыбу.`,b:'Дневник',go:'food'})}
   else hl.push({i:'🥗',t:'Запиши еду и воду: дневник покажет, хватает ли белка и есть ли дефицит калорий.',b:'Открыть дневник',go:'food'})}catch(e){}
  const ws=S.meas.filter(m=>m.weight);if(!ws.length)hl.push({i:'⚖',t:'Запиши вес, чтобы видеть прогресс и точнее считать калории.',b:'Записать вес',go:'meas'});
  else{const days=Math.round((Date.now()-new Date(ws[ws.length-1].date+'T12:00'))/864e5);if(days>=7)hl.push({i:'⚖',t:`Последнее взвешивание ${days} ${plur(days,'день','дня','дней')} назад. Встань на весы утром натощак.`,b:'Записать вес',go:'meas'});
-  const gw=S.settings.goalWeight,cw=wNow();if(gw&&cw>gw)hl.push({i:'🎯',t:`До целевого веса осталось ${num((cw-gw).toFixed(1))} кг.`})}
+  const gw=S.settings.goalWeight,cw=wNow();if(gw&&cw>gw)hl.push({i:'🎯',t:`До целевого веса осталось ${num((cw-gw).toFixed(1))} кг, по весу за 7 дней (${num(+cw.toFixed(1))} кг).`})}
  hl.push(...setupTips());
  let hHead=head;try{const t=hlToday(),g=hlGoals();const pr=(Math.min(1,t.kcal/g.kcal)+Math.min(1,t.steps/g.steps)+Math.min(1,t.min/g.min))/3;
   hHead=typeof carePause==='function'&&carePause()&&!S.active&&!done?(carePause().why==='sick'?'Ты на паузе: выздоравливай, серии не сгорят':'Ты на паузе: отдыхай, серии не сгорят'):pr>=1?'Все цели дня закрыты. Отличный день!':done?(woPartDay(td)?'Тренировка сделана частично':'Тренировка сделана. Теперь отдых, вода и сон'):pr>=.6?'Больше половины дневной цели. Осталось немного!':pr>.05?'День начат. Добавь немного движения':(S.cx.find(x=>x.id===S.week[dow()])&&!done)?'Сегодня по плану: '+S.cx.find(x=>x.id===S.week[dow()]).name:hcState().on?(hr<12?'Новый день: начни с короткой прогулки':'Движения сегодня мало: пройдись 15 минут'):((typeof cycModeHead==='function'&&cycModeHead())||'Сегодня хороший день для тренировки')}catch(e){}
@@ -633,7 +633,7 @@ function measHtml(){const mu=(MKEYS[mKey]||CK[mKey])[1];const G=S.settings.goalW
  <div class="bd3" style="margin-top:14px"><button id="measAdd" style="--c:#5b6cf0"><i>＋</i><b>Запись</b><span>вписать вручную</span></button><button data-scale style="--c:#35c26b"><i>⚖</i><b>Весы</b><span>встать и взвеситься</span></button><button data-bodyopen style="--c:#3a9be8"><i>📈</i><b>График</b><span>история и записи</span></button></div>`;
  h+=compHtml();
  if(G&&w){const ws=S.meas.filter(m=>m.weight);const st=ws[0].weight;const dn=st===G?1:Math.max(0,Math.min(1,(st-w)/(st-G)));
-  h+=`<div class="row sm" style="margin-top:12px"><span class="sp mut" data-goalw style="cursor:pointer">🎯 Цель: ${num(G)} кг ✎</span><b>${goalReached(w)?'Цель достигнута! 🎉':'осталось '+num(Math.abs((wNow()||w)-G).toFixed(1))+' кг'}</b></div><div class="bar"><i style="width:${dn*100}%;background:var(--acc)"></i></div>`}
+  h+=`<div class="row sm" style="margin-top:12px"><span class="sp mut" data-goalw style="cursor:pointer">🎯 Цель: ${num(G)} кг ✎</span><b>${goalReached(w)?'Цель достигнута! 🎉':'осталось '+num(Math.abs((wNow()||w)-G).toFixed(1))+' кг'}</b></div><div class="mut xs" id="gwBy">${wNow()&&wNow()!==w?'по весу за 7 дней: '+num(+wNow().toFixed(1))+' кг':''}</div><div class="bar"><i style="width:${dn*100}%;background:var(--acc)"></i></div>`}
  else h+=`<button class="pill" style="margin-top:10px" data-goalw>🎯 Задать целевой вес</button>`;
  return h}
 /* вкладка «Аккаунт» разбита на разделы: сверху сводка и плитки, раздел открывается отдельным экраном */
@@ -652,7 +652,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='data')return'копии, таблица, корзина';if(g==='help')return'справка, сообщить о проблеме';
  if(g==='dev'){const L=devList();return L.length?L.slice(0,2).map(x=>[x.brand,x.model].filter(Boolean).join(' ')||'устройство').join(', ')+(L.length>2?' и ещё '+(L.length-2):''):'браслет, часы, весы, датчик'}
  if(g==='src'){const a=typeof SRC!=='undefined'?SRC.filter(s=>s.on()):[];return a.length?a.map(s=>s.n).join(', '):'сон, шаги, пульс из других приложений'}}catch(e){}return''}
-function meOpen(g){meGrp=g;const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
+function meOpen(g){meGrp=g;/* снимки рисуются только в открытом разделе */if(g==='photo'||g==='all')renderPhotos();const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
  $('meHead').classList.toggle('hidden',!g||g==='all');if(ME_G[g])$('meTitle').textContent=ME_G[g][1];
  $('meTiles').innerHTML=ME_T.map(([k,ic,n,c])=>`<button class="card metile sgc" data-meg="${k}" style="--c:${c};display:flex;align-items:center;gap:2px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="sgi" style="width:44px;height:44px;border-radius:14px;font-size:22px">${ic}</span><span class="sp"><b>${n}</b><div class="mut xs">${esc(meSub(k))}</div></span><span class="mut">›</span></button>`).join('')+`<div class="mut xs" style="text-align:center;margin:10px 0 20px">NookFit ${APP_VER}</div>`;
  if(g)window.scrollTo(0,0)}
@@ -672,7 +672,6 @@ function renderMe(){meOpen(meGrp);const p=S.profile;const w=curWeight();
  $('achBox').innerHTML=achHtml();
  /* замеры */
  $('measBox').innerHTML=measHtml();$('measAdd').onclick=()=>addMeas();
- if(typeof renderPhotos==='function')renderPhotos();
  if(typeof renderHealth==='function')renderHealth();
  renderCloud();
  /* завершённые */
@@ -717,8 +716,9 @@ const histKcal=h=>h.kcalMan?h.kcal:(bandKcal(h)||h.kcal||kcalEst(h)||0);
 function dayBurn(d){d=d||today();const p=S.profile,w=curWeight()||80;const f=lastM('fat');const c=f!=null&&typeof bodyComp==='function'?bodyComp(w,f,p):null;
  const bmr=c?c.bmr:Math.round(10*w+6.25*(p.height||175)-5*(p.age||35)+(p.sex==='f'?-161:5));const st=stepsDay(d);const hs=S.hist.filter(h=>h.date===d);
  /* шаги во время тренировки уже учтены в её калориях: вычитаем долю времени тренировки из активных 16 часов */
- const woMin=hs.reduce((s,h)=>s+(h.dur||0)/60,0);const steps=Math.round(st.v*.0005*w*Math.max(0,1-woMin/960));
- const wo=hs.reduce((s,h)=>s+histKcal(h),0);return{bmr,steps,wo,total:bmr+steps+wo}}
+ /* тренировки, которые записало только устройство (bandOnly): шаги ходьбы и бега из них считаются один раз */const bx=bandOnly(d);
+ const woMin=hs.reduce((s,h)=>s+(h.dur||0)/60,0)+bx.reduce((s,x)=>s+(x.steps?0:x.min),0);const steps=Math.round(Math.max(0,st.v-bx.reduce((s,x)=>s+x.steps,0))*.0005*w*Math.max(0,1-woMin/960));
+ const wo=hs.reduce((s,h)=>s+histKcal(h),0)+bx.reduce((s,x)=>s+x.kcal,0);return{bmr,steps,wo,total:bmr+steps+wo}}
 /* свой индекс нагрузки «Кардиобаллы»: 100 за неделю = 150 минут умеренного пульса или 75 минут высокого */
 function loadDay(d){const mx=220-(S.profile.age||35);const hd=((S.health&&S.health.hr)||[]).find(x=>x.d===d);let hc=0;if(hd&&hd.zmin)hc=(hd.zmin[1]+hd.zmin[2])*.667+(hd.zmin[3]+hd.zmin[4])*1.333;
  let wo=0;S.hist.filter(h=>h.date===d&&h.hrAvg).forEach(h=>{const pc=h.hrAvg/mx,m=(h.dur||0)/60;wo+=pc>=.8?m*1.333:pc>=.6?m*.667:0});/* кардио без пульса: считаем как умеренную нагрузку */S.hist.filter(h=>h.date===d&&!h.hrAvg).forEach(h=>{wo+=cardioMin(h)*.667});return Math.round(Math.max(hc,wo))}
@@ -785,9 +785,9 @@ function addMeas(date){const ed=date?S.meas.find(m=>m.date===date):null;const la
   el.querySelectorAll('[data-k]').forEach(i=>{const v=parseFloat(String(i.value).replace(',','.'));if(v>0&&v<400)vals[i.dataset.k]=Math.round(v*10)/10});
   if(!Object.keys(vals).length){toast('Введи хотя бы одно значение');return}
   const hadFat=lastM('fat')!=null;
-  if(ed)S.meas=S.meas.filter(m=>m!==ed);let rec=S.meas.find(m=>m.date===d);if(!rec){rec={date:d};S.meas.push(rec)}Object.assign(rec,vals);
+  if(ed){measGone(ed,d===ed.date?vals:{});S.meas=S.meas.filter(m=>m!==ed)}let rec=S.meas.find(m=>m.date===d);if(!rec){rec={date:d};S.meas.push(rec)}Object.assign(rec,vals);
   S.meas.sort((a,b)=>a.date<b.date?-1:1);save();closeSheet();renderMe();{const k1=typeof foodGoals==='function'?foodGoals().kcal:0;if(k0&&k1&&k1!==k0){toast(`Записано. Цель калорий изменилась: ${k0} → ${k1} ккал: ${vals.fat!=null?'с процентом жира обмен считается по составу тела':'она считается от веса'}`);return}}toast(vals.fat!=null&&!hadFat?'Записано. Основной обмен и цель калорий теперь считаются по составу тела':'Записано: '+Object.keys(vals).map(k=>MKEYS[k][0].toLowerCase()).join(', '))};
- const del=el.querySelector('#mDel');if(del)del.onclick=async()=>{if(!(await ask('Удалить запись за '+dshort(ed.date)+'?','Удалить','Отмена',true)))return;S.meas=S.meas.filter(m=>m!==ed);save();closeSheet();renderMe();toast('Запись удалена')}})}
+ const del=el.querySelector('#mDel');if(del)del.onclick=async()=>{if(!(await ask('Удалить запись за '+dshort(ed.date)+'?'+(ed.src&&Object.values(ed.src).includes('hc')?'<br><span class="mut sm" style="font-weight:400">Она пришла из сторонних данных. Там она останется, а сюда больше не вернётся.</span>':''),'Удалить','Отмена',true)))return;measGone(ed,{});S.meas=S.meas.filter(m=>m!==ed);save();closeSheet();renderMe();toast('Запись удалена')}})}
 /* целевой вес ниже здорового для роста (ИМТ 18,5): текст ошибки или '' */
 function goalWLow(v,h){h=+(h||S.profile.height);if(!(v>0&&h>=100))return'';const m=Math.ceil(18.5*(h/100)**2);return v<m?'Это ниже здорового веса для роста '+Math.round(h)+' см. Поставь цель не меньше '+m+' кг':''}
 function setGoalW(cb){const g=S.settings.goalWeight;sheet(`<h2>Целевой вес</h2><div class="mut sm">Безопасный темп похудения: 0,5–1 кг в неделю.</div><input id="gw" aria-label="Целевой вес" type="number" inputmode="decimal" step="0.5" value="${g||''}" placeholder="например, 85" style="margin-top:12px"><button class="btn" id="gwOk" style="margin-top:14px">Сохранить</button>${g?'<button class="btn sec" id="gwDel" style="margin-top:10px">Убрать цель</button>':''}`,el=>{
@@ -858,7 +858,7 @@ function woFix(a){const g=(Array.isArray(a.ex)?a.ex:[]).filter(e=>e&&e.id&&Array
 async function startItems(title,items,cxId){if(!(await woReady(items)))return;items=items.filter(i=>i&&i.ex);
  S.active={date:today(),cx:cxId,title,start:Date.now(),ex:items.map(i=>{const E=EX(i.ex);const k=kindOf(E);return{id:i.ex,kind:k,rest:i.rest,target:i.reps,sets:[...Array(k==='cardio'?1:i.sets)].map(()=>({reps:i.reps,w:i.w,done:false}))}})};
  save();beep(1,660,.01);say('Начинаем. Первое упражнение: '+EX(items[0].ex).n);openWorkout();/* день начинается с кардио: сразу экран таймера, старт всё равно кнопкой */if(S.active.ex[0].kind==='cardio')openBike(0)}
-function openWorkout(){if(typeof hrConnect==='function'&&S.settings.hrDevice&&!HR.id&&BLE())hrConnect().catch(()=>{});openFull('wo');wake(true);renderWo();restoreRest();clearInterval(woTimer);woTimer=setInterval(()=>{if(S.active&&$('woClock'))$('woClock').textContent=fmt((Date.now()-S.active.start-woIdle(S.active))/1000)},1000)}
+function openWorkout(){if(typeof hrConnect==='function'&&S.settings.hrDevice&&!HR.id&&BLE())hrConnect(false,true).catch(()=>{});openFull('wo');wake(true);renderWo();restoreRest();clearInterval(woTimer);woTimer=setInterval(()=>{if(S.active&&$('woClock'))$('woClock').textContent=fmt((Date.now()-S.active.start-woIdle(S.active))/1000)},1000)}
 function closeWorkout(){clearInterval(woTimer);closeFull('wo')}
 function nextSet(){for(let i=0;i<S.active.ex.length;i++){const j=S.active.ex[i].sets.findIndex(s=>!s.done);if(j>=0)return[i,j]}return null}
 function woHero(a,nx){const hr=typeof hrLive==='function'?hrLive():0,z=hr?hrZone(hr):null;const hrT=`<button class="wot hrp" data-hr style="${z?'color:'+z[1]:''}"><span class="mut xs">❤ пульс</span><b>${hr||'подключить'}</b></button>`;
@@ -1180,7 +1180,7 @@ function renderSet(){const s=S.settings;const r=s.remind;
  $('stBack').onclick=()=>closeFull('stg');
  $('stTime').onchange=()=>{r.time=$('stTime').value||'18:00';save();setupRemind()}}
 $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.closest('button,[data-go],[data-dev]');if(!b)return;const d=b.dataset;
- if(b.id==='devAdd'){devEdit();return}if(d.devdel){if(await ask('Убрать устройство из списка? Уже полученные данные останутся.','Убрать')){const x=devList().find(q=>q.id===d.devdel);const mine=x&&(x.type==='hr'||x.type==='band')&&dvMine(x);S.devices=devList().filter(q=>q.id!==d.devdel);if(mine){s.hrDevice='';s.hrName='';if(typeof hrDisconnect==='function')hrDisconnect()}save();renderSet()}return}if(d.devedit){devEdit(d.devedit);return}
+ if(b.id==='devAdd'){devEdit();return}if(d.devdel){if(await ask('Убрать устройство из списка? Уже полученные данные останутся.','Убрать')){const x=devList().find(q=>q.id===d.devdel);const mine=x&&(x.type==='hr'||x.type==='band')&&dvMine(x);S.devices=devList().filter(q=>q.id!==d.devdel);if(mine){s.hrDevice='';s.hrName='';if(typeof hrDisconnect==='function')hrDisconnect();hbgDev()}save();renderSet()}return}if(d.devedit){devEdit(d.devedit);return}
  if(d.tg){if(d.tg==='remind'){s.remind.on=!s.remind.on;save();const ok=await setupRemind();if(s.remind.on&&!ok)toast(window.Capacitor?'Разреши уведомления для NookFit в настройках телефона':'Напоминания работают в приложении на телефоне')}
   else{if(d.tg==='camVoice'&&s.camVoice==null)s.camVoice=true;if(d.tg==='coAdj'&&s.coAdj==null)s.coAdj=true;if(d.tg==='careDl'&&s.careDl==null)s.careDl=true;if((d.tg==='qlog'||d.tg==='restLog'||d.tg==='sides'||d.tg==='breath')&&s[d.tg]==null)s[d.tg]=true;s[d.tg]=!s[d.tg];save();if(d.tg==='noJump'&&s.noJump&&typeof careNjReview==='function'){renderSet();careNjReview();return}if(d.tg==='voice'&&s.voice)say('Голосовые подсказки включены');if(d.tg==='sound'&&s.sound)beep(1,880);if(d.tg==='vibro'&&s.vibro)buzz(80)}
   renderSet();return}
@@ -1189,7 +1189,7 @@ $('stg').addEventListener('click',async e=>{const s=S.settings;const b=e.target.
  else if(d.fnt!=null){s.font=d.fnt;save();applyTheme();renderSet();toast(d.fnt?'Шрифт: '+d.fnt:'Шрифт: системный')}
  else if(d.dev==='hcSync'){if(typeof HC==='function'&&HC()){toast('Обновляю…');await hcSync(true);renderSet()}else toast('Работает в приложении на телефоне')}
  else if(d.dev==='hr'){if(typeof hrConnect==='function')Promise.resolve(hrConnect(true)).then(()=>{if($('stg').classList.contains('on'))renderSet()})}
- else if(d.dev==='hrDel'){s.hrDevice='';s.hrName='';save();if(typeof hrDisconnect==='function')hrDisconnect();renderSet()}
+ else if(d.dev==='hrDel'){s.hrDevice='';s.hrName='';save();if(typeof hrDisconnect==='function')hrDisconnect();hbgDev();renderSet()}
  else if(d.dev==='scale'){if(typeof scaleStart==='function')scaleStart()}
  else if(d.go==='prof')editProfile();
  else if(d.go==='onb'){closeFull('stg');onbStart()}
@@ -1357,6 +1357,8 @@ function merge(server,local,since,conf){const m=clone(server);server=clone(serve
  /* корзина: удалённое за 30 дней с обоих телефонов */
  if(server.trash||local.trash){const M=new Map();(server.trash||[]).concat(local.trash||[]).forEach(x=>{if(x&&x.id){const o=M.get(x.id);if(!o||(x.at||0)>(o.at||0))M.set(x.id,x)}});m.trash=[...M.values()].filter(x=>x.at>Date.now()-30*864e5).sort((a,b)=>b.at-a.at).slice(0,200)}
  if(server.woFix||local.woFix)m.woFix={...(server.woFix||{}),...(local.woFix||{})};
+ /* удалённые замеры из сторонних данных помнятся на всех телефонах */
+ if(server.measX||local.measX)m.measX={...(server.measX||{}),...(local.measX||{})};
  /* журнал отладки: берём более свежий, иначе при слиянии только что отправленный терялся */
  if(local.dbgLog&&(local.dbgLog.ts||0)>((server.dbgLog||{}).ts||0))m.dbgLog=local.dbgLog;
  /* 6.27: названия удалённых своих упражнений нужны истории; «отмечено как свежая» — по мышцам, позднее побеждает */
