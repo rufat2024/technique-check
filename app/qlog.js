@@ -52,7 +52,7 @@ function qlOpen(keep,day){if(!keep){/* «+» на вкладке «Сегодн�
    const g=id=>el.querySelector(id),n=(id,mx)=>{const v=parseFloat(String(g(id).value).replace(',','.'));return v>0?Math.min(mx,v):0};
    /* подставленное «сейчас» не трогали: время остаётся точным, запись встаёт в конец истории */QLT=/^\d\d:\d\d/.test(g('#qlT').value)&&!(g('#qlT').dataset.d&&g('#qlT').value===g('#qlT').defaultValue)?g('#qlT').value.slice(0,5):'';QLX={open:g('#qlX').open,dur:n('#qlXd',600),kcal:n('#qlXk',5000),ha:n('#qlXa',230),hm:n('#qlXm',230),note:g('#qlXn').value.trim()}};
   el.onclick=e=>{let b;if((b=e.target.closest('[data-ql]'))){rd();const[f,d]=b.dataset.ql.split(',');const mx=f==='sets'?20:f==='w'?500:f==='reps'&&QL.k!=='reps'?3600:999,mn=f==='w'?0:1;QL[f]=Math.min(mx,Math.max(mn,Math.round((QL[f]+ +d)*100)/100));el.querySelector('#ql_'+f).value=QL[f]}
-   else if((b=e.target.closest('[data-qlx]'))){qlPick(b.dataset.qlx);qlOpen(true)}};
+   else if((b=e.target.closest('[data-qlx]'))){/* вписанное время и «Подробнее» относятся ко всей записи: переносим */rd();qlPick(b.dataset.qlx);qlOpen(true)}};
   el.querySelector('#qlEx').onclick=()=>{rd();closeSheet();openPicker(ids=>{qlPick(ids[0]);qlOpen(true)},{one:true,title:'Что записать',ok:'Выбрать',back:()=>qlOpen(true)})};
   el.querySelector('#qlD').onchange=e=>{const v=e.target.value;rd();QLD=/^\d{4}-\d\d-\d\d$/.test(v)&&v<today()?v:'';/* время «сейчас» относилось к сегодня */if(QLT===qlNow())QLT='';qlOpen(true)};
   el.querySelector('#qlOk').onclick=()=>{rd();const r=qlSave();if(r)toast(r)};
@@ -65,19 +65,27 @@ function qlDraft(c,day){const d=/^\d{4}-\d\d-\d\d$/.test(day||'')?day:today(),ts
  const rec={_new:1,id:'d'+Date.now().toString(36),date:d,ts,title:c?c.name:'Тренировка',dur:0,ex};if(c)rec.cx=c.id;
  editHist(-1,false,{h:rec,d:rec,isNew:1})}
 /* ===== тренировки на дату (6.23) ===== */
-function dpList(){return S.dated=Array.isArray(S.dated)?S.dated:[]}
 const dpDayTxt=d=>d===today()?'сегодня':d===dAgo(-1)?'завтра':d===dAgo(1)?'вчера':new Date(d+'T12:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
+/* план поменялся: переставить напоминания (только если они включены, иначе спросили бы разрешение) */
+function dpRem(quiet){if(S.settings.remind.on)try{setupRemind(quiet)}catch(e){}}
+/* запуск: app.js ставит напоминания раньше, чем загружен этот файл */setTimeout(()=>{if(dpList().length)dpRem(true)},3000);
 function dpDel(id){S.dated=dpList().filter(p=>p.id!==id)}
 /* черновик окна правки → план на дату (новый или правка прежнего) */
-function dpPut(d){const id=d._dp||d.id||'d'+Date.now().toString(36),p={id,date:d.date,title:d.title||'Тренировка',ex:clone(d.ex),mt:Date.now()};if(d.cx)p.cx=d.cx;if(d.note)p.note=d.note;if(d.ts)p.tm=qlHm(d.ts);dpDel(id);dpList().push(p);save()}
-const qlHm=t=>{const x=new Date(t);return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')};
-function dpEdit(id){const p=dpList().find(x=>x.id===id);if(!p)return;const rec={_new:1,_dp:p.id,id:'d'+Date.now().toString(36),date:p.date,ts:+new Date(p.date+'T'+(p.tm||'12:00')),title:p.title,dur:0,ex:clone(p.ex)};if(p.cx)rec.cx=p.cx;if(p.note)rec.note=p.note;
+function dpPut(d){const id=d._dp||d.id||'d'+Date.now().toString(36),p={id,date:d.date,title:d.title||'Тренировка',ex:clone(d.ex),mt:Date.now()};if(d.cx)p.cx=d.cx;if(d.note)p.note=d.note;/* только вписанное руками: подставленное время ничего не значит */if(d._tm)p.tm=d._tm;dpDel(id);dpList().push(p);save();dpRem()}
+function dpEdit(id){const p=dpList().find(x=>x.id===id);if(!p)return;const rec={_new:1,_dp:p.id,id:'d'+Date.now().toString(36),date:p.date,ts:+new Date(p.date+'T'+(p.tm||'12:00')),title:p.title,dur:0,ex:clone(p.ex)};if(p.cx)rec.cx=p.cx;if(p.note)rec.note=p.note;if(p.tm)rec._tm=p.tm;
  if(rec.date<=today())rec.ts=Math.min(rec.ts,Date.now());editHist(-1,false,{h:rec,d:rec,isNew:1})}
-async function dpStart(id){const p=dpList().find(x=>x.id===id);if(!p)return;const items=p.ex.filter(e=>allEx().some(x=>x.id===e.id)).map(e=>{const k=kindOf(EX(e.id)),s0=e.sets[0]||{};return{ex:e.id,sets:Math.max(1,e.sets.length),reps:s0.reps||e.target||10,w:k==='reps'?(s0.w||0):0,rest:k==='cardio'?0:e.rp||90}});
- if(!items.length){toast('В этой тренировке нет упражнений');return}await startItems(p.title,items,p.cx||null);if(S.active&&S.active.title===p.title){S.active.dp=p.id;p.run=S.active.start;save()}}
+async function dpStart(id){const p=dpList().find(x=>x.id===id);if(!p)return;const items=p.ex.filter(e=>allEx().some(x=>x.id===e.id)).map(e=>{const k=kindOf(EX(e.id)),s0=e.sets[0]||{};const it={ex:e.id,sets:Math.max(1,e.sets.length),reps:s0.reps||e.target||10,w:k==='reps'?(s0.w||0):0,rest:k==='cardio'?0:e.rp||newItem(e.id).rest||90};if(e.ss)it.ss=e.ss;return it}),was=S.active;
+ if(!items.length){toast('В этой тренировке нет упражнений');return}await startItems(p.title,items,p.cx||null);if(S.active&&S.active!==was){dpSets(S.active,p);S.active.dp=p.id;p.run=S.active.start;save();if($('wo').classList.contains('on'))renderWo()}}
+/* в плане у каждого подхода могли быть свои повторы и вес (10×40, 8×50, 6×60), а startItems знает только первый. Раскладываем по подходам;
+   если тренировку при старте облегчили, весь ряд становится легче на столько же. wm: вес подхода задан, прошлый подход его не затирает */
+function dpSets(a,p){let q=0;p.ex.forEach(x=>{const k=a.ex.findIndex((e,i)=>i>=q&&e.id===x.id);if(k<0)return;q=k+1;const e=a.ex[k],s0=x.sets[0],L=e.sets[0];if(!s0||e.kind==='cardio'||x.sets.every(s=>s.reps===s0.reps&&(s.w||0)===(s0.w||0)))return;
+ const lt=a.light||e.back,dw=lt?(s0.w||0)-(L.w||0):0,dr=lt?s0.reps-L.reps:0;delete e.why;e.target=Math.min(...x.sets.map(s=>s.reps||1));
+ e.sets.forEach((s,j)=>{const t=x.sets[j];if(!t)return;s.reps=Math.max(1,(t.reps||1)-dr);if(e.kind==='reps'){const w=t.w||0;s.w=dw&&w>0?Math.max(0,+(w-dw).toFixed(2)):w;if(w)s.wm=1}})})}
 /* выполнили: план на дату больше не нужен. Смотрим по истории, а не по концу finishWorkout: тот ещё ждёт ответа в окне итогов.
    Тренировку отменили: план остаётся на своём дне */
-function dpSweep(){let ch=false;dpList().slice().forEach(p=>{if(!p.run||(S.active&&S.active.dp===p.id))return;if(S.hist.some(h=>(h.ts||0)>=p.run&&h.title===p.title))dpDel(p.id);else delete p.run;ch=true});if(ch)save();return ch}
+/* старше двух недель: уже не вспомнит и не запишет, убираем, чтобы не копились */
+const DP_KEEP=14;
+function dpSweep(){let ch=false;const old=dAgo(DP_KEEP);if(dpList().some(p=>p.date<old)){S.dated=dpList().filter(p=>!(p.date<old));ch=true}dpList().slice().forEach(p=>{if(!p.run||(S.active&&S.active.dp===p.id))return;if(S.hist.some(h=>(h.ts||0)>=p.run&&h.title===p.title))dpDel(p.id);else delete p.run;ch=true});if(ch){save();dpRem(true)}return ch}
 {const f=window.finishWorkout;if(typeof f==='function')window.finishWorkout=function(){const r=f.apply(this,arguments);try{Promise.resolve(r).then(()=>{if(dpSweep())render()},()=>{})}catch(e){}return r}}
 function dpCard(p,sd){const td=today(),names=p.ex.slice(0,3).map(e=>EX(e.id).n).join(', ')+(p.ex.length>3?'…':'');
  return`<div class="hero" data-dp="${esc(p.id)}"><span class="pill acc">${sd<td?'Было запланировано':'Запланировано'} · ${dpDayTxt(sd)}</span><h2 style="margin:10px 0 2px">${esc(p.title)}</h2><div class="mut sm">${p.ex.length} упр. · ${esc(names)}</div>
@@ -85,9 +93,11 @@ function dpCard(p,sd){const td=today(),names=p.ex.slice(0,3).map(e=>EX(e.id).n).
  <div class="grid2" style="margin-top:10px"><button class="btn sec" data-dpe="${esc(p.id)}">${sd<td?'Записать':'Изменить'}</button><button class="btn sec" data-dpx="${esc(p.id)}">Убрать</button></div></div>`}
 {const f=window.renderHome;if(typeof f==='function')window.renderHome=function(){const r=f.apply(this,arguments);try{dpSweep();const wd=weekDates(),L=dpList();if(L.length){
   document.querySelectorAll('#days button').forEach((b,i)=>{if(L.some(p=>p.date===wd[i])&&wd[i]>=today()&&!b.classList.contains('done'))b.classList.add('plan')});
-  const sd=wd[selDay],P=L.filter(p=>p.date===sd),box=$('nextBox');if(P.length&&!box.querySelector('[data-dp]')){const H=box.querySelectorAll('.hero'),act=S.active&&H.length>1?H[0]:null,h=P.map(p=>dpCard(p,sd)).join('');if(act)act.insertAdjacentHTML('afterend',h);else box.insertAdjacentHTML('afterbegin',h)}}}catch(e){}return r}}
+  const sd=wd[selDay],P=L.filter(p=>p.date===sd),box=$('nextBox');if(P.length&&!box.querySelector('[data-dp]')){const H=box.querySelectorAll('.hero'),act=S.active?H[0]:null,h=P.map(p=>dpCard(p,sd)).join('');if(act)act.insertAdjacentHTML('afterend',h);else box.insertAdjacentHTML('afterbegin',h)}
+  /* не сделанные в свой день: на сегодняшнем дне, иначе план с прошлой недели больше нигде не увидеть */
+  if(sd===today()&&!S.active)box.insertAdjacentHTML('beforeend',L.filter(p=>p.date<sd&&dpOn(p.date).includes(p)).sort((a,b)=>a.date<b.date?1:-1).slice(0,3).map(p=>dpCard(p,p.date)).join(''))}}catch(e){}return r}}
 document.addEventListener('click',async e=>{let b;if((b=e.target.closest('[data-dps]')))dpStart(b.dataset.dps);else if((b=e.target.closest('[data-dpe]')))dpEdit(b.dataset.dpe);
- else if((b=e.target.closest('[data-dpx]'))){const id=b.dataset.dpx;if(await ask('Убрать запланированную тренировку?','Убрать','Отмена')){dpDel(id);save();render();toast('Убрано из плана на день')}}});
+ else if((b=e.target.closest('[data-dpx]'))){const id=b.dataset.dpx;if(await ask('Убрать запланированную тренировку?','Убрать','Отмена')){dpDel(id);save();dpRem();render();toast('Убрано из плана на день')}}});
 function qlCxPick(){const day=qlDay0(),L=S.cx.filter(c=>c.items&&c.items.length);
  sheet(`<h2 style="margin-bottom:4px">Комплекс</h2><div class="mut sm">Выбери комплекс: откроется тренировка${day!==today()?(day<today()?' за ':' на ')+qlDayTxt(day):''} с его упражнениями. День, подходы и вес там можно поправить.</div>
  <div id="qlCx" style="margin-top:6px">${L.map(c=>`<button class="qle" data-qlc="${esc(c.id)}"><span class="sp"><b>${esc(c.name)}</b><span class="mut xs">${c.items.length} упр. · ${esc(c.items.slice(0,3).map(i=>EX(i.ex).n).join(', '))}${c.items.length>3?'…':''}</span></span><span class="mut">›</span></button>`).join('')||'<div class="mut" style="margin-top:12px">Своих комплексов пока нет.</div>'}
@@ -102,7 +112,7 @@ function qlSave2(q,E,k,sets,reps,w,more){
  const ex={id:q.id,kind:k,target:reps,full:true,sets:[...Array(sets)].map(()=>({reps,w}))};
  let rec=QLR&&S.hist.includes(QLR)&&QLR.date===d?QLR:null;
  if(rec){/* «Записать и ещё»: то же упражнение второй раз добавляет подходы, новое встаёт следом */
-  const o=rec.ex.find(e=>e.id===q.id);if(o){o.sets.push(...ex.sets);o.full=true}else rec.ex.push(ex);
+  const o=rec.ex.find(e=>e.id===q.id);if(o){/* у кардио один подход: минуты складываются, правка и итоги показывают только его */if(k==='cardio')o.sets[0].reps+=reps;else o.sets.push(...ex.sets);o.full=true}else rec.ex.push(ex);
   rec.id=rec.id||rvIdH(rec);rec.dur=(rec.dur||0)+dur;if(/^\d\d:\d\d$/.test(QLT))rec.ts=qlTs(d);rec.title=rec.ex.map(e=>EX(e.id).n).join(', ').slice(0,60)}
  else{/* прошедший день: время ставим на полдень того дня, чтобы запись встала в историю по порядку */
   rec={date:d,ts:qlTs(d),title:E.n,log:1,dur,kcal:undefined,ex:[ex]};S.hist.push(rec)}

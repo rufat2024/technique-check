@@ -12,3 +12,7 @@ GOOGLE_CLIENT_ID = "888518041363-r29idjfqropbvfkrnbl9torfhg91o8h1.apps.googleuse
 binding = "DB"
 database_name = "podhod"
 database_id = "local-dev"
+
+# ночная чистка: старые копии, журнал правок ИИ, просроченные входы (scheduled в src/index.js)
+[triggers]
+crons = ["17 1 * * *"]

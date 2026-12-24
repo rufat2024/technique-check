@@ -19,8 +19,7 @@ function qaOpen(){if($('sheet').classList.contains('on')&&$('qaG'))return;sheet(
 function qaFood(){FD=today();closeSheet();foodEdit(-1)}
 /* вода: одно нажатие, окно не закрывается; сколько уже выпито и «Отменить» показывает всплывающее сообщение */
 function qaWater(ml){const keep=FD;FD=today();try{foodWater(ml);wlSum(foodDay(today()))}finally{FD=keep}save();
- if(ml>0){toast('💧 +'+ml+' мл · всего '+litr(qaWaterNow())+' л');const e=$('toast'),u=document.createElement('button');u.id='qaWu';u.textContent='Отменить';u.style.cssText='margin-left:12px;padding:4px 10px;border-radius:10px;border:0;background:rgba(255,255,255,.22);color:inherit;font:inherit;font-weight:700;pointer-events:auto;cursor:pointer';
-  u.onclick=ev=>{ev.stopPropagation();e.style.pointerEvents='';qaWater(-ml)};e.appendChild(u);e.style.pointerEvents='auto';clearTimeout(toast.t);toast.t=setTimeout(()=>{e.classList.remove('on');e.style.pointerEvents=''},5000)}
+ if(ml>0)toastAct('💧 +'+ml+' мл · всего '+litr(qaWaterNow())+' л','Отменить',()=>qaWater(-ml),5000);
  else toast('Убрал '+(-ml)+' мл · всего '+litr(qaWaterNow())+' л');try{if(view==='eat')renderFood();else if(view==='sum')renderSum()}catch(e){}nfwPush()}
 function qaAction(k,fromSheet){
  if(k==='water'){if(!fromSheet)toast('💧 +'+QA_WATER+' мл');return qaWater(QA_WATER)}
@@ -34,7 +33,8 @@ function qaAction(k,fromSheet){
  if(k==='snap'){FD=today();return foodSnapStart()}
  if(k==='cycle')return typeof cyDaySheet==='function'&&cyDaySheet(today());
  if(k==='cardio'){show('home');setTimeout(()=>{const b=$('qsBike');if(b)b.click()},30);return}
- if(k==='wo'){if(S.active){openWorkout();return}show('home');setTimeout(()=>{const b=document.querySelector('#v-home [data-act=start][data-cx]:not([data-again])');if(b)b.click();else toast('На сегодня по плану отдых: выбери комплекс или «На свежие»')},30);return}
+ if(k==='wo'){if(S.active){openWorkout();return}/* в ленте мог остаться выбран другой день, а начать просят сегодняшнюю */selDay=dow();show('home');setTimeout(()=>{const q=s=>document.querySelector('#nextBox '+s),D=dpOn(today())[0],b=D&&q('[data-dps="'+D.id+'"]')||q('[data-act=start][data-cx]:not([data-again])');
+  if(b)b.click();else toast(woOn(today()).length?'Сегодня ты уже потренировался. Хочешь ещё: выбери комплекс или «На свежие»':!Object.values(S.week).some(Boolean)?'Плана на неделю пока нет: собери его или выбери комплекс':'На сегодня по плану отдых: выбери комплекс или «На свежие»')},30);return}
  if(k==='plus')return qaOpen()}
 /* вес: прошлый уже подставлен, поправить кнопками ±0,1 и сохранить */
 function qaWeight(){const last=curWeight()||+(S.profile.weight||0)||80;let v=Math.round(last*10)/10;const t=S.meas.find(m=>m.date===today()&&m.weight);
@@ -43,8 +43,8 @@ function qaWeight(){const last=curWeight()||+(S.profile.weight||0)||80;let v=Mat
  <button class="btn" id="qwOk" style="margin-top:14px">Сохранить</button><button class="lnk" id="qwAll" style="display:block;margin:12px auto 0">Все замеры ›</button>`,el=>{
  const I=el.querySelector('#qwV');el.onclick=e=>{const b=e.target.closest('[data-qw]');if(b){const c=parseFloat(String(I.value).replace(',','.'))||v;I.value=Math.round((c+ +b.dataset.qw)*10)/10}};
  el.querySelector('#qwAll').onclick=()=>{closeSheet();addMeas()};
- el.querySelector('#qwOk').onclick=async()=>{const x=parseFloat(String(I.value).replace(',','.'));if(!(x>=25&&x<=350)){toast('Введи вес в кг');return}/* резкий скачок от прошлого взвешивания: скорее опечатка, переспрашиваем */{const pm=S.meas.filter(m=>m.weight&&m.date<today()&&m.date>=dAgo(30)).pop(),pw=pm&&pm.weight;if(pw&&Math.abs(x-pw)>=pw*.08&&!window.T_NOASK&&!(await ask('Вес '+num(x)+' кг?<br><span class="mut sm" style="font-weight:400">В прошлый раз было '+num(pw)+' кг, разница '+num(Math.abs(x-pw).toFixed(1))+' кг. Проверь, нет ли опечатки.</span>','Да, записать','Исправить',true)))return}const d=today();let rec=S.meas.find(m=>m.date===d);if(!rec){rec={date:d};S.meas.push(rec);S.meas.sort((a,b)=>a.date<b.date?-1:1)}
-  const prev=curWeightBefore(d);rec.weight=Math.round(x*10)/10;save();closeSheet();try{render()}catch(e){}const ch=prev?rec.weight-prev:0;toast('⚖ '+num(rec.weight)+' кг'+(prev&&Math.abs(ch)>=.05?' ('+(ch>0?'+':'−')+num(Math.abs(ch).toFixed(1))+')':''));nfwPush()}})}
+ el.querySelector('#qwOk').onclick=async()=>{const x=parseFloat(String(I.value).replace(',','.'));if(!kgOk(x)){toast(kgText());return}/* резкий скачок от прошлого взвешивания: скорее опечатка, переспрашиваем */{const pm=S.meas.filter(m=>m.weight&&m.date<today()&&m.date>=dAgo(30)).pop(),pw=pm&&pm.weight;if(pw&&Math.abs(x-pw)>=pw*.08&&!window.T_NOASK&&!(await ask('Вес '+num(x)+' кг?<br><span class="mut sm" style="font-weight:400">В прошлый раз было '+num(pw)+' кг, разница '+num(Math.abs(x-pw).toFixed(1))+' кг. Проверь, нет ли опечатки.</span>','Да, записать','Исправить',true)))return}const d=today();let rec=S.meas.find(m=>m.date===d);if(!rec){rec={date:d};S.meas.push(rec);S.meas.sort((a,b)=>a.date<b.date?-1:1)}
+  const prev=curWeightBefore(d);rec.weight=Math.round(x*10)/10;/* вписано руками: данные здоровья больше не перезаписывают */if(rec.src)delete rec.src.weight;save();closeSheet();try{render()}catch(e){}const ch=prev?rec.weight-prev:0;toast('⚖ '+num(rec.weight)+' кг'+(prev&&Math.abs(ch)>=.05?' ('+(ch>0?'+':'−')+num(Math.abs(ch).toFixed(1))+')':''));nfwPush()}})}
 function curWeightBefore(d){const ws=S.meas.filter(m=>m.weight&&m.date<d);return ws.length?ws[ws.length-1].weight:null}
 function qaMood(){sheet(`<h2>Как ты сейчас?</h2><div class="mut sm">Одно нажатие, и готово.</div>${moodChips()}`,el=>{el.addEventListener('click',e=>{if(e.target.closest('[data-mood]'))setTimeout(closeSheet,0)})})}
 
@@ -52,9 +52,11 @@ function qaMood(){sheet(`<h2>Как ты сейчас?</h2><div class="mut sm">�
 let CMP={p:'w',a:null,b:null};
 const CMP_P={w:['7 дней',7],m:['30 дней',30],q:['90 дней',90],c:['Свои',0]};
 function cmpRanges(){const P=CMP.p;if(P!=='c'){const n=CMP_P[P][1],e=today();return[[dShift(e,-(n-1)),e],[dShift(e,-(2*n-1)),dShift(e,-n)]]}
- if(!CMP.a){const e=today(),s=e.slice(0,8)+'01';const pe=dShift(s,-1),ps=pe.slice(0,8)+'01';CMP.a=[s,e];CMP.b=[ps,pe]}return[CMP.a,CMP.b]}
+ if(!CMP.a){const e=today(),s=e.slice(0,8)+'01';const pe=dShift(s,-1),ps=pe.slice(0,8)+'01',/* прошлый месяц за столько же дней: неполный с полным сравнивать нечестно */p2=dShift(ps,cmpDays([s,e]).length-1);CMP.a=[s,e];CMP.b=[ps,p2<pe?p2:pe]}return[CMP.a,CMP.b]}
 function cmpDays(r){const out=[];for(let d=r[0];d<=r[1]&&out.length<400;d=dShift(d,1))out.push(d);return out}
-/* показатели: среднее за день по дням с данными; тренировки — сумма за период */
+/* то, что копится за день: сегодняшнее ещё не всё, в среднее не берём, если есть другие дни */
+const CMP_DAY=['steps','min','burn','eat','prot','water'];
+/* показатели: среднее за день по дням с данными; тренировки — сумма за период, а если периоды разной длины, то в пересчёте на неделю */
 const CMP_M=[
  ['steps','👟','Шаги','#4caf50',1,d=>metVal('steps',d).v,nfm,'в день'],
  ['sleep','🌙','Сон','#7c6cf0',1,d=>metVal('sleep',d).v,v=>fmH(v),'за ночь'],
@@ -66,12 +68,13 @@ const CMP_M=[
  ['water','💧','Вода','#3a9be8',1,d=>foodSum(d).water,v=>litr(v)+' л','в день'],
  ['weight','⚖','Вес','#3bb273',0,d=>{const m=S.meas.find(q=>q.date===d&&q.weight);return m?m.weight:0},v=>num(v.toFixed(1))+' кг','в среднем'],
  ['mood','😊','Самочувствие','#f5a623',1,d=>{const L=(typeof lifeState==='function'?lifeState().mood:[]).filter(x=>x.d===d&&MOODS[x.m]);return L.length?L.reduce((s,x)=>s+MOODS[x.m][2],0)/L.length:0},v=>num(v.toFixed(1))+' из 5','в среднем']];
-function cmpWo(r){const L=S.hist.filter(h=>h.date>=r[0]&&h.date<=r[1]&&!woFrag(h));let ton=0,min=0;L.forEach(h=>{try{ton+=recVol(h).v}catch(e){}min+=(h.dur||0)/60});return{n:L.length,ton:Math.round(ton),min:Math.round(min)}}
+function cmpWo(r){const L=S.hist.filter(h=>h.date>=r[0]&&h.date<=r[1]&&!woFrag(h));let ton=0,min=0;L.forEach(h=>{try{ton+=recVol(h).v}catch(e){}min+=(h.dur||0)/60});return{n:L.filter(h=>!h.log).length,ton:Math.round(ton),min:Math.round(min)}}
 function cmpCalc(){const[A,B]=cmpRanges(),dA=cmpDays(A),dB=cmpDays(B);try{hcArc()}catch(e){}const out=[];
  const goal=S.profile.goal;
- for(const[k,ic,n,c,good,f,fm,u]of CMP_M){const va=[],vb=[];dA.forEach(d=>{let v=0;try{v=+f(d)||0}catch(e){}if(v>0)va.push(v)});dB.forEach(d=>{let v=0;try{v=+f(d)||0}catch(e){}if(v>0)vb.push(v)});if(!va.length&&!vb.length)continue;
+ for(const[k,ic,n,c,good,f,fm,u]of CMP_M){const va=[],vb=[];const take=(D,out)=>{let td=0;D.forEach(d=>{let v=0;try{v=+f(d)||0}catch(e){}if(!(v>0))return;if(d===today()&&CMP_DAY.includes(k))td=v;else out.push(v)});if(td&&!out.length)out.push(td)};take(dA,va);take(dB,vb);if(!va.length&&!vb.length)continue;
   const av=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;let g=good;if(k==='weight'||k==='eat')g=goal==='lose'?-1:goal==='muscle'?1:0;out.push({k,ic,n,c,good:g,a:av(va),b:av(vb),na:va.length,nb:vb.length,fm,u})}
- const wa=cmpWo(A),wb=cmpWo(B);if(wa.n||wb.n){out.unshift({k:'wo',ic:'🏋',n:'Тренировки',c:'#5b6cf0',good:1,a:wa.n,b:wb.n,na:1,nb:1,fm:v=>Math.round(v)+'',u:'за период'},{k:'wmin',ic:'⏳',n:'Время тренировок',c:'#8b6cf0',good:1,a:wa.min,b:wb.min,na:1,nb:1,fm:v=>Math.round(v)+' мин',u:'за период'});if(wa.ton||wb.ton)out.splice(2,0,{k:'ton',ic:'🏆',n:'Поднято',c:'#19b5a5',good:1,a:wa.ton,b:wb.ton,na:1,nb:1,fm:v=>v>=1000?num((v/1000).toFixed(1))+' т':Math.round(v)+' кг',u:'за период'})}
+ const wa=cmpWo(A),wb=cmpWo(B),pw=dA.length!==dB.length,U=pw?'в среднем за неделю':'за период';if(pw)[[wa,dA],[wb,dB]].forEach(([w,D])=>{for(const q in w)w[q]=w[q]*7/D.length});
+ if(wa.n||wb.n||wa.ton||wb.ton){out.unshift({k:'wo',ic:'🏋',n:'Тренировки',c:'#5b6cf0',good:1,a:wa.n,b:wb.n,na:1,nb:1,fm:v=>pw?num(v.toFixed(1)):v+'',u:U},{k:'wmin',ic:'⏳',n:'Время тренировок',c:'#8b6cf0',good:1,a:wa.min,b:wb.min,na:1,nb:1,fm:v=>Math.round(v)+' мин',u:U});if(wa.ton||wb.ton)out.splice(2,0,{k:'ton',ic:'🏆',n:'Поднято',c:'#19b5a5',good:1,a:wa.ton,b:wb.ton,na:1,nb:1,fm:v=>v>=1000?num((v/1000).toFixed(1))+' т':Math.round(v)+' кг',u:U})}
  return{A,B,L:out}}
 function cmpTile(x){const has=x.na&&x.nb&&x.b>0;const df=has?(x.a-x.b)/x.b*100:0;const kg=x.k==='weight',dk=x.a-x.b;const st=!has||(kg?Math.abs(dk)<.2:Math.abs(df)<3);const ok=x.good===0?null:(x.good>0)===(df>0);
  const col=st||ok===null?'var(--mut)':ok?'var(--ok)':'var(--warn)';
@@ -85,7 +88,7 @@ function renderCmp(){const R=cmpCalc(),[A,B]=[R.A,R.B];const lab=r=>dshort(r[0])
  ${CMP.p==='c'?`<div class="card pqr"><div><span class="pqdot" style="background:var(--acc)"></span><b>Период 1</b><div class="row" style="gap:6px"><input type="date" data-cr="a0" value="${A[0]}" max="${today()}"><input type="date" data-cr="a1" value="${A[1]}" max="${today()}"></div></div><div style="margin-top:8px"><span class="pqdot" style="background:var(--mut)"></span><b>Период 2</b><div class="row" style="gap:6px"><input type="date" data-cr="b0" value="${B[0]}" max="${today()}"><input type="date" data-cr="b1" value="${B[1]}" max="${today()}"></div></div></div>`
  :`<div class="row sm" style="margin:10px 2px 0;gap:14px"><span><span class="pqdot" style="background:var(--acc)"></span><b>${lab(A)}</b></span><span class="mut">против</span><span><span class="pqdot" style="background:var(--mut)"></span>${lab(B)}</span></div>`}
  ${R.L.length?`<div class="row wrapf" style="gap:6px;margin:10px 2px">${better?`<span class="pill" style="background:rgba(34,197,94,.14);color:#15803d">${better} лучше</span>`:''}${worse?`<span class="pill" style="background:rgba(245,158,11,.16);color:#b45309">${worse} хуже</span>`:''}</div><div class="pqg">${R.L.map(cmpTile).join('')}</div>
- <div class="mut xs" style="margin:10px 2px">Большое число: период 1, «было»: период 2. Среднее считается по дням, где есть данные.</div>`
+ <div class="mut xs" style="margin:10px 2px">Большое число: период 1, «было»: период 2. Среднее считается по дням, где есть данные, без сегодняшнего: он ещё не закончился.</div>`
  :`<div class="emp"><span>📊</span><b>Пока нечего сравнить</b><div class="mut sm">Записывай еду, вес и тренировки или подключи устройство, и здесь появятся оба периода рядом.</div></div>`}</div>`}
 function cmpClick(e){let b;if(e.target.closest('#cmpBack'))return closeFull('cmp');if((b=e.target.closest('[data-cp]'))){CMP.p=b.dataset.cp;renderCmp()}}
 function cmpChange(e){const i=e.target.closest('[data-cr]');if(!i||!i.value)return;const[A,B]=cmpRanges();const a=[A[0],A[1]],b=[B[0],B[1]];const k=i.dataset.cr;(k[0]==='a'?a:b)[+k[1]]=i.value;
@@ -96,7 +99,7 @@ if(typeof renderMet==='function'){const _rm=renderMet;renderMet=function(){_rm.a
 
 /* ===== виджет Android: отдаём цифры дня, забираем воду и действия, нажатые на виджете ===== */
 function nfwData(){const d=today(),g=foodGoals(),s=foodSum(d);let st=0,sg=0;try{st=Math.round(metVal('steps',d).v||0);sg=hlGoals().steps||0}catch(e){}
- let wo='Отдых';const done=S.hist.filter(h=>h.date===d);if(done.length)wo='Сделана';else if(S.active)wo='Идёт';else{try{const id=S.week[dow(d)],c=S.cx.find(x=>x.id===id);if(c)wo=c.name||c.title||'По плану'}catch(e){}}
+ let wo='Отдых';const done=woOn(d),dp=dpOn(d)[0];if(done.length)wo='Сделана';else if(S.active)wo='Идёт';else if(dp)wo=dp.title;else{try{const id=S.week[dow(d)],c=S.cx.find(x=>x.id===id);if(c)wo=c.name||c.title||'По плану'}catch(e){}}
  return{date:d,steps:st,stepsGoal:sg,kcal:s.kcal,kcalGoal:g.kcal||0,water:Math.round(s.water||0),waterGoal:g.water||0,wo:String(wo).slice(0,24),woDone:!!done.length,step:QA_WATER}}
 function nfwPlug(){const C=window.Capacitor;return C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins.NfWidget}
 function nfwPush(){clearTimeout(nfwPush.t);nfwPush.t=setTimeout(()=>{const P=nfwPlug();if(!P)return;try{P.set(nfwData()).catch(()=>{})}catch(e){}},800)}

@@ -102,7 +102,7 @@ await test('Фото прогресса: добавить два, сравнит
  ok(await pg.locator('#photoBox [data-ph]').count()===2,'фото не сохранились');
  await pg.click('#phCmp');ok(await pg.locator('#sheetIn .cmp img').count()===2,'нет сравнения');ok((await pg.textContent('#sheetIn')).includes('−2')||(await pg.textContent('#sheetIn')).includes('-2'),'нет разницы веса');await pg.click('#sheetIn [data-close]');
  await pg.reload();await pg.waitForTimeout(600);await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));await pg.waitForTimeout(300);ok(await pg.locator('#photoBox [data-ph]').count()===2,'фото пропали после перезапуска');
- await pg.locator('#photoBox [data-ph]').first().click();await pg.click('#phDel');await pg.waitForTimeout(300);ok(await pg.locator('#photoBox [data-ph]').count()===1,'фото не удалилось')});
+ await pg.locator('#photoBox [data-ph]').first().click();await pg.click('#phDel');await pg.click('#askY');await pg.waitForTimeout(300);ok(await pg.locator('#photoBox [data-ph]').count()===1,'фото не удалилось')});
 
 await test('Здоровье: карточка есть, без телефона не ломается',async pg=>{
  await pg.click('nav [data-v=hl]');ok(await pg.isVisible('#healthBox #hcOn'),'нет кнопки выбора источника');ok(!/Health Connect/.test(await pg.textContent('#healthBox')),'источник навязан');await pg.click('#hcOn');ok(await pg.isVisible('#srcCard [data-srcset=hc]'),'нет списка приложений');await ev(pg,()=>closeFull('stg'));await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));ok(await pg.isVisible('#measBox [data-scale]'),'нет кнопки весов');await pg.click('#measBox [data-scale]')});
@@ -188,7 +188,7 @@ await test('Инвентарь: веса из блинов, шаг прибав�
  await pg.click('#invEdit');await pg.click('#ivE [data-e=bar]');await pg.fill('#ivK','16 24');await pg.click('#ivOk');
  ok(await ev(pg,()=>S.profile.equip.includes('bar')&&S.inv.kb.join()==='16,24'),'инвентарь не сохранился');
  await ev(pg,()=>{S.profile.equip=['none'];openPicker(()=>{})});const eqs=await pg.locator('#pick .libl [data-ex]').evaluateAll(a=>a.map(x=>x.dataset.ex));
- ok(eqs.length>5&&await ev(pg,ids=>ids.every(i=>EX(i).eq.every(x=>x==='none')),eqs),'в выборе есть упражнения не под инвентарь');
+ ok(eqs.length>5&&await ev(pg,ids=>ids.every(i=>EX(i).eq.every(x=>x==='none')||i==='calf'/* гантели там по желанию */),eqs),'в выборе есть упражнения не под инвентарь');
  await pg.click('#pick [data-mineq]');ok(await pg.locator('#pick .libl [data-ex]').count()>eqs.length,'фильтр «Мой инвентарь» не снимается')});
 
 await test('Травмы: пометка упражнений, предупреждение в карточке, не попадают в план',async pg=>{
@@ -233,7 +233,7 @@ await test('Галочки «Что видит ИИ»: сохраняются, �
 
 await test('Состав тела: расчёт сходится с эталоном, шкалы раскрываются, сравнение и графики',async pg=>{
  const c=await ev(pg,()=>bodyComp(97.05,30.8,{sex:'m',height:181,age:37}));
- ok(c.score===47&&c.bmi===29.6&&Math.abs(c.water-49.3)<=.15&&Math.abs(c.bmr-1861)<=1&&c.visc===13&&Math.abs(c.protein-16.2)<=.15&&Math.abs(c.muscle-63.66)<=.1&&Math.abs(c.bone-3.42)<=.02&&c.bodyAge===46&&c.ideal===70.7&&c.type==='Плотное'&&c.bmrGoal===2038,'расхождение с эталоном: '+JSON.stringify(c));
+ ok(c.score===47&&c.bmi===29.6&&Math.abs(c.water-49.3)<=.15&&Math.abs(c.bmr-1821)<=1/* 6.28: обмен по сухой массе, у эталона формула без процента жира (1861) */&&c.visc===13&&Math.abs(c.protein-16.2)<=.15&&Math.abs(c.muscle-63.66)<=.1&&Math.abs(c.bone-3.42)<=.02&&c.bodyAge===46&&c.ideal===70.7&&c.type==='Плотное'&&c.bmrGoal===2038,'расхождение с эталоном: '+JSON.stringify(c));
  await ev(pg,()=>{S.profile.height=181;S.profile.age=36;const d=n=>ds(new Date(Date.now()-n*864e5));S.meas=[{date:d(62),weight:102,fat:33},{date:d(5),weight:99.6,fat:31.6},{date:d(0),weight:99.3,fat:31.4}];save()});
  await pg.click('nav [data-v=me]');await ev(pg,()=>meOpen('all'));ok(await pg.isVisible('#compBox'),'нет блока состава тела');ok(+(await pg.innerText('#compScore'))>0,'нет оценки');
  ok(await pg.locator('#compBox details').count()===9,'показателей '+await pg.locator('#compBox details').count());
@@ -283,7 +283,7 @@ await test('Калории и кардиобаллы: по пульсу, без 
   S.hist=[{date:today(),ts:Date.now(),title:'Вело',dur:2400,hrAvg:135,hrMax:150,ex:[{id:'bike',kind:'cardio',sets:[{reps:40}]}]}];const h=hcState();h.on=true;h.last=Date.now();h.steps=[{d:today(),v:6000,km:4}];h.hr=[];save();renderHealth();
   return{a,b,c,burn:dayBurn(),load:loadWeek().total}});
  ok(r.a>=480&&r.a<=560,'по пульсу '+r.a);ok(r.b>=250&&r.b<=330,'силовая без пульса '+r.b);ok(r.c>=330&&r.c<=365,'велик без пульса '+r.c);
- ok(r.burn.bmr>1850&&r.burn.bmr<1950&&r.burn.steps>=280&&r.burn.steps<=298&&r.burn.wo>450&&r.burn.total===r.burn.bmr+r.burn.steps+r.burn.wo,'расход за день '+JSON.stringify(r.burn));ok(r.load===27,'кардиобаллы '+r.load);
+ ok(r.burn.bmr>1800&&r.burn.bmr<1900&&r.burn.steps>=280&&r.burn.steps<=298&&r.burn.wo>450&&r.burn.total===r.burn.bmr+r.burn.steps+r.burn.wo,'расход за день '+JSON.stringify(r.burn));ok(r.load===27,'кардиобаллы '+r.load);
  await pg.click('nav [data-v=hl]');ok(await pg.isVisible('#healthBox [data-hc=load]')&&await pg.isVisible('#healthBox [data-hc=kcal]'),'нет карточек');
  await pg.click('#healthBox [data-hc=kcal]');const kt=await pg.innerText('#met');ok(kt.includes('Основной обмен')&&kt.includes('Тренировки'),'нет разбора расхода за день');await pg.click('#met [data-mm=w]');ok((await pg.innerText('#met')).includes('Всего за период')&&await pg.locator('#met .mb').count()===7,'нет расхода по дням');await pg.click('#mtBack');
  await ev(pg,()=>{closeSheet();show('me');meOpen('all')});ok((await pg.innerText('#doneBox')).includes('ккал'),'в истории нет калорий')});
@@ -525,7 +525,7 @@ await test('Питание: еда, вода, цели, частое, плитк
  const g=await ev(pg,()=>foodGoals());ok(g.kcal>=1200&&g.kcal<=4000&&g.p>=60&&g.water>=1500,'цели по умолчанию странные: '+JSON.stringify(g));
  await pg.click('#fdGoals');await pg.fill('#fgK','2000');await pg.click('#fgOk');ok((await ev(pg,()=>foodGoals())).kcal===2000,'своя цель не сохранилась');
  await pg.click('#fdPrev');ok((await pg.innerText('#food')).includes('Пока пусто'),'вчера не пусто');await pg.click('nav [data-v=sum]');ok((await pg.innerText('#sumPage [data-blk=food]')).includes('450'),'сводка не показывает питание');await pg.click('nav [data-v=hl]');
- ok((await pg.innerText('#homeFood')).includes('450 из 2000'),'плитка не показывает итог: '+await pg.innerText('#homeFood'));
+ ok(/450 из 2\s000/.test(await pg.innerText('#homeFood')),'плитка не показывает итог: '+await pg.innerText('#homeFood'));
  const m=await ev(pg,()=>{const a={food:{days:{'2026-12-01':{items:[{id:'a',n:'A',kcal:100}],water:500}}}},b={food:{days:{'2026-12-01':{items:[{id:'a',n:'A',kcal:100},{id:'b',n:'B',kcal:200}],water:250}}}};const x=merge(a,b).food.days['2026-12-01'];return[x.items.length,x.water]});
  ok(m[0]===2&&m[1]===500,'слияние питания теряет записи: '+m)});
 
@@ -927,7 +927,7 @@ await test('После возврата доступа предупрежден�
   S.health={on:true,noAcc:true,last:Date.now(),steps:[],hr:[],sleep:[],arc:{st:{[today()]:138}}};await hcSync(false,true);show('sum');return{n:hlToday().steps,m:metVal('steps',today()).v,no:S.health.noAcc,read:S.health.read>0,w:document.querySelectorAll('#sumPage [data-sm="now:acc"]').length}});
  ok(r.n===2919&&r.m===2919&&!r.no&&r.read&&!r.w,JSON.stringify(r))});
 await test('Одно число на всех экранах: шаги, сон, калории, средние, тренировки, вес до цели',async pg=>{
- await ev(pg,()=>{const td=today();S.active=null;S.settings.hgoals={kcal:500,steps:6000,min:30};S.profile.goal='lose';S.settings.goalWeight=90;S.meas=[];[100.7,98.5,98.7,98.8,98.6].forEach((w,i)=>S.meas.push({date:dAgo(5-i-(i>3?1:0)),weight:w}));
+ await ev(pg,()=>{const td=today();S.active=null;S.settings.hgoals={kcal:500,steps:7000,min:30};S.profile.goal='lose';S.settings.goalWeight=90;S.meas=[];[100.7,98.5,98.7,98.8,98.6].forEach((w,i)=>S.meas.push({date:dAgo(5-i-(i>3?1:0)),weight:w}));
   S.hist=[{id:'a',date:td,ts:Date.now(),title:'Вело',dur:3600,kcal:639,kcalMan:1,ex:[{id:'bike',kind:'cardio',sets:[{reps:60}]}]},{id:'b',date:td,ts:Date.now()-9e6,title:'Обрывок',dur:70,kcal:6,kcalMan:1,ex:[{id:'bench',kind:'reps',sets:[{reps:12,w:20}]}]}];
   /* как на снимках: свежих записей нет, в архиве есть; вчера и позавчера пусто */
   S.health={on:true,last:Date.now(),steps:[],hr:[],sleep:[],wo:[],arc:{st:{[td]:138,[dAgo(3)]:6200,[dAgo(5)]:6200},km:{[td]:.1},sl:{[td]:441}}};save()});
@@ -939,7 +939,7 @@ await test('Одно число на всех экранах: шаги, сон, 
  ok(a==='138'&&b==='138'&&c==='138',`шаги: Сводка ${a}, Здоровье ${b}, экран ${c}`);ok(/0,1 км/.test(km)&&+kk>0,'расстояние или ккал за шаги: '+km+' '+kk);ok(sl===sl2&&/7 ч/.test(sl),`сон: ${sl} и ${sl2}`);ok(d(act)===kc,`активные калории: ${kc} и ${act}`);
  const r=await ev(pg,()=>{const av=stepsAvg(stepsLast(7));const w=document.createElement('div');w.innerHTML=sumWeekHtml();const g=glCalc();openMet('kcal','w');const kw=document.getElementById('mtBig').innerText;openBody('weight');const bd=[...document.querySelectorAll('#bdChg .tl')].map(x=>x.innerText).find(x=>/до цели/.test(x));
   return{av,week:w.innerText.replace(/[^0-9а-яё ]/gi,''),avT:healthReport().cards.find(c=>c.k==='steps').tips[0],kw,wk:w.querySelector('.fat:nth-child(2) b').innerText,bd,left:num(Math.abs(g.left).toFixed(1)),cmp:cmpWo([dAgo(6),today()]).n,tot:woTotal(),ret:retro({from:today(),to:today(),mode:'m'}).n}});
- ok(av1===av2&&+av1===r.av&&d(r.avT).startsWith(av1),`средние шаги: ${av1} ${av2} ${r.av} ${r.avT}`);ok(/До цели 6\s?000/.test(r.avT.replace(/\u00a0/g,' ')),'совет считает чужую цель: '+r.avT);ok(d(r.kw)===d(r.wk),`расход за неделю: ${r.kw} и ${r.wk}`);ok(r.bd&&r.bd.includes(r.left+' кг'),`до цели: ${r.bd} и ${r.left}`);ok(r.cmp===1&&r.tot===1&&r.ret===1,'обрывок посчитан тренировкой: '+JSON.stringify([r.cmp,r.tot,r.ret]))});
+ ok(av1===av2&&+av1===r.av&&d(r.avT).startsWith(av1),`средние шаги: ${av1} ${av2} ${r.av} ${r.avT}`);ok(/До цели 7\s?000/.test(r.avT.replace(/\u00a0/g,' ')),'совет считает чужую цель: '+r.avT);ok(d(r.kw)===d(r.wk),`расход за неделю: ${r.kw} и ${r.wk}`);ok(r.bd&&r.bd.includes(r.left+' кг'),`до цели: ${r.bd} и ${r.left}`);ok(r.cmp===1&&r.tot===1&&r.ret===1,'обрывок посчитан тренировкой: '+JSON.stringify([r.cmp,r.tot,r.ret]))});
 await test('Перебор калорий: Сводка и привычки судят одинаково',async pg=>{
  const r=await ev(pg,()=>{const g=foodGoals().kcal,t=k=>{foodDay(today()).items=[{n:'Рис',g:100,kcal:Math.round(g*k),t:'13:00'}];save();return[habDay(today()).bad.some(b=>b.k==='over'),sumAttn().some(a=>/Перебор/.test(a.t))].join()};S.profile.goal='lose';return[t(1.05),t(1.1)]});
  ok(r[0]==='false,false'&&r[1]==='true,true',JSON.stringify(r))});
@@ -1887,7 +1887,7 @@ await test('Удобство 5.35: кнопка «+», вода одним на�
  ok(await pg.locator('#sheet .qarc,#sheet #qaWl').count()===0,'в окне «+» остались «Недавнее» или полоска воды');
  {const g=await ev(pg,()=>[...document.querySelectorAll('#sheet [data-qg]')].map(x=>x.dataset.qg+':'+[...x.querySelectorAll('[data-qa]')].map(b=>b.dataset.qa).join('.')).join(' '));ok(g.startsWith('tr:wo.cx.log.cardio eat:food.water.scan.snap hl:weight.meas.mood.habit'),'плитки не по группам: '+g)}
  await tap('[data-qa=water]');await tap('[data-qa=water]');ok(await ev(pg,()=>qaWaterNow())===500,'вода не 500');ok(await pg.isVisible('#sheet [data-qa=water]'),'окно закрылось после воды');
- await tap('#qaWu');ok(await ev(pg,()=>qaWaterNow())===250,'отмена воды не сработала');
+ await tap('#tsAct');ok(await ev(pg,()=>qaWaterNow())===250,'отмена воды не сработала');
  await tap('[data-qa=mood]');await tap('#sheet [data-mood=happy]');ok(await ev(pg,()=>lifeState().mood.some(x=>x.m==='happy'&&x.d===today())),'самочувствие не записалось');
  await ev(pg,()=>{S.meas=[{date:dAgo(3),weight:90}];save();qaAction('weight')});ok(+(await pg.inputValue('#qwV'))===90,'прошлый вес не подставлен');
  await tap('[data-qw="-0.1"]');await tap('[data-qw="-1"]');await tap('#qwOk');ok(await ev(pg,()=>(S.meas.find(m=>m.date===today())||{}).weight)===88.9,'вес не 88,9');});
@@ -2472,7 +2472,7 @@ await test('Справка 5.87: разделы нажимаются, внутр
  await ev(pg,()=>{sumHelp();helpOpen('home')});await pg.click('#sheetIn [data-hla="1"]');ok((await pg.innerText('#sheetIn')).length>20&&await ev(pg,()=>$('sheet').classList.contains('on')),'мастер плана не открылся');
  await ev(pg,()=>{sumHelp();helpOpen('cam')});await pg.click('#sheetIn [data-hla="0"]');ok((await pg.innerText('#sheetIn')).includes('Что проверяем'),'выбор упражнения для камеры не открылся');
  await ev(pg,()=>{sumHelp();helpOpen('ai')});await pg.click('#sheetIn [data-hla="0"]');ok(await pg.isVisible('#cloudBox'),'«Облако и ИИ» не открылось');
- await ev(pg,()=>{sumHelp();helpOpen('hl')});await pg.click('#sheetIn [data-hla="1"]');ok(await pg.isVisible('#v-me')&&await ev(pg,()=>meGrp==='dev'),'«Устройства» не открылись');
+ await ev(pg,()=>{sumHelp();helpOpen('hl')});await pg.click('#sheetIn [data-hla="1"]');ok(await pg.isVisible('#stg')&&/Мои устройства/.test(await pg.innerText('#stg'))&&await pg.isVisible('#stg #devAdd'),'«Устройства» не открылись');await ev(pg,()=>closeFull('stg'));
  await ev(pg,()=>{sumHelp();helpOpen('lay')});await pg.click('#sheetIn [data-hla="0"]');ok((await pg.innerText('#sheetIn')).includes('Страница «Сводка»'),'настройка страницы не открылась');
  await ev(pg,()=>{S.settings.debug=false;helpBug()});await pg.click('#sheetIn [data-hla="0"]');ok(await ev(pg,()=>S.settings.debug===true)&&(await pg.innerText('#sheetIn')).includes('Отправить журнал'),'журнал не включился из инструкции');await ev(pg,()=>{S.settings.debug=false;save();dbgSync()});
  await ev(pg,()=>{closeSheet();meGrp='help';show('me')});await pg.click('#helpBox [data-help=glos]');ok((await pg.innerText('#sheetIn')).includes('Словарик'),'словарик из «Помощи» не открылся');

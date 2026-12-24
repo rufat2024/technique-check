@@ -11,7 +11,13 @@ function glW(d){return wNow(d)}
 function glTrend(){const W=S.meas.filter(m=>m.weight&&m.date>=dAgo(28)).map(m=>({x:anDiff(dAgo(28),m.date),y:+m.weight}));if(W.length<3||W[W.length-1].x-W[0].x<10)return null;
  const n=W.length,mx=W.reduce((a,q)=>a+q.x,0)/n,my=W.reduce((a,q)=>a+q.y,0)/n;let sxy=0,sxx=0;W.forEach(q=>{sxy+=(q.x-mx)*(q.y-my);sxx+=(q.x-mx)**2});return{wk:sxx?sxy/sxx*7:0,n}}
 function glDate(d){const x=new Date(d+'T12:00');return x.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:x.getFullYear()!==new Date().getFullYear()?'numeric':undefined})}
-function glPlan(){const p=S.settings.wplan;return p&&p.from&&p.w0&&p.rate>0?p:null}
+/* 6.28: план годится, пока цель ведёт в ту же сторону. Старый план «90 → 80» после «Набрать мышцы» давал вехи от чужого старта и лишние сотни ккал */
+function glPlan(){const p=S.settings.wplan;if(!(p&&p.from&&p.w0&&p.rate>0))return null;const d=glDir(),G=+S.settings.goalWeight||p.goal||0;return(p.dir||Math.sign((p.goal||0)&&p.goal-p.w0)||d)===d&&(!G||(G-p.w0)*d>0)?p:null}
+/* план закончился: другая цель, целевой вес убрали, «Начать заново». Норма калорий, которую поставил он, уходит вместе с ним (вписанную человеком не трогаем) */
+function glKcalOff(){const p=S.settings.wplan,g=foodState().goals;if(!p||!p.kcal)return false;const on=g.kcal===p.kcal;if(on)g.kcal=p.kcal0||0;delete p.kcal;delete p.kcal0;return on}
+function glDrop(){const k=glKcalOff();delete S.settings.wplan;return k}
+/* цель меняют профиль, мастер плана и мастер настройки: все через эту функцию. true = норма калорий вернулась к расчёту */
+function goalSet(v){if(!v||S.profile.goal===v)return false;S.profile.goal=v;return glDrop()}
 /* всё про цель одним объектом: сколько осталось, план, вехи, прогноз */
 function glCalc(){const G=+S.settings.goalWeight||0,goal=S.profile.goal,cw=glW();if(!G||!cw||(goal!=='lose'&&goal!=='muscle'))return{G,cw,none:goal!=='lose'&&goal!=='muscle'?'keep':!G?'goal':'weight'};
  const dir=glDir(),left=+(G-cw).toFixed(1),done=dir<0?cw<=G+.05:cw>=G-.05,P=glPlan(),T=glTrend();const R={G,cw,dir,left,done,P,T};
@@ -23,8 +29,11 @@ function glCalc(){const G=+S.settings.goalWeight||0,goal=S.profile.goal,cw=glW()
   if(R.eta)R.late=Math.round(anDiff(R.planEnd,R.eta)/7)}
  return R}
 /* калории под темп: из реального расхода (как норма по динамике веса 5.34), иначе из расчётной нормы */
-function glKcal(rate){const dir=glDir();let td=null,src='формула';try{const r=fadCalc();if(r&&r.tdee){td=r.tdee;src='данные'}}catch(e){}
- if(!td){try{const a=fadBase();const g=S.profile.goal;td=g==='lose'?a+500:g==='muscle'?a-250:a}catch(e){}}if(!td)return null;
+/* 6.28: записи берём, только если fadCalc сам считает их похожими на правду (why), и не дальше 150 ккал от текущей нормы, как в fadTick:
+   при неполном дневнике «расход» выходил на сотни ккал ниже настоящего */
+function glKcal(rate){const dir=glDir(),g=S.profile.goal,up=g==='lose'?500:g==='muscle'?-250:0;let td=null,src='формула';
+ try{const r=fadCalc();if(r&&r.tdee&&!r.why){const n=foodAuto().kcal+up;td=Math.min(n+150,Math.max(n-150,r.tdee));src=td===r.tdee?'данные':'поправка'}}catch(e){}
+ if(!td){try{td=fadBase()+up}catch(e){}}if(!td)return null;
  let bmr=0;try{bmr=Math.round(foodBmr())}catch(e){}const k=Math.round(Math.max(bmr||0,td+dir*rate*7700/7)/50)*50;return{k,td:Math.round(td),src,bmr}}
 
 /* ===== экран «Цель» ===== */
@@ -43,20 +52,22 @@ function glHtml(){const R=glCalc(),kgf=v=>num(+(+v).toFixed(1))+' кг';
  let verdict='';if(!R.done&&P&&R.eta){verdict=R.late>0?`По нынешнему темпу цель на ${R.late} ${plur(R.late,'неделю','недели','недель')} позже плана (${glDate(R.planEnd)}).`:R.late<0?`Идёшь быстрее плана на ${-R.late} ${plur(-R.late,'неделю','недели','недель')}.`:'Идёшь точно по плану.'}
  else if(!R.done&&R.T&&!R.toward)verdict=Math.abs(R.T.wk)<=.05?'Вес стоит. Причины смотри в «Анализ → Застой».':'Вес идёт в обратную сторону. Причины смотри в «Анализ → Застой».';
  let plan='';
- if(R.done)plan=`<div class="card sgc" style="--c:#35c26b;margin-top:12px"><h3>🎉 Цель взята</h3><div class="mut sm">Задай новую цель или держи вес: норма калорий станет поддерживающей, если сменить цель в профиле.</div><button class="btn sec" data-gl="setgoal" style="margin-top:10px">Новая цель</button></div>`;
+ if(R.done)plan=`<div class="card sgc" style="--c:#35c26b;margin-top:12px"><h3>🎉 Цель взята</h3><div class="mut sm">Задай новую цель или держи вес: норма калорий станет поддерживающей, если сменить цель в профиле.</div>${glKcalLine()}<button class="btn sec" data-gl="setgoal" style="margin-top:10px">Новая цель</button></div>`;
  else if(!P){plan=`<div class="card sgc" style="--c:#5b6cf0;margin-top:12px"><h3>План к цели</h3><div class="mut sm">Выбери темп: появятся вехи на каждую неделю и калории под него.</div><div class="grid3" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px">${pace.map(([k,n,v])=>{const r=R.dir<0?R.cw*v/100:v;const w=Math.ceil(Math.abs(R.left)/r);return`<button class="glp" data-glp="${k}"><b>${n}</b><span>${num(+r.toFixed(2))} кг/нед</span><span class="mut xs">${w} ${plur(w,'неделя','недели','недель')}</span></button>`}).join('')}</div></div>`}
  else{const K=glKcal(P.rate),fg=foodGoals().kcal;const M=R.M,past=M.filter(m=>m.past&&m.ok!=null),hit=past.filter(m=>m.ok).length;
   const cur=M.findIndex(m=>!m.past);const show=M.filter((m,i)=>i>=Math.max(0,(cur<0?M.length:cur)-3)&&i<=(cur<0?M.length:cur)+2);if(M.length&&!show.includes(M[M.length-1]))show.push(M[M.length-1]);
-  plan=`<div class="card sgc" style="--c:#5b6cf0;margin-top:12px"><div class="row"><h3 class="sp">Вехи по неделям</h3>${past.length?(c=>`<span class="pill" style="background:${mixA(c,15)};color:${c}">${hit} из ${past.length}</span>`)(hit/past.length>=.6?'var(--ok)':'var(--warn)'):''}</div>
+  plan=`<div class="card sgc" style="--c:#5b6cf0;margin-top:12px"><div class="row"><h3 class="sp">Вехи по неделям</h3>${past.length?(c=>`<span class="pill" style="background:${mixA(c,15)};color:${inkA(c)}">${hit} из ${past.length}</span>`)(hit/past.length>=.6?'var(--ok)':'var(--warn)'):''}</div>
   <div class="mut xs" style="margin-top:2px">План с ${dshort(P.from)}: ${kgf(P.w0)} → ${kgf(R.G)}, ${num(+P.rate.toFixed(2))} кг в неделю, до ${glDate(R.planEnd)}</div>
   ${glChart(R)}
   <div style="margin-top:6px">${show.map((m,i)=>{const gap=i&&show[i-1].k<m.k-1?'<div class="mut xs" style="text-align:center">⋯</div>':'';const col=m.ok===true?'var(--ok)':m.ok===false?'var(--warn)':m.past?'var(--mut)':'var(--line)';
    return gap+`<div class="row glm ${!m.past&&(i===0||show[i-1].past)?'now':''}"><span class="gld" style="background:${col};${m.past?'':'color:var(--mut);background:var(--card2)'}">${m.ok===true?'✓':m.ok===false?'!':m.k}</span><span class="sp"><b>Неделя ${m.k}</b> <span class="mut xs">${dshort(m.d)}</span></span><span class="sm">${m.past?(m.act!=null?`<b>${kgf(m.act)}</b> <span class="mut xs">из ${kgf(m.tg)}</span>`:'<span class="mut xs">нет взвешивания · план '+kgf(m.tg)+'</span>'):`<span class="mut">цель</span> <b>${kgf(m.tg)}</b>`}</span></div>`}).join('')}</div></div>
   ${K?`<div class="card sgc" style="--c:#f5683c;margin-top:12px"><h3>Калории под этот темп</h3><div class="row" style="margin-top:6px"><span class="sp"><b style="font-size:22px">${K.k.toLocaleString('ru-RU')}</b> <span class="mut xs">ккал в день</span></span><span class="mut sm">сейчас норма ${fg.toLocaleString('ru-RU')}</span></div>
-   <div class="mut xs" style="margin-top:4px">Расход ≈ ${K.td.toLocaleString('ru-RU')} ккал (${K.src==='данные'?'по твоим записям еды и веса':'по формуле, точнее станет после 10 дней записей еды'}) ${R.dir<0?'−':'+'} ${Math.round(P.rate*1100)} ккал на темп.${K.k===Math.round(K.bmr/50)*50?' Ниже основного обмена не опускаю.'+(R.dir<0&&(K.td-K.k)*7/7700<P.rate-.05?' <b id="glSlow">На одной еде при такой норме выйдет около '+num(+Math.max(0,(K.td-K.k)*7/7700).toFixed(1))+' кг в неделю</b>, остальное добирай движением: шаги и кардио.':''):''}</div>
-   ${Math.abs(K.k-fg)>=50?`<button class="btn sec s" data-gl="kcal" data-k="${K.k}" style="margin-top:10px">Сделать нормой: ${K.k.toLocaleString('ru-RU')} ккал</button>`:'<div class="mut xs" style="margin-top:6px">✓ Норма уже такая.</div>'}</div>`:''}
+   <div class="mut xs" style="margin-top:4px">Расход ≈ ${K.td.toLocaleString('ru-RU')} ккал (${K.src==='данные'?'по твоим записям еды и веса':K.src==='поправка'?'по формуле с поправкой на твои записи':'по формуле, точнее станет после 10 дней записей еды'}) ${R.dir<0?'−':'+'} ${Math.round(P.rate*1100)} ккал на темп.${K.k===Math.round(K.bmr/50)*50?' Ниже основного обмена не опускаю.'+(R.dir<0&&(K.td-K.k)*7/7700<P.rate-.05?' <b id="glSlow">На одной еде при такой норме выйдет около '+num(+Math.max(0,(K.td-K.k)*7/7700).toFixed(1))+' кг в неделю</b>, остальное добирай движением: шаги и кардио.':''):''}</div>
+   ${Math.abs(K.k-fg)>=50?`<button class="btn sec s" data-gl="kcal" data-k="${K.k}" style="margin-top:10px">Сделать нормой: ${K.k.toLocaleString('ru-RU')} ккал</button>`:'<div class="mut xs" style="margin-top:6px">✓ Норма уже такая.</div>'}${glKcalLine()}</div>`:''}
   <div class="row" style="gap:8px;margin-top:10px">${pace.map(([k,n,v])=>`<button class="chip ${P.pace===k?'on':''}" data-glp="${k}">${n}</button>`).join('')}<span class="sp"></span><button class="lnk" data-gl="reset">Начать заново</button></div>`}
  return`<div class="pqg" style="margin-top:12px">${T.join('')}</div>${verdict?`<div class="tip" style="margin-top:10px">${esc(verdict)}</div>`:''}${plan}<button class="lnk" data-gl="setgoal" style="display:block;margin:12px auto 0">Изменить целевой вес</button>`}
+/* норма от плана стоит как вписанная вручную: говорим об этом и даём вернуть прежнюю */
+function glKcalLine(){const p=S.settings.wplan;return p&&p.kcal&&foodState().goals.kcal===p.kcal?`<div class="mut xs" id="glKc" style="margin-top:8px">Норму ${p.kcal.toLocaleString('ru-RU')} ккал поставил план, сама она не меняется. <button class="lnk" data-gl="kcal0">Вернуть прежнюю</button></div>`:''}
 /* график: взвешивания, линия плана и прогноз пунктиром */
 function glChart(R){const P=R.P,from=P.from,to=R.planEnd>today()?R.planEnd:today();const span=Math.max(7,anDiff(from,to));const W=320,H=110;
  const pts=S.meas.filter(m=>m.weight&&m.date>=from).map(m=>({x:anDiff(from,m.date),y:m.weight}));const ys=pts.map(p=>p.y).concat([P.w0,R.G]);const mx=Math.max(...ys)+.5,mn=Math.min(...ys)-.5,sp=mx-mn||1;
@@ -67,13 +78,14 @@ function glChart(R){const P=R.P,from=P.from,to=R.planEnd>today()?R.planEnd:today
  <div class="row xs mut" style="gap:12px"><span><span class="pqdot" style="background:#3bb273"></span>вес</span><span><span class="pqdot" style="background:#5b6cf0"></span>план</span>${fc?'<span><span class="pqdot" style="background:#ec6ead"></span>прогноз</span>':''}</div>`}
 function glClick(e){let b;const t=e.target;
  if(t.closest('#glBack')){closeFull('gol');try{render()}catch(x){}return}
- if((b=t.closest('[data-glp]'))){const R=glCalc(),v=(GL_PACE[R.dir<0?'lose':'muscle'].find(q=>q[0]===b.dataset.glp)||[])[2];if(!v)return;const old=glPlan();
-  const rate=R.dir<0?(old?old.w0:R.cw)*v/100:v;S.settings.wplan=old?Object.assign({},old,{pace:b.dataset.glp,rate:+rate.toFixed(3)}):{from:today(),w0:+R.cw.toFixed(1),pace:b.dataset.glp,rate:+rate.toFixed(3),goal:R.G};save();renderGoal();return}
+ if((b=t.closest('[data-glp]'))){const R=glCalc(),v=(GL_PACE[R.dir<0?'lose':'muscle'].find(q=>q[0]===b.dataset.glp)||[])[2];if(!v)return;const old=glPlan();if(!old)glDrop();
+  const rate=R.dir<0?(old?old.w0:R.cw)*v/100:v;S.settings.wplan=old?Object.assign({},old,{pace:b.dataset.glp,rate:+rate.toFixed(3)}):{from:today(),w0:+R.cw.toFixed(1),pace:b.dataset.glp,rate:+rate.toFixed(3),goal:R.G,dir:R.dir};save();renderGoal();return}
  if((b=t.closest('[data-gl]'))){const k=b.dataset.gl;
-  if(k==='setgoal')return setGoalW(()=>{const P=glPlan();if(P&&P.goal!==S.settings.goalWeight){P.goal=S.settings.goalWeight}renderGoal()});
+  if(k==='setgoal'){/* прежняя цель взята: новый план начинается с нового веса, а не со старого старта */const was=glCalc().done;return setGoalW(()=>{const P=glPlan(),G=S.settings.goalWeight;if(P&&P.goal!==G&&!was)P.goal=G;else if(!P||P.goal!==G)glDrop();save();renderGoal()})}
   if(k==='weigh'){if(typeof qaWeight==='function')return qaWeight();return addMeas()}
-  if(k==='kcal'){const K=+b.dataset.k;if(K>0){foodState().goals.kcal=K;save();toast('Норма калорий: '+K.toLocaleString('ru-RU')+' ккал');renderGoal()}return}
-  if(k==='reset'){(async()=>{if(!(await ask('Начать план заново с сегодняшнего веса? Прошлые вехи пропадут из списка, взвешивания останутся.','Начать заново')))return;delete S.settings.wplan;save();renderGoal()})();return}}
+  if(k==='kcal'){const K=+b.dataset.k;if(K>0){const g=foodState().goals,P=S.settings.wplan;if(P){if(!(P.kcal&&g.kcal===P.kcal))P.kcal0=g.kcal||0;P.kcal=K}g.kcal=K;save();toast('Норма калорий: '+K.toLocaleString('ru-RU')+' ккал');renderGoal()}return}
+  if(k==='kcal0'){glKcalOff();save();toast('Норма калорий: '+foodGoals().kcal.toLocaleString('ru-RU')+' ккал');renderGoal();return}
+  if(k==='reset'){(async()=>{if(!(await ask('Начать план заново с сегодняшнего веса? Прошлые вехи пропадут из списка, взвешивания останутся.','Начать заново')))return;glDrop();save();renderGoal()})();return}}
  if((b=t.closest('[data-rot]'))){const k=b.dataset.rot;if(k==='see')return rotSheet();if(k==='later'){S.settings.rot=Object.assign({},S.settings.rot||{},{snooze:dShift(today(),14)});save();toast('Напомню через 2 недели');renderGoal()}}}
 
 /* ===== смена программы каждые 4–6 недель ===== */
@@ -85,29 +97,32 @@ function rotSection(){const R=rotState();if(!R.ids.length||!R.st)return'';
  <div class="mut sm" style="margin-top:6px">${R.due?(R.wk>=6?`Программе ${R.wk} ${plur(R.wk,'неделя','недели','недель')}: тело привыкло. Новые упражнения на те же мышцы дадут новый стимул.`:`Застой в ${R.stl} из ${R.all} упражнений программы. Можно обновить раньше, уже на ${R.wk}-й неделе.`):`Обновить упражнения предложу через ${Math.max(1,6-R.wk)} ${plur(Math.max(1,6-R.wk),'неделю','недели','недель')} (или раньше, если начнётся застой).`}</div>
  <div class="row" style="gap:8px;margin-top:10px"><button class="btn s ${R.due?'':'sec'}" data-rot="see" style="width:auto;flex:1">${R.due?'Посмотреть новую':'Обновить сейчас'}</button>${R.due&&!R.snoozed?'<button class="btn s sec" data-rot="later" style="width:auto">Позже</button>':''}</div></div>`}
 /* замена: та же главная мышца, под инвентарь; сначала то, чего не было 12 недель */
-function rotPick(items,k,skip){const E=EX(items[k].ex);if(kindOf(E)!=='reps')return null;const busy=new Set(items.map(i=>i.ex).concat(skip||[]));
+/* wk: что стоит в остальных днях недели. 6.28: без него каждый комплекс брал одну и ту же «лучшую» замену, и дни выходили почти одинаковыми */
+function rotPick(items,k,skip,wk){const E=EX(items[k].ex);if(kindOf(E)!=='reps')return null;const busy=new Set(items.map(i=>i.ex).concat(skip||[]));
  const rec=new Set();S.hist.filter(h=>h.date>=dAgo(84)).forEach(h=>(h.ex||[]).forEach(e=>rec.add(e.id)));const lv=Math.max(1,E.lv||1),sd=((S.settings.rot||{}).n||0)+1;
  const c=allEx().filter(e=>e.m[0]===E.m[0]&&e.id!==E.id&&kindOf(e)==='reps'&&planOk(e,lv)&&!busy.has(e.id)).sort((a,b)=>(rec.has(a.id)-rec.has(b.id))||(planScore(b,sd)-planScore(a,sd)));
- return c[0]||null}
+ return c.find(e=>!(wk||[]).includes(e.id))||c[0]||null}
+const rotWk=ci=>ROT.L.flatMap((x,i)=>i===ci?[]:x.rows.map(r=>r.cur.ex));
 let ROT=null;
 /* базовые упражнения: по ним видно рост силы, поэтому в режиме 'base' меняется только диапазон повторов */
 const ROT_BASE=['bbsquat','squat','bench','bbbench','deadlift'];
 const rotMode=()=>S.settings.rotMode||'base';
-function rotReps(old){const it=clone(old);const r=+old.reps||10;it.reps=r>=10?Math.max(6,r-4):Math.min(15,r+4);return it}
-function rotBuild(){const R=rotState(),md=rotMode();ROT={trash:true,L:R.ids.map(id=>{const c=S.cx.find(x=>x.id===id);const items=clone(c.items);
- const rows=items.map((it,k)=>{const rk=kindOf(EX(it.ex))==='reps';if(rk&&(md==='reps'||md==='base'&&ROT_BASE.includes(it.ex))){const ni=rotReps(it);return{keep:false,reps:true,old:it,cur:ni,alt:[]}}
-  const n=md==='reps'?null:rotPick(items,k);if(!n)return{keep:true,old:it,cur:it,alt:[]};const ni=rotItem(it,n);items[k]=ni;return{keep:false,old:it,cur:ni,alt:[n.id]}});return{c,rows}})}}
+/* без веса «меньше повторов, вес побольше» не сделать: там повторов становится больше */
+function rotReps(old){const it=clone(old);const r=+old.reps||10;if(!old.w){it.reps=Math.max(r,Math.min(20,r+(r>=10?4:2)));return it}it.reps=r>=10?Math.max(6,r-4):Math.min(15,r+4);return it}
+function rotBuild(){const R=rotState(),md=rotMode();const W=R.ids.map(id=>clone(S.cx.find(x=>x.id===id).items));ROT={trash:true,L:R.ids.map((id,ci)=>{const c=S.cx.find(x=>x.id===id);const items=W[ci],wk=()=>W.flatMap((L,i)=>i===ci?[]:L.map(q=>q.ex));
+ const rows=items.map((it,k)=>{const rk=kindOf(EX(it.ex))==='reps';if(rk&&(md==='reps'||md==='base'&&ROT_BASE.includes(it.ex))){const ni=rotReps(it);if(ni.reps===it.reps)return{keep:true,max:true,old:it,cur:it,alt:[]};return{keep:false,reps:true,old:it,cur:ni,alt:[]}}
+  const n=md==='reps'?null:rotPick(items,k,null,wk());if(!n)return{keep:true,old:it,cur:it,alt:[]};const ni=rotItem(it,n);items[k]=ni;return{keep:false,old:it,cur:ni,alt:[n.id]}});return{c,rows}})}}
 function rotItem(old,E){const it=newItem(E.id);it.sets=old.sets;it.reps=old.reps;it.rest=old.rest;return it}
 function rotSheet(){if(!ROT)rotBuild();const ch=ROT.L.reduce((s,x)=>s+x.rows.filter(r=>!r.keep).length,0);
  sheet(`<h2>Новая программа</h2><div class="mut sm">${rotMode()==='reps'?'Те же упражнения, новый диапазон повторов.':rotMode()==='base'?'Те же дни и мышцы. У базовых упражнений меняются повторы, остальные меняются на новые.':'Те же дни и мышцы, подходы и повторы, новые упражнения.'} ⇄ другой вариант, ↺ оставить как было.</div>
- ${ROT.L.map((x,ci)=>`<div class="card" style="margin-top:10px"><h3>${esc(x.c.name)}</h3>${x.rows.map((r,k)=>`<div class="row" style="margin:7px 0;gap:6px"><div class="sp">${r.keep?`<b>${esc(EX(r.old.ex).n)}</b><div class="mut xs">${r.alt.length?'оставлено':'замены под инвентарь нет'}</div>`:(r.cur.ex===r.old.ex?`<b>${esc(EX(r.cur.ex).n)}</b><div class="xs" style="color:var(--acc)">повторы ${r.old.reps} → ${r.cur.reps}${r.cur.reps<r.old.reps?', вес побольше':', вес поменьше'}</div>`:`<div class="mut xs" style="text-decoration:line-through">${esc(EX(r.old.ex).n)}</div><b>${esc(EX(r.cur.ex).n)}</b>`)}</div>${r.alt.length||!r.keep||r.reps?`<button class="ib" data-rsw="${ci}:${k}" aria-label="другой вариант">⇄</button><button class="ib" data-rkp="${ci}:${k}" aria-label="${r.keep?'заменить':'оставить прежнее'}" style="${r.keep?'opacity:.4':''}">↺</button>`:''}</div>`).join('')}</div>`).join('')}
+ ${ROT.L.map((x,ci)=>`<div class="card" style="margin-top:10px"><h3>${esc(x.c.name)}</h3>${x.rows.map((r,k)=>`<div class="row" style="margin:7px 0;gap:6px"><div class="sp">${r.keep?`<b>${esc(EX(r.old.ex).n)}</b><div class="mut xs">${r.alt.length?'оставлено':r.max?'повторов уже много, остаётся':kindOf(EX(r.old.ex))!=='reps'?'на время, остаётся':'замены под инвентарь нет'}</div>`:(r.cur.ex===r.old.ex?`<b>${esc(EX(r.cur.ex).n)}</b><div class="xs" style="color:var(--acc)">повторы ${r.old.reps} → ${r.cur.reps}${!(r.cur.w>0)?'':r.cur.reps<r.old.reps?', вес побольше':', вес поменьше'}</div>`:`<div class="mut xs" style="text-decoration:line-through">${esc(EX(r.old.ex).n)}</div><b>${esc(EX(r.cur.ex).n)}</b>`)}</div>${r.alt.length||!r.keep||r.reps?`<button class="ib" data-rsw="${ci}:${k}" aria-label="другой вариант">⇄</button><button class="ib" data-rkp="${ci}:${k}" aria-label="${r.keep?'заменить':'оставить прежнее'}" style="${r.keep?'opacity:.4':''}">↺</button>`:''}</div>`).join('')}</div>`).join('')}
  <label class="row" style="gap:10px;margin-top:12px"><input type="checkbox" id="rotTr" ${ROT.trash?'checked':''} style="width:auto"><span class="sm">Старые комплексы убрать в корзину <span class="mut xs">(вернуть можно 30 дней)</span></span></label>
  <button class="btn" id="rotOk" style="margin-top:12px" ${ch?'':'disabled'}>Сменить программу${ch?' · '+ch+' '+plur(ch,'замена','замены','замен'):''}</button><button class="btn sec" id="rotNo" style="margin-top:10px">Отмена</button>`,el=>{
   el.addEventListener('click',e=>{let b;
    if((b=e.target.closest('[data-rsw]'))){const[ci,k]=b.dataset.rsw.split(':').map(Number),x=ROT.L[ci],r=x.rows[k];const items=x.rows.map(q=>q.cur);items[k]=r.old;
-    let n=rotPick(items,k,r.alt);if(!n&&r.alt.length>1){r.alt=[r.cur.ex];n=rotPick(items,k,r.alt);if(n)r.alt=[]}
+    let n=rotPick(items,k,r.alt,rotWk(ci));if(!n&&r.alt.length>1){r.alt=[r.cur.ex];n=rotPick(items,k,r.alt,rotWk(ci));if(n)r.alt=[]}
     if(n){r.alt.push(n.id);r.cur=rotItem(r.old,n);r.keep=false}else toast('Других вариантов под твой инвентарь нет');return rotSheet()}
-   if((b=e.target.closest('[data-rkp]'))){const[ci,k]=b.dataset.rkp.split(':').map(Number),r=ROT.L[ci].rows[k];if(r.keep){if(r.reps){r.cur=rotReps(r.old);r.keep=false}else{const items=ROT.L[ci].rows.map(q=>q.cur);const n=rotPick(items,k);if(n){r.cur=rotItem(r.old,n);r.alt=[n.id];r.keep=false}}}else{r.keep=true;r.cur=r.old}return rotSheet()}
+   if((b=e.target.closest('[data-rkp]'))){const[ci,k]=b.dataset.rkp.split(':').map(Number),r=ROT.L[ci].rows[k];if(r.keep){if(r.reps){r.cur=rotReps(r.old);r.keep=false}else{const items=ROT.L[ci].rows.map(q=>q.cur);const n=rotPick(items,k,null,rotWk(ci));if(n){r.cur=rotItem(r.old,n);r.alt=[n.id];r.keep=false}}}else{r.keep=true;r.cur=r.old}return rotSheet()}
    if(e.target.closest('#rotTr')){ROT.trash=e.target.closest('#rotTr').checked;return}
    if(e.target.closest('#rotNo')){ROT=null;closeSheet();return}
    if(e.target.closest('#rotOk')){rotApply();closeSheet();toast('Программа обновлена');try{if($('gol')&&$('gol').classList.contains('on'))renderGoal();render()}catch(x){}}})})}

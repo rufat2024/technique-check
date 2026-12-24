@@ -39,6 +39,14 @@ public final class NfLogic {
         return requestCode >= 0 || (targetPackage != null && targetPackage.equals(me));
     }
 
+    /**
+     * Фоновый пульс: пора ли закрыть старую связь с датчиком и создать новую. Обычно Android сам ждёт устройство, но после выключения
+     * Bluetooth прежний объект связи не оживает. Трёх минут хватает обычному переподключению, чаще раза в пять минут не пробуем.
+     */
+    public static boolean hrRebuild(boolean connected, long now, long downSince, long lastTry) {
+        return !connected && now - downSince >= 180000L && now - lastTry >= 300000L;
+    }
+
     /** Положение плавающего окна: целиком на экране, даже если экран повернули. */
     public static int inside(int pos, int size, int screen) {
         return Math.max(0, Math.min(pos, screen - size));

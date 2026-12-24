@@ -6,8 +6,8 @@ function careSet(p){S.settings.care=Object.assign({},careS(),p);save()}
 const careDay=d=>new Date(d+'T12:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
 
 /* ---------- 1. без прыжков ---------- */
-/* прыжки, бег на месте и отжимания от пола; отжимания с колен и от скамьи остаются */
-const CARE_NJ=/прыж|запрыг|выпрыг|б[её]рпи|скалолаз|спринт|^отжимани[ея](?! с колен)(?!.* от скамьи)/i;
+/* прыжки, бег на месте и отжимания от пола; отжимания с колен, от скамьи, на брусьях, в тренажёре и гравитроне остаются */
+const CARE_NJ=/прыж|запрыг|выпрыг|скакалк|конькобеж|б[её]рпи|скалолаз|спринт|^отжимани[ея](?! с колен)(?!.*( от скамьи|брусь|тренаж[её]р|гравитрон))/i;
 function careNj(E){return!!(S.settings.noJump&&E&&CARE_NJ.test(E.n||''))}
 {const f=window.invLimit;if(typeof f==='function')window.invLimit=function(E){const L=f.apply(this,arguments);return careNj(E)?L.concat('Без прыжков'):L}}
 /* замена одному упражнению комплекса: такое же по виду и мышце, без пометок; для прыжкового кардио запасной вариант — ходьба */
@@ -36,16 +36,12 @@ function carePzList(){return careS().pz||[]}
 function carePz(d){return carePzList().some(p=>d>=p.f&&(!p.t||d<=p.t))}
 function carePause(){const d=today();return carePzList().find(p=>d>=p.f&&(!p.t||d<=p.t))||null}
 function carePzWeek(k){const d=new Date(k+'T12:00');for(let i=0;i<7;i++,d.setDate(d.getDate()+1))if(carePz(ds(d)))return true;return false}
-/* серия недель: неделя, на которую попала пауза, серию не обрывает (но и не прибавляет, если цель не выполнена) */
-{const f=window.streaks;if(typeof f==='function')window.streaks=function(){if(!carePzList().length)return f.apply(this,arguments);
- const byW={};S.hist.forEach(h=>{if(!woCounts(h))return;const w=weekStart(h.date);byW[w]=byW[w]||new Set();byW[w].add(h.date)});
- const goal=S.profile.freq||3,cur=weekStart(today()),keys=Object.keys(byW).sort();if(!keys.length)return{cur:0,best:0,thisWeek:0};
- let best=0,run=0;const end=new Date(cur+'T12:00');
- for(let d=new Date(keys[0]+'T12:00');d<=end;d.setDate(d.getDate()+7)){const k=ds(d),ok=byW[k]&&byW[k].size>=goal;if(ok){run++;best=Math.max(best,run)}else if(k!==cur&&!carePzWeek(k))run=0}
- return{cur:run,best,thisWeek:byW[cur]?byW[cur].size:0}}}
 function carePzStart(why,len,rem,soft){const f=today(),t=len>0?dAgo(-(len-1)):null;const L=carePzList().filter(p=>p.t&&p.t<f).slice(-19);L.push({f,t,why,rem:rem?1:0,soft:soft?1:0});careSet({pz:L});careRem()}
 function carePzEnd(){const p=carePause();if(!p)return;const y=dAgo(1);let L=carePzList().slice();const i=L.indexOf(p);if(y<p.f)L.splice(i,1);else L[i]=Object.assign({},p,{t:y});careSet({pz:L});careRem()}
-function careRem(){try{if(typeof setupRemind==='function')setupRemind()}catch(e){}}
+function careRem(quiet){try{if(typeof setupRemind==='function')setupRemind(quiet)}catch(e){}}
+/* пауза сняла напоминания, срок вышел, а приложение так и открыто: ставим их заново, не дожидаясь перезапуска */
+let CARE_OFF=false;function careBack(){if(!CARE_OFF)return;const p=carePause();if(!p||!p.rem)careRem(true)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)careBack()});setInterval(careBack,6e4);
 function carePzSheet(){const cur=carePause();
  if(cur){sheet(`<h2>Пауза${cur.t?' по '+careDay(cur.t):''}</h2><div class="mut sm">Серии не сгорают${cur.rem?', напоминания выключены':''}. Тренироваться можно и на паузе.</div>
   <button class="btn" id="cpzEnd" style="margin-top:14px">Вернуться</button><button class="btn sec" data-close style="margin-top:10px">Закрыть</button>`,el=>{el.querySelector('#cpzEnd').onclick=()=>{carePzEnd();closeSheet();render();toast('С возвращением! Пауза снята')}});return}
@@ -63,11 +59,12 @@ function careSoft(){const d=today(),p=carePzList().filter(x=>x.t&&x.t<d&&x.why==
  if((new Date(d+'T12:00')-new Date(p.t+'T12:00'))/864e5>14)return false;return!S.hist.some(h=>h.date>p.t&&woCounts(h))}
 /* напоминания на паузе молчат; в день после паузы одно уведомление зовёт обратно, и приложение при открытии ставит всё заново */
 {const base=setupRemind;setupRemind=async function(){const N=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications,p=carePause();
- if(!N||!p||!p.rem){if(N)try{await N.cancel({notifications:[{id:480}]})}catch(e){}return base.apply(this,arguments)}
+ CARE_OFF=!!(N&&p&&p.rem);
+ if(!CARE_OFF){if(N)try{await N.cancel({notifications:[{id:480}]})}catch(e){}return base.apply(this,arguments)}
  try{const pend=await N.getPending();const old=(pend.notifications||[]).filter(n=>n.id>=100&&n.id<900);if(old.length)await N.cancel({notifications:old.map(n=>({id:n.id}))});
   if(p.t){const at=new Date(p.t+'T09:00');at.setDate(at.getDate()+1);if(at>new Date())await N.schedule({notifications:[{id:480,title:'Пауза закончилась 👋',body:'С возвращением! Загляни в план на сегодня.',schedule:{at,allowWhileIdle:true}}]})}}catch(e){}
  return true}}
-setTimeout(()=>{if(carePzList().length)careRem()},3600);
+setTimeout(()=>{if(carePzList().length)careRem(true)},3600);
 
 /* ---------- 3. лёгкая неделя ---------- */
 function careDl(){return careS().dl||{}}
@@ -86,12 +83,12 @@ function careDlNo(){careSet({dl:Object.assign({},careDl(),{no:weekStart(today())
 function careLightItems(items,deep){const L=lightItems(items,deep?39:50);return L.map((o,k)=>kindOf(EX(items[k].ex))==='cardio'?Object.assign({},items[k]):o)}
 {const f=window.coGoals;if(typeof f==='function')window.coGoals=function(){if(window.CARE_SOFT)return;return f.apply(this,arguments)}}
 {const f=window.startItems;if(typeof f==='function')window.startItems=async function(title,items,cxId){if(!(await woReady(items)))return;
- let L=null,why='';try{if(!S.active){if(careLight()){L=careLightItems(items,true);why='dl'}else if(careSoft()){L=careLightItems(items,false);why='sick'}if(L&&!lightDesc(items,L).length)L=null}}catch(e){L=null}
+ let L=null,why='';try{if(!S.active){if(careLight()){L=careLightItems(items,true);why='dl'}else if(careSoft()){/* перерыв такой длины, что и без болезни положено легче (coBack): берём его снижение, а не оба сразу */const B=coBack(items);L=careLightItems(items,false).map((o,k)=>B[k].back?B[k]:o);why='sick'}if(L&&!lightDesc(items,L).length)L=null}}catch(e){L=null}
  if(!L)return f.apply(this,arguments);
  /* уже облегчили: про готовность не спрашиваем, цель на подход не пересчитываем */
  const sk=window.CO_SKIP;window.CO_SKIP=1;window.CARE_SOFT=1;let r;try{r=await f.call(this,title,L,cxId)}finally{window.CO_SKIP=sk;window.CARE_SOFT=0}
- if(S.active){S.active.light=S.active.light||50;S.active.care=why;S.active.ex.forEach((e,k)=>{if(items[k]&&e.kind!=='cardio')e.target=items[k].reps});save();
-  toast(why==='dl'?'Лёгкая неделя: вес на шаг легче, на подход меньше':'После болезни: сегодня на шаг легче');if($('wo').classList.contains('on'))renderWo()}
+ if(S.active){S.active.light=S.active.light||50;S.active.care=why;S.active.ex.forEach((e,k)=>{if(items[k]&&e.kind!=='cardio')e.target=items[k].reps;if(L[k]&&L[k].back)e.back=L[k].back});save();
+  toast(why==='dl'?'Лёгкая неделя: вес на шаг легче, на подход меньше':'После болезни: сегодня '+(L.some(i=>i.back>1)?'легче обычного':'на шаг легче'));if($('wo').classList.contains('on'))renderWo()}
  return r}}
 
 /* ---------- карточка на «Тренировках» и «Сводке»: показываем одну, самую важную ---------- */

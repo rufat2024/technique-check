@@ -34,9 +34,9 @@ const updGroupsHtml=(G,one)=>G.map(x=>`${one&&G.length===1?'':`<div class="mut x
 /* окно версии: у свежей — что изменилось в установленной и «Проверить обновления»; у новой — её описание (и пропущенных версий) и «Обновить» */
 function updInfoSheet(){const n=updNew(),me=UPD_ME||{ver:APP_VER,code:0},st=updSt();
  if(n){const G=updGroups(x=>me.code?x.code>me.code:updVerCmp(x.ver,me.ver)>0);
-  sheet(`<div id="updInfo"><h2>NookFit ${esc(n.ver)}</h2><div class="mut xs">у тебя ${esc(me.ver)}${n.size?' · '+updMb(n.size):''}</div>
+  sheet(`<div id="updInfo"><h2>NookFit ${esc(updVer(n,me))}</h2><div class="mut xs">у тебя ${esc(updVer(me,n))}${n.size?' · '+updMb(n.size):''}</div>
   ${G.length?`<div class="mut xs" style="margin-top:12px">Что нового</div>${updGroupsHtml(G,true)}`:'<div class="mut sm" style="margin-top:12px">Описание этой версии не пришло.</div>'}
-  <button class="btn" id="updGo" style="margin-top:16px">Обновить</button><div class="mut xs" style="margin-top:8px">Твои данные остаются на месте.</div><button class="btn sec" data-close style="margin-top:8px">Позже</button></div>`);return}
+  <button class="btn" id="updGo" style="margin-top:16px">Обновить</button><div class="mut xs" style="margin-top:8px">Твои данные остаются на месте.${me.store?' В Google Play новая версия иногда появляется на день-два позже.':''}</div><button class="btn sec" data-close style="margin-top:8px">Позже</button></div>`);return}
  const G=updGroups(x=>me.code?x.code===me.code||x.ver===me.ver&&x.code<=me.code:x.ver===me.ver);
  sheet(`<div id="updInfo"><h2>NookFit ${esc(me.ver)}</h2><div class="mut xs">установлена · ${updWhen(st.at)}</div>
  ${G.length?`<div class="mut xs" style="margin-top:12px">Что изменилось в этой версии</div>${updGroupsHtml(G,true)}`:`<div class="mut sm" style="margin-top:12px">Описания этой версии на телефоне пока нет. Оно появится после проверки.</div>`}
@@ -49,12 +49,14 @@ async function updMine(){if(UPD_ME)return UPD_ME;const me={code:0,ver:APP_VER,ca
  try{const P=updP();if(P&&me.native){const i=await P.info();me.canInstall=!!i.canInstall;me.store=!!i.store}}catch(e){}
  return UPD_ME=me}
 function updNew(){const r=updClean(updSt().rel),me=UPD_ME;if(!r||!me)return null;return(me.code?r.code>me.code:updVerCmp(r.ver,me.ver)>0)?r:null}
+/* в версии номер мог не поменяться: тогда показываем ещё и номер сборки, иначе «вышла 6.25» при стоящей 6.25 */
+const updVer=(x,y)=>x.ver+(y&&x.code&&y.code&&x.ver===y.ver&&x.code!==y.code?' (сборка '+x.code+')':'');
 async function updCheck(manual){if(UPD_RUN)return false;UPD_RUN=true;if(manual){UPD_RES=null;updDraw()}
  try{const me=await updMine();
   try{const j=await updFetch(SERVER+'/api/app/latest');const st=updSt();st.rel=updClean(j&&j.rel);{const h=updHistClean(j&&j.hist);if(h.length)st.hist=h}st.at=Date.now();updPut(st);updLog('info','Обновления: на сервере сборка '+(st.rel?st.rel.code+' ('+st.rel.ver+')':'не названа')+', здесь '+(me.code||me.ver))}
   catch(e){const k=String(e&&e.message||'net'),t=k==='timeout'?'Сервер не ответил':/^http/.test(k)?'Сервер ответил ошибкой':'Нет связи с сервером';updLog('err','Обновления: проверка не прошла: '+k);
    if(manual){UPD_RES={bad:1,t:t+'. Попробуй ещё раз.',at:Date.now()};toast(t)}return false}
-  const cs=await catCheck(false);const n=updNew(),t=n?'Вышла NookFit '+n.ver:cs&&cs.got?'Справочники обновлены':cs&&catStale().length?'Есть новое в справочниках':cs?'Всё свежее':'Версия свежая, справочники проверить не вышло';
+  const cs=await catCheck(false);const n=updNew(),t=n?'Вышла NookFit '+updVer(n,UPD_ME):cs&&cs.got?'Справочники обновлены':cs&&catStale().length?'Есть новое в справочниках':cs?'Всё свежее':'Версия свежая, справочники проверить не вышло';
   if(manual){UPD_RES={t,at:Date.now(),bad:cs?0:1};if(!n)toast(cs?t:'Всё свежее')}
   /* установленное догнало скачанное: файл больше не нужен */
   if(!n)try{const P=updP();if(P&&UPD_ME.canInstall)P.clean().catch(()=>{})}catch(e){}
@@ -63,7 +65,7 @@ async function updCheck(manual){if(UPD_RUN)return false;UPD_RUN=true;if(manual){
 const updMb=b=>b>0?Math.round(b/1048576)+' МБ':'';
 const updWhen=t=>{if(!t)return'ещё не проверяли';const d=new Date(t),p=n=>String(n).padStart(2,'0');return'проверено '+(new Date().toDateString()===d.toDateString()?'сегодня':p(d.getDate())+'.'+p(d.getMonth()+1))+' в '+p(d.getHours())+':'+p(d.getMinutes())};
 function updBoxHtml(){const n=updNew(),st=updSt(),me=UPD_ME||{ver:APP_VER};
- if(n)return`<div class="card sgc" id="updApp" style="--c:#35c26b;cursor:pointer"><div class="row"><span class="sgi">⬇️</span><div class="sp"><b>NookFit ${esc(n.ver)}</b><div class="mut xs">у тебя ${esc(me.ver)}${n.size?' · '+updMb(n.size):''}</div></div></div>
+ if(n)return`<div class="card sgc" id="updApp" style="--c:#35c26b;cursor:pointer"><div class="row"><span class="sgi">⬇️</span><div class="sp"><b>NookFit ${esc(updVer(n,me))}</b><div class="mut xs">у тебя ${esc(updVer(me,n))}${n.size?' · '+updMb(n.size):''}</div></div></div>
  <button class="btn" id="updWhat" style="margin-top:12px">Что нового</button></div>`;
  return`<div class="card sgc" id="updApp" style="--c:#35c26b;cursor:pointer" role="button" aria-label="Что изменилось в этой версии"><div class="row"><span class="sgi">✅</span><div class="sp"><b>NookFit ${esc(me.ver)}</b><div class="mut xs">свежая версия · ${updWhen(st.at)}</div></div><span class="mut" style="font-size:22px">›</span></div></div>`}
 /* ---------- справочники ---------- */
@@ -107,8 +109,9 @@ function updDraw(){try{const b=$('updBox');if(b)b.innerHTML=updBoxAll();if(typeo
 function updSumCard(){const box=$('sumPage');if(!box)return;const old=$('updCard');if(old)old.remove();const oc=$('catCard');if(oc)oc.remove();const f0=box.querySelector('[data-blk]');if(!f0)return;
  /* справочники устарели (при выключенном «Автообновление» или когда скачать не вышло) */
  const stl=catStale(),sk=catRead().srv;if(stl.length&&updSt().catSkip!==stl.map(k=>sk.v[k]).join())f0.insertAdjacentHTML('beforebegin',`<div class="tip" id="catCard" style="margin:0 0 10px;display:flex;gap:8px;align-items:center"><span class="sp">📚 <b>Справочники устарели</b><div class="mut xs">${stl.map(k=>CAT_NAME[k][1].toLowerCase()).join(', ')}</div></span><button class="pill" data-upd="catget">Обновить</button><button class="pill" data-upd="catskip" aria-label="Позже">✕</button></div>`);
- const n=updNew();if(!n||updSt().skip===n.code)return;
- f0.insertAdjacentHTML('beforebegin',`<div class="tip" id="updCard" style="margin:0 0 10px;display:flex;gap:8px;align-items:center"><span class="sp">⬇️ <b>Вышла NookFit ${esc(n.ver)}</b><div class="mut xs">${esc(n.notes[0]||'есть обновление')}</div></span><button class="pill" data-upd="open">Обновить</button><button class="pill" data-upd="skip" aria-label="Позже">✕</button></div>`)}
+ /* сборку из Google Play обновляет сам магазин, и новая версия там появляется позже: на «Сводке» о ней не напоминаем */
+ const n=updNew();if(!n||updSt().skip===n.code||UPD_ME&&UPD_ME.store)return;
+ f0.insertAdjacentHTML('beforebegin',`<div class="tip" id="updCard" style="margin:0 0 10px;display:flex;gap:8px;align-items:center"><span class="sp">⬇️ <b>Вышла NookFit ${esc(updVer(n,UPD_ME))}</b><div class="mut xs">${esc(n.notes[0]||'есть обновление')}</div></span><button class="pill" data-upd="open">Обновить</button><button class="pill" data-upd="skip" aria-label="Позже">✕</button></div>`)}
 function updOpen(){show('me');meOpen('upd')}
 function updSheet(n,body){sheet(`<h2>NookFit ${esc(n.ver)}</h2>${body}`)}
 /* окно хода загрузки: рисуется с того места, где загрузка сейчас. updSeen — человек на него смотрит */
@@ -152,7 +155,7 @@ try{catLate()}catch(e){}
 /* раздел «Обновления» в «Аккаунте» */
 try{ME_T.push(['upd','⬇️','Обновления','#35c26b']);ME_G.upd=['⬇️','Обновления'];
  const hb=$('helpBox');if(hb&&!$('updBox'))hb.insertAdjacentHTML('afterend','<div id="updBox" data-grp="upd" class="hidden"></div>');
- const ms=meSub;meSub=function(g){if(g==='upd'){const n=updNew();return n?'вышла NookFit '+n.ver:catStale().length?'есть новое в справочниках':'NookFit '+APP_VER+', свежая'}return ms.apply(this,arguments)};
+ const ms=meSub;meSub=function(g){if(g==='upd'){const n=updNew();return n?'вышла NookFit '+updVer(n,UPD_ME):catStale().length?'есть новое в справочниках':'NookFit '+APP_VER+', свежая'}return ms.apply(this,arguments)};
  {const mo=meOpen;meOpen=function(){const r=mo.apply(this,arguments);try{if(typeof qaSide==='function')qaSide()}catch(e){}return r}}
  const rm=renderMe;renderMe=function(){rm.apply(this,arguments);try{const b=$('updBox');if(b)b.innerHTML=updBoxAll()}catch(e){}};
  const rs=window.renderSum;if(typeof rs==='function')window.renderSum=function(){const r=rs.apply(this,arguments);try{updSumCard()}catch(e){}return r}}catch(e){}

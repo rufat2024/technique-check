@@ -2,7 +2,8 @@
 /* ===== «Аккаунт»: разделы «Данные» и «Помощь» (5.80) =====
    «Данные»: копии и корзина (карточка из «Облако и ИИ»), выгрузка в таблицу (CSV), удаление аккаунта.
    «Помощь»: справка, сообщение о проблеме, «О приложении» (перенесено из настроек). */
-const csvCell=v=>{v=v==null?'':String(v);return/[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+/* название, которое начинается с =, +, - или @, Excel счёл бы формулой: апостроф оставляет его текстом. Числа не трогаем */
+const csvCell=v=>{v=v==null?'':String(v);if(/^[=+\-@\t\r]/.test(v)&&!/^-?\d+(,\d+)?$/.test(v))v="'"+v;return/[";\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 const csvNum=v=>v==null||v===''||!isFinite(+v)?'':String(+v).replace('.',',');
 /* разделитель «;» и запятая в дробях: так таблицу сразу открывают Excel и Google Таблицы с русскими настройками */
 function csvMake(rows){return'\ufeff'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n')}
@@ -28,3 +29,25 @@ function renderHelp(){const b=$('helpBox');if(!b)return;const row=(k,ic,c,n,s)=>
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#helpBox [data-help]');if(!b)return;const k=b.dataset.help;
  if(k==='how'){if(typeof sumHelp==='function')sumHelp()}else if(k==='bug'){if(typeof helpBug==='function')helpBug();else openStg('Отладка')}else if(k==='glos'){if(typeof glosSheet==='function')glosSheet('')}});
 {const rm=renderMe;renderMe=function(){rm.apply(this,arguments);try{renderData();renderHelp()}catch(e){}}}
+/* ===== 6.28: где выполнен вход. Потерянный или проданный телефон можно закрыть с другого: раньше для этого пришлось бы удалять аккаунт ===== */
+const sessDay=t=>{const d=ds(new Date(t));return d===today()?'сегодня':d===ds(new Date(Date.now()-864e5))?'вчера':dfull(d)};
+async function sessSheet(){let r;try{r=await api('/api/sessions')}catch(e){toast('Нет связи с сервером');return}if(r.status!==200||!r.body||!Array.isArray(r.body.sessions)){toast('Сервер не отдал список устройств');return}
+ const L=r.body.sessions,other=L.filter(x=>!x.cur).length,ai=r.body.mcpSeen;
+ sheet(`<h2>Где выполнен вход</h2><div class="mut sm">Потерял или продал телефон? Выйди на нём отсюда: новых данных он больше не получит. Записи, которые на нём уже есть, там останутся.</div>
+ <div class="list" style="margin-top:8px" id="seL">${L.map(x=>`<div class="row"><div class="sp"><b>${esc(x.dev||'Устройство')}</b><div class="mut xs">${x.cur?'это устройство':'последний раз: '+esc(sessDay(x.seen))}${x.first?' · вход: '+esc(sessDay(x.first)):''}</div></div>${x.cur?'':`<button class="pill" data-sex="${esc(x.id)}">Выйти</button>`}</div>`).join('')}
+ <div class="row"><div class="sp"><b>ИИ по адресу MCP</b><div class="mut xs">${ai?'последний раз: '+esc(bkWhen(ai)):'пока не подключался'}</div></div></div></div>
+ ${other?'<button class="btn" id="seAll" style="margin-top:14px">Выйти на остальных устройствах</button>':'<div class="mut sm" style="margin-top:12px">На других устройствах входа нет.</div>'}<button class="btn sec" data-close style="margin-top:12px">Закрыть</button>`,
+  el=>{el.querySelector('#seL').onclick=e=>{const b=e.target.closest('[data-sex]');if(b)sessClose(b.dataset.sex,L.find(x=>x.id===b.dataset.sex).dev)};const a=el.querySelector('#seAll');if(a)a.onclick=()=>sessClose()})}
+/* на том устройстве был виден и адрес MCP: пока он прежний, по нему читают данные и без входа */
+async function sessClose(id,dev){if(!(await ask(id?'Выйти на устройстве «'+esc(dev||'Устройство')+'»?':'Выйти на всех устройствах, кроме этого?','Выйти')))return;
+ let r;try{r=await api(id?'/api/sessions/'+id:'/api/auth/logout-all',{method:id?'DELETE':'POST'})}catch(e){toast('Нет связи с сервером');return}if(r.status!==200){toast('Не получилось, попробуй позже');return}
+ toast('Готово, вход закрыт');if(await ask('Сменить и адрес MCP? Он был виден на том устройстве, по нему можно прочитать данные. В настройках своего ИИ нужно будет вставить новый адрес.','Сменить адрес','Оставить прежний')){
+  let m;try{m=await api('/api/mcp/rotate',{method:'POST'})}catch(e){}if(m&&m.status===200&&m.body&&m.body.mcp){S.sync.mcp=m.body.mcp;persist();toast('Адрес MCP сменён')}else toast('Адрес сменить не получилось: попробуй в «Облако и ИИ»')}
+ if($('cloudBox')&&view==='me')renderCloud();sessSheet()}
+/* свой сервер: отдельный адрес MCP вместо токена сервера. Спрашиваем один раз, старый сервер его не знает */
+let ownMcp='';
+async function ownMcpGet(){const t=S.sync.token;if(!syncOn()||S.sync.google||S.sync.mcp||S.sync.out||ownMcp===t)return;ownMcp=t;try{const r=await api('/api/me');if(r.status===200&&r.body&&/^\w{40}$/.test(r.body.mcp||'')&&S.sync.token===t){S.sync.mcp=r.body.mcp;persist();renderCloud()}}catch(e){ownMcp=''}}
+{const f=renderCloud;renderCloud=function(){const r=f.apply(this,arguments);try{const b=$('aiEdBtn');if(b&&syncOn()){
+  if(S.sync.google)b.insertAdjacentHTML('afterend','<button class="btn sec" id="seBtn" style="margin-top:12px">Где выполнен вход</button>');else ownMcpGet();
+  if(S.sync.fill>=70&&!S.sync.big)b.insertAdjacentHTML('beforebegin',`<div class="tip" id="clFill" style="margin-top:12px">Место в облаке занято на ${Math.min(100,Math.round(S.sync.fill))}%. <button class="lnk" id="clFillB">Что занимает место</button></div>`)}}catch(e){}return r}}
+document.addEventListener('click',e=>{if(!e.target.closest)return;if(e.target.closest('#seBtn'))sessSheet();else if(e.target.closest('#clFillB'))syncBigSheet(true)});
