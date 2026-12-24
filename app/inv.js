@@ -13,15 +13,27 @@ function invOptions0(E){const eq=S.profile.equip,I=S.inv;if(!E||!E.eq)return nul
  if(E.eq.includes('bb')||E.eq.includes('ez'))return eq.includes('bb')||eq.includes('ez')?invCombos(I.bbBar||0,1):null;
  if(E.eq.includes('db')){if(!eq.includes('db'))return null;const hasPl=(I.plates||[]).some(p=>p.w>0&&p.n>0);/* блинов нет, есть цельные гантели: пустой гриф весом не считаем */const a=(hasPl||!(I.dbFixed||[]).length?invCombos(I.dbHandle||0,/* одна гантель: все блины на неё */(E.one?1:I.dbCount)||1):[]).concat(I.dbFixed||[]);return[...new Set(a)].sort((x,y)=>x-y)}
  if(E.eq.includes('kb'))return(I.kb||[]).length?I.kb.slice().sort((x,y)=>x-y):null;return null}
-/* стартовый вес для упражнения со снарядом, которого ещё нет в истории: лёгкий вариант из того, что реально собрать */
+/* стартовый вес для упражнения со снарядом, которого ещё нет в истории. 6.28: ориентир от человека (доля веса тела по опыту, у женщин меньше), а из инвентаря берётся ближайший не тяжелее.
+   Раньше бралась доля от списка весов: у новичка с большим набором блинов жим начинался с 42,5 кг. Штанга целиком, гантель и гиря по одной */
 const BIG_M=['quads','hams','glutes','lats','chest','lowback'];
-function invStart(E,lv){if(E&&E.asst)return asstStart();const o=(invOptions(E)||[]).filter(v=>v>0);if(!o.length){/* веса не описаны: осторожный старт, человек поправит под свои снаряды */if(E.w0!=null)return E.w0;const big=BIG_M.includes(E.m[0]),q=E.eq||[];return q.includes('bb')||q.includes('ez')?(big?20:10):q.includes('db')?(big?6:3):q.includes('kb')?8:0}const f=BIG_M.includes(E.m[0])?.15+.1*((lv||1)-1):.05+.07*((lv||1)-1);return o[Math.min(o.length-1,Math.round((o.length-1)*f))]}
+function invRef(E,lv){const q=E.eq||[],big=BIG_M.includes(E.m[0]),bb=q.includes('bb')||q.includes('ez'),f=S.profile.sex==='f',w=Math.min(100,Math.max(45,curWeight()||(f?60:75))),l=Math.min(3,Math.max(1,lv||1))-1;
+ return w*(bb?(big?[.25,.4,.55]:[.12,.2,.27]):(big?[.09,.15,.2]:[.045,.08,.11]))[l]*(f?.7:1)*(bb?1:q.includes('kb')?1.6:E.one&&!perSide(E)?1.5:1)}
+function invStart(E,lv){if(E&&E.asst)return asstStart();const q=(E&&E.eq)||[];if(q.includes('none')&&q.includes('db')&&!S.profile.equip.includes('db'))return 0;/* можно и без гантелей */
+ const o=(invOptions(E)||[]).filter(v=>v>0);if(o.length){const r=invRef(E,lv),lo=o.filter(v=>v<=r*1.1);return lo.length?lo[lo.length-1]:o[0]}
+ /* веса не описаны: осторожный старт, человек поправит под свои снаряды */if(E.w0!=null)return E.w0;const big=BIG_M.includes(E.m[0]),bb=q.includes('bb')||q.includes('ez'),b=bb?(big?20:10):q.includes('db')?(big?6:3):q.includes('kb')?8:0;if(!b||!big||(lv||1)<2)return b;const st=bb?2.5:q.includes('kb')?4:1;return Math.max(b,Math.round(invRef(E,lv)/st)*st)}
 function invNext(E,w,dir){const o=invOptions(E);if(!o||o.length<2)return null;if(dir>0){const n=o.find(v=>v>w+.01);return n==null?{max:true,v:o[o.length-1]}:{v:n}}const r=o.filter(v=>v<w-.01);return{v:r.length?r[r.length-1]:0}}
 /* вес из готовой программы подгоняем под то, что реально собрать из инвентаря (ближайший не тяжелее) */
 function invSnap(E,w){if(!(w>0))return w;const o=(invOptions(E)||[]).filter(v=>v>0);/* один вес в инвентаре (пара гантелей по 3 кг) тоже ограничение: 16 кг из программы с ними не собрать */if(!o.length)return w;const lo=o.filter(v=>v<=w+.01);return lo.length?lo[lo.length-1]:o[0]}
-function invMissing(items){const eq=S.profile.equip;const miss=new Set();items.forEach(i=>{const E=EX(i.ex);E.eq.forEach(x=>{if(!eq.includes(x))miss.add(EQUIP[x])});if(E.mc&&eq.includes('mach')&&!machOk(E))miss.add(MACH[E.mc])});return[...miss]}
-/* ограничение срабатывает по названию упражнения, а для поясницы и грыжи ещё и по нагруженным мышцам */
-function invLimit(E){const mm=(E.m||[]).concat(E.m2||[]);return(S.med.limits||[]).filter(k=>LIMITS[k]&&(LIMITS[k][1].test(E.n)||/* любой жим, где главная мышца плечи (жим нейтральным хватом, жим одной рукой): это жим над головой */k==='shoulder'&&/жим/i.test(E.n||'')&&(E.m||[])[0]==='shoulders'||(k==='back'||k==='hernia')&&((E.m||[]).includes('lowback')||(E.m2||[]).includes('lowback')&&!(E.eq||[]).every(q=>q==='none'||q==='bench')))).map(k=>LIMITS[k][0])}
+function invMissing(items){const eq=S.profile.equip;const miss=new Set();items.forEach(i=>{const E=EX(i.ex);eqNeed(E).forEach(x=>{if(!eq.includes(x))miss.add(EQUIP[x])});if(E.mc&&eq.includes('mach')&&!machOk(E))miss.add(MACH[E.mc])});return[...miss]}
+/* 6.28: упражнения с той же нагрузкой, которых по названию и мышцам не узнать.
+   back (и грыжа): вес на плечах или над головой, наклон, рывок или поворот со снарядом; hernia: подъёмы корпуса с полным сгибанием спины; elbow: вес на согнутый локоть за головой, у лица или весь свой вес */
+const LIM_ID={back:new Set(['standpress','x_barbell_shoulder_press','x_seated_barbell_military_press','x_two_arm_kettlebell_military_press','x_push_press','x_one_arm_kettlebell_push_press','x_double_kettlebell_push_press','x_one_arm_kettlebell_clean_and_jerk','x_standing_front_barbell_raise_over_head',
+  'x_barbell_lunge','x_barbell_walking_lunge','x_elevated_back_lunge','x_barbell_step_ups','x_front_squat_clean_grip','x_zercher_squats','x_barbell_hack_squat','x_smith_single_leg_split_squat','x_front_squats_with_two_kettlebells','x_kettlebell_thruster','x_lunge_pass_through','x_kettlebell_sumo_high_pull','x_kettlebell_figure_8',
+  'x_vertical_swing','x_seated_barbell_twist','x_weighted_ball_side_bend','x_standing_cable_wood_chop']),
+ hernia:new Set(['x_sit_up','x_3_4_sit_up','x_jackknife_sit_up','x_frog_sit_ups','x_side_jackknife','x_elbow_to_knee']),
+ elbow:new Set(['triceps','x_jm_press','x_tate_press','dips','x_weighted_bench_dip','x_dip_machine','x_muscle_up'])};
+/* ограничение срабатывает по названию упражнения, а для поясницы и грыжи ещё и по нагруженным мышцам; «Грыжа» включает всё, что опасно пояснице */
+function invLimit(E){const mm=(E.m||[]).concat(E.m2||[]);return(S.med.limits||[]).filter(k=>LIMITS[k]&&(LIMITS[k][1].test(E.n)||!!LIM_ID[k]&&LIM_ID[k].has(E.id)||k==='hernia'&&(LIMITS.back[1].test(E.n)||LIM_ID.back.has(E.id))||/* любой жим, где главная мышца плечи (жим нейтральным хватом, жим одной рукой): это жим над головой */k==='shoulder'&&/жим/i.test(E.n||'')&&(E.m||[])[0]==='shoulders'||(k==='back'||k==='hernia')&&((E.m||[]).includes('lowback')||(E.m2||[]).includes('lowback')&&!(E.eq||[]).every(q=>q==='none'||q==='bench')))).map(k=>LIMITS[k][0])}
 function invLimMark(E){const L=invLimit(E);return L.length?` <span class="xs limk" style="color:#f5a623;white-space:nowrap">⚠ ${L.join(', ').toLowerCase()}</span>`:''}
 function invLine(E){const o=invOptions(E);if(!o||o.length<2)return'';return`Из твоего инвентаря собираются: ${o.slice(0,14).map(num).join(', ')}${o.length>14?' … до '+num(o[o.length-1]):''} кг`}
 /* сколько тренажёров отмечено из справочника */
@@ -46,7 +58,9 @@ function placeNow(){const p=S.profile||{};return p.place==='gym'||p.place==='hom
 function machList(){const m=S.inv&&S.inv.mach;return Array.isArray(m)?m.filter(k=>MACH[k]):Object.keys(MACH)}
 function machOk(E){return!E||!E.mc||!Array.isArray(S.inv&&S.inv.mach)||S.inv.mach.includes(E.mc)}
 /* упражнение можно сделать с тем, что есть: оборудование и конкретный тренажёр */
-function eqOk(E){return(E.eq||[]).every(x=>S.profile.equip.includes(x))&&machOk(E)&&!kbTwo(E)}
+/* «гантели, свой вес» значит «можно и без гантелей» (подъёмы на носки): раньше требовались гантели, и без снарядов на икры не было ни одного упражнения */
+function eqNeed(E){const q=E.eq||[];return q.includes('none')?q.filter(x=>x!=='db'):q}
+function eqOk(E){return eqNeed(E).every(x=>S.profile.equip.includes(x))&&machOk(E)&&!kbTwo(E)}
 /* упражнение на две гири, а дома описана одна */
 function kbTwo(E){return placeNow()!=='gym'&&(S.inv.kb||[]).length===1&&(E.eq||[]).includes('kb')&&/дв(ух|умя) гир|с гирями|жим гирь|тяга гирь/i.test(E.n||'')}
 /* как назвать оборудование упражнения: вместо общего «Тренажёры» конкретный тренажёр */
