@@ -192,7 +192,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.trTabs button')
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){window.ME_FROM='';if(b.dataset.v==='me')meGrp='';show(b.dataset.v);if(b.dataset.v==='me')meOpen('')}});
 function render(){({sum:()=>{if(typeof renderSum==='function')renderSum()},eat:()=>{if(typeof renderFood==='function')renderFood()},hl:()=>{if(typeof renderHealth==='function')renderHealth()},home:renderHome,cx:renderCx,lib:renderLib,rec:renderRec,me:renderMe})[view]()}
 function openFull(id){/* новое окно всегда выше уже открытых (раньше «Добавить упражнение» и «Инвентарь» открывались под тренировкой и мастером) */
- if(!$(id).classList.contains('on')&&!$(id).classList.contains('emb')){let z=15;document.querySelectorAll('.full.on').forEach(e=>{const q=+e.style.zIndex||15;if(q<30)z=Math.max(z,q+1)});$(id).style.zIndex=Math.min(29,z)}
+ if(!$(id).classList.contains('on')&&!$(id).classList.contains('emb')){let z=15;/* встроенный в страницу справочник (.emb) окном не считается: из-за него тренировка вставала выше таймера кардио */document.querySelectorAll('.full.on:not(.emb)').forEach(e=>{const q=+e.style.zIndex||15;if(q<30)z=Math.max(z,q+1)});$(id).style.zIndex=Math.min(29,z)}
  $(id).classList.add('on');$(id).scrollTop=0}
 function closeFull(id){$(id).classList.remove('on');$(id).style.zIndex='';if(id==='exd')cancelAnimationFrame(animRaf);render();if(id==='cxe')syncSoon()}
 
@@ -964,7 +964,8 @@ function bikePhases(mode,min){const wm=bkWarmMin(),W=wm>0,ws=wm*60;
  const ints=m=>{const r=Math.floor(m/3),q=[];if(r<1)return[evn(m)];for(let i=0;i<r;i++){q.push({n:`Быстро ${i+1}/${r}`,s:60,c:'#ef4444',h:bkFastHint()});q.push({n:'Спокойно',s:120,c:'#c8f04a',h:'восстанови дыхание'})}q[q.length-1].s+=Math.round((m-3*r)*60);return q};
  const main=min-2*wm;if(!W||main<3)return mode==='even'?[evn(min)]:ints(min);
  return[{n:'Разминка',s:ws,c:'#7cc4ff',h:'лёгкий темп'}].concat(mode==='even'?[evn(main)]:ints(main),[{n:'Заминка',s:ws,c:'#7cc4ff',h:'медленно'}])}
-function openBike(i){/* режим: тот, что человек выбрал в прошлый раз; иначе ровный темп для ходьбы и бережного режима */if(!bike.run&&!bike.paused){const id=S.active.ex[i].id,sv=(S.settings.bikeModes||{})[id];bike.mode=careful()?'even':sv||(id==='bike'?'int':'even')}{const X=EX(S.active.ex[i].id),nm=$('bkName'),im=document.querySelector('#bk .bkst img.exani');if(nm)nm.textContent=X.n;if(im)im.style.visibility=X.id==='bike'?'':'hidden'}setTimeout(()=>{if(typeof hrPaint==='function')hrPaint()},0);bike.item=i;bike.min=S.active.ex[i].target||35;$('bk').classList.add('on');if(!bike.run)setBikeMode(bike.mode);wake(true)}
+function bkHide(){$('bk').classList.remove('on');$('bk').style.zIndex=''}
+function openBike(i){/* режим: тот, что человек выбрал в прошлый раз; иначе ровный темп для ходьбы и бережного режима */if(!bike.run&&!bike.paused){const id=S.active.ex[i].id,sv=(S.settings.bikeModes||{})[id];bike.mode=careful()?'even':sv||(id==='bike'?'int':'even')}{const X=EX(S.active.ex[i].id),nm=$('bkName'),im=document.querySelector('#bk .bkst img.exani');if(nm)nm.textContent=X.n;if(im)im.style.visibility=X.id==='bike'?'':'hidden'}setTimeout(()=>{if(typeof hrPaint==='function')hrPaint()},0);bike.item=i;bike.min=S.active.ex[i].target||35;/* через openFull: таймер всегда выше окна тренировки, каким бы по счёту оно ни открылось */{const t=$('bk').scrollTop,was=$('bk').classList.contains('on');openFull('bk');if(was)$('bk').scrollTop=t}if(!bike.run)setBikeMode(bike.mode);wake(true)}
 function setBikeMode(m){if(bike.run)return;bike.mode=m;bike.phases=bikePhases(m,bike.min);
  $('bkModes').innerHTML=[['int','Интервалы'],['even','Ровный темп']].map(([k,t])=>`<button class="btn s ${k===m?'':'sec'}" data-m="${k}">${t}</button>`).join('');
  const tot=bike.phases.reduce((a,x)=>a+x.s,0);$('bkTotal').textContent='';$('bkLeft').textContent=fmt(tot);$('bkLbl').textContent='время тренировки';$('bkPhase').textContent='Готов?';$('bkPhase').style.color='';$('bkNext').textContent='';
@@ -986,13 +987,13 @@ function finishBike(auto){if(S.active)S.active.last=Date.now();const el=Math.max
  if(el>=60&&S.active&&S.active.ex[bike.item]){const e=S.active.ex[bike.item];e.sets[0].reps=Math.max(1,Math.round(el/60));e.sets[0].done=true;e.sec=Math.round(el);e.t0=bike.t0||Date.now()-el*1000;const km=parseFloat(String($('bkKm').value).replace(',','.'));if(km>0&&km<=200)e.km=km;save();toast(`${e.id==='bike'?'Велик':EX(e.id).n}: ${Math.round(el/60)} мин 🚴`)}
  if(auto){beep(4,988);buzz([400,150,400])}
  if(el>0&&el<60)toast('Меньше минуты не записывается. Нажми «Запустить таймер», чтобы продолжить, или «Готово», чтобы закончить');
- $('bkKm').value='';$('bk').classList.remove('on');setBikeMode(bike.mode);renderWo();
+ $('bkKm').value='';bkHide();setBikeMode(bike.mode);renderWo();
  if(S.active&&!nextSet())toast('Все упражнения сделаны. Нажми «Закончить»')}
 $('bkEnd').onclick=()=>finishBike(false);
 /* пропустить текущую фазу (разминку, интервал, заминку): пропущенное время в тренировку не засчитывается */
 $('bkSkip').onclick=()=>{if(!bike.run){toast('Сначала нажми «Старт»');return}const el=(Date.now()-bike.start)/1000;let acc=0,i=0;for(;i<bike.phases.length;i++){if(el<acc+bike.phases[i].s)break;acc+=bike.phases[i].s}
  if(i>=bike.phases.length){toast('План уже выполнен');return}const left=acc+bike.phases[i].s-el;bike.skip=(bike.skip||0)+left;bike.start-=left*1000;toast('Пропущено: '+bike.phases[i].n);tickBike()};
-$('bkClose').onclick=()=>{$('bk').classList.remove('on');/* открыл «Кардио» и сразу закрыл: тренировку не оставляем висеть */
+$('bkClose').onclick=()=>{bkHide();/* открыл «Кардио» и сразу закрыл: тренировку не оставляем висеть */
  const a=S.active;if(a&&a.quick&&!bike.run&&!bike.paused&&a.ex.length===1&&!a.ex[0].sets.some(q=>q.done)){S.active=null;save();stopRest();closeWorkout();wake(false);return}renderWo()};
 
 

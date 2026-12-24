@@ -331,6 +331,8 @@ button.mchip{border:0;color:var(--tx);padding:6px 11px;font-size:12.5px}button.m
 body.no-eat nav [data-v=eat],body.no-eat #sumPage [data-blk=food],body.no-eat [data-qa=food],body.no-eat [data-qa=water],body.no-eat [data-qa=scan],body.no-eat .qarc,body.no-eat .qawl,body.no-hl nav [data-v=hl],body.no-hl #sumPage [data-blk=nums],body.no-hl #sumPage [data-sm="go:hl"],body.no-hab [data-blk=habits],body.no-hab [data-blk=c_hab],body.no-hab [data-qa=habit],body.no-life [data-blk=mood],body.no-life [data-blk=life],body.no-life [data-blk=cyask],body.no-life [data-blk=c_cycle],body.no-life [data-blk=c_intim],body.no-life [data-qa=mood],body.no-life [data-qa=cycle],body.no-ana [data-blk=ana],body.no-hab.no-life [data-hlt=life]{display:none!important}
 /* 5.44: отступ снизу у экрана тренировки и таймера кардио уже есть в .wobar, двойной поднимал кнопки на текст */
 #wo,#bk{padding-bottom:0}
+/* низ списка «Вся тренировка» не уходит под системную панель с кнопками: последняя кнопка «Закончить» остаётся целиком над ней */
+#wo{padding-bottom:var(--sab)}
 #bk .wobar{background:var(--bg)}
 .tl>span.tpi{display:grid;margin-top:0}#recLk>:last-child,#recFl>:last-child{grid-column:auto}
 body:has(.sheet.on){overflow:hidden}

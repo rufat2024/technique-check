@@ -2980,5 +2980,26 @@ await test('6.12: план после 50 лет без упражнений ур
  ok(d.hard>3&&d.hardOk===0&&d.young>0,'уровень 3 после 50: '+JSON.stringify(d));ok(d.two>0&&d.twoOk===0,'две гири при одной: '+JSON.stringify(d));ok(/Поясница/.test(d.back),'тяга обратным хватом без пометки: '+d.back);
  ok(d.adjW===115&&!/ кг ×/.test(d.adjT)&&/Дальше по/.test(d.adjT),'подсказка расходится со строкой: '+JSON.stringify([d.adjW,d.adjT]));ok(/Пауза: сегодня без тренировки/.test(d.q3),'«Главное» на паузе зовёт тренироваться');ok(d.pd==='60/3','мастер не помнит ответы: '+d.pd)});
 
+await test('Кардио в комплексе: таймер открывается поверх тренировки и запускается, даже если до этого открывали «Справочник» в «Питании»',async pg=>{
+ /* встроенный справочник остаётся .full.on.emb на скрытой вкладке: раньше из-за него окно тренировки вставало выше таймера кардио, и «Запустить таймер» будто не нажимался */
+ await pg.click('nav [data-v=eat]');await pg.click('#fdRef');await pg.waitForTimeout(200);ok(await ev(pg,()=>$('fref').classList.contains('emb')&&$('fref').classList.contains('on')),'справочник не встроился');
+ const top=id=>ev(pg,id=>{const e=document.getElementById(id),r=e.getBoundingClientRect();if(!r.width)return'скрыта';const t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return t===e||e.contains(t)?'':'закрыта: '+((t&&t.closest('.full,.sheet,nav')||{}).id||'?')},id);
+ for(const ids of [['x_m_ellip','squat','pushup'],['squat','x_m_ellip','pushup'],['squat','pushup','x_m_run'],['x_m_rower','squat'],['squat','bike'],['squat','x_m_treadwalk']]){
+  await ev(pg,async ids=>{S.active=null;bike.run=false;bike.paused=0;clearInterval(bike.t);show('home');await startItems('Зал',ids.map(id=>newItem(id)),null)},ids);await pg.waitForTimeout(250);
+  const ci=ids.findIndex(id=>id!=='squat'&&id!=='pushup');
+  if(ci>0){ok(!(await ev(pg,()=>$('bk').classList.contains('on'))),'таймер открылся сам: '+ids);const b=pg.locator(`#wo [data-bike="${ci}"]`).first();await b.scrollIntoViewIfNeeded();await b.click();await pg.waitForTimeout(150)}
+  ok(await ev(pg,()=>$('bk').classList.contains('on')),'таймер не открылся: '+ids);const c=await top('bkGo');ok(!c,'«Старт» '+c+' ('+ids+')');
+  ok(await ev(pg,()=>+$('bk').style.zIndex>(+$('wo').style.zIndex||15)),'таймер не выше тренировки: '+ids);
+  await pg.click('#bkGo');await pg.waitForTimeout(450);ok(await ev(pg,()=>bike.run&&$('bkGo').textContent==='Пауза'&&$('bkPhase').textContent!=='Готов?'),'таймер не пошёл: '+ids);
+  await pg.click('#bkClose');await pg.waitForTimeout(150);ok(await ev(pg,()=>!$('bk').classList.contains('on')&&!$('bk').style.zIndex),'таймер не свернулся');
+  /* свернули: тренировка показывает идущий таймер и открывает его обратно */
+  await ev(pg,ci=>{S.active.cur=ci;renderWo()},Math.max(0,ci));const o=pg.locator('#woBkOpen');ok(await o.count()===1,'нет кнопки «открыть таймер»: '+ids);await o.click();await pg.waitForTimeout(150);ok(!(await top('bkGo'))&&await ev(pg,()=>bike.run),'идущий таймер не открылся обратно: '+ids);
+  await ev(pg,()=>{clearInterval(bike.t);bike.run=false;bike.paused=0;bkHide();S.active=null;closeFull('wo')})}
+ /* маленький экран: кнопка на экране и ничем не закрыта */
+ await pg.setViewportSize({width:320,height:480});await ev(pg,async()=>{await startItems('Зал',[newItem('squat'),newItem('x_m_ellip')],null)});await pg.waitForTimeout(250);
+ const b=pg.locator('#wo [data-bike="1"]').first();await b.scrollIntoViewIfNeeded();await b.click();await pg.waitForTimeout(150);ok(!(await top('bkGo')),'маленький экран: «Старт» '+await top('bkGo'));
+ ok(await ev(pg,()=>{const r=$('bkGo').getBoundingClientRect();return r.bottom<=innerHeight&&r.height>=44}),'маленький экран: «Старт» ушёл за край');await pg.click('#bkGo');await pg.waitForTimeout(350);ok(await ev(pg,()=>bike.run),'маленький экран: таймер не пошёл');
+ await ev(pg,()=>{clearInterval(bike.t);bike.run=false;bike.paused=0;bkHide();S.active=null;closeFull('wo')})});
+
 await browser.close();srv.close();
 console.log(`\n${n-fails} из ${n} тестов прошли`);process.exit(fails?1:0);
