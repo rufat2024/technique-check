@@ -9,6 +9,16 @@ export const okDay = d => { if (typeof d !== 'string' || !/^(19|20|21)\d{2}-\d{2
 /* разбор присланного и сохранённого JSON без служебного ключа __proto__; полный проход только если он в тексте есть (в том числе записанный кодами \\uXXXX) */
 export const safeParse = t => (/__proto__|\\u00(5f|70|72|6f|74)/i.test(t) ? JSON.parse(t, (k, v) => (k === '__proto__' ? undefined : v)) : JSON.parse(t));
 const J = x => JSON.stringify(x === undefined ? null : x);
+/* одинаковы ли две записи по смыслу: порядок полей не важен, отметки правки и то, что телефон дописывает сам (id тренировки,
+   расчётные калории), не считаются. Иначе после первой же синхронизации запись ИИ выглядела изменённой человеком */
+const MARKS = { h: ['mt', 'id', 'kcalSrc'], fr: ['mt', 'ts', 'id'], fs: ['mt', 'ts', 'id', 'ai'], sp: ['mt', 'ts', 'ai'] };
+const sorted = (x, skip) => (Array.isArray(x) ? x.map(q => sorted(q, skip)) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).filter(k => !(skip && skip.includes(k))).sort().map(k => [k, sorted(x[k], k === 'i' ? ['mt'] : null)])) : x);
+function same(t, a, b) {
+  if (a === undefined || b === undefined || a === null || b === null) return a === b || (a == null && b == null && t !== 'w');
+  if (J(a) === J(b)) return true;
+  let skip = MARKS[t] || ['mt']; if (t === 'h' && !a.kcalMan && !b.kcalMan) skip = skip.concat('kcal');
+  return J(sorted(a, skip)) === J(sorted(b, skip));
+}
 
 /* ---------- что считается отдельной записью ---------- */
 const arr = (o, k) => (Array.isArray(o[k]) ? o[k] : (o[k] = []));
@@ -35,6 +45,13 @@ const SECTIONS = {
   snaps: [s => s.food && s.food.snaps, (s, v) => { food(s).snaps = v; }],
   inv: [s => s.inv, (s, v) => { s.inv = v; }],
 };
+/* с 6.27 эти разделы сравниваются по записям (hb, cp, sn, ap ниже); целиком остаются только в старых строках журнала */
+const S_OLD = ['cycle', 'habits', 'aiph', 'snaps'];
+const habD = (s, k, w) => { const i = k.indexOf('|'), d = k.slice(0, i); if (w && !okDay(d)) return {}; const H = w ? (s.habits = s.habits || {}) : s.habits || {}; const D = w ? (H.days = H.days || {}) : H.days || {}; return (w ? (D[d] = D[d] || {}) : D[d]) || {}; };
+const cyc = s => { const c = life(s).cycle = life(s).cycle || {}; c.periods = Array.isArray(c.periods) ? c.periods : []; return c; };
+/* удалённое начало периода помнится в gone (так читают и старые версии приложения), время удаления или возврата в goneT */
+export const goneOut = (c, k) => { if (!(c.gone || []).includes(k)) return; c.gone = c.gone.filter(x => x !== k); c.goneT = c.goneT || {}; c.goneT[k] = c.goneT[k] || 1; }; /* 1 = удаляли когда-то раньше: возвращённая запись новее */
+const goneIn = (c, k) => { c.gone = [...new Set((c.gone || []).concat(k))].slice(-200); };
 export const SPECS = [
   listSpec('h', 'тренировка', (s, w) => (w ? arr(s, 'hist') : s.hist), keyH),
   {
@@ -60,8 +77,16 @@ export const SPECS = [
   listSpec('li', 'близость', (s, w) => (w ? arr(life(s), 'intim') : s.life && s.life.intim), x => x.id),
   listSpec('fr', 'справочник еды', (s, w) => (w ? arr(food(s), 'ref') : s.food && s.food.ref), x => x.n && low(x.n)),
   listSpec('fs', 'избранное еды', (s, w) => (w ? arr(food(s), 'star') : s.food && s.food.star), x => x.n && (x.t || '') + '|' + low(x.n)),
+  /* отметка привычки за день; 0 = снята */
+  { t: 'hb', name: 'привычка', get: s => { const o = [], D = (s.habits && s.habits.days) || {}; for (const d in D) for (const k in D[d] || {}) if (D[d][k]) o.push([d + '|' + k, 1]); return o; }, put(s, k) { habD(s, k, 1)[k.slice(k.indexOf('|') + 1)] = 1; }, del(s, k) { habD(s, k, 1)[k.slice(k.indexOf('|') + 1)] = 0; } },
+  /* месячные по дате начала */
+  { t: 'cp', name: 'месячные', get: s => (((s.life && s.life.cycle) || {}).periods || []).filter(p => p && p.s).map(p => [p.s, p]), put(s, k, v) { const c = cyc(s); c.periods = c.periods.filter(p => p.s !== k).concat(v).sort((a, b) => (a.s < b.s ? -1 : 1)); goneOut(c, k); }, del(s, k) { const c = cyc(s); c.periods = c.periods.filter(p => p.s !== k); goneIn(c, k); } },
+  listSpec('sn', 'фото еды на расчёт', (s, w) => (w ? arr(food(s), 'snaps') : s.food && s.food.snaps), x => x.id),
+  listSpec('ap', 'фото блюда', (s, w) => (w ? arr(food(s), 'aiph') : s.food && s.food.aiph), x => x.id),
+  /* покупки: телефоны складывают списки по id, поэтому убранное не исчезает, а получает del */
+  { ...listSpec('sp', 'покупка', (s, w) => (w ? arr(food(s), 'shop') : s.food && s.food.shop), x => x.id), del(s, k) { const x = arr(food(s), 'shop').find(q => q && q.id === k); if (x) x.del = x.ts = Date.now(); } },
   {
-    t: 'S', name: 'раздел', get: s => Object.entries(SECTIONS).map(([k, [g]]) => [k, g(s)]).filter(x => x[1] !== undefined),
+    t: 'S', name: 'раздел', get: s => Object.entries(SECTIONS).filter(([k]) => !S_OLD.includes(k)).map(([k, [g]]) => [k, g(s)]).filter(x => x[1] !== undefined),
     put(s, k, v) { SECTIONS[k][1](s, v); }, del(s, k) { SECTIONS[k][1](s, undefined); },
   },
 ];
@@ -74,22 +99,50 @@ export function recDiff(before, after) {
     const B = new Map(sp.get(before || {})), A = new Map(sp.get(after || {}));
     for (const k of new Set([...B.keys(), ...A.keys()])) {
       const b = B.get(k), a = A.get(k);
-      if (J(b) !== J(a)) out.push({ t: sp.t, k, b, a });
+      if (sp.t === 'ap' && a === undefined) continue; /* старые картинки чистит сервер, это не правка ИИ */
+      if (!same(sp.t, b, a)) out.push({ t: sp.t, k, b, a });
     }
   }
   return out;
 }
-const cur = (s, t, k) => new Map(SPEC[t].get(s)).get(k);
-const SET_MT = new Set(['h', 'm', 'c', 'x', 'lm', 'li', 'fr', 'fs']);
-const FMT = new Set(['p', 's', 'w']);
+const cur = (s, t, k) => (t === 'S' ? SECTIONS[k] && SECTIONS[k][0](s) : new Map(SPEC[t].get(s)).get(k));
+/* где лежит отметка правки: в самой записи (mt) или в s.fmt['вид:ключ']; ключи те же, что в app/rv.js (rvList, RV_LISTS, RV_FIELDS) */
+const SET_MT = new Set(['h', 'm', 'c', 'x', 'lm', 'li', 'fr', 'fs', 'cp']);
+const FMT = new Set(['p', 's', 'w', 'hb']), FMT_S = ['inv', 'foodGoals'];
+const FR_TS = new Set(['fr', 'sp']); /* их телефон сливает ещё и по ts */
+const NO_TOMB = new Set(['S', 'cp', 'sn', 'ap', 'sp', 'fd', 'n']);
+/* отметки изменения, чтобы телефон с неотправленными правками принял его при слиянии, а не вернул прежнее (6.27).
+   Ставятся здесь для любого инструмента по разнице «было → стало», поэтому забыть их в новом инструменте нельзя */
+function mark(s, t, k, now) {
+  const v = cur(s, t, k), id = t + ':' + k; s.tomb = s.tomb || {}; s.fmt = s.fmt || {};
+  if (v === undefined) { if (!NO_TOMB.has(t)) s.tomb[id] = now; } else delete s.tomb[id];
+  if (v && typeof v === 'object') { if (SET_MT.has(t)) v.mt = now; if (t === 'f') v.i.mt = now; if (FR_TS.has(t)) v.ts = now; if (t === 'S' && k === 'himp') v.ts = now; }
+  if (FMT.has(t) || (t === 'S' && FMT_S.includes(k))) s.fmt[id] = now;
+  if (t === 'cp' && v === undefined) { const c = cyc(s); c.goneT = c.goneT || {}; c.goneT[k] = now; const K = Object.keys(c.goneT); if (K.length > 200) K.sort((a, b) => c.goneT[a] - c.goneT[b]).slice(0, K.length - 200).forEach(q => delete c.goneT[q]); }
+  if (t === 'n') { s.nmt = s.nmt || {}; s.nmt[k] = now; }
+}
+export function stampChanges(s, before, now) { const ch = recDiff(before, s); for (const c of ch) mark(s, c.t, c.k, now); return ch; }
+/* отмена внутри вложенной настройки: возвращаются только те поля, что менял ИИ и которые с тех пор не трогали. Телефон мог дописать туда свои умолчания */
+const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+function undoObj(now, b, a) { let n = 0; for (const k of new Set([...Object.keys(b), ...Object.keys(a)])) { if (J(b[k]) === J(a[k])) continue; if (isObj(b[k]) && isObj(a[k]) && isObj(now[k])) n += undoObj(now[k], b[k], a[k]); else if (J(sorted(now[k])) === J(sorted(a[k]))) { if (b[k] === undefined) delete now[k]; else now[k] = JSON.parse(J(b[k])); n++; } } return n; }
+/* вода: убираются только записи, добавленные ИИ, выпитое человеком позже остаётся. null = нечего убирать */
+function undoWater(s, k, b, a) {
+  const y = ((s.food && s.food.days) || {})[k], had = new Set(((b && b.wl) || []).map(q => q.id)), add = ((a && a.wl) || []).map(q => q.id).filter(x => !had.has(x));
+  if (!y || !add.length || !(y.wl || []).some(q => add.includes(q.id)) || ((b && b.wl) || []).some(q => !(a.wl || []).some(z => z.id === q.id))) return null;
+  y.wl = y.wl.filter(q => !add.includes(q.id)); y.wlx = [...new Set((y.wlx || []).concat(add))].slice(-300); y.water = Math.max(0, Math.round((y.w0 || 0) + y.wl.reduce((q, w) => q + (+w.ml || 0), 0))); return true;
+}
 /* отменить правку: каждая запись возвращается к «было», только если сейчас она такая, какой её сделал ИИ.
    Отметки mt, fmt и tomb ставятся так, чтобы телефоны при слиянии приняли отмену, а не вернули правку ИИ */
 export function undoChanges(s, changes, now) {
-  let done = 0, skipped = 0; s.tomb = s.tomb || {}; s.fmt = s.fmt || {};
+  let done = 0, skipped = 0, was = 0, lost = 0; s.tomb = s.tomb || {}; s.fmt = s.fmt || {};
   for (const c of changes) {
     const sp = SPEC[c.t]; if (!sp) { skipped++; continue; }
     const nowV = cur(s, c.t, c.k);
-    if (J(nowV) !== J(c.a)) { skipped++; continue; }
+    if (c.t === 'fd' && undoWater(s, c.k, c.b, c.a)) { done++; continue; }
+    if (!same(c.t, nowV, c.a)) {
+      if ((c.t === 's' || c.t === 'S') && isObj(nowV) && isObj(c.b) && isObj(c.a) && undoObj(nowV, c.b, c.a)) { mark(s, c.t, c.k, now); done++; continue; }
+      if (same(c.t, nowV, c.b)) was++; else if (nowV === undefined || (c.t === 'sp' && nowV.del)) lost++; skipped++; continue;
+    }
     if (c.b === undefined) { sp.del(s, c.k); s.tomb[c.t + ':' + c.k] = now;
       if (c.t === 'fd') { const y = ((s.food || {}).days || {})[c.k]; const ids = ((c.a && c.a.wl) || []).map(q => q.id); if (y && ids.length) y.wlx = [...new Set((y.wlx || []).concat(ids))].slice(-300); } }
     else {
@@ -102,11 +155,13 @@ export function undoChanges(s, changes, now) {
       if (c.t === 'fd') { const keep = new Set(((v && v.wl) || []).map(q => q.id)); const del = ((c.a && c.a.wl) || []).map(q => q.id).filter(x => !keep.has(x)); if (del.length) { const y = (((s.food || {}).days || {})[c.k]) || {}; v.wlx = [...new Set((y.wlx || []).concat(del))].slice(-300); } }
       sp.put(s, c.k, v); delete s.tomb[c.t + ':' + c.k];
     }
-    if (FMT.has(c.t)) s.fmt[c.t + ':' + c.k] = now;
-    if (c.t === 'n') { s.nmt = s.nmt || {}; s.nmt[c.k] = now; }
-    done++;
+    /* созданное ИИ упражнение или комплекс: в комплексах и расписании не должно остаться ссылок в никуда */
+    if (c.t === 'x') { s.gone = s.gone || {}; if (c.b === undefined) { s.gone[c.k] = { ...c.a, gone: 1 }; (s.cx || []).forEach(q => { const n = (q.items || []).length; q.items = (q.items || []).filter(i => i.ex !== c.k); if (q.items.length !== n) q.mt = now; }); } else delete s.gone[c.k]; }
+    if (c.t === 'c' && c.b === undefined) for (const d in s.week || {}) if (s.week[d] === c.k) { s.week[d] = null; s.fmt['w:' + d] = now; }
+    mark(s, c.t, c.k, now); done++;
   }
-  return { done, skipped };
+  /* why: почему ничего не вернулось; тогда правка не считается отменённой */
+  return done ? { done, skipped } : { done, skipped, why: changes.length && changes.every(c => c.t === 'ap') ? 'Фото уже стоит на телефоне, убери его у блюда' : was && was === skipped ? 'Уже как было до правки ИИ' : lost && lost + was === skipped ? 'Этого уже нет: ты удалил сам' : 'Ты менял это позже, оставлено как есть' };
 }
 
 /* понятные строки для экрана «Правки ИИ» */
@@ -131,6 +186,10 @@ export function describe(changes) {
     if (c.t === 'p' || c.t === 's') return `${sp.name}: ${c.t === 'p' ? (PROF[c.k] || c.k) : c.k} ${short(c.b)} → ${short(c.a)}`;
     if (c.t === 'w') return `расписание ${DN[+c.k] || c.k}: ${short(c.b)} → ${short(c.a)}`;
     if (c.t === 'fd') return `вода ${c.k}: ${(c.b && c.b.water) || 0} → ${(c.a && c.a.water) || 0} мл`;
+    if (c.t === 'hb') { const i = c.k.indexOf('|'), q = c.k.slice(i + 1); return `${c.a ? '+' : '−'} привычка ${{ alc: 'алкоголь', energy: 'энергетик', smoke: 'курение', sweet: 'много сладкого', fast: 'фастфуд' }[q] || 'своя'}, ${c.k.slice(0, i)}`; }
+    if (c.t === 'cp') { const q = c.a || c.b; return `${!c.b ? '+' : !c.a ? '−' : 'изменено:'} месячные ${q.s}${q.e ? ' – ' + q.e : ''}`; }
+    if (c.t === 'sn') return 'фото еды посчитано'; if (c.t === 'ap') return `фото блюда «${(c.a || c.b).n || ''}»`;
+    if (c.t === 'sp') { const q = c.a || c.b; return `${!c.b ? '+ покупка' : q.del ? '− покупка' : q.done && !c.b.done ? 'куплено:' : 'изменено: покупка'} «${q.n || ''}»`; }
     if (c.t === 'S') return `изменён раздел «${{ cycle: 'цикл', habits: 'привычки', himp: 'старая история', coachNote: 'сообщение тренера', foodGoals: 'цели питания', aiph: 'фото блюд', snaps: 'фото еды на расчёт', inv: 'инвентарь' }[c.k] || c.k}»`;
     if (c.t === 'n') return `заметка ${c.k}`;
     if (c.b === undefined) return `+ ${sp.name} ${what(c.t, c.k, c.a)}`;
@@ -163,10 +222,9 @@ export async function getVersion(env, sid, updated) {
 }
 
 /* ---------- правки ИИ ---------- */
-export async function logAiEdit(env, sid, tool, before, after) {
+export async function logAiEdit(env, sid, tool, ch) {
   try {
-    const ch = recDiff(before, after).filter(c => !(c.t === 's' && c.k === 'updated'));
-    if (!ch.length) return;
+    if (!ch || !ch.length) return;
     const now = Date.now();
     await env.DB.prepare('INSERT INTO ai_edits (sid, ts, tool, changes, undone) VALUES (?, ?, ?, ?, 0)').bind(sid, now, tool, JSON.stringify(ch)).run();
     await env.DB.prepare('DELETE FROM ai_edits WHERE sid = ? AND ts < ?').bind(sid, now - KEEP_DAYS * DAY).run();

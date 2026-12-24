@@ -32,7 +32,7 @@ function newExercise(id){const X=id?S.custom.find(x=>x.id===id):null;if(id&&!X)r
    if(k==='m'||k==='m2'||k==='eq'){sel[k]=sel[k].includes(v)?sel[k].filter(x=>x!==v):sel[k].concat(v);if(k==='m')sel.m2=sel.m2.filter(x=>x!==v);if(k==='m2')sel.m=sel.m.filter(x=>x!==v);if(k==='eq'&&sel[k].includes(v)){/* «свой вес» и снаряды вместе не отмечаются */sel.eq=v==='none'?['none']:sel.eq.filter(x=>x!=='none');if(v==='db'&&sel.wm==='one')sel.wm='two'}}
    else sel[k]=k==='lv'?+v:v;sync()});
   sync();
-  q('#nxOk').onclick=()=>{const n=q('#nxN').value.trim().slice(0,60);if(!n){toast('Введи название');return}if(!sel.m.length){toast('Выбери хотя бы одну основную мышцу');return}
+  q('#nxOk').onclick=()=>{const n=q('#nxN').value.replace(/[<>]/g,'').trim().slice(0,60);if(!n){toast('Введи название');return}if(!sel.m.length){toast('Выбери хотя бы одну основную мышцу');return}
    const low=t=>String(t).toLowerCase().replace(/ё/g,'е'),dup=allEx().find(e=>e.id!==id&&low(e.n)===low(n));if(dup){toast(dup.custom?'Своё упражнение с таким названием уже есть':'Такое упражнение уже есть в списке');return}
    const eq=sel.eq.length?sel.eq:['none'],reps=sel.k==='reps';
    const e=Object.assign(X||{id:'u'+uid(),custom:true,src:'me'},{n,t:sel.t,k:sel.k,eq,m:sel.m,m2:sel.m2,lv:sel.lv,p:q('#nxP').value,w:eq.includes('db')?'db':eq.includes('bb')?'bb':undefined,tips:myxLines(q('#nxT').value),bad:myxLines(q('#nxB').value)});

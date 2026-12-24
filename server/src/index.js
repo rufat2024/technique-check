@@ -5,7 +5,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { LIB, MUS, EQUIP, EQ_GYM, MACH } from './data.js';
 import { CAT } from './cat.js';
-import { okDay, safeParse, recordVersion, listVersions, getVersion, logAiEdit, listAiEdits, getAiEdit, markUndone, undoChanges, wipeHist } from './hist.js';
+import { okDay, safeParse, recordVersion, listVersions, getVersion, logAiEdit, listAiEdits, getAiEdit, markUndone, undoChanges, stampChanges, goneOut, wipeHist } from './hist.js';
+import { ARGS, clean, setting, mergeObj, field, PROFILE, GOALS } from './check.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -60,9 +61,11 @@ async function writeState(env, state, base, src) {
 }
 /* запись из MCP: поверх той версии, которую инструмент прочитал; каждая правка ИИ попадает в журнал с отменой (5.32) */
 async function saveState(env, state) {
+  if (!(env.TOOL in ARGS)) throw new Error('У инструмента ' + env.TOOL + ' нет проверки полей: добавь его в check.js.');
   let before = null; try { before = ORIG.has(state) ? safeParse(ORIG.get(state)) : null; } catch (e) {}
+  const ch = before ? stampChanges(state, before, Date.now()) : [];
   const u = await writeState(env, state, BASE.has(state) ? BASE.get(state) : 0, 'ai:' + (env.TOOL || ''));
-  await logAiEdit(env, env.SID || 'main', env.TOOL || '', before, state); ORIG.set(state, JSON.stringify(state)); return u;
+  await logAiEdit(env, env.SID || 'main', env.TOOL || '', ch); ORIG.set(state, JSON.stringify(state)); return u;
 }
 /* миниатюры фото еды (150 px): отдельная строка, чтобы не раздувать основное состояние */
 async function loadTh(env) { const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind((env.SID || 'main') + ':th').first(); let th = {}; try { th = row ? safeParse(row.json) || {} : {}; } catch (e) {} BASE.set(th, row ? row.updated : 0); return th; }
@@ -132,17 +135,29 @@ function snapshotForAI(s) {
 /* ---------- изменения ---------- */
 const uid = () => Math.random().toString(36).slice(2, 9);
 function cleanItems(s, items) {
-  if (!Array.isArray(items) || !items.length) throw new Error('items: нужен непустой список упражнений');
+  if (!items.length) throw new Error('items: нужен непустой список упражнений');
   return items.map(i => {
     if (!exOf(s, i.ex).m.length && !EXMAP[i.ex]) throw new Error(`Неизвестное упражнение «${i.ex}». Посмотри list_exercises.`);
-    const n = (v, lo, hi, d) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
-    return { ex: i.ex, sets: Math.round(n(i.sets, 1, 10, 3)), reps: Math.round(n(i.reps, 1, 600, 12)), w: EXMAP[i.ex] && EXMAP[i.ex].asst ? -Math.abs(n(i.w, -300, 300, 0)) || 0 : n(i.w, 0, 400, 0), rest: Math.round(n(i.rest, 0, 600, 90)), step: n(i.step, .5, 20, EXMAP[i.ex] && EXMAP[i.ex].eq.includes('bb') ? 2.5 : 1), ss: /^[a-z0-9]{1,12}$/i.test(String(i.ss || '')) ? String(i.ss) : undefined };
+    const n = (v, d) => (v == null ? d : v);
+    return { ex: i.ex, sets: n(i.sets, 3), reps: n(i.reps, 12), w: EXMAP[i.ex] && EXMAP[i.ex].asst ? -Math.abs(n(i.w, 0)) || 0 : Math.max(0, n(i.w, 0)), rest: n(i.rest, 90), step: n(i.step, EXMAP[i.ex] && EXMAP[i.ex].eq.includes('bb') ? 2.5 : 1), ss: /^[a-z0-9]{1,12}$/i.test(i.ss || '') ? i.ss : undefined };
   });
 }
-function dayIndex(d) {
-  if (typeof d === 'number' && d >= 0 && d <= 6) return d;
-  const i = DAYN.findIndex(x => x.toLowerCase() === String(d).slice(0, 2).toLowerCase());
-  if (i < 0) throw new Error(`Не понял день «${d}». Используй 0–6 (0 = понедельник) или Пн…Вс.`); return i;
+/* личный раздел (самочувствие, цикл, близость): нужна галочка доступа и включённый раздел в приложении. Раздел выключили — доступ закрыт,
+   даже если галочка осталась. Старые версии приложения список разделов могли не присылать, тогда решает галочка */
+const LIFE_MOD = { mood: 'mood', cycle: 'cycle', intimW: 'intim' };
+function lifeOpen(s, k) { if (!(s.share && s.share[k])) return false; const m = (s.settings || {}).mods; return !m || typeof m !== 'object' ? true : k === 'mood' ? m.mood !== false : !!m[LIFE_MOD[k]]; }
+/* самочувствие: приложение хранит название состояния, ИИ говорит оценками 1–5. В старых записях ИИ лежит само число */
+const MOOD_KEY = { 5: 'great', 4: 'happy', 3: 'ok', 2: 'tired', 1: 'sad' };
+const MOOD_V = { great: [5, 'отлично'], energy: [5, 'полон сил'], love: [5, 'влюблён'], happy: [4, 'хорошо'], calm: [4, 'спокойно'], focus: [4, 'собран'], ok: [3, 'нормально'], hungry: [3, 'голоден'], tired: [2, 'устал'], sleepy: [2, 'сонный'], stress: [2, 'напряжён'], anx: [2, 'тревожно'], sad: [1, 'грустно'], angry: [1, 'злюсь'], sick: [1, 'болею'], pain: [1, 'болит'] };
+const moodOut = m => (Object.prototype.hasOwnProperty.call(MOOD_V, m) ? { mood: MOOD_V[m][0], state: MOOD_V[m][1] } : { mood: +m >= 1 && +m <= 5 ? Math.round(+m) : null });
+/* сводка привычек готовится на телефоне одним списком: пункты из скрытых разделов ИИ не показываем (раздел → названия из app/habits.js) */
+const HAB_SEC = { food: ['Вода по норме', 'Белок по норме', 'Дневник питания', 'Перебор калорий', 'Еда поздно ночью', 'Сладкая газировка', 'Алкоголь', 'Энергетик', 'Фастфуд', 'Много сладкого'], sleep: ['Сон от 7 часов', 'Мало сна'], steps: ['Шаги по цели'], hist: ['Тренировка', 'Пропуск тренировки'], meas: ['Взвешивание'] };
+/* эти человек мог отметить и сам: тогда это запись раздела «Привычки», а не дневника питания */
+const HAB_OWN = { Алкоголь: 'alc', Энергетик: 'energy', Фастфуд: 'fast', 'Много сладкого': 'sweet' };
+function habView(s, sh) {
+  const L = Array.isArray(s.habSum) ? s.habSum : [], hide = new Set(Object.keys(HAB_SEC).filter(k => sh[k] === false).flatMap(k => HAB_SEC[k])); if (!hide.size) return L;
+  const D = (s.habits || {}).days || {}, ok = (d, n) => !hide.has(n) || !!(HAB_OWN[n] && (D[d] || {})[HAB_OWN[n]]);
+  return L.map(x => { const good = (x.good || []).filter(n => ok(x.d, n)), bad = (x.bad || []).filter(n => ok(x.d, n)); return { d: x.d, good, bad, pts: good.length - bad.reduce((q, n) => q + (n === 'Алкоголь' ? 2 : 1), 0) }; });
 }
 
 /* ---------- MCP ---------- */
@@ -172,37 +187,31 @@ const TOOLS = [
   { name: 'save_complex', description: 'Создать или изменить комплекс (тренировку). Без id создаёт новый. Вес w в кг (0 = без веса); у упражнений в гравитроне (assist: true в list_exercises) w — помощь тренажёра, хранится с минусом (−30 = помогает на 30 кг, меньше помощь = тяжелее), можно передать 30 или −30. reps для планки в секундах, для велотренажёра в минутах. ss — суперсет: у соседних упражнений (2–3 подряд) одинаковый короткий код, они делаются по кругу без отдыха. circuit: true — круговая тренировка: все упражнения комплекса по кругу, отдых round_rest секунд (по умолчанию 90) только после круга; false снимает пометку.', inputSchema: { type: 'object', required: ['name', 'items'], properties: { id: { type: 'string' }, name: { type: 'string' }, items: { type: 'array', items: { type: 'object', required: ['ex'], properties: { ex: { type: 'string' }, sets: { type: 'integer' }, reps: { type: 'integer' }, w: { type: 'number' }, rest: { type: 'integer' }, step: { type: 'number' }, ss: { type: 'string' } } } }, circuit: { type: 'boolean' }, round_rest: { type: 'integer' } } } },
   { name: 'delete_complex', description: 'Удалить комплекс по id.', inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } } },
   { name: 'set_schedule', description: 'Назначить комплекс на день недели (или null = отдых).', inputSchema: { type: 'object', required: ['day'], properties: { day: { description: '0–6 (0 = понедельник) или Пн…Вс' }, complex_id: { type: ['string', 'null'] } } } },
-  { name: 'add_measurement', description: 'Записать замер (дата по умолчанию сегодня).', inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD' }, weight: { type: 'number' }, fat: { type: 'number' }, chest: { type: 'number' }, waist: { type: 'number' }, hips: { type: 'number' }, arm: { type: 'number' } } } },
-  { name: 'update_profile', description: 'Изменить профиль: цель (lose|muscle|keep|strength), тренировок в неделю, возраст, рост, оборудование, место тренировок (place: home дома, gym в зале) и какие тренажёры есть в зале (machines, ключи: ' + Object.entries(MACH).map(([k, n]) => k + ' ' + n).join(', ') + '; пустой список не принимается, null = есть все).', inputSchema: { type: 'object', properties: { goal: { type: 'string', enum: ['lose', 'muscle', 'keep', 'strength'] }, freq: { type: 'integer', minimum: 1, maximum: 7 }, age: { type: 'integer' }, height: { type: 'integer' }, equip: { type: 'array', items: { type: 'string' } }, place: { type: 'string', enum: ['home', 'gym'] }, machines: { type: ['array', 'null'], items: { type: 'string' } } } } },
+  { name: 'add_measurement', description: 'Записать замер (дата по умолчанию сегодня, не из будущего): вес 20–400 кг, жир 1–75 %, обхваты 10–300 см. Меняются только переданные числа.', inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD' }, weight: { type: 'number' }, fat: { type: 'number' }, chest: { type: 'number' }, waist: { type: 'number' }, hips: { type: 'number' }, arm: { type: 'number' }, neck: { type: 'number' }, shoulders: { type: 'number' }, forearm: { type: 'number' }, thigh: { type: 'number' }, calf: { type: 'number' } } } },
+  { name: 'update_profile', description: 'Изменить профиль: цель (lose|muscle|keep|strength), тренировок в неделю, возраст, рост, оборудование, место тренировок (place: home дома, gym в зале) и какие тренажёры есть в зале (machines, ключи: ' + Object.entries(MACH).map(([k, n]) => k + ' ' + n).join(', ') + '; пустой список не принимается, null = есть все).', inputSchema: { type: 'object', properties: { goal: { type: 'string', enum: ['lose', 'muscle', 'keep', 'strength'] }, freq: { type: 'integer', minimum: 1, maximum: 7 }, age: { type: 'integer' }, height: { type: 'integer' }, equip: { type: 'array', items: { type: 'string' }, description: 'id оборудования как в list_exercises' }, place: { type: 'string', enum: ['home', 'gym'] }, machines: { type: ['array', 'null'], items: { type: 'string' } } } } },
   { name: 'get_nutrition', description: 'Дневник питания по дням за N дней: калории, белки, жиры, углеводы (г), вода (мл), записи еды, а также цели на день. Если пользователь включил учёт клетчатки, сахара и соли, у дня есть fiber_g, sugar_g, salt_g (no_data_items = записи без этих данных) и настройки голодания (fasting). Пользователь ведёт его вручную.', inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 1, maximum: 90, default: 14 } } } },
   { name: 'get_food_photos', description: 'Фото еды, которые пользователь снял в приложении и просит посчитать. Возвращает снимки с id и датой. Оцени по каждому фото блюда, вес порций, калории и БЖУ и запиши результат через log_food с photo_id (по одной записи на блюдо). Если на фото не еда или ничего не разобрать, вызови log_food с photo_id и note без kcal.', inputSchema: { type: 'object', properties: {} } },
   { name: 'get_debug_log', description: 'Журнал отладки, который пользователь сам отправил из приложения (Настройки → Отладка → Отправить в облако): версия, устройство, ошибки, замеры камеры при проверке техники. Нужен, чтобы разобрать, почему не считались повторы или что сломалось.', inputSchema: { type: 'object', properties: {} } },
-  { name: 'log_food', description: 'Записать еду или воду в дневник питания (дата по умолчанию сегодня). Для еды: name и kcal, по желанию protein_g, fat_g, carbs_g, grams. Для воды: water_ml. Для еды с фото из get_food_photos укажи photo_id: фото отметится как посчитанное, дата возьмётся из фото; note = короткий комментарий пользователю.', inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD' }, name: { type: 'string' }, kcal: { type: 'number' }, protein_g: { type: 'number' }, fat_g: { type: 'number' }, carbs_g: { type: 'number' }, fiber_g: { type: 'number', description: 'клетчатка в этой порции, г' }, sugar_g: { type: 'number', description: 'все сахара в этой порции, г' }, salt_g: { type: 'number', description: 'соль в этой порции, г' }, grams: { type: 'number' }, water_ml: { type: 'number' }, time: { type: 'string', description: 'HH:MM, время приёма по местному времени пользователя' }, photo_id: { type: 'string' }, note: { type: 'string' } } } },
+  { name: 'log_food', description: 'Записать еду или воду в дневник питания (дата по умолчанию сегодня). Для еды: name и kcal, по желанию protein_g, fat_g, carbs_g, grams. Для воды: water_ml (отрицательное число уменьшает). Для еды с фото из get_food_photos укажи photo_id: фото отметится как посчитанное, дата возьмётся из фото; note = короткий комментарий пользователю.', inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD' }, name: { type: 'string' }, kcal: { type: 'number' }, protein_g: { type: 'number' }, fat_g: { type: 'number' }, carbs_g: { type: 'number' }, fiber_g: { type: 'number', description: 'клетчатка в этой порции, г' }, sugar_g: { type: 'number', description: 'все сахара в этой порции, г' }, salt_g: { type: 'number', description: 'соль в этой порции, г' }, grams: { type: 'number' }, water_ml: { type: 'number' }, time: { type: 'string', description: 'HH:MM, время приёма по местному времени пользователя' }, photo_id: { type: 'string' }, note: { type: 'string' } } } },
   { name: 'get_food_reference', description: 'Личный справочник еды пользователя: его собственные и изменённые позиции (калории и БЖУ на 100 г или мл, обычная порция), избранное и то, что он записывает чаще всего. Общая база продуктов встроена в приложение и сюда не входит.', inputSchema: { type: 'object', properties: {} } },
   { name: 'update_shopping_list', description: 'Список покупок пользователя (раздел «Питание» → 🛒). add: [{name, amount}] добавить (amount текстом, например «1 кг» или «2 шт»); done: [названия] отметить купленным; remove: [названия] убрать. Текущий список отдаёт get_food_reference (shopping_list).', inputSchema: { type: 'object', properties: { add: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, amount: { type: 'string' } } } }, done: { type: 'array', items: { type: 'string' } }, remove: { type: 'array', items: { type: 'string' } } } } },
-  { name: 'save_food_item', description: 'Добавить позицию в личный справочник еды пользователя или изменить существующую (по названию). Значения на 100 г (для напитков на 100 мл). favorite=true добавит её и в избранное. При следующем выборе этой позиции в приложении подставятся эти значения.', inputSchema: { type: 'object', required: ['name', 'kcal_100'], properties: { name: { type: 'string' }, kcal_100: { type: 'number' }, protein_100: { type: 'number' }, fat_100: { type: 'number' }, carbs_100: { type: 'number' }, fiber_100: { type: 'number', description: 'клетчатка на 100 г' }, sugar_100: { type: 'number', description: 'все сахара на 100 г' }, salt_100: { type: 'number', description: 'соль на 100 г' }, portion_g: { type: 'number', description: 'обычная порция, г или мл' }, kind: { type: 'string', description: 'product | dish | drink' }, favorite: { type: 'boolean' } } } },
+  { name: 'save_food_item', description: 'Добавить позицию в личный справочник еды пользователя или изменить существующую (по названию). Значения на 100 г (для напитков на 100 мл). Для новой позиции нужны name и kcal_100; у существующей меняется только переданное. favorite=true добавит её и в избранное. При следующем выборе этой позиции в приложении подставятся эти значения.', inputSchema: { type: 'object', required: ['name'], properties: { name: { type: 'string' }, kcal_100: { type: 'number' }, protein_100: { type: 'number' }, fat_100: { type: 'number' }, carbs_100: { type: 'number' }, fiber_100: { type: 'number', description: 'клетчатка на 100 г' }, sugar_100: { type: 'number', description: 'все сахара на 100 г' }, salt_100: { type: 'number', description: 'соль на 100 г' }, portion_g: { type: 'number', description: 'обычная порция, г или мл' }, kind: { type: 'string', description: 'product | dish | drink' }, favorite: { type: 'boolean' } } } },
   { name: 'set_food_photo', description: 'Поставить фото блюду, напитку или продукту: позиции справочника пользователя и его записям в дневнике с таким названием (за date или за последние дни). Картинка: image_url (https-ссылка на jpeg, png или webp до 400 КБ, лучше уменьшенная, 300–600 px) или image_base64. Телефон пользователя уменьшит её до миниатюры при следующей синхронизации.', inputSchema: { type: 'object', required: ['name'], properties: { name: { type: 'string', description: 'название как в справочнике или дневнике' }, image_url: { type: 'string' }, image_base64: { type: 'string' }, date: { type: 'string', description: 'YYYY-MM-DD, если фото только для записей этого дня' } } } },
   { name: 'log_workout', description: 'Записать выполненную тренировку в историю (в том числе за прошлые даты, например из архива). exercises необязательны; id упражнений из list_exercises. У упражнений в гравитроне (assist: true) weight — помощь тренажёра в кг. Для кардио достаточно title и minutes.', inputSchema: { type: 'object', required: ['date', 'minutes'], properties: { date: { type: 'string', description: 'YYYY-MM-DD' }, start: { type: 'string', description: 'ISO время начала, если известно' }, title: { type: 'string' }, minutes: { type: 'number' }, kcal: { type: 'number' }, hr_avg: { type: 'number' }, hr_max: { type: 'number' }, km: { type: 'number' }, exercises: { type: 'array', items: { type: 'object', required: ['id'], properties: { id: { type: 'string' }, sets: { type: 'array', items: { type: 'object', properties: { reps: { type: 'number' }, weight: { type: 'number' } } } } } } } } } },
   { name: 'log_habit', description: 'Отметить или снять привычку за день. habit: alc (алкоголь), energy (энергетик), smoke (курение), sweet (много сладкого), fast (фастфуд) или id своей привычки пользователя. on=false снимает отметку.', inputSchema: { type: 'object', required: ['habit'], properties: { date: { type: 'string', description: 'YYYY-MM-DD, по умолчанию сегодня' }, habit: { type: 'string' }, on: { type: 'boolean' } } } },
   { name: 'import_health_history', description: 'Загрузить в приложение старую историю показателей по дням (например из архива приложения браслета или часов): шаги, сон, пульс, калории, активные минуты, а также тренировки. Можно за любые даты, до 400 дней за один вызов; повторный вызов дополняет и обновляет те же даты. Данные появятся в графиках и трендах после синхронизации приложения. Свежие дни, которые приложение само читает с устройства, не затираются.', inputSchema: { type: 'object', properties: { days: { type: 'array', items: { type: 'object', required: ['date'], properties: { date: { type: 'string', description: 'YYYY-MM-DD' }, steps: { type: 'number' }, km: { type: 'number' }, sleep_min: { type: 'number', description: 'сон за ночь, минут' }, hr_rest: { type: 'number' }, hr_avg: { type: 'number' }, hr_min: { type: 'number' }, hr_max: { type: 'number' }, kcal_total: { type: 'number', description: 'расход за день всего, ккал' }, active_min: { type: 'number' } } } }, workouts: { type: 'array', items: { type: 'object', required: ['date'], properties: { date: { type: 'string' }, start: { type: 'string', description: 'ISO время начала' }, type: { type: 'string', description: 'бег, ходьба, велосипед, силовая и т.п.' }, minutes: { type: 'number' }, kcal: { type: 'number' }, km: { type: 'number' }, hr_avg: { type: 'number' }, hr_max: { type: 'number' } } } } } } },
   { name: 'get_health_history', description: 'Длинная история показателей по дням (до 3 лет): шаги, сон, пульс покоя и диапазон, расход, активные минуты, включая загруженное через import_health_history. Параметры from и to (YYYY-MM-DD) необязательны.', inputSchema: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } } } },
-  { name: 'set_coach_note', description: 'Оставить сообщение от тренера; оно появится в приложении в карточке «ИИ-тренер». Пустой текст убирает сообщение.', inputSchema: { type: 'object', required: ['text'], properties: { text: { type: 'string' } } } },
+  { name: 'set_coach_note', description: 'Оставить сообщение от тренера; оно появится в приложении в карточке «ИИ-тренер». Пустой текст убирает сообщение. Нужно разрешение менять комплексы и расписание.', inputSchema: { type: 'object', required: ['text'], properties: { text: { type: 'string' } } } },
 ];
 /* упражнение для ИИ; у своего custom: true и кто добавил */
 const mName = m => MUS[m] ? MUS[m].n : m;
 const exView = (e, own) => ({ id: e.id, name: e.n, muscles: (e.m || []).map(mName), secondary: (e.m2 || []).map(mName), equipment: (e.eq || []).map(x => EQUIP[x] || x), machine: e.mc ? MACH[e.mc] : undefined, level: e.lv || 1, kind: own && e.k === 'cardio' ? 'minutes' : e.k || 'reps', assist: e.asst ? true : undefined,
   ...(own ? { custom: true, added_by: e.src === 'ai' ? 'ai' : 'user', type: e.t, weight_mode: e.alt ? 'per_side' : (e.eq || []).includes('db') && !e.one ? 'each_hand' : 'single', animation: e.p, tips: e.tips && e.tips.length ? e.tips : undefined, mistakes: e.bad && e.bad.length ? e.bad : undefined } : {}) });
-const EX_PATS = ['squat', 'lunge', 'hinge', 'bridge', 'calf', 'pushup', 'bench', 'fly', 'row', 'shrug', 'pullup', 'ohp', 'lateral', 'curl', 'tri', 'crunch', 'legraise', 'plank', 'bike', 'jack'];
 const lowRu = t => String(t == null ? '' : t).toLowerCase().replace(/ё/g, 'е').trim();
-/* id или русское название из справочника (мышцы, оборудование) → id */
-function dictIds(list, dict, what) {
-  if (!Array.isArray(list)) throw new Error(`${what}: нужен список`);
-  const out = []; list.forEach(v => { const q = lowRu(v); const k = Object.keys(dict).find(k => k === q || lowRu(dict[k].n || dict[k]) === q);
-    if (!k) throw new Error(`${what}: не знаю «${v}». Можно: ${Object.keys(dict).join(', ')}.`); if (!out.includes(k)) out.push(k); }); return out;
-}
-const textList = (v, what) => { if (!Array.isArray(v)) throw new Error(`${what}: нужен список строк`); return v.map(x => String(x == null ? '' : x).trim().slice(0, 200)).filter(Boolean).slice(0, 8); };
+const textList = v => v.filter(Boolean).slice(0, 8);
 async function callTool(env, name, a = {}) {
   if (name === 'list_exercises') {
+    a = clean(name, a, {});
     /* свои упражнения пользователя идут в конце с пометкой custom, если он не выключил «Свои упражнения» → «Читать» */
     let mine = []; try { const { state } = await loadState(env); if (state && (state.share || {}).ex !== false) mine = (Array.isArray(state.custom) ? state.custom : []).filter(e => e && e.id && e.n); } catch (e) {}
     const f = e => (!a.muscle || (e.m || []).concat(e.m2 || []).includes(a.muscle)) && (!a.equipment || (e.eq || []).includes(a.equipment));
@@ -213,18 +222,24 @@ async function callTool(env, name, a = {}) {
   const sh = Object.assign({ hist: true, plan: true, meas: true, profile: true, steps: true, sleep: true, hr: true, spo2: true, inv: true, ex: true, med: false, food: true, photos: false, edit: true }, s.share || {});
   const OFF = 'Пользователь отключил передачу этих данных (приложение → Аккаунт → Облако и ИИ → «Что видит ИИ»).';
   const hh = s.health || {};
-  const v = { ...s, hist: sh.hist ? s.hist : [], meas: sh.meas ? s.meas : [], cx: sh.plan ? s.cx : [], week: sh.plan ? s.week : {}, profile: sh.profile ? { ...s.profile, equip: sh.inv ? (s.profile || {}).equip : undefined } : (sh.inv ? { equip: (s.profile || {}).equip } : {}), inv: sh.inv ? s.inv : undefined, med: sh.med ? s.med : undefined,
+  const v = { ...s, hist: sh.hist ? s.hist : [], meas: sh.meas ? s.meas : [], cx: sh.plan ? s.cx : [], week: sh.plan ? s.week : {}, profile: {}, coachNote: sh.plan ? s.coachNote : null, inv: sh.inv ? s.inv : undefined, med: sh.med ? s.med : undefined,
     health: { last: hh.last, steps: sh.steps ? hh.steps : [], sleep: sh.sleep ? hh.sleep : [], hr: sh.hr ? hh.hr : [], spo2: sh.spo2 ? hh.spo2 : null, kcal: sh.steps ? hh.kcal : [], wo: sh.hist ? hh.wo : [] } };
   if (!sh.hr) v.hist = v.hist.map(h => ({ ...h, hrAvg: undefined, hrMax: undefined }));
   const hidden = Object.keys(sh).filter(k => !sh[k] && k !== 'edit' && k !== 'photos');
   const need = (k) => { if (!sh[k]) throw new Error(OFF); };
   /* запись: у каждого пункта своя галочка w_<пункт>; старые версии приложения её не знают, тогда действует общая «edit» (а у личных разделов галочка чтения) */
-  const canW = k => sh['w_' + k] !== undefined ? !!sh['w_' + k] : k === 'ex' ? false : (['mood', 'cycle', 'intimW'].includes(k) ? !!sh[k] : !!sh.edit);
+  const canW = k => sh[k] === false ? false /* скрытое от ИИ он и не меняет */ : LIFE_MOD[k] && !lifeOpen(s, k) ? false : sh['w_' + k] !== undefined ? !!sh['w_' + k] : k === 'ex' ? false : (['mood', 'cycle', 'intimW'].includes(k) ? !!sh[k] : !!sh.edit);
   const OFFW = 'Пользователь не разрешил ИИ менять эти данные (приложение → Аккаунт → Облако и ИИ → «Доступ ИИ», тумблер «Менять»).';
   const needW = (...ks) => { if (!ks.some(canW)) throw new Error(OFFW); };
-  { const W = { save_complex: ['plan'], delete_complex: ['plan'], save_exercise: ['ex'], delete_exercise: ['ex'], set_schedule: ['plan'], add_measurement: ['meas'], import_health_history: ['steps', 'sleep', 'hr', 'hist'], log_workout: ['hist'], log_habit: ['habits'], save_food_item: ['food'], update_shopping_list: ['food'], set_food_photo: ['food'], log_mood: ['mood'], log_cycle_periods: ['cycle'], log_intimacy: ['intimW'] }[name];
-    if (W) needW(...W); if (name === 'log_food' && !a.photo_id) needW('food');
-    if (name === 'update_profile') { if (a.equip != null || a.place != null || a.machines !== undefined) needW('inv'); if (['goal', 'freq', 'age', 'height'].some(k => a[k] != null)) needW('profile'); } }
+  { const W = { save_complex: ['plan'], delete_complex: ['plan'], save_exercise: ['ex'], delete_exercise: ['ex'], set_schedule: ['plan'], add_measurement: ['meas'], import_health_history: ['steps', 'sleep', 'hr', 'hist'], log_workout: ['hist'], log_habit: ['habits'], log_food: ['food'], set_coach_note: ['plan'], save_food_item: ['food'], update_shopping_list: ['food'], set_food_photo: ['food'], log_mood: ['mood'], log_cycle_periods: ['cycle'], log_intimacy: ['intimW'] }[name];
+    if (LIFE_MOD[W && W[0]] && !lifeOpen(s, W[0])) throw new Error('Неизвестный инструмент: ' + name); if (W) needW(...W); }
+  /* параметры: дальше только проверенные значения (check.js). «Сегодня» — у пользователя; если пояс неизвестен, запас в один день */
+  const ctx = { today: ymdIn(s, tzOf(s) === 'UTC' ? Date.now() + 864e5 : undefined), bad: [] }; a = clean(name, a, ctx);
+  const why = () => (ctx.bad.length ? ctx.bad.slice(0, 10).concat(ctx.bad.length > 10 ? ['и ещё ' + (ctx.bad.length - 10)] : []) : undefined);
+  /* профиль для ответа: только разделы, открытые для чтения */
+  const profOut = () => { const p = s.profile || {}, o = sh.profile ? { ...p } : {}; delete o.equip; delete o.place; if (sh.inv) { o.equip = p.equip; o.place = p.place; } return o; };
+  if (name === 'update_profile') { if (!Object.keys(a).length) throw new Error('Нечего менять: передай хотя бы одно поле.'); if (a.equip != null || a.place != null || a.machines !== undefined) needW('inv'); if (['goal', 'freq', 'age', 'height'].some(k => a[k] != null)) needW('profile'); }
+  v.profile = profOut();
   switch (name) {
     case 'get_overview': return { ...overview(v), inventory: v.inv ? { ...v.inv, note_units: 'кг; plates: w=вес блина, n=штук; dbHandle/bbBar=вес грифа' } : undefined, injuries_and_conditions: v.med, hidden_by_user: hidden };
     case 'get_history': need('hist'); return histView(v, a.days || 30);
@@ -244,15 +259,15 @@ async function callTool(env, name, a = {}) {
         spo2: h.spo2 || null, weight_by_day: (s.meas || []).filter(m => m.weight || m.fat).slice(-60).map(m => ({ date: m.date, weight: m.weight, fat: m.fat })),
         workouts_heart_rate: (s.hist || []).filter(x => x.hrAvg).slice(-20).map(x => ({ date: x.date, title: x.title, avg: x.hrAvg, max: x.hrMax })) }; }
     case 'save_complex': {
-      const items = cleanItems(s, a.items); s.cx = s.cx || []; const nm = typeof a.name === 'string' ? a.name.trim().slice(0, 60) : ''; let c = a.id && s.cx.find(x => x.id === a.id);
+      const items = cleanItems(s, a.items); s.cx = s.cx || []; const nm = a.name || ''; let c = a.id && s.cx.find(x => x.id === a.id);
       if (!nm && !c) throw new Error('name: нужно название комплекса (1–60 символов)');
       if (c) { c.name = nm || c.name; c.items = items; } else { c = { id: uid(), name: nm, user: true, items }; s.cx.push(c); }
       /* круговая: все упражнения по кругу, отдых после круга; без поля circuit пометка комплекса не меняется */
-      if (a.circuit === true) { c.circ = 1; const r = Number(a.round_rest); c.circR = Number.isFinite(r) ? Math.round(Math.min(600, Math.max(0, r))) : c.circR || 90; } else if (a.circuit === false) { delete c.circ; }
+      if (a.circuit === true) { c.circ = 1; c.circR = a.round_rest != null ? a.round_rest : c.circR || 90; } else if (a.circuit === false) { delete c.circ; }
       await saveState(env, s); return { ok: true, id: c.id, name: c.name };
     }
     case 'save_exercise': {
-      s.custom = Array.isArray(s.custom) ? s.custom : []; const nm = typeof a.name === 'string' ? a.name.trim().slice(0, 60) : '';
+      s.custom = Array.isArray(s.custom) ? s.custom : []; const nm = a.name || '';
       let X = a.id ? s.custom.find(x => x.id === a.id) : nm ? s.custom.find(x => lowRu(x.n) === lowRu(nm)) : null;
       if (a.id && !X) throw new Error(EXMAP[a.id] ? 'Это упражнение из общей библиотеки, его менять нельзя. Чтобы сделать свой вариант, вызови save_exercise без id с другим названием.' : 'Нет своего упражнения с таким id: смотри list_exercises с mine=true.');
       if (!X && !nm) throw new Error('name: нужно название упражнения (1–60 символов)');
@@ -260,19 +275,18 @@ async function callTool(env, name, a = {}) {
         const d2 = s.custom.find(x => x !== X && lowRu(x.n) === lowRu(nm)); if (d2) throw new Error(`Своё упражнение с таким названием уже есть: id ${d2.id}.`); }
       const N = X ? { ...X } : { id: 'u' + uid(), custom: true, src: 'ai', t: 'strength', k: 'reps', eq: ['none'], m: [], m2: [], lv: 1, p: 'squat', tips: [], bad: [] };
       if (nm) N.n = nm;
-      if (a.type != null) { if (!['strength', 'cardio', 'core'].includes(a.type)) throw new Error('type: strength, cardio или core'); N.t = a.type; }
-      if (a.kind != null) { const k = { reps: 'reps', time: 'time', seconds: 'time', minutes: 'cardio', cardio: 'cardio' }[a.kind]; if (!k) throw new Error('kind: reps (повторы), time (секунды) или minutes (минуты)'); N.k = k; }
-      if (a.muscles != null) N.m = dictIds(a.muscles, MUS, 'muscles');
-      if (a.secondary != null) N.m2 = dictIds(a.secondary, MUS, 'secondary');
+      if (a.type != null) N.t = a.type;
+      if (a.kind != null) N.k = { reps: 'reps', time: 'time', seconds: 'time', minutes: 'cardio', cardio: 'cardio' }[a.kind];
+      if (a.muscles != null) N.m = a.muscles;
+      if (a.secondary != null) N.m2 = a.secondary;
       N.m2 = (N.m2 || []).filter(m => !N.m.includes(m));
       if (!N.m.length) throw new Error('muscles: нужна хотя бы одна основная мышца. Можно: ' + Object.keys(MUS).join(', ') + '.');
-      if (a.equipment != null) { const q = dictIds(a.equipment, EQUIP, 'equipment'); const r = q.filter(x => x !== 'none'); N.eq = r.length ? r : ['none']; }
-      if (a.level != null) { const l = Math.round(Number(a.level)); if (!(l >= 1 && l <= 3)) throw new Error('level: 1 (новичок), 2 (средний) или 3 (опытный)'); N.lv = l; }
-      if (a.animation != null) { if (!EX_PATS.includes(a.animation)) throw new Error('animation: одно из ' + EX_PATS.join(', ')); N.p = a.animation; }
-      if (a.tips != null) N.tips = textList(a.tips, 'tips');
-      if (a.mistakes != null) N.bad = textList(a.mistakes, 'mistakes');
+      if (a.equipment != null) { const r = a.equipment.filter(x => x !== 'none'); N.eq = r.length ? r : ['none']; }
+      if (a.level != null) N.lv = a.level;
+      if (a.animation != null) N.p = a.animation;
+      if (a.tips != null) N.tips = textList(a.tips);
+      if (a.mistakes != null) N.bad = textList(a.mistakes);
       const db = N.eq.includes('db'); let wm = a.weight_mode != null ? a.weight_mode : X && a.equipment == null ? (X.alt ? 'per_side' : db && !X.one ? 'each_hand' : 'single') : (N.alt ? 'per_side' : db ? 'each_hand' : 'single');
-      if (!['single', 'each_hand', 'per_side'].includes(wm)) throw new Error('weight_mode: single, each_hand или per_side');
       if (wm === 'each_hand' && !db) throw new Error('weight_mode each_hand подходит только для гантелей (equipment: db).');
       delete N.one; delete N.alt; if ((N.k || 'reps') === 'reps') { if (wm !== 'each_hand') N.one = true; if (wm === 'per_side') N.alt = true; }
       N.w = db ? 'db' : N.eq.includes('bb') ? 'bb' : undefined; N.custom = true; N.mt = Date.now();
@@ -289,81 +303,84 @@ async function callTool(env, name, a = {}) {
       await saveState(env, s); return { ok: true, removed_from_complexes: cx, note: 'Записи в истории тренировок остались.' };
     }
     case 'delete_complex': {
-      const n = s.cx.length; s.cx = s.cx.filter(x => x.id !== a.id); if (n === s.cx.length) throw new Error('Нет комплекса с таким id');
+      s.cx = Array.isArray(s.cx) ? s.cx : []; const n = s.cx.length; s.cx = s.cx.filter(x => x.id !== a.id); if (n === s.cx.length) throw new Error('Нет комплекса с таким id');
       for (const d in s.week) if (s.week[d] === a.id) s.week[d] = null; await saveState(env, s); return { ok: true };
     }
     case 'set_schedule': {
-      const d = dayIndex(a.day); if (a.complex_id && !s.cx.find(x => x.id === a.complex_id)) throw new Error('Нет комплекса с таким id');
+      const d = a.day; s.week = s.week || {}; if (a.complex_id && !(s.cx || []).find(x => x.id === a.complex_id)) throw new Error('Нет комплекса с таким id');
       s.week[d] = a.complex_id || null; await saveState(env, s); return { ok: true, schedule: complexesView(s).schedule };
     }
     case 'get_food_reference': { need('food'); const f = s.food || {}; const KN = { p: 'product', d: 'dish', n: 'drink' };
       return { my_items: (f.ref || []).map(x => ({ name: x.n, kind: KN[x.kind] || undefined, kcal_100: x.k, protein_100: x.p, fat_100: x.f, carbs_100: x.c, fiber_100: x.fb ?? undefined, sugar_100: x.sg ?? undefined, salt_100: x.sl ?? undefined, portion_g: x.g, barcode: x.bc || undefined, recipe: Array.isArray(x.rc) && x.rc.length ? { ingredients: x.rc.map(q => ({ name: q.n, grams: q.g })), cooked_weight_g: x.out, portions: x.por } : undefined })), shopping_list: (f.shop || []).filter(x => x && !x.del).map(x => ({ name: x.n, amount: x.g ? x.g + (x.dr ? ' мл' : ' г') : (x.q || undefined), bought: !!x.done })), calorie_norm_by_weight: f.adapt && f.adapt.calc && f.adapt.calc.tdee ? { real_expenditure_kcal: f.adapt.calc.tdee, avg_intake_kcal: f.adapt.calc.avg, weight_change_kg_per_week: f.adapt.calc.wk, accepted_norm_kcal: f.adapt.kcal || undefined, suggested_norm_kcal: f.adapt.sug || undefined, computed: f.adapt.d } : undefined, favorites: (f.star || []).map(x => x.t === 'p' ? { name: x.n, kcal_100: x.k, protein_100: x.p, fat_100: x.f, carbs_100: x.c, portion_g: x.g } : { name: x.n, kcal_per_serving: x.kcal, protein_g: x.p, fat_g: x.f, carbs_g: x.c, grams: x.g }), frequent: (f.fav || []).slice(0, 30).map(x => ({ name: x.n, kcal_per_serving: x.kcal, protein_g: x.p, fat_g: x.f, carbs_g: x.cb, times: x.c })) }; }
     case 'update_shopping_list': { need('food'); const f = s.food = s.food || {}; f.shop = Array.isArray(f.shop) ? f.shop : []; const nrm = (t) => String(t).toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim(); const now = Date.now(); const live = () => f.shop.filter(x => x && !x.del);
       let added = 0, marked = 0, removed = 0;
-      for (const it of (Array.isArray(a.add) ? a.add : []).slice(0, 60)) { const n = String((it && it.name) || '').trim().slice(0, 60); if (n.length < 2) continue; let x = live().find(z => !z.done && nrm(z.n) === nrm(n)); if (!x) { x = { id: 'ai' + now.toString(36) + Math.floor(Math.random() * 1e6), n }; f.shop.unshift(x); added++; } if (it.amount) { x.q = String(it.amount).slice(0, 20); delete x.g; } x.ts = now; x.ai = 1; }
-      for (const n of (Array.isArray(a.done) ? a.done : [])) live().filter(z => nrm(z.n) === nrm(n)).forEach(z => { z.done = 1; z.ts = now; marked++; });
-      for (const n of (Array.isArray(a.remove) ? a.remove : [])) live().filter(z => nrm(z.n) === nrm(n)).forEach(z => { z.del = now; z.ts = now; removed++; });
+      for (const it of a.add || []) { const n = it.name; if (n.length < 2) continue; let x = live().find(z => !z.done && nrm(z.n) === nrm(n)); if (!x) { x = { id: 'ai' + now.toString(36) + Math.floor(Math.random() * 1e6), n }; f.shop.unshift(x); added++; } if (it.amount) { x.q = it.amount; delete x.g; } x.ts = now; x.ai = 1; }
+      for (const n of a.done || []) live().filter(z => nrm(z.n) === nrm(n)).forEach(z => { z.done = 1; z.ts = now; marked++; });
+      for (const n of a.remove || []) live().filter(z => nrm(z.n) === nrm(n)).forEach(z => { z.del = now; z.ts = now; removed++; });
       await saveState(env, s); return { ok: true, added, marked_bought: marked, removed, list: live().map(x => ({ name: x.n, amount: x.g ? x.g + (x.dr ? ' мл' : ' г') : (x.q || undefined), bought: !!x.done })) }; }
-    case 'save_food_item': { need('food'); const nm = String(a.name || '').trim().slice(0, 60); if (nm.length < 2) throw new Error('Нужно название.'); const k = Number(a.kcal_100); if (!(k >= 0) || a.kcal_100 == null) throw new Error('Нужны калории на 100 г: kcal_100.');
-      const f = s.food = s.food || {}; f.days = f.days || {}; f.ref = Array.isArray(f.ref) ? f.ref : []; const nrm = (t) => String(t).toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim(); const num0 = (v) => Math.max(0, Math.round((Number(v) || 0) * 10) / 10);
-      let r = f.ref.find(x => nrm(x.n) === nrm(nm)); const isNew = !r; if (!r) { r = { id: 'ai' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), n: nm }; f.ref.unshift(r); }
-      Object.assign(r, { k: num0(k), p: num0(a.protein_100), f: num0(a.fat_100), c: num0(a.carbs_100), g: Number(a.portion_g) > 0 ? Math.round(Number(a.portion_g)) : (r.g || 100), ts: Date.now(), mt: Date.now() }); const kd = { product: 'p', dish: 'd', drink: 'n' }[a.kind]; if (kd) r.kind = kd;
+    case 'save_food_item': { need('food'); const nm = a.name; if (nm.length < 2) throw new Error('name: нужно название, хотя бы 2 буквы.');
+      const f = s.food = s.food || {}; f.days = f.days || {}; f.ref = Array.isArray(f.ref) ? f.ref : []; const nrm = (t) => String(t).toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim(); const num0 = v => Math.round(v * 10) / 10;
+      let r = f.ref.find(x => nrm(x.n) === nrm(nm)); const isNew = !r; if (!r) { if (a.kcal_100 == null) throw new Error('kcal_100: для новой позиции нужны калории на 100 г.'); r = { id: 'ai' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), n: nm }; f.ref.unshift(r); }
+      /* меняется только присланное: раньше правка одних калорий обнуляла белки, жиры и углеводы */
+      for (const [q, w] of [['k', 'kcal_100'], ['p', 'protein_100'], ['f', 'fat_100'], ['c', 'carbs_100']]) r[q] = a[w] != null ? num0(a[w]) : +r[q] || 0;
+      r.g = a.portion_g != null ? Math.round(a.portion_g) : r.g || 100; r.ts = Date.now(); const kd = { product: 'p', dish: 'd', drink: 'n' }[a.kind]; if (kd) r.kind = kd;
       /* клетчатка, сахар, соль: меняем только присланное, остальное остаётся как было */
-      for (const [q, w] of [['fb', 'fiber_100'], ['sg', 'sugar_100'], ['sl', 'salt_100']]) { if (a[w] == null) continue; const v = Number(a[w]); if (v >= 0 && v <= 100) r[q] = Math.round(v * 100) / 100; }
+      for (const [q, w] of [['fb', 'fiber_100'], ['sg', 'sugar_100'], ['sl', 'salt_100']]) { if (a[w] != null) r[q] = Math.round(a[w] * 100) / 100; }
       if (a.favorite) { f.star = Array.isArray(f.star) ? f.star : []; f.star = f.star.filter(x => !(x.t === 'p' && nrm(x.n) === nrm(nm))); f.star.unshift({ id: 'ai' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), ai: 1, mt: Date.now(), t: 'p', n: r.n, k: r.k, p: r.p, f: r.f, c: r.c, g: r.g }); }
       await saveState(env, s); return { ok: true, created: isNew, item: { name: r.n, kcal_100: r.k, protein_100: r.p, fat_100: r.f, carbs_100: r.c, fiber_100: r.fb ?? undefined, sugar_100: r.sg ?? undefined, salt_100: r.sl ?? undefined, portion_g: r.g }, favorite: !!a.favorite }; }
-    case 'set_food_photo': { need('food'); const nm = String(a.name || '').trim().slice(0, 60); if (nm.length < 2) throw new Error('Нужно название: name.'); let bytes = null; const MAX = 400 * 1024;
+    case 'set_food_photo': { need('food'); const nm = a.name; if (nm.length < 2) throw new Error('name: нужно название, хотя бы 2 буквы.'); let bytes = null; const MAX = 400 * 1024;
       if (a.image_base64) { const raw = String(a.image_base64).replace(/^data:[^,]*,/, '').replace(/\s+/g, ''); if (raw.length > MAX * 1.4) throw new Error('Картинка больше 400 КБ: уменьши её.'); try { const bin = atob(raw); bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); } catch (e) { throw new Error('image_base64 не читается как base64.'); } }
       else if (a.image_url) { if (!/^https:\/\//i.test(String(a.image_url))) throw new Error('Нужна ссылка https.'); let r; try { r = await fetch(String(a.image_url), { headers: { 'User-Agent': 'Mozilla/5.0 (food-photo)', 'Accept': 'image/*' } }); } catch (e) { throw new Error('Не получилось скачать картинку по ссылке.'); }
         if (!r.ok) throw new Error('Ссылка вернула ошибку ' + r.status + ': дай другую.'); if (Number(r.headers.get('content-length')) > MAX) throw new Error('Картинка больше 400 КБ: дай ссылку на уменьшенную (300–600 px).'); bytes = new Uint8Array(await r.arrayBuffer()); }
       else throw new Error('Нужна картинка: image_url или image_base64.');
       if (bytes.length > MAX) throw new Error('Картинка больше 400 КБ: дай ссылку на уменьшенную (300–600 px).'); const mime = imgMime(bytes); if (!mime) throw new Error('Это не jpeg, png, webp или gif.');
       const f = s.food = s.food || {}; f.days = f.days || {}; const old = Date.now() - 7 * 864e5; f.aiph = (Array.isArray(f.aiph) ? f.aiph : []).filter(x => x.st === 'wait' || (x.ts || 0) > old); const wait = f.aiph.filter(x => x.st === 'wait'); if (wait.length >= 4) { const drop = wait[0]; f.aiph = f.aiph.filter(x => x !== drop); }
-      const id = 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e4); f.aiph.push({ id, n: nm, d: okDay(a.date) ? a.date : undefined, st: 'wait', ts: Date.now(), data: 'data:' + mime + ';base64,' + b64of(bytes) });
+      const id = 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e4); f.aiph.push({ id, n: nm, d: a.date, st: 'wait', ts: Date.now(), data: 'data:' + mime + ';base64,' + b64of(bytes) });
       await saveState(env, s); return { ok: true, name: nm, note: 'Фото принято. Оно появится у позиции после того, как приложение на телефоне синхронизируется.' }; }
     case 'log_workout': {
-      if (!okDay(a.date)) throw new Error('Нужна дата YYYY-MM-DD.'); const min = Number(a.minutes); if (!(min > 0 && min < 1440)) throw new Error('Нужна длительность minutes.');
-      const t0 = a.start && !isNaN(Date.parse(a.start)) ? Date.parse(a.start) : localTs(s, a.date, '12:00'); s.hist = s.hist || []; let ts = t0; while (s.hist.some(h => h.ts === ts)) ts++;
-      const ex = (Array.isArray(a.exercises) ? a.exercises : []).map(e => { const E = EXMAP[e.id] || (s.custom || []).find(q => q.id === e.id) || (/^x_[a-z0-9_]+$/.test(String(e.id)) ? { k: 'reps' } : null); if (!E) throw new Error('Нет упражнения с id ' + e.id + ': смотри list_exercises.'); const sets = (Array.isArray(e.sets) ? e.sets : []).map(x => ({ reps: Number(x.reps) || 0, w: E.asst ? -Math.abs(Number(x.weight) || 0) || 0 : Number(x.weight) || 0, done: true })); return { id: e.id, kind: E.k || 'reps', sets: sets.length ? sets : [{ reps: 0, w: 0, done: true }], full: true }; });
-      const rec = { date: a.date, ts, title: String(a.title || 'Тренировка').slice(0, 60), dur: Math.round(min * 60), ex, src: 'ai', mt: Date.now() }; if (Number(a.kcal) > 0) { rec.kcal = Math.round(Number(a.kcal)); rec.kcalMan = 1; } if (Number(a.hr_avg) > 0) rec.hrAvg = Math.round(Number(a.hr_avg)); if (Number(a.hr_max) > 0) rec.hrMax = Math.round(Number(a.hr_max)); if (Number(a.km) > 0) rec.km = Number(a.km);
+      const min = a.minutes, noon = localTs(s, a.date, '12:00'), t0 = a.start ? Date.parse(a.start) : noon; if (Math.abs(t0 - noon) > 36 * 36e5) throw new Error('start: не совпадает с date.'); s.hist = s.hist || []; let ts = t0; while (s.hist.some(h => h.ts === ts)) ts++;
+      const ex = (a.exercises || []).map(e => { const E = EXMAP[e.id] || (s.custom || []).find(q => q.id === e.id) || (/^x_[a-z0-9_]+$/.test(String(e.id)) ? { k: 'reps' } : null); if (!E) throw new Error('Нет упражнения с id ' + e.id + ': смотри list_exercises.'); const sets = (e.sets || []).map(x => ({ reps: x.reps || 0, w: E.asst ? -Math.abs(x.weight || 0) || 0 : x.weight || 0, done: true })); return { id: e.id, kind: E.k || 'reps', sets: sets.length ? sets : [{ reps: 0, w: 0, done: true }], full: true }; });
+      const rec = { id: String(ts), date: a.date, ts, title: a.title || 'Тренировка', dur: Math.round(min * 60), ex, src: 'ai' }; if (a.kcal > 0) { rec.kcal = Math.round(a.kcal); rec.kcalMan = 1; } if (a.hr_avg) rec.hrAvg = Math.round(a.hr_avg); if (a.hr_max) rec.hrMax = Math.round(a.hr_max); if (a.km > 0) rec.km = a.km;
       s.hist.push(rec); s.hist.sort((p, q) => (p.ts || Date.parse(p.date)) - (q.ts || Date.parse(q.date))); await saveState(env, s); return { ok: true, saved: { date: rec.date, title: rec.title, minutes: min, exercises: ex.length } };
     }
     case 'log_habit': {
-      const date = a.date || ymdIn(s); if (!okDay(date)) throw new Error('Дата в виде YYYY-MM-DD.'); const H = s.habits = s.habits || {}; H.days = H.days || {}; H.custom = H.custom || []; if (!H.since) H.since = date;
-      const k = String(a.habit || ''); if (!['alc', 'energy', 'smoke', 'sweet', 'fast'].includes(k) && !H.custom.some(c => c.id === k)) throw new Error('Неизвестная привычка. Можно: alc, energy, smoke, sweet, fast' + (H.custom.length ? ' или свои: ' + H.custom.map(c => c.id + ' (' + c.n + ')').join(', ') : '') + '.');
-      const d = H.days[date] = H.days[date] || {}; if (a.on === false) { d[k] = 0; } else d[k] = 1; await saveState(env, s); return { ok: true, date, habit: k, on: a.on !== false };
+      const date = a.date || ymdIn(s), H = s.habits = s.habits || {}; H.days = H.days || {}; H.custom = H.custom || []; if (!H.since) H.since = date;
+      const k = a.habit; if (!['alc', 'energy', 'smoke', 'sweet', 'fast'].includes(k) && !H.custom.some(c => c.id === k)) throw new Error('Неизвестная привычка. Можно: alc, energy, smoke, sweet, fast' + (H.custom.length ? ' или свои: ' + H.custom.map(c => c.id + ' (' + c.n + ')').join(', ') : '') + '.');
+      const d = H.days[date] = H.days[date] || {}; d[k] = a.on === false ? 0 : 1; await saveState(env, s); return { ok: true, date, habit: k, on: a.on !== false };
     }
     case 'import_health_history': {
-      const I = s.himp = s.himp || {}; I.days = I.days || {}; I.wo = I.wo || []; const okD = okDay;
+      const I = s.himp = s.himp || {}; I.days = I.days || {}; I.wo = I.wo || [];
       const MAP = { steps: 'st', km: 'km', sleep_min: 'sl', hr_rest: 'rh', hr_avg: 'ha', hr_min: 'hn', hr_max: 'hx', kcal_total: 'kc', active_min: 'mn' }; let nd = 0, nw = 0, bad = 0;
-      const days = Array.isArray(a.days) ? a.days : [], wos = Array.isArray(a.workouts) ? a.workouts : []; if (days.length > 400 || wos.length > 400) throw new Error('Не больше 400 дней и 400 тренировок за один вызов: раздели на части.');
-      for (const x of days) { if (!x || !okD(x.date)) { bad++; continue; } const o = I.days[x.date] = I.days[x.date] || {}; let any = false; for (const k in MAP) { const v = Number(x[k]); if (x[k] != null && isFinite(v) && v >= 0) { o[MAP[k]] = Math.round(v * 100) / 100; any = true; } } if (any) nd++; else bad++; }
-      for (const x of wos) { if (!x || !okD(x.date)) { bad++; continue; } const w = { d: x.date, s: x.start ? String(x.start).slice(0, 30) : undefined, t: String(x.type || 'тренировка').slice(0, 40), min: Number(x.minutes) || 0, kcal: Number(x.kcal) || undefined, km: Number(x.km) || undefined, ha: Number(x.hr_avg) || undefined, hx: Number(x.hr_max) || undefined };
+      /* у каждого показателя своя галочка «Менять»: чего нельзя, то не записываем и говорим об этом */
+      const SEC = { steps: 'steps', km: 'steps', kcal_total: 'steps', sleep_min: 'sleep', hr_rest: 'hr', hr_avg: 'hr', hr_min: 'hr', hr_max: 'hr', active_min: 'hist' }, off = new Set(), may = (k, w) => { if (canW(w)) return true; off.add(k); return false; };
+      const days = a.days || [], wos = a.workouts || [];
+      for (const x of days) { if (!x) { bad++; continue; } const o = {}; let any = false; for (const k in MAP) if (x[k] != null && !(SEC[k] === 'hr' && !x[k]) && may(k, SEC[k])) { o[MAP[k]] = Math.round(x[k] * 100) / 100; any = true; } if (any) { I.days[x.date] = Object.assign(I.days[x.date] || {}, o); nd++; } else bad++; }
+      for (const x of wos) { if (!x || !may('workouts', 'hist')) { bad++; continue; } const hr = (x.hr_avg || x.hr_max) && may('hr_avg', 'hr'); const w = { d: x.date, s: x.start, t: x.type || 'тренировка', min: x.minutes || 0, kcal: x.kcal || undefined, km: x.km || undefined, ha: hr && x.hr_avg || undefined, hx: hr && x.hr_max || undefined };
         const key = (q) => q.d + '|' + (q.s || '') + '|' + q.t + '|' + q.min; const i = I.wo.findIndex(q => key(q) === key(w)); if (i >= 0) I.wo[i] = w; else I.wo.push(w); nw++; }
       I.wo.sort((p, q) => (p.d + (p.s || '')) < (q.d + (q.s || '')) ? -1 : 1); if (I.wo.length > 3000) I.wo = I.wo.slice(-3000); I.ts = Date.now();
       const ks = Object.keys(I.days).sort(); if (ks.length > 1100) for (const d of ks.slice(0, ks.length - 1100)) delete I.days[d];
-      if (!nd && !nw) throw new Error('Нечего загружать: нужен массив days (date и хотя бы один показатель) или workouts (date, minutes).');
-      await saveState(env, s); const all = Object.keys(I.days).sort(); return { ok: true, days_saved: nd, workouts_saved: nw, skipped: bad, history_days_total: all.length, from: all[0] || null, to: all[all.length - 1] || null, note: 'Появится в графиках приложения после синхронизации (потянуть экран вниз).' };
+      if (!nd && !nw && off.size) throw new Error(OFFW);
+      if (!nd && !nw) throw new Error((ctx.bad.length ? why().join(' ') + ' ' : '') + 'Нечего загружать: нужен массив days (date и хотя бы один показатель) или workouts (date, minutes).');
+      await saveState(env, s); const all = Object.keys(I.days).sort(); return { ok: true, days_saved: nd, workouts_saved: nw, skipped: bad, skipped_why: why(), not_allowed: off.size ? [...off].join(', ') + ': пользователь не разрешил менять' : undefined, history_days_total: all.length, from: all[0] || null, to: all[all.length - 1] || null, note: 'Появится в графиках приложения после синхронизации (потянуть экран вниз).' };
     }
     case 'get_health_history': {
       const A = (s.health || {}).arc || {}, I = (s.himp || {}).days || {}, out = Object.create(null); const put = (d, k, val) => { if (val == null || !okDay(d)) return; if (a.from && d < a.from) return; if (a.to && d > a.to) return; (out[d] = out[d] || { date: d })[k] = val; };
       const N = { st: ['steps', 'steps'], sl: ['sleep_min', 'sleep'], rh: ['hr_rest', 'hr'], ha: ['hr_avg', 'hr'], hn: ['hr_min', 'hr'], hx: ['hr_max', 'hr'], kc: ['kcal_total', 'steps'], mn: ['active_min', 'hist'], km: ['km', 'steps'] };
       for (const k in N) { if (!sh[N[k][1]]) continue; for (const d in (A[k] || {})) put(d, N[k][0], A[k][d]); for (const d in I) if (I[d][k] != null && (out[d] || {})[N[k][0]] == null) put(d, N[k][0], I[d][k]); }
-      const L = Object.values(out).sort((p, q) => p.date < q.date ? -1 : 1); return { hidden_by_user: hidden, days: L.length, from: L[0] ? L[0].date : null, to: L.length ? L[L.length - 1].date : null, by_day: L, imported_workouts: sh.hist ? ((s.himp || {}).wo || []).filter(w => (!a.from || w.d >= a.from) && (!a.to || w.d <= a.to)).map(w => ({ date: w.d, start: w.s, type: w.t, minutes: w.min, kcal: w.kcal, km: w.km, hr_avg: w.ha, hr_max: w.hx })) : [] };
+      const L = Object.values(out).sort((p, q) => p.date < q.date ? -1 : 1); return { hidden_by_user: hidden, days: L.length, from: L[0] ? L[0].date : null, to: L.length ? L[L.length - 1].date : null, by_day: L, imported_workouts: sh.hist ? ((s.himp || {}).wo || []).filter(w => (!a.from || w.d >= a.from) && (!a.to || w.d <= a.to)).map(w => ({ date: w.d, start: w.s, type: w.t, minutes: w.min, kcal: w.kcal, km: w.km, hr_avg: sh.hr ? w.ha : undefined, hr_max: sh.hr ? w.hx : undefined })) : [] };
     }
     case 'add_measurement': {
-      const date = a.date || ymdIn(s); if (!okDay(date)) throw new Error('Дата в виде YYYY-MM-DD.');
+      const date = a.date || ymdIn(s), KS = ['weight', 'fat', 'chest', 'waist', 'hips', 'arm', 'neck', 'shoulders', 'forearm', 'thigh', 'calf']; if (!KS.some(k => a[k] != null)) throw new Error('Нужно хотя бы одно число: ' + KS.join(', ') + '.');
       s.meas = Array.isArray(s.meas) ? s.meas : []; let m = s.meas.find(x => x.date === date); if (!m) { m = { date }; s.meas.push(m); }
-      for (const k of ['weight', 'fat', 'chest', 'waist', 'hips', 'arm', 'neck', 'shoulders', 'forearm', 'thigh', 'calf']) if (a[k] != null) m[k] = Number(a[k]);
-      m.mt = Date.now(); /* отметка правки: при слиянии с телефоном побеждает более свежая */
+      for (const k of KS) if (a[k] != null) m[k] = a[k];
       s.meas.sort((x, y) => x.date < y.date ? -1 : 1); await saveState(env, s); return { ok: true, measurement: m };
     }
     case 'update_profile': {
-      for (const k of ['goal', 'freq', 'age', 'height', 'equip']) if (a[k] != null) s.profile[k] = a[k];
+      s.profile = s.profile || {}; for (const k of ['goal', 'freq', 'age', 'height', 'equip']) if (a[k] != null) s.profile[k] = a[k];
+      if (a.equip && !a.equip.length) s.profile.equip = ['none'];
       /* место тренировок (6.05): как placeSet в приложении, у каждого места свой набор оборудования */
       if (a.place != null || a.machines !== undefined) s.inv = s.inv || { dbHandle: 0, dbCount: 2, bbBar: 0, plates: [], dbFixed: [], kb: [], incline: false, note: '' };
       if (a.place != null) {
-        if (a.place !== 'home' && a.place !== 'gym') throw new Error('place: home или gym.');
         const eq = s.profile.equip || [], cur = s.profile.place === 'gym' || s.profile.place === 'home' ? s.profile.place : eq.some(x => x === 'mach' || x === 'cable' || x === 'smith') ? 'gym' : 'home';
         if (a.place !== cur) {
           const sets = s.inv.sets = s.inv.sets || {};
@@ -375,19 +392,18 @@ async function callTool(env, name, a = {}) {
       if (a.machines !== undefined) {
         if (a.machines === null) s.inv.mach = null;
         else {
-          if (!Array.isArray(a.machines) || !a.machines.length) throw new Error('machines: непустой список ключей тренажёров или null (есть все).');
-          const bad = a.machines.filter(k => !Object.prototype.hasOwnProperty.call(MACH, k)); if (bad.length) throw new Error('machines: нет таких тренажёров: ' + bad.join(', ') + '. Ключи: ' + Object.keys(MACH).join(', '));
-          s.inv.mach = [...new Set(a.machines)]; s.profile.equip = s.profile.equip || ['none']; if (!s.profile.equip.includes('mach')) s.profile.equip.push('mach');
+          if (!a.machines.length) throw new Error('machines: непустой список ключей тренажёров или null (есть все).');
+          s.inv.mach = a.machines; s.profile.equip = s.profile.equip || ['none']; if (!s.profile.equip.includes('mach')) s.profile.equip.push('mach');
         }
       }
-      await saveState(env, s); return { ok: true, profile: s.profile, machines: s.inv && Array.isArray(s.inv.mach) ? s.inv.mach : 'все' };
+      await saveState(env, s); return { ok: true, profile: profOut(), machines: !sh.inv ? undefined : s.inv && Array.isArray(s.inv.mach) ? s.inv.mach : 'все' };
     }
     case 'get_nutrition': { need('food'); const f = s.food || {}; const from = ymdIn(s, Date.now() - (a.days || 14) * 864e5);
       const days = Object.keys(f.days || {}).filter(d => d >= from).sort().map(d => { const x = f.days[d]; const it = x.items || [];
         return { date: d, kcal: Math.round(it.reduce((q, i) => q + (+i.kcal || 0), 0)), protein_g: Math.round(it.reduce((q, i) => q + (+i.p || 0), 0)), fat_g: Math.round(it.reduce((q, i) => q + (+i.f || 0), 0)), carbs_g: Math.round(it.reduce((q, i) => q + (+i.c || 0), 0)), water_ml: (x.water || 0) + Math.round(it.reduce((q, i) => q + (/^(чай|кофе|капучино|латте|эспрессо|американо|раф|какао|сок|компот|морс|кола|лимонад|квас|энергетик|смузи|молочный коктейль|кефир|молоко|айран|вода|изотоник|холодный чай)/i.test(String(i.n || '').trim()) ? (+i.g || 0) : 0), 0)), fiber_g: x.nx ? x.nx.fb : undefined, sugar_g: x.nx ? x.nx.sg : undefined, salt_g: x.nx ? x.nx.sl : undefined, no_data_items: x.nx && x.nx.un ? x.nx.un : undefined, items: it.map(i => ({ time: i.t, name: i.n, kcal: i.kcal, protein_g: i.p || 0, fat_g: i.f, carbs_g: i.c, grams: i.g })) }; });
       const fs = (s.settings || {}).fast;
       return { goals_per_day: f.goals && (f.goals.kcal || f.goals.p || f.goals.water) ? { kcal: f.goals.kcal || null, protein_g: f.goals.p || null, fat_g: f.goals.f || null, carbs_g: f.goals.c || null, water_ml: f.goals.water || null, note: 'null = считает приложение из профиля' } : 'считает приложение из профиля', fasting: fs && fs.on ? { fast_hours: fs.h || 16, eating_window_start: fs.s || '12:00', eating_window_hours: 24 - (fs.h || 16) } : undefined, days, note: days.length ? undefined : 'Записей пока нет: дневник ведётся в приложении (Главная → Питание).' }; }
-    case 'get_habits': { if (s.share && s.share.habits === false) throw new Error(OFF); const L = s.habSum || []; return L.length ? { days: L, note: 'pts: +1 за полезную, −1 за вредную (алкоголь −2)' } : { empty: true, hint: 'Данных пока нет: приложение начнёт считать привычки после обновления и синхронизации.' }; }
+    case 'get_habits': { if (s.share && s.share.habits === false) throw new Error(OFF); const L = habView(s, sh); return L.length ? { days: L, note: 'pts: +1 за полезную, −1 за вредную (алкоголь −2)' } : { empty: true, hint: 'Данных пока нет: приложение начнёт считать привычки после обновления и синхронизации.' }; }
     case 'get_debug_log': { if (s.share && s.share.dbg === false) throw new Error(OFF); if (!s.dbgLog) return { empty: true, hint: 'Журнала нет. В приложении: Аккаунт → Настройки → Отладка, включить режим, повторить проблему, нажать «Отправить в облако».' }; return { sent_utc: new Date(s.dbgLog.ts || 0).toISOString(), log: s.dbgLog.data }; }
     case 'get_food_photos': { need('food'); const sn = ((s.food || {}).snaps || []).filter(x => x.st === 'wait' && x.data);
       if (!sn.length) { const all = (s.food || {}).snaps || []; const last = all.filter(x => x.st === 'done').sort((p, q) => (q.done || 0) - (p.done || 0))[0];
@@ -398,60 +414,61 @@ async function callTool(env, name, a = {}) {
       return { __content: content }; }
     case 'log_food': { need('food'); const f = s.food = s.food || {}; f.days = f.days || {}; let snap = null;
       if (a.photo_id) { snap = (f.snaps || []).find(q => q.id === a.photo_id); if (!snap || snap.st === 'del') throw new Error('Фото с таким photo_id нет: вызови get_food_photos.'); }
-      const date = (snap && snap.d) || a.date || ymdIn(s); if (!okDay(date)) throw new Error('Дата в виде YYYY-MM-DD.'); const x = f.days[date] = f.days[date] || { items: [], water: 0 };
-      if (snap) { snap.st = 'done'; delete snap.data; snap.done = Date.now(); snap.kcal = (snap.kcal || 0) + Math.max(0, Math.round(Number(a.kcal) || 0)); snap.n = (snap.n || 0) + (a.kcal != null || a.name ? 1 : 0); if (a.note) snap.note = String(a.note).slice(0, 300); }
-      if (a.water_ml) { const ml = Math.round(Number(a.water_ml)); if (!x.wl) { x.wl = []; x.w0 = Math.max(0, x.water || 0); } if (ml > 0) x.wl.push({ id: 'wai' + Date.now().toString(36), t: /^\d{1,2}:\d{2}$/.test(String(a.time || '')) ? String(a.time).padStart(5, '0') : '', ml, src: 'ai' }); else x.w0 = Math.max(0, (x.w0 || 0) + ml); x.water = Math.max(0, Math.round(x.w0 + x.wl.reduce((q, w) => q + (+w.ml || 0), 0))); }
-      if (a.kcal != null || a.name) { const it = { id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: /^\d{1,2}:\d{2}$/.test(String(a.time || '')) ? String(a.time).padStart(5, '0') : '', n: String(a.name || 'Еда').slice(0, 60), kcal: Math.max(0, Math.round(Number(a.kcal) || 0)), p: Math.max(0, Math.round(Number(a.protein_g) || 0)), mt: Date.now() };
-        if (a.fat_g != null) it.f = Math.max(0, Math.round(Number(a.fat_g) || 0)); if (a.carbs_g != null) it.c = Math.max(0, Math.round(Number(a.carbs_g) || 0)); if (a.grams) it.g = Math.max(0, Math.round(Number(a.grams) || 0)); for (const [q, w] of [['fb', 'fiber_g'], ['sg', 'sugar_g'], ['sl', 'salt_g']]) { const v = Number(a[w]); if (a[w] != null && v >= 0 && v <= 500) it[q] = Math.round(v * 10) / 10; } if (snap) it.ph = snap.id; x.items.push(it); }
+      if (!snap && !a.name && a.kcal == null && !a.water_ml) throw new Error('Нечего записывать: нужны name и kcal или water_ml.');
+      const date = (snap && snap.d) || a.date || ymdIn(s); if (!okDay(date)) throw new Error('Дата в виде YYYY-MM-DD.'); const kc = Math.round(a.kcal || 0), t = a.time || '', x = f.days[date] = f.days[date] || { items: [], water: 0 };
+      if (snap) { snap.st = 'done'; delete snap.data; snap.done = Date.now(); snap.kcal = (snap.kcal || 0) + kc; snap.n = (snap.n || 0) + (a.kcal != null || a.name ? 1 : 0); if (a.note) snap.note = a.note; }
+      if (a.water_ml) { const ml = Math.round(a.water_ml); if (!x.wl) { x.wl = []; x.w0 = Math.max(0, x.water || 0); } if (ml > 0) x.wl.push({ id: 'wai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t, ml, src: 'ai' }); else x.w0 = Math.max(0, (x.w0 || 0) + ml); x.water = Math.max(0, Math.round(x.w0 + x.wl.reduce((q, w) => q + (+w.ml || 0), 0))); }
+      if (a.kcal != null || a.name) { const it = { id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t, n: a.name || 'Еда', kcal: kc, p: Math.round(a.protein_g || 0) };
+        if (a.fat_g != null) it.f = Math.round(a.fat_g); if (a.carbs_g != null) it.c = Math.round(a.carbs_g); if (a.grams) it.g = Math.round(a.grams); for (const [q, w] of [['fb', 'fiber_g'], ['sg', 'sugar_g'], ['sl', 'salt_g']]) if (a[w] != null) it[q] = Math.round(a[w] * 10) / 10; if (snap) it.ph = snap.id; x.items.push(it); }
       await saveState(env, s); return { ok: true, date, kcal: Math.round(x.items.reduce((q, i) => q + (+i.kcal || 0), 0)), water_ml: x.water }; }
-    case 'get_mood': { if (!(s.share && s.share.mood)) throw new Error('Неизвестный инструмент: ' + name);
+    case 'get_mood': { if (!lifeOpen(s, 'mood')) throw new Error('Неизвестный инструмент: ' + name);
       const from = ymdIn(s, Date.now() - (a.days || 30) * 864e5); const L = ((s.life || {}).mood || []).filter(x => x.d >= from);
-      return { count: L.length, entries: L.map(x => ({ date: x.d, time: x.t || undefined, mood: x.m, note: x.note || undefined })) }; }
-    case 'log_mood': { if (!(s.share && s.share.mood)) throw new Error('Неизвестный инструмент: ' + name);
-      const m = Math.round(Number(a.mood)); if (!(m >= 1 && m <= 5)) throw new Error('mood должен быть от 1 до 5'); const d = a.date == null || a.date === '' ? ymdIn(s) : a.date; if (!okDay(d)) throw new Error('Дата в виде YYYY-MM-DD.');
-      const L = s.life = s.life || {}; L.mood = L.mood || []; const t = /^\d{1,2}:\d{2}$/.test(String(a.time || '')) ? String(a.time).padStart(5, '0') : '';
-      L.mood.push({ id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), d, t, m, note: a.note ? String(a.note).slice(0, 200) : '', src: 'ai', mt: Date.now() }); await saveState(env, s); return { ok: true, date: d, mood: m }; }
-    case 'get_cycle': { if (!(s.share && s.share.cycle)) throw new Error('Неизвестный инструмент: ' + name);
+      return { count: L.length, entries: L.map(x => ({ date: x.d, time: x.t || undefined, ...moodOut(x.m), note: x.note || undefined })) }; }
+    case 'log_mood': {
+      const d = a.date || ymdIn(s), L = s.life = s.life || {}; L.mood = L.mood || [];
+      /* в запись идёт название состояния, как у приложения: число роняло экран «Самочувствие» */
+      L.mood.push({ id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), d, t: a.time || '', m: MOOD_KEY[a.mood], note: a.note || '', src: 'ai' }); await saveState(env, s); return { ok: true, date: d, mood: a.mood }; }
+    case 'get_cycle': { if (!lifeOpen(s, 'cycle')) throw new Error('Неизвестный инструмент: ' + name);
       const c = (s.life || {}).cycle || {}; return { periods: (c.periods || []).map(p => ({ start: p.s, end: p.e || null })), days: c.days || {}, cycle_length_days: c.len || null, period_length_days: c.dur || null, note: 'Прогноз приблизительный: не медицинское заключение и не способ контрацепции.' }; }
-    case 'log_cycle_periods': { if (!(s.share && s.share.cycle)) throw new Error('Неизвестный инструмент: ' + name);
-      const L = s.life = s.life || {}; const c = L.cycle = L.cycle || {}; c.periods = c.periods || []; const D = okDay; const dd = (a, b) => Math.abs((new Date(a) - new Date(b)) / 864e5);
+    case 'log_cycle_periods': {
+      const L = s.life = s.life || {}; const c = L.cycle = L.cycle || {}; c.periods = c.periods || []; const dd = (a, b) => Math.abs((new Date(a) - new Date(b)) / 864e5);
       const today = ymdIn(s); let added = 0, updated = 0, removed = 0, skipped = 0;
-      for (const r of (Array.isArray(a.remove) ? a.remove.slice(0, 200) : [])) { if (!D(r)) continue; const n0 = c.periods.length; c.periods = c.periods.filter(p => p.s !== r); if (c.periods.length < n0) { removed++; c.gone = (c.gone || []).concat(r).slice(-200); } }
-      for (const e of (Array.isArray(a.periods) ? a.periods.slice(0, 200) : [])) { const st = String(e && e.start || ''), en = e && e.end ? String(e.end) : null;
-        if (!D(st) || st > today || (en && (!D(en) || en < st || dd(en, st) > 14))) { skipped++; continue; }
+      for (const r of a.remove || []) { if (!r) { skipped++; continue; } const n0 = c.periods.length; c.periods = c.periods.filter(p => p.s !== r); if (c.periods.length < n0) { removed++; c.gone = (c.gone || []).concat(r).slice(-200); } }
+      for (const e of a.periods || []) { if (!e) { skipped++; continue; } const st = e.start, en = e.end || null;
+        if (st > today || (en && (en < st || dd(en, st) > 14))) { skipped++; continue; }
         const ex = c.periods.find(p => dd(p.s, st) < 10); if (ex) { if (en && !ex.e) { ex.e = en; updated++; } else skipped++; continue; }
-        c.periods.push({ s: st, e: en, src: 'ai' }); if (c.gone) c.gone = c.gone.filter(x => x !== st); added++; }
+        c.periods.push({ s: st, e: en, src: 'ai' }); goneOut(c, st); added++; }
       c.periods.sort((x, y) => x.s < y.s ? -1 : 1); if (added || updated || removed) await saveState(env, s);
-      return { ok: true, added, updated, removed, skipped, total_periods: c.periods.length, note: skipped ? 'Пропущены неверные даты, будущие начала, периоды длиннее 14 дней и повторы.' : undefined }; }
+      return { ok: true, added, updated, removed, skipped, total_periods: c.periods.length, skipped_why: why(), note: skipped ? 'Пропущены неверные даты, будущие начала, периоды длиннее 14 дней и повторы.' : undefined }; }
     case 'get_app_settings': { const K = setKeys(s.share); if (!Object.keys(K).length) throw new Error('Неизвестный инструмент: ' + name);
       const st = s.settings || {}, o = {}; for (const k in K) if (k in st) o[k] = st[k]; const p = s.profile || {}, fg = (s.food || {}).goals || {};
       return { readable_blocks: Object.keys(SET_BLK).filter(b => sh[b]), writable_blocks: Object.keys(SET_BLK).filter(b => sh['w_' + b]), settings: o, profile: sh.set_prof ? { name: p.name, age: p.age, height: p.height, sex: p.sex, goal: p.goal, freq: p.freq, lv: p.lv } : undefined, food_goals: sh.set_food ? fg : undefined }; }
     case 'set_app_settings': { const K = setKeys(s.share, true);
-      const st = s.settings = s.settings || {}; const ch = [], bad = []; const ty = v => Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v;
+      const st = s.settings = s.settings || {}; const ch = [], bad = [];
       for (const [k, v] of Object.entries(a.settings && typeof a.settings === 'object' ? a.settings : {})) {
-        if (!K[k]) { bad.push(k + ': блок не разрешён или настройки нет'); continue; } if (v === null || v === undefined) { bad.push(k + ': пустое значение'); continue; }
-        const t0 = k in st && st[k] !== null ? ty(st[k]) : null; if (t0 && t0 !== ty(v) && !(t0 === 'boolean' && (v === 0 || v === 1))) { bad.push(k + ': нужен тип ' + t0); continue; }
-        st[k] = t0 === 'object' ? Object.assign({}, st[k], v) : v; ch.push(k); }
-      const PR = { name: v => String(v).slice(0, 40), age: v => (v = Math.round(+v)) >= 10 && v <= 100 ? v : undefined, height: v => (v = Math.round(+v)) >= 100 && v <= 230 ? v : undefined, sex: v => v === 'm' || v === 'f' ? v : undefined, goal: v => ['lose', 'muscle', 'keep', 'strength'].includes(v) ? v : undefined, freq: v => (v = Math.round(+v)) >= 1 && v <= 7 ? v : undefined, lv: v => String(v).slice(0, 20) };
-      const pe = Object.entries(a.profile && typeof a.profile === 'object' ? a.profile : {}); if (pe.length && !(sh.w_set_prof || canW('profile'))) bad.push('profile: менять профиль не разрешено'); else { const P = s.profile = s.profile || {};
-        for (const [k, v] of pe) { if (!PR[k]) { bad.push('profile.' + k + ': нельзя менять'); continue; } const x = PR[k](v); if (x === undefined) { bad.push('profile.' + k + ': неверное значение'); continue; } P[k] = x; ch.push('profile.' + k); } }
-      const fe = Object.entries(a.food_goals && typeof a.food_goals === 'object' ? a.food_goals : {}); if (fe.length && !(sh.w_set_food || canW('food'))) bad.push('food_goals: менять питание не разрешено'); else { const F = s.food = s.food || {}; const G = F.goals = F.goals || {};
-        for (const [k, v] of fe) { const lim = { kcal: 6000, p: 400, f: 300, c: 800, water: 8000 }[k]; const x = Math.round(+v); if (!lim || !(x >= 0 && x <= lim)) { bad.push('food_goals.' + k + ': неверное значение'); continue; } G[k] = x; ch.push('food_goals.' + k); } }
+        if (!K[k]) { bad.push(k + ': блок не разрешён или настройки нет'); continue; }
+        try { const shut = Object.keys(LIFE_MOD).filter(q => s.share[q] && !lifeOpen(s, q)); st[k] = mergeObj(st[k], setting(k, v, st[k])); ch.push(k);
+          /* раздел был выключен, а галочка осталась: включение раздела не должно заодно открыть доступ, его даёт только сам пользователь */
+          shut.filter(q => lifeOpen(s, q)).forEach(q => { s.fmt = s.fmt || {}; for (const w of [q, 'w_' + q]) { s.share[w] = false; s.fmt['sh:' + w] = Date.now(); } });
+        } catch (e) { bad.push(e.message); } }
+      const pe = Object.entries(a.profile && typeof a.profile === 'object' ? a.profile : {}); if (pe.length && !(sh.w_set_prof || canW('profile'))) bad.push('profile: менять профиль не разрешено'); else if (pe.length) { const P = s.profile = s.profile || {};
+        for (const [k, v] of pe) { try { P[k] = field(PROFILE, k, v, 'profile.' + k); ch.push('profile.' + k); } catch (e) { bad.push(e.message); } } }
+      const fe = Object.entries(a.food_goals && typeof a.food_goals === 'object' ? a.food_goals : {}); if (fe.length && !(sh.w_set_food || canW('food'))) bad.push('food_goals: менять питание не разрешено'); else if (fe.length) { const F = s.food = s.food || {}; const G = F.goals = F.goals || {};
+        for (const [k, v] of fe) { try { G[k] = Math.round(field(GOALS, k, v, 'food_goals.' + k)); ch.push('food_goals.' + k); } catch (e) { bad.push(e.message); } } }
       if (ch.length) await saveState(env, s); return { ok: !!ch.length, changed: ch, rejected: bad.length ? bad : undefined, note: 'Телефон подхватит изменения при следующей синхронизации.' }; }
-    case 'get_intimacy': { if (!(s.share && s.share.intimW)) throw new Error('Неизвестный инструмент: ' + name);
+    case 'get_intimacy': { if (!lifeOpen(s, 'intimW')) throw new Error('Неизвестный инструмент: ' + name);
       const from = ymdIn(s, Date.now() - (a.days || 90) * 864e5); const L = ((s.life || {}).intim || []).filter(x => x.d >= from);
       return { count: L.length, entries: L.map(x => ({ date: x.d, time: x.t || undefined, type: x.type, my_count: x.n, partner_count: x.pn, feel: x.feel, duration_min: x.dur, note: x.note || undefined })) }; }
-    case 'log_intimacy': { if (!(s.share && s.share.intimW)) throw new Error('Неизвестный инструмент: ' + name);
-      const L = s.life = s.life || {}; L.intim = L.intim || []; const E = Array.isArray(a.entries) ? a.entries.slice(0, 500) : []; let added = 0, skipped = 0;
-      for (const e of E) { const d = String(e.date || ''); if (!okDay(d)) { skipped++; continue; } const t = /^\d{1,2}:\d{2}$/.test(String(e.time || '')) ? String(e.time).padStart(5, '0') : '';
-        const type = e.type === 'solo' ? 'solo' : 'sex'; const num = (x, hi) => x == null || x === '' || isNaN(+x) ? undefined : Math.max(0, Math.min(hi, Math.round(+x)));
-        const it = { id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d, t, type, src: 'ai' }; const n = num(e.my_count, 20), pn = num(e.partner_count, 20), feel = num(e.feel, 5), dur = num(e.duration_min, 600);
-        if (n != null) it.n = n; if (pn != null && type === 'sex') it.pn = pn; if (feel) it.feel = feel; if (dur) it.dur = dur; if (e.note) it.note = String(e.note).slice(0, 200);
+    case 'log_intimacy': {
+      const L = s.life = s.life || {}; L.intim = L.intim || []; const E = a.entries; let added = 0, skipped = 0;
+      for (const e of E) { if (!e) { skipped++; continue; } const d = e.date, t = e.time || '', type = e.type || 'sex';
+        const it = { id: 'ai' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d, t, type, src: 'ai' }; const n = e.my_count, pn = e.partner_count, feel = e.feel, dur = Math.round(e.duration_min || 0);
+        if (n != null) it.n = n; if (pn != null && type === 'sex') it.pn = pn; if (feel) it.feel = feel; if (dur) it.dur = dur; if (e.note) it.note = e.note;
         if (L.intim.some(q => q.d === d && (q.t || '') === t && q.type === type && (q.n ?? null) === (it.n ?? null) && (q.pn ?? null) === (it.pn ?? null))) { skipped++; continue; }
-        it.mt = Date.now(); L.intim.push(it); added++; }
-      L.intim.sort((x, y) => (x.d + (x.t || '')) < (y.d + (y.t || '')) ? -1 : 1); if (added) await saveState(env, s); return { ok: true, added, skipped, note: skipped ? 'Пропущены повторы и записи без даты ГГГГ-ММ-ДД.' : undefined }; }
+        L.intim.push(it); added++; }
+      L.intim.sort((x, y) => (x.d + (x.t || '')) < (y.d + (y.t || '')) ? -1 : 1); if (added) await saveState(env, s); return { ok: true, added, skipped, skipped_why: why(), note: skipped ? 'Пропущены повторы и записи без даты ГГГГ-ММ-ДД.' : undefined }; }
     case 'set_coach_note': {
-      s.coachNote = a.text ? { text: String(a.text).slice(0, 2000), ts: Date.now() } : null; await saveState(env, s); return { ok: true };
+      s.coachNote = a.text ? { text: a.text, ts: Date.now() } : null; await saveState(env, s); return { ok: true };
     }
   }
   throw new Error('Неизвестный инструмент ' + name);
@@ -471,7 +488,7 @@ async function mcp(req, env) {
           instructions: 'Данные тренировок пользователя из приложения NookFit. Начинай с get_overview, данные браслета и весов (шаги, сон, пульс, вес) в get_health. Меняй план через save_complex и set_schedule, используя id из list_exercises. Если нужного упражнения нет, добавь его через save_exercise. Отвечай по-русски.',
         });
         case 'ping': return ok({});
-        case 'tools/list': { let extra = []; try { const s0 = await needState(env); const q = s0.share || {}; if (q.intimW) extra.push(TOOL_INTIM_R, TOOL_INTIM); if (q.mood) extra.push(TOOL_MOOD_R, TOOL_MOOD_W); if (q.cycle) extra.push(TOOL_CYCLE_R, TOOL_CYCLE_W); if (Object.keys(SET_BLK).some(b => q[b])) extra.push(TOOL_SET_R); if (Object.keys(SET_BLK).some(b => q['w_' + b]) || q.w_profile || q.w_food) extra.push(TOOL_SET_W); } catch (e) {} return ok({ tools: TOOLS.concat(extra) }); }
+        case 'tools/list': { let extra = []; try { const s0 = await needState(env); const q = s0.share || {}; if (lifeOpen(s0, 'intimW')) extra.push(TOOL_INTIM_R, TOOL_INTIM); if (lifeOpen(s0, 'mood')) extra.push(TOOL_MOOD_R, TOOL_MOOD_W); if (lifeOpen(s0, 'cycle')) extra.push(TOOL_CYCLE_R, TOOL_CYCLE_W); if (Object.keys(SET_BLK).some(b => q[b])) extra.push(TOOL_SET_R); if (Object.keys(SET_BLK).some(b => q['w_' + b]) || q.w_profile || q.w_food) extra.push(TOOL_SET_W); } catch (e) {} return ok({ tools: TOOLS.concat(extra) }); }
         case 'tools/call': {
           try { env.TOOL = String(m.params.name || ''); let r; for (let i = 0; ; i++) { try { r = await callTool(env, m.params.name, m.params.arguments || {}); break; } catch (e) { if (!e.conflict || i >= 4) throw e; } } return ok({ content: r && r.__content ? r.__content : [{ type: 'text', text: JSON.stringify(r, null, 1) }] }); }
           catch (e) { return ok({ content: [{ type: 'text', text: 'Ошибка: ' + e.message }], isError: true }); }
@@ -654,6 +671,8 @@ export default {
         const ed = await getAiEdit(top, who.sid, +mu[1]); if (!ed) return json({ error: 'not_found' }, 404); if (ed.undone) return json({ ok: true, already: true });
         for (let i = 0; ; i++) { const { state } = await loadState(env); if (!state) return json({ error: 'no_state' }, 409);
           const res = undoChanges(state, ed.changes, Date.now());
+          /* ничего не вернулось: правка остаётся в списке неотменённой, телефон покажет причину (why) */
+          if (!res.done) return json({ ok: true, ...res });
           try { const updated = await writeState(env, state, BASE.get(state), 'undo'); await markUndone(top, who.sid, ed.id); return json({ ok: true, ...res, updated }); }
           catch (e) { if (!e.conflict || i >= 4) throw e; } } } }
       if (url.pathname === '/api/state' && req.method === 'PUT') {
