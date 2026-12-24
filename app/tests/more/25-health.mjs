@@ -46,10 +46,10 @@ export default async({test,ok,ev,fs,path,ROOT})=>{
   ok(r.same[1]===520&&r.same[2]===60,'совпавшая посчитана дважды: '+J(r.same));ok(r.other[1]===720&&r.other[2]===90,'своя и с часов: '+J(r.other));ok(r.odd[1]===0,'ошибка устройства попала в расход: '+J(r.odd));
   await ev(pg,()=>{const td=today();S.hist=[];S.health.wo=[{t:'cycling',s:new Date(td+'T09:00').toISOString(),min:60,kcal:520}];show('hl')});ok(/520/.test(await pg.innerText('#healthBox .smt')),'на «Здоровье» нет калорий поездки')});
 
- await test('6.28: основной обмен зависит от процента жира, вода судится по полу, советы не обещают лишнего',async pg=>{
+ await test('6.28: основной обмен не обещает расчёта по жиру, вода судится по полу, советы не обещают лишнего',async pg=>{
   const r=await ev(pg,()=>{const p={sex:'m',height:180,age:35},b=f=>bodyComp(80,f,p).bmr;S.profile=Object.assign(S.profile,p);S.meas=[{date:today(),weight:80,fat:10}];const d10=dayBurn().bmr;S.meas[0].fat=40;const d40=dayBurn().bmr;
    const w={sex:'f',height:166,age:30},c=bodyComp(60,30,w),R=compRows(c,60,w);return{a:b(10),z:b(40),d10,d40,water:R.find(x=>x.k==='water').col,tips:R.map(x=>x.tip).join(' ')}});
-  ok(r.a===1925&&r.z===1407&&r.d10===1925&&r.d40===1407,'обмен не по сухой массе: '+J(r));ok(r.water==='g','у здоровой женщины «мало воды»');ok(!/Пей 30 мл/.test(r.tips)&&/весы его не измеряют/.test(r.tips),r.tips)});
+  /* 6.29: формула прежняя, по весу, росту, возрасту и полу (41-numbers.mjs) */ok([r.a,r.z,r.d10,r.d40].every(x=>x===1626),'обмен: '+J(r));ok(/процент жира его не меняет/.test(r.tips)&&!/сухой массы, поэтому/.test(r.tips),'подсказка про обмен: '+r.tips);ok(r.water==='g','у здоровой женщины «мало воды»');ok(!/Пей 30 мл/.test(r.tips)&&/весы его не измеряют/.test(r.tips),r.tips)});
 
  await test('6.28: фото прогресса удаляется после вопроса и возвращается кнопкой «Отменить», в сетке миниатюры',async pg=>{
   await ev(pg,async()=>{const c=(w,q)=>{const e=document.createElement('canvas');e.width=w;e.height=w;const x=e.getContext('2d');x.fillStyle=q;x.fillRect(0,0,w,w);return e.toDataURL('image/jpeg',.8)};window.BIG=c(900,'#a33');window.SM=c(60,'#a33');

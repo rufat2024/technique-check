@@ -43,9 +43,13 @@ function hcParseSleep(samples){
  const best=c=>{const by={};c.items.forEach((o,i)=>(by[o.src||'#'+i]=by[o.src||'#'+i]||[]).push(o));const V=Object.values(by).map(L=>{const p=groups(L).map(one);return{p,sum:p.reduce((a,o)=>a+o.sum,0),st:p.some(o=>o.staged)}}),mx=Math.max(...V.map(v=>v.sum));
   /* фазы важнее, но не ценой половины ночи */V.forEach(v=>{v.ok=v.st&&v.sum>=mx*.6});return V.sort((x,y)=>(y.ok-x.ok)||(y.sum-x.sum))[0].p};
  const keep=[].concat(...groups(ss).map(best));
- /* 3) по ночам. Ночь — это утро, когда проснулся: отрезок, начатый и законченный вечером, относится уже к следующему дню.
+ /* 3) по ночам. Ночь — это утро, когда проснулся: отрезок, начатый и законченный вечером, относится уже к следующему дню,
+    если ночь после него продолжилась (перерыв до 3 часов, а у заснувшего после 21:00 до 6) или он сам длиной с ночь. Иначе это дневной сон своего дня: полтора часа вечером были «всей ночью» следующего утра, с оценкой 30.
+    Своей ночи у дня нет — такой сон не показываем: ночью он не был.
     «Заснул» и «проснулся» — от самой длинной части ночи и того, что рядом с ней (перерыв до 3 часов); дневной сон входит в сумму, но время подъёма не сдвигает */
- const days={};keep.forEach(o=>{const a=new Date(o.s),b=new Date(o.e);let d=ds(b);if(b.getHours()>=18&&a.getHours()>=18&&ds(a)===d){const t=new Date(o.e);t.setDate(t.getDate()+1);d=ds(t)}(days[d]=days[d]||[]).push(o)});
+ const days={},eve=o=>{const a=new Date(o.s),b=new Date(o.e);return b.getHours()>=18&&a.getHours()>=18&&ds(a)===ds(b)};keep.sort((x,y)=>x.s-y.s);
+ for(let i=keep.length-1;i>=0;i--){const o=keep[i],q=keep[i+1];o.ev=eve(o);if(o.ev)o.nx=!!q&&q.s-o.e<(new Date(o.s).getHours()<21?3:6)*36e5&&(!q.ev||q.nx)||o.sum>=240;const t=new Date(o.e);if(o.nx)t.setDate(t.getDate()+1);const d=ds(t);(days[d]=days[d]||[]).push(o)}
+ for(const d in days)if(days[d].every(o=>o.ev&&!o.nx))delete days[d];
  return Object.keys(days).map(d=>{const L=days[d].sort((x,y)=>x.s-y.s);let a=L.reduce((p,o,i)=>o.sum>L[p].sum?i:p,0),b=a;while(a>0&&L[a].s-L[a-1].e<3*36e5)a--;while(b<L.length-1&&L[b+1].s-L[b].e<3*36e5)b++;
   const n={d,min:0,deep:0,light:0,rem:0,awake:0,start:L[a].sd,end:L[b].ed,s:L[a].s,tl:[],len:0,nap:0};
   L.forEach((o,i)=>{n.len+=(o.e-o.s)/6e4;if(i<a||i>b)n.nap+=Math.min(o.deep+o.light+o.rem,(o.e-o.s)/6e4);else n.tl=n.tl.concat(o.tl);['deep','light','rem','awake'].forEach(k=>n[k]+=o[k])});return n})
@@ -186,7 +190,7 @@ function healthReport(){const h=hcState();const td=today();const R={cards:[],tip
   R.cards.push({k:'hr',ico:'❤️',n:'Пульс',v:(rNow||hL.avg)+'',sub:`${rNow?'в покое':'средний за замеры, покоя нет'}${hL.d===td?'':' · '+dshort(hL.d)} · ${hL.min&&hL.max?'за день '+hL.min+'–'+hL.max:'среднее '+hL.avg}`,col:!rNow||rNow<=75?'var(--ok)':rNow<=85?'var(--warn)':'var(--bad)',week:hr,tips:t})}
  /* расход калорий: свой расчёт (обмен + шаги + тренировки), данные браслета как справка */
  {const b=dayBurn(td);const kc=(h.kcal||[]).filter(x=>x.d>=dAgo(6));const wk=[];for(let i=6;i>=0;i--){const d=dAgo(i);const x=dayBurn(d);wk.push({d,v:x.total,b:x})}const t=[];
-  t.push(`Сегодня: основной обмен ${b.bmr.toLocaleString('ru-RU')} + шаги ${b.steps} + тренировки ${b.wo} = ${b.total.toLocaleString('ru-RU')} ккал. Расход растёт в течение дня: к основному обмену прибавляются шаги и тренировки.`);t.push(lastM('fat')!=null?'Основной обмен посчитан по составу тела (вес и процент жира).':'Основной обмен посчитан по весу, росту, возрасту и полу. Запишешь процент жира в «Теле», расчёт станет точнее и число может измениться.');
+  t.push(`Сегодня: основной обмен ${b.bmr.toLocaleString('ru-RU')} + шаги ${b.steps} + тренировки ${b.wo} = ${b.total.toLocaleString('ru-RU')} ккал. Расход растёт в течение дня: к основному обмену прибавляются шаги и тренировки.`);t.push('Основной обмен посчитан по весу, росту, возрасту и полу.');
   {const fg=typeof foodGoals==='function'?foodGoals().kcal:0,nf=x=>x.toLocaleString('ru-RU');/* совет и цель в «Питании» — одно и то же число */
    if(fg)t.push(S.profile.goal==='lose'?`Чтобы худеть, держись цели из «Питания»: ${nf(fg)} ккал в день.${fg<b.bmr?' Это ниже основного обмена ('+nf(b.bmr)+'): так долго есть не стоит, подними цель.':' Ниже основного обмена ('+nf(b.bmr)+') не опускайся.'}`:`Цель из «Питания»: ${nf(fg)} ккал в день.`)}
   const bk=kc.find(x=>x.d===td);if(bk&&(bk.total||bk.act))t.push(`Устройство за сегодня насчитало: ${bk.total?bk.total.toLocaleString('ru-RU')+' ккал всего':''}${bk.total&&bk.act?', ':''}${bk.act?bk.act+' активных':''}.`);
@@ -385,10 +389,24 @@ const woOdd=w=>w.min>=150&&(!w.kcal||w.kcal/w.min<1.5);
    а без них оцениваем по виду и минутам. Совпавшие по времени с историей не считаем второй раз: их калории уже в histKcal.
    steps — сколько шагов прошло внутри ходьбы или бега (темп в минуту): эти шаги в расходе за шаги не повторяются */
 const WO_MET={running:8,walking:3.5,cycling:6,biking:6,hiking:5.5,swimming:6,yoga:2.5,elliptical:5,rowing:6,stairClimbing:6,other:4},WO_CAD={walking:100,hiking:100,running:160};
+/* 6.29: когда шла тренировка из истории, [начало, конец]. У законченной в приложении ts это конец. У вписанной руками (окно правки, «Запись», ИИ) в ts
+   лежит то начало, то конец, то полдень или минута записи: раньше она не совпадала с записью браслета, и одна тренировка считалась дважды.
+   Время вписано: берём ту сторону от него, где есть запись браслета. Времени нет: подходит запись за тот же день, ближайшая по длительности.
+   Одной записи браслета — одна своя: сначала раздаём тем, у кого нет выбора */
+const woByHand=h=>h.src==='ai'||!!h.log||/^d[a-z0-9]{8}$/.test(h.id||'')||h.ts%6e4===0;
+const woNoTime=h=>{const t=new Date(h.ts);return woByHand(h)&&(t.getHours()===12&&!t.getMinutes()||h.src!=='ai'&&h.ts%6e4!==0)};
+const spLap=(p,q)=>Math.min(p[1],q[1])-Math.max(p[0],q[0]),spSame=(p,q)=>spLap(p,q)>=Math.min(p[1]-p[0],q[1]-q[0],6e5)*.5;
+function woSpan(h){const end=[h.ts-(h.dur||0)*1000,h.ts];if(!(h.dur>0)||!woByHand(h))return end;const near=t=>Math.abs(t-h.ts)<1.5*864e5;
+ const B=((S.health&&S.health.wo)||[]).filter(x=>x.s&&x.min>0&&!(woOdd(x)&&!x.kcal)).map(x=>{const a=Date.parse(x.s);return[a,a+x.min*6e4]}).filter(b=>near(b[0]));if(!B.length)return end;
+ /* h бывает черновиком из окна правки: в списке он стоит на месте своей записи, порядок у всех один */const id=rvIdH(h),L=S.hist.filter(x=>x.ts&&near(x.ts)).map(x=>rvIdH(x)===id?h:x).filter(x=>x.dur>0);if(!L.includes(h))L.push(h);const used=L.filter(x=>!woByHand(x)).map(x=>[x.ts-x.dur*1000,x.ts]),free=()=>B.filter(b=>!used.some(u=>spSame(u,b)));
+ const sides=(x,F)=>[[x.ts-x.dur*1000,x.ts],[x.ts,x.ts+x.dur*1000]].map(p=>({p,k:F.reduce((s,b)=>s+Math.max(0,spLap(p,b)),0)})),side=x=>{const[a,b]=sides(x,free());return b.k&&b.k>=a.k?b.p:a.p},one=x=>Math.min(...sides(x,B).map(q=>q.k));
+ for(const x of L.filter(x=>woByHand(x)&&!woNoTime(x)).sort((p,q)=>one(p)-one(q))){const p=side(x);if(x===h)return p;used.push(p)}
+ for(const x of L.filter(woNoTime)){const m=x.dur*1000,far=b=>Math.abs(b[1]-b[0]-m),b=free().filter(b=>ds(new Date(b[0]))===x.date&&Math.min(m,b[1]-b[0])>=Math.max(m,b[1]-b[0])*.5).sort((p,q)=>far(p)-far(q))[0]||side(x);if(x===h)return b;used.push(b)}
+ return end}
 function bandOnly(d,all){/* all — без сверки с историей, только без повторов из двух приложений */const L=((S.health&&S.health.wo)||[]).filter(x=>x.s&&x.min>0&&ds(new Date(x.s))===d&&(all||!(woOdd(x)&&!x.kcal)));if(!L.length)return[];
  /* у записи без времени (вписана вручную) пересечение не проверить: считаем, что это она и есть */if(!all&&S.hist.some(h=>h.date===d&&!h.ts))return[];
- const T=all?[]:S.hist.filter(h=>h.ts&&h.dur&&Math.abs(h.ts-Date.parse(d+'T12:00'))<2*864e5).map(h=>[h.ts-h.dur*1000,h.ts]),out=[],w=wAt(d)||80;
- L.map(x=>({x,a:Date.parse(x.s),b:Date.parse(x.s)+x.min*6e4})).sort((p,q)=>(q.x.kcal||0)-(p.x.kcal||0)).forEach(({x,a,b})=>{if(T.some(t=>Math.min(b,t[1])-Math.max(a,t[0])>=Math.min(b-a,t[1]-t[0],6e5)*.5))return;T.push([a,b]);
+ const T=all?[]:S.hist.filter(h=>h.ts&&h.dur&&Math.abs(h.ts-Date.parse(d+'T12:00'))<2*864e5).map(woSpan),out=[],w=wAt(d)||80;
+ L.map(x=>({x,a:Date.parse(x.s),b:Date.parse(x.s)+x.min*6e4})).sort((p,q)=>(q.x.kcal||0)-(p.x.kcal||0)).forEach(({x,a,b})=>{if(T.some(t=>spSame(t,[a,b])))return;T.push([a,b]);
   out.push({min:x.min,kcal:x.kcal||Math.round((WO_MET[x.t]||4.5)*w*x.min/60),steps:(WO_CAD[x.t]||0)*x.min})});return out}
 /* минуты активности за день: свои тренировки и то, что записало только устройство */
 function woMinDay(d){const ap=S.hist.filter(x=>x.date===d).reduce((s,x)=>s+(x.dur||0)/60,0)+bandOnly(d).reduce((s,x)=>s+x.min,0),bd=bandOnly(d,1).reduce((s,x)=>s+x.min,0);return Math.round(Math.max(ap,bd))}

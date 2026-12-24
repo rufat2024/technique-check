@@ -10,7 +10,9 @@ export default async({test,ok,ev,SRVR,idle})=>{
   await ev(pg,()=>{Object.assign(S.profile,{goal:'muscle',age:36,height:181,sex:'m'});S.settings.goalWeight=86;delete S.settings.wplan});
   const at=async k=>{await eat(pg,k);return ev(pg,()=>{const r=fadCalc(),K=glKcal(.25);return{why:r.why||'',td:r.tdee,K,f:fadBase()-250}})};
   const odd=await at(1200);ok(odd.why==='odd'&&odd.K.td===odd.f&&odd.K.k>odd.f,'странный расчёт попал в норму: '+J(odd));
-  const low=await at(2200);ok(!low.why&&low.K.td===low.f-150,'поправка больше 150 ккал: '+J(low));
+  /* 6.29: дневник с пропусками поправляет расход не больше чем на 150 ккал, полному верим целиком */
+  const low=await at(2200);ok(!low.why&&low.K.td===2200&&low.K.src==='данные','полный дневник: '+J(low));
+  const gap=await ev(pg,()=>{[3,6,9,12,15,18].forEach(i=>delete foodState().days[dAgo(i)]);save();const r=fadCalc(),K=glKcal(.25);return{why:r.why||'',n:r.n,K,f:fadBase()-250}});ok(!gap.why&&gap.n===15&&gap.K.td===gap.f-150&&gap.K.src==='поправка','поправка больше 150 ккал: '+J(gap));
   const good=await at(odd.f-60);ok(Math.abs(good.K.td-(odd.f-60))<=1&&good.K.src==='данные','полные записи не учтены: '+J(good));
   await eat(pg,1200);await ev(pg,()=>openGoal());await pg.click('#gol [data-glp=mid]');const t=await pg.innerText('#gol');ok(t.includes('по формуле')&&!t.includes('по твоим записям'),'подпись расхода: '+t.slice(-400))});
 
