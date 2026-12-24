@@ -69,7 +69,7 @@ function normFinal(d){return !d||d<today()||new Date().getHours()>=20}
 function normState(v,goal,o){o=o||{};if(!(goal>0)||!(v>0))return'none';const gain=!!o.gain,hi=gain?1.15:1.08,lo=gain?.92:.85;
  if(o.cap)return v>goal*hi?'over':'ok';/* предел (сахар, соль): мало не бывает */
  if(o.lim!==false&&v>goal*hi)return'over';if(v<goal*lo)return normFinal(o.d)?'low':'open';return'ok'}
-const NORM_C={ok:'#35c26b',over:'var(--warn)',low:'#f5c542',open:'var(--acc)',none:'rgba(128,128,128,.25)'};
+const NORM_C={ok:'#35c26b',over:'var(--warnF)',low:'#f5c542',open:'var(--acc)',none:'rgba(128,128,128,.25)'};
 const NORM_W={ok:'в норме',over:'перебор',low:'мало',open:'день идёт',none:'нет записей'};
 const kcalGain=()=>S.profile.goal==='muscle';
 /* «Перебор калорий» одинаков на «Сводке», в «Питании» и в привычках (решение Rufat 22.12): выше 108% нормы, при наборе 115% */
