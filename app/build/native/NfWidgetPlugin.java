@@ -13,20 +13,23 @@ import java.util.Map;
 /** Связь приложения с виджетом: set — цифры дня, take — вода и действия, нажатые на виджете. */
 @CapacitorPlugin(name = "NfWidget")
 public class NfWidgetPlugin extends Plugin {
+    /* калории бывают дробными, getInt на них отдаёт 0 */
+    private static int n(PluginCall call, String k, int def) { return NfLogic.num(call.getData().opt(k), def); }
+
     @PluginMethod
     public void set(PluginCall call) {
         Context c = getContext();
         SharedPreferences.Editor e = NfWidget.sp(c).edit();
         e.putString("date", call.getString("date", ""));
-        e.putInt("steps", call.getInt("steps", 0));
-        e.putInt("stepsGoal", call.getInt("stepsGoal", 0));
-        e.putInt("kcal", call.getInt("kcal", 0));
-        e.putInt("kcalGoal", call.getInt("kcalGoal", 0));
-        e.putInt("water", call.getInt("water", 0));
-        e.putInt("waterGoal", call.getInt("waterGoal", 0));
+        e.putInt("steps", n(call, "steps", 0));
+        e.putInt("stepsGoal", n(call, "stepsGoal", 0));
+        e.putInt("kcal", n(call, "kcal", 0));
+        e.putInt("kcalGoal", n(call, "kcalGoal", 0));
+        e.putInt("water", n(call, "water", 0));
+        e.putInt("waterGoal", n(call, "waterGoal", 0));
         e.putString("wo", call.getString("wo", ""));
         e.putBoolean("woDone", Boolean.TRUE.equals(call.getBoolean("woDone", false)));
-        e.putInt("step", call.getInt("step", 250));
+        e.putInt("step", n(call, "step", 250));
         e.apply();
         NfWidget.refresh(c);
         call.resolve();

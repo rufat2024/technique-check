@@ -59,11 +59,11 @@ public class NfUpdatePlugin extends Plugin {
     private Set<String> certs(PackageInfo pi) throws Exception {
         Set<String> out = new HashSet<>();
         if (pi == null) return out;
-        Signature[] sg;
-        if (Build.VERSION.SDK_INT >= 28) {
-            if (pi.signingInfo == null) return out;
+        Signature[] sg = null;
+        if (Build.VERSION.SDK_INT >= 28 && pi.signingInfo != null) {
             sg = pi.signingInfo.hasMultipleSigners() ? pi.signingInfo.getApkContentsSigners() : pi.signingInfo.getSigningCertificateHistory();
-        } else sg = pi.signatures;
+        }
+        if (sg == null || sg.length == 0) sg = pi.signatures; /* Android 8 и файл на Android 9–10 */
         if (sg == null) return out;
         MessageDigest md = MessageDigest.getInstance("SHA-256");
         for (Signature s : sg) out.add(NfUpd.hex(md.digest(s.toByteArray())));
@@ -74,7 +74,7 @@ public class NfUpdatePlugin extends Plugin {
     private String check(File f) {
         try {
             PackageManager pm = getContext().getPackageManager();
-            int fl = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+            int fl = NfUpd.signFlags(Build.VERSION.SDK_INT, PackageManager.GET_SIGNATURES, PackageManager.GET_SIGNING_CERTIFICATES);
             PackageInfo a = pm.getPackageArchiveInfo(f.getAbsolutePath(), fl);
             PackageInfo me = pm.getPackageInfo(getContext().getPackageName(), fl);
             if (a == null) return "broken";
@@ -120,6 +120,7 @@ public class NfUpdatePlugin extends Plugin {
                 /* GitHub переадресует на своё хранилище файлов: после переадресации адрес обязан остаться https */
                 if (!"https".equals(c.getURL().getProtocol())) throw new Exception("url");
                 long total = c.getContentLengthLong(), done = 0, last = 0;
+                if (!NfUpd.roomOk(total, f.getParentFile().getUsableSpace())) throw new Exception("space");
                 MessageDigest md = MessageDigest.getInstance("SHA-256");
                 try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(f)) {
                     byte[] buf = new byte[65536];
@@ -146,8 +147,7 @@ public class NfUpdatePlugin extends Plugin {
                 call.resolve(r);
             } catch (Exception e) {
                 f.delete();
-                String m = e.getMessage();
-                call.reject(m != null && m.matches("http|url|cancel|hash|broken|package|sign|older") ? m : "net");
+                call.reject(NfUpd.errCode(e.getMessage()));
             } finally {
                 if (c != null) c.disconnect();
                 job = null;
