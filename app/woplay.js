@@ -27,7 +27,7 @@ function woHero(a,nx){const sr=typeof SR==='object'&&SR?SR:null;const di=sr?sr.i
   <div class="wotb"><div class="wor head"><span>Подход</span><span>Ранее</span><span>${isC?'Мин':isT?'Сек':'Повт'}</span>${isC?'<span>Км</span>':isT?'':isAsst(EX(e.id))?'<span>Помощь</span>':'<span>Кг</span>'}<span></span></div>${rows}</div>
   ${isC?'':`<button class="btn sec s" data-add="${di}" style="margin-top:10px">＋ Добавить подход</button><button class="btn sec s" data-swo style="margin:10px 0 0 8px">⏱ <span class="swL">${typeof swTxt==='function'?swTxt():'Секундомер'}</span></button>`}
  </div>
- <div class="wobar">${sr?`<button class="btn sec" id="srCancel" style="flex:none;width:auto;padding:0 18px">Отмена</button><button class="btn" id="srDone">✓ Записать подход</button>`
+ <div class="wobar${!sr&&!allDone&&cj>=0&&!isC?' go1':''}">${sr?`<button class="btn sec" id="srCancel" style="flex:none;width:auto;padding:0 18px">Отмена</button><button class="btn" id="srDone">✓ Записать подход</button>`
   :allDone?`<button class="btn" id="woFin2">🏁 Все подходы сделаны · Закончить</button>`
   :cj<0?`<button class="btn" data-cur="">▶ К следующему: ${esc(EX(a.ex[nx[0]].id).n)}</button>`
   :isC?(bike.item===di&&(bike.run||bike.paused)?`<button class="btn" data-bike="${di}" id="woBkOpen">⏱ <span id="woBkLive">${bike.run?'Идёт':'Пауза'}</span> · открыть таймер</button>`:`<button class="btn" data-bike="${di}">▶ Запустить таймер</button>`)

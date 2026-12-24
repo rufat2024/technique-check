@@ -31,3 +31,9 @@ SOFTWARE.
 
 ---
 Данные о продуктах по штрихкоду: Open Food Facts (https://world.openfoodfacts.org), Open Database License (ODbL) 1.0; содержимое базы — Database Contents License 1.0.
+
+---
+Библиотеки Google и Android, которые приложение для Android получает при сборке:
+AndroidX (в том числе Health Connect), Kotlin: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
+Сканер штрихкодов ML Kit: условия Google ML Kit, https://developers.google.com/ml-kit/terms
+Службы Google Play и вход через Google: условия Google APIs, https://developers.google.com/terms
