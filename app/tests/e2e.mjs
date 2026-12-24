@@ -1632,6 +1632,20 @@ await test('Главное: три вопроса первыми на «Свод
  ok(r.first,'карточка не первая');ok(r.rows===3,'строк '+r.rows);ok(/Готовность 82/.test(r.txt),'нет готовности');ok(/становишься лучше/.test(r.txt)&&/вес −1,5 кг/.test(r.txt)&&/рекорды в 1/.test(r.txt),'прогресс: '+r.txt);
  const r2=await ev(pg,()=>{S.layout={sum:{ord:[],off:['q3']}};renderSum();return document.getElementById('q3').classList.contains('blkOff')});ok(r2,'скрытие блока не работает')});
 
+await test('Готовность 6.25: плитка и кнопка на «Сводке» открывают окно с объяснением числа, переход на «Здоровье» ведёт в «Обзор»',async pg=>{
+ await ev(pg,()=>{window.PT_ALL=false;const iso=(d,h,m)=>new Date(d+'T'+String(h).padStart(2,'0')+':'+String(m||0).padStart(2,'0')+':00').toISOString();const td=today(),yd=dAgo(1);
+  const sl=hcParseSleep([{startDate:iso(yd,23,30),endDate:iso(td,7),value:450,stages:[{stage:'deep',durationMinutes:80},{stage:'light',durationMinutes:250},{stage:'rem',durationMinutes:90},{stage:'awake',durationMinutes:30}]}]);
+  S.health={on:true,last:Date.now(),read:Date.now(),hr:[...Array(5)].map((_,i)=>({d:dAgo(4-i),rest:i===4?64:60,min:i===4?64:60,max:120,avg:70})),sleep:sl,steps:[]};save();HLT='life';show('sum');renderSum()});
+ const R=await ev(pg,()=>healthReport().ready);ok(R&&R.pen===12&&R.rN===64&&R.sc>0&&R.v===R.sc-12,'состав готовности '+JSON.stringify(R));
+ await pg.locator('#sumPage [data-blk=nums] [data-sm="now:ready"]').click();await pg.waitForTimeout(200);
+ let r=await ev(pg,()=>({v:view,open:$('sheet').classList.contains('on')||getComputedStyle($('sheet')).display!=='none',txt:$('sheetIn').textContent,parts:document.querySelectorAll('#rsParts [data-rg]').length,on:document.querySelectorAll('#rsScale .rsS.on').length,top:$('rsTop')?$('rsTop').textContent:''}));
+ ok(r.v==='sum'&&r.open,'плитка увела со «Сводки»: '+r.v);ok(r.parts===2&&r.on===1,'нет состава или шкалы '+JSON.stringify(r));ok(r.top.includes(String(R.v))&&/Сон за ночь/.test(r.txt)&&/обычно 60/.test(r.txt)&&/−12/.test(r.txt)&&/минус 12 за пульс/.test(r.txt),'нет объяснения: '+r.txt);
+ await pg.locator('#rsParts [data-rg="met:sleep"]').click();await pg.waitForTimeout(250);ok(await ev(pg,()=>!!document.querySelector('#met.on,#met:not([hidden])')&&typeof MT!=='undefined'&&MT.k==='sleep'),'плитка сна в окне не открыла сон');
+ await ev(pg,()=>{closeFull&&closeFull('met');show('sum');renderSum()});await pg.locator('#sumPage .sbp[data-sm="now:ready"]').click();await pg.waitForTimeout(200);ok(await pg.locator('#rsTop:visible').count()===1,'кнопка в шапке не открыла окно');
+ await ev(pg,()=>{closeSheet();document.querySelector('#q3 [data-sm="now:ready"]').click()});await pg.waitForTimeout(200);ok(await pg.locator('#rsTop:visible').count()===1,'строка «Как я себя чувствую?» не открыла окно');
+ r=await ev(pg,()=>{closeSheet();HLT='life';show('sum');tipGo('go:hl');return{v:view,t:HLT,on:(document.querySelector('#hlTabs .on')||{}).textContent}});ok(r.v==='hl'&&r.t==='ov'&&r.on==='Обзор','переход на «Здоровье» открыл вкладку '+r.on);
+ r=await ev(pg,()=>{S.health={on:false,hr:[],sleep:[],steps:[]};save();show('sum');renderSum();document.querySelector('#sumPage [data-blk=nums] [data-sm="now:ready"]').click();return{v:view,txt:$('sheetIn').textContent}});ok(r.v==='sum'&&/Пока не считается/.test(r.txt),'без данных: '+r.txt)});
+
 await test('Низкая готовность: при старте предлагает облегчить, план не меняется',async pg=>{
  const before=await ev(pg,()=>{window.healthReport=()=>({cards:[],tips:[],ready:{v:35,t:'Сегодня лучше лёгкая нагрузка или отдых'}});S.hist=[];save();return JSON.stringify(S.cx.find(c=>c.id==='c1').items)});
  await ev(pg,()=>{startCx('c1')});await pg.waitForSelector('#lgY');await pg.click('#lgY');await pg.waitForTimeout(200);

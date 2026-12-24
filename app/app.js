@@ -172,7 +172,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='6.23';
+const APP_VER='6.25';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -291,7 +291,7 @@ function dayNow(scope){const td=today(),st=streaks(),goal=S.profile.freq||3,done
  else if(!c&&!done)tr.push({i:'🌿',t:'Сегодня день отдыха. Прогулка 30–40 минут пойдёт в зачёт активности.',to:'go:rec'});
  /* тренировка уже сделана: сначала факт, затем одно действие — карта восстановления */
  else if(done)try{const L=doneOn(td).slice(-1)[0],m=L&&L.dur?Math.max(1,Math.round(L.dur/60)):0,R=recovery(),ks=Object.keys(MUS),fr=ks.filter(k=>R[k]>=90).length;tr.push({i:'💪',t:`Тренировка завершена${m?' · '+m+' мин':''}. Готовы ${fr} из ${ks.length} групп мышц, остальные восстанавливаются.`,b:'Восстановление',go:'rec'})}catch(e){}
- coachTips().forEach(t=>tr.push({i:'•',t,to:/^Готовность/.test(t)?'now:trends':/недел|потренировался/.test(t)?'me:hist':/восстанавлива/.test(t)?'go:rec':c&&!done?'now:today':'go:rec'}));const an=achNext();if(an)tr.push({i:'🏆',t:an,b:'Достижения',go:'hist'});
+ coachTips().forEach(t=>tr.push({i:'•',t,to:/^Готовность/.test(t)?'now:ready':/недел|потренировался/.test(t)?'me:hist':/восстанавлива/.test(t)?'go:rec':c&&!done?'now:today':'go:rec'}));const an=achNext();if(an)tr.push({i:'🏆',t:an,b:'Достижения',go:'hist'});
  /* здоровье */
  try{const h=hcState();const n=nightsLast(2).pop();if(n){const hh=n.min/60;hl.push({i:'🌙',t:hh<6?`Сон ${fmH(n.min)}: мало. Сегодня нагрузку лучше полегче и лечь пораньше.`:hh<7?`Сон ${fmH(n.min)}: чуть меньше нормы. Постарайся лечь на полчаса раньше.`:`Сон ${fmH(n.min)}: выспался, сил на день хватит.`})}
   const t=hlToday(),g=hlGoals();/* без доступа число за день неполное: советовать по нему нельзя */if(hcNoAcc())hl.push({i:'⌚',t:'Нет доступа: '+(srcOn()||{n:''}).n+'. Данные здоровья не обновляются.',b:'Открыть',go:'acc'});else if(h.on||t.steps){const left=g.steps-t.steps;hl.push(left>0?{i:'👟',p:t.steps/g.steps,t:`Шаги: ${t.steps.toLocaleString('ru-RU')} из ${g.steps.toLocaleString('ru-RU')}. До цели около ${Math.max(5,Math.round(left/100/5)*5)} минут ходьбы.`}:{i:'👟',t:`Цель по шагам выполнена: ${t.steps.toLocaleString('ru-RU')}. Отлично!`})}
@@ -311,7 +311,7 @@ const TIP_C={'💪':'#19b5a5','🌙':'#8b7cf6','👟':'#58b947','🥗':'#f2a33c'
 function tipSplit(t){t=String(t).trim();const c=[t.indexOf('. '),t.indexOf(': ')].filter(i=>i>=8&&i<=46).sort((a,b)=>a-b);if(!c.length){const j=t.indexOf(', ');if(j>=8&&j<=40&&t.length>44)c.push(j);else return[t.replace(/\.$/,''),'']}const i=c[0];let s=t.slice(i+2).trim().replace(/\.$/,'');return[t.slice(0,i),s.charAt(0).toUpperCase()+s.slice(1)]}
 const TIP_TO={'🌙':'met:sleep','👟':'met:steps','❤':'met:hr','🥗':'go:eat','💧':'go:eat','⚖':'body:weight','🎯':'body:weight','🏋':'go:home','🌿':'go:home','🏆':'me:hist','💡':'go:home','⌚':'now:hc','🗓':'now:plan','▶':'now:resume','🔥':'met:kcal','⚡':'met:load','⏱':'met:min'};
 /* единый переход: met:показатель, body:раздел тела, go:вкладка, me:раздел аккаунта, now:действие */
-function tipGo(go){if(!go)return;closeSheet();const[k,v]=go.split(':');if(k==='now')nowGo(v);else if(k==='met'){if(typeof openMet==='function')openMet(v)}else if(k==='body'){if(typeof openBody==='function')openBody(v)}else if(k==='me'){window.ME_FROM=view;meGrp=v;show('me')}else if(k==='go'){if(v==='cloud'){meGrp='cloud';show('me')}else{const same=view===v;show(v);if(same)setTimeout(()=>tipFlash(document.querySelector(v==='home'?'#nextBox':'#v-'+v+' .card')),60)}}}
+function tipGo(go){if(!go)return;closeSheet();const[k,v]=go.split(':');if(k==='now')nowGo(v);else if(k==='met'){if(typeof openMet==='function')openMet(v)}else if(k==='body'){if(typeof openBody==='function')openBody(v)}else if(k==='me'){window.ME_FROM=view;meGrp=v;show('me')}else if(k==='go'){if(v==='cloud'){meGrp='cloud';show('me')}else{const same=view===v;/* 6.25: переход «на Здоровье» из других мест открывает «Обзор», а не последнюю выбранную вкладку (у Rufat открывалось «Личное») */if(v==='hl'&&!same&&typeof HLT!=='undefined')HLT='ov';show(v);if(same)setTimeout(()=>tipFlash(document.querySelector(v==='home'?'#nextBox':'#v-'+v+' .card')),60)}}}
 /* 5.57: Rufat 22.12 — напомнить про оборудование и сторонние данные, пока их нет. После подключения уходят сами, ✕ скрывает насовсем */
 function setupTips(){const off=S.settings.tipOff||{},L=[];try{
  if(!off.dev&&!devList().length)L.push({i:'⌚',set:'dev',t:'Добавь своё оборудование. Браслет, часы, весы, датчик пульса или тренажёр.',b:'Добавить',go:'dev',to:'now:dev'});
@@ -334,7 +334,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-aiq]');if(
 function nowCard(scope){const N=dayNow(scope);const top=N.tips.slice(0,scope==='hl'?3:2);const act=top.find(x=>x.b);
  return`<div class="now"><div class="row"><div class="hd sp">СЕЙЧАС</div><button class="nowAll mut xs" data-scope="${scope}">все советы ›</button></div><b class="nh">${esc(N.head)}</b>${top.map(tipRow).join('')}</div>`}
 function tipFlash(el){if(!el)return;el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('tflash');void el.offsetWidth;el.classList.add('tflash');setTimeout(()=>el.classList.remove('tflash'),1300)}
-function nowGo(go){if(!go)return;closeSheet();if(go==='today'){show('home');setTimeout(()=>tipFlash($('nextBox')),60)}else if(go==='trends'){if(typeof openTrends==='function')openTrends();else show('hl')}else if(go==='resume'){show('home');const b=document.querySelector('#nextBox [data-act=resume]');if(b)b.click()}
+function nowGo(go){if(!go)return;closeSheet();if(go==='today'){show('home');setTimeout(()=>tipFlash($('nextBox')),60)}else if(go==='ready'){if(typeof readySheet==='function')readySheet()}else if(go==='trends'){if(typeof openTrends==='function')openTrends();else show('hl')}else if(go==='resume'){show('home');const b=document.querySelector('#nextBox [data-act=resume]');if(b)b.click()}
  else if(go==='plan')planWizard();
  else if(go==='hist'){window.ME_FROM=view;meGrp='hist';show('me')}else if(go==='hc')openSrc();else if(go==='dev')openStg('Мои устройства')
  else if(go==='acc')openSrc((srcOn()||{}).id)
@@ -394,7 +394,7 @@ function renderHome(){
   <details style="margin-top:10px"${c.items.length<=3?' open':''}><summary class="mut sm" style="cursor:pointer;padding:6px 0">Что в тренировке</summary>${c.items.map(i=>{const E=EX(i.ex);const sg=suggestion(i);return`<div class="exr" data-ex="${E.id}"><div class="th">${thumb(E)}</div><div class="sp"><h3>${esc(E.n)}</h3><div class="mut sm">${itemLine(i)}</div>${sg?`<div class="tip ${sg.up?'up':''}">${esc(sg.t)}</div>`:''}</div><span class="mut">›</span></div>`}).join('')}</details></div>`}
  $('nextBox').innerHTML=html;if($('homePlan'))$('homePlan').onclick=()=>planWizard();
 }
-$('v-home').addEventListener('click',e=>{const b=e.target.closest('[data-hg]');if(!b)return;const g=b.dataset.hg;if(g==='rec')show('rec');else if(g==='cx')show('cx');else if(g==='hl')show('hl');else{window.ME_FROM=view;meGrp=g;show('me')}});
+$('v-home').addEventListener('click',e=>{const b=e.target.closest('[data-hg]');if(!b)return;const g=b.dataset.hg;if(g==='rec')show('rec');else if(g==='cx')show('cx');else if(g==='hl'){if(typeof HLT!=='undefined')HLT='ov';show('hl')}else{window.ME_FROM=view;meGrp=g;show('me')}});
 $('recBack').onclick=()=>show('home');$('homeMore').onclick=homeMenu;
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;selDay=+b.dataset.i;renderHome()});
 $('streakPill').onclick=()=>{window.ME_FROM=view;meGrp='hist';show('me')};
