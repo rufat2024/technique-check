@@ -13,8 +13,8 @@ const NUT_BASE=new Map();
 NUT_DB.split('\n').forEach(l=>{const a=l.split('|');if(a.length>3)NUT_BASE.set(fnorm(a[0]),{fb:+a[1],sg:+a[2],sl:+a[3]})});
 if(typeof FOOD_DB!=='undefined')FOOD_DB.forEach(x=>{const v=NUT_BASE.get(fnorm(x.n));if(v)Object.assign(x,v)});
 /* значения позиции на 100 г: свои из справочника, иначе рецепт по продуктам, иначе общая база. null = неизвестно */
-let NUT_C=null;
-function nutRef(name,dep){const key=fnorm(name||'');if(!key)return null;if(!NUT_C)NUT_C=new Map();if(NUT_C.has(key))return NUT_C.get(key);
+let NUT_C=null,NUT_R;/* NUT_R: по какому справочнику собрано. Приём данных с сервера и копии меняют список целиком, без save() и merge() */
+function nutRef(name,dep){const key=fnorm(name||'');if(!key)return null;{const L=(S.food||{}).ref;if(!NUT_C||NUT_R!==L){NUT_C=new Map();NUT_R=L}}if(NUT_C.has(key))return NUT_C.get(key);
  const my=((S.food||{}).ref||[]).find(x=>fnorm(x.n)===key),base=NUT_BASE.get(key)||null;const o={fb:null,sg:null,sl:null};let any=false;
  let rc=null;if(my&&Array.isArray(my.rc)&&my.rc.length&&(dep||0)<3){const out=+my.out||my.rc.reduce((a,q)=>a+(+q.g||0),0);if(out>0){rc={};NUT_K.forEach(k=>{let s=0,n=0;my.rc.forEach(q=>{const v=nutRef(q.n,(dep||0)+1);if(v&&v[k]!=null){s+=v[k]*(+q.g||0)/100;n++}});if(n)rc[k]=nutR(k,s/out*100)})}}
  NUT_K.forEach(k=>{const v=my&&my[k]!=null&&my[k]!==''?+my[k]:rc&&rc[k]!=null?rc[k]:base?base[k]:null;if(v!=null&&v>=0){o[k]=v;any=true}});
@@ -74,8 +74,8 @@ const nutLine=v=>v?NUT_K.map(k=>NUT[k][1].toLowerCase()+' '+(v[k]!=null?num(v[k]
 /* ---------- справочник: три поля на 100 г; запись еды: строка только для чтения ---------- */
 {const re0=refEdit;refEdit=function(name,next){re0.apply(this,arguments);if(!nutOn())return;try{const el=$('sheetIn'),C=el.querySelector('#reC');if(!C||el.querySelector('#reNut'))return;const x=name?refGet(name):null,v=x?nutRef(x.n):null,val=k=>v&&v[k]!=null?v[k]:'';
  C.closest('.grid3,.grid2').insertAdjacentHTML('afterend',`<div class="grid3" id="reNut">${[['fb','reFb','Клетчатка, г'],['sg','reSg','Сахар, г'],['sl','reSl','Соль, г']].map(q=>`<div><label class="f">${q[2]}</label><input id="${q[1]}" type="number" inputmode="decimal" value="${val(q[0])}" placeholder="нет"></div>`).join('')}</div><div class="mut xs" style="margin-top:4px">Тоже на 100 г (мл), с упаковки. Пустое поле: данных нет.</div>`);
- const ok=el.querySelector('#reOk');if(!ok)return;const h=ok.onclick;ok.onclick=function(){const nm=(el.querySelector('#reN').value||'').trim(),V={};[['fb','#reFb'],['sg','#reSg'],['sl','#reSl']].forEach(q=>{const s=String(el.querySelector(q[1]).value||'').replace(',','.').trim();V[q[0]]=s===''||!(parseFloat(s)>=0)?null:nutR(q[0],Math.min(100,parseFloat(s)))});
-  const r0=h.apply(this,arguments);const r=refState().find(q=>fnorm(q.n)===fnorm(x?x.n:nm));if(r){let ch=false;NUT_K.forEach(k=>{if(V[k]==null){if(k in r){delete r[k];ch=true}}else if(r[k]!==V[k]){r[k]=V[k];ch=true}});if(ch){r.ts=Date.now();save();/* окна, открытые сохранением, уже нарисованы со старыми значениями */try{const o=$('sheetIn').querySelector('#rcNut');if(o)o.textContent=nutLine(nutRef(r.n));if($('food').offsetParent)renderFood()}catch(e){}}}return r0}}catch(e){}}}
+ const ok=el.querySelector('#reOk');if(!ok)return;const h=ok.onclick;ok.onclick=function(){const V={};[['fb','#reFb'],['sg','#reSg'],['sl','#reSl']].forEach(q=>{const s=String(el.querySelector(q[1]).value||'').replace(',','.').trim();V[q[0]]=s===''||!(parseFloat(s)>=0)?null:nutR(q[0],Math.min(100,parseFloat(s)))});
+  const r=h.apply(this,arguments);if(r){let ch=false;NUT_K.forEach(k=>{if(V[k]==null){if(k in r){delete r[k];ch=true}}else if(r[k]!==V[k]){r[k]=V[k];ch=true}});if(ch){r.ts=Date.now();save();/* окна, открытые сохранением, уже нарисованы со старыми значениями */try{const o=$('sheetIn').querySelector('#rcNut');if(o)o.textContent=nutLine(nutRef(r.n));else if($('recNut'))$('sheetIn').dispatchEvent(new Event('input'));if($('food').offsetParent)renderFood()}catch(e){}}}return r}}catch(e){}}}
 {const rc0=refCard;refCard=function(name){rc0.apply(this,arguments);if(!nutOn())return;try{const el=$('sheetIn'),x=refGet(name);if(!x||!el.querySelector('#rcAdd')||el.querySelector('#rcNut'))return;const v=nutRef(x.n),c=[...el.querySelectorAll('.card')].find(q=>/^На 100/.test((q.querySelector('h3')||{}).textContent||''));if(!c)return;
  c.insertAdjacentHTML('beforeend',`<div class="mut xs" id="rcNut" style="margin-top:6px">${nutLine(v)}</div>`)}catch(e){}}}
 {const fe0=foodEdit;foodEdit=function(k,pre){const r=fe0.apply(this,arguments);if(!nutOn())return r;try{const el=$('sheetIn'),S0=el.querySelector('#recSum');if(!S0||el.querySelector('#recNut'))return r;/* считаем той же записью, что сохранится (el._rec): у записей ИИ клетчатка, сахар и соль свои */
@@ -97,8 +97,9 @@ const fastClock=m=>{m=((Math.round(m)%1440)+1440)%1440;return String(Math.floor(
 function fastEats(d){const x=((S.food||{}).days||{})[d];return x&&x.items?x.items.filter(i=>(+i.kcal||0)>5).map(i=>foodItT(i)).filter(Boolean).map(fastMin).sort((a,b)=>a-b):[]}
 /* сколько минут без еды к этому моменту; null, если за три дня записей со временем нет */
 function fastSince(now){now=now||new Date();const nm=now.getHours()*60+now.getMinutes();for(let i=0;i<3;i++){const d=ds(new Date(now.getTime()-i*864e5));let L=fastEats(d);if(!i)L=L.filter(m=>m<=nm);if(L.length)return i*1440+nm-L[L.length-1]}return null}
-/* голодание, закончившееся в этот день: от последней еды накануне до первой еды дня, в минутах */
-function fastDay(d){const a=fastEats(d),p=fastEats(fxD(d,-1));return a.length&&p.length?1440-p[p.length-1]+a[0]:null}
+/* голодание, закончившееся в этот день, в минутах. Граница между «вчера» и «сегодня» не полночь, а середина голодания перед началом окна:
+   в окне 18:00–02:00 еда в 01:00 относится ко вчерашнему окну, как и перекус в 00:20 после ужина */
+function fastDay(d){const F=fastSet(),mid=fastMin(F.s)-F.h*30,L=[-2,-1,0,1].flatMap(n=>fastEats(fxD(d,n)).map(m=>m+n*1440)),a=L.filter(m=>m>=mid&&m<mid+1440)[0],p=L.filter(m=>m<mid&&m>=mid-1440).pop();return a!=null&&p!=null?a-p:null}
 function fastNow(now){now=now||new Date();const F=fastSet(),nm=now.getHours()*60+now.getMinutes(),s=fastMin(F.s),len=(24-F.h)*60,pos=((nm-s)%1440+1440)%1440,inW=pos<len,since=fastSince(now);
  const out=fastEats(ds(now)).filter(m=>((m-s)%1440+1440)%1440>=len);
  return{F,inW,since,left:inW?len-pos:1440-pos,end:fastClock(s+len),start:F.s,done:since!=null&&since>=F.h*60,out}}
@@ -115,7 +116,7 @@ function fastSheet(){const F=fastSet(),N=fastNow(),W=[];for(let i=6;i>=0;i--){co
  <label class="f">Окно еды начинается</label><div class="row" style="gap:10px"><input id="fsS" type="time" value="${F.s}" style="flex:1;margin:0"><b id="fsE" style="white-space:nowrap">до ${N.end}</b></div>
  <div class="card" style="margin-top:12px"><div class="row"><h3 class="sp" style="margin:0">Неделя</h3><span class="mut sm">${have.length?`выдержано ${okN} из ${have.length}`:'записей пока мало'}</span></div>
   <div class="stp" id="fsW" style="margin-top:10px">${W.map(q=>`<div><i style="height:${q.m!=null?Math.max(6,q.m/mx*100):3}%;${q.m!=null?'background:'+(q.m>=F.h*60?'#35c26b':'#f5c542'):'opacity:.25'}"></i><span>${q.m!=null?Math.floor(q.m/60)+' ч':'—'}</span><span>${DAYN[dow(q.d)]}</span></div>`).join('')}</div>
-  <div class="mut xs" style="margin-top:6px">Часы без еды от последнего приёма накануне до первого приёма дня. Зелёный: цель ${F.h} ч выдержана.</div></div>
+  <div class="mut xs" style="margin-top:6px">Часы без еды от последнего приёма прошлого окна до первого приёма нового. Зелёный: цель ${F.h} ч выдержана.</div></div>
  <div class="tip" style="margin-top:12px">Не подходит при беременности и кормлении, диабете, расстройствах пищевого поведения и до 18 лет. При болезнях сначала спроси врача. Норма калорий за день остаётся прежней.</div>
  <button class="btn" data-close style="margin-top:14px">Готово</button><button class="lnk danger" id="fsOff" style="display:block;margin:12px auto 0">Выключить голодание</button>`,el=>{
   const put=o=>{S.settings.fast=Object.assign({},fastSet(),o);save();fastDraw()};

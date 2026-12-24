@@ -23,7 +23,7 @@ function glCalc(){const G=+S.settings.goalWeight||0,goal=S.profile.goal,cw=glW()
   if(R.eta)R.late=Math.round(anDiff(R.planEnd,R.eta)/7)}
  return R}
 /* калории под темп: из реального расхода (как норма по динамике веса 5.34), иначе из расчётной нормы */
-function glKcal(rate){const dir=glDir();let td=null,src='формула';try{const r=fadCalc();if(r&&r.tdee){td=r.tdee;src='данные'}}catch(e){}
+function glKcal(rate){const dir=glDir();let td=null,src='формула';try{const r=fadCalc();/* why: расчёт вышел странным, верить ему нельзя */if(r&&r.tdee&&!r.why){td=r.tdee;src='данные'}}catch(e){}
  if(!td){try{const a=fadBase();const g=S.profile.goal;td=g==='lose'?a+500:g==='muscle'?a-250:a}catch(e){}}if(!td)return null;
  let bmr=0;try{bmr=Math.round(foodBmr())}catch(e){}const k=Math.round(Math.max(bmr||0,td+dir*rate*7700/7)/50)*50;return{k,td:Math.round(td),src,bmr}}
 
