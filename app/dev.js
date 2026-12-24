@@ -78,11 +78,11 @@ devRow=function(x){const T=DEV_T[x.type]||DEV_T.other,I=dvInfo(x),c=(DV_GRP.find
  if(x.dir==='x')b='';else if(x.type==='scale'&&dvNoDir(x))b=src+'<button class="dvbt" data-dvw>⚖ Записать</button>';
  else if(x.type==='band'&&dvNoDir(x))b=src;
  else if(x.type==='scale')b='<button class="dvbt go" data-dev="scale">⚖ Взвеситься</button>';
- else if(x.type==='hr'||x.type==='band'){if(dvMine(x))b=`<button class="dvbt" data-dvtest="${x.id}">✓ Проверить</button><button class="dvbt" data-dev="hrDel">⏻ Отключить</button>`;else b=x.bid?`<button class="dvbt go" data-dvtest="${x.id}">⚡ Подключить</button>`:x.k?`<button class="dvbt go" data-dvlink="${x.id}">⚡ Подключить</button>`:'<button class="dvbt go" data-dev="hr">⚡ Подключить</button>'}
- else b=`<button class="dvbt" data-devedit="${x.id}">✎ Изменить</button>`;
- return`<div class="dvc" data-dvc="${x.id}" style="--c:${c}"><button class="dvh" data-devedit="${x.id}"><span class="sgi">${devIc(x)}</span><b class="dvn">${esc(devName(x))}</b><span class="dvdot ${I.dot}"></span></button>
+ else if(x.type==='hr'||x.type==='band'){if(dvMine(x))b=`<button class="dvbt" data-dvtest="${esc(x.id)}">✓ Проверить</button><button class="dvbt" data-dev="hrDel">⏻ Отключить</button>`;else b=x.bid?`<button class="dvbt go" data-dvtest="${esc(x.id)}">⚡ Подключить</button>`:x.k?`<button class="dvbt go" data-dvlink="${esc(x.id)}">⚡ Подключить</button>`:'<button class="dvbt go" data-dev="hr">⚡ Подключить</button>'}
+ else b=`<button class="dvbt" data-devedit="${esc(x.id)}">✎ Изменить</button>`;
+ return`<div class="dvc" data-dvc="${esc(x.id)}" style="--c:${c}"><button class="dvh" data-devedit="${esc(x.id)}"><span class="sgi">${devIc(x)}</span><b class="dvn">${esc(devName(x))}</b><span class="dvdot ${I.dot}"></span></button>
  <div class="dvl"><span>Синхронизация</span><b class="dvsy">${I.sync}</b></div><div class="dvl"><span>Состояние</span><b class="dvst">${I.st}</b></div>
- <div class="dvb">${b}<button class="dvbt del" data-devdel="${x.id}">✕ Удалить</button></div></div>`};
+ <div class="dvb">${b}<button class="dvbt del" data-devdel="${esc(x.id)}">✕ Удалить</button></div></div>`};
 devRows=function(){const L=devTidy();return DV_GRP.map(g=>{const A=L.filter(x=>(DEV_T[x.type]?x.type:'other')===g[0]);return A.length?`<div class="dvg">${g[1]}</div>`+A.map(devRow).join(''):''}).join('')};
 const devManual=devEdit;devEdit=function(id){if(id)return devManual(id);devFind()};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-dvtest]');if(!b)return;e.stopPropagation();const x=devList().find(q=>q.id===b.dataset.dvtest);if(x)dvHr({id:x.bid||S.settings.hrDevice,name:devName(x)||S.settings.hrName||'устройство'})},true);

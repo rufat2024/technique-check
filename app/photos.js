@@ -32,7 +32,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(!
  sheet(`<div class="row"><h2 class="sp" style="margin:0">${dshort(p.date)}.${p.date.slice(0,4)} · ${POSES[p.pose]||''}</h2><span class="mut">${wOn(p.date)?num(wOn(p.date))+' кг':''}</span></div>
  <img src="${p.data}" alt="" style="width:100%;border-radius:14px;margin-top:10px;display:block">
  <div class="grid2" style="margin-top:12px"><button class="btn danger" id="phDel">Удалить</button><button class="btn sec" data-close>Закрыть</button></div>`,el=>{
-  el.querySelector('#phDel').onclick=async()=>{await phTx('readwrite',s=>s.delete(p.id));phGone(p.id);closeSheet();await phLoad();renderPhotos();if(S.share&&S.share.photos)save();toast('Фото удалено')}})});
+  el.querySelector('#phDel').onclick=async()=>{/* фото в корзину не попадает, вернуть его неоткуда */if(!(await ask('Удалить это фото?<br><span class="mut sm" style="font-weight:400">Вернуть его будет нельзя.</span>','Удалить','Отмена',true)))return;await phTx('readwrite',s=>s.delete(p.id));phGone(p.id);closeSheet();await phLoad();renderPhotos();if(S.share&&S.share.photos)save();toast('Фото удалено')}})});
 /* Возврат фото из облака (из ответа сервера, на телефоне S.photos не хранится): после переустановки или на новом телефоне последние 12 фото (уменьшенные, галочка «Фото прогресса»)
    снова попадают в «Фото прогресса». Удалённые на этом телефоне не возвращаются (список podhod-phdel). */
 function phGone(id){let L=[];try{L=JSON.parse(localStorage.getItem('podhod-phdel')||'[]')}catch(e){}L.push(id);try{localStorage.setItem('podhod-phdel',JSON.stringify(L.slice(-200)))}catch(e){}

@@ -14,7 +14,8 @@ function pmNo(k){const v=PM.st[k];return!!v&&v!=='granted'}
 function pmLog(m){if(typeof dbgLog==='function'&&pmLog.l!==m){pmLog.l=m;dbgLog('доступы',m)}}
 async function pmCheck(){const P=pmPlug();if(!P)return PM.st;try{const r=await P.check();const was=JSON.stringify(PM.st);pmTake(r);PM.at=Date.now();pmLog(Object.keys(PM_L).map(k=>PM_L[k][1].toLowerCase()+': '+(PM.st[k]==='granted'?'да':'нет')).join(', '));if(was!==JSON.stringify(PM.st))pmChanged()}catch(e){pmLog('не удалось прочитать: '+String(e&&e.message||e).slice(0,60))}pmPaint();return PM.st}
 /* доступ появился или пропал: оживляем то, что его ждало */
-function pmChanged(){if(!pmNo('mic')&&typeof vcListen==='function')setTimeout(vcListen,300);
+function pmChanged(){/* доступ к уведомлениям вернули: план напоминаний ставится сразу, без перезапуска */{const was=PM.ntf0;PM.ntf0=PM.st.ntf;if(was&&was!=='granted'&&PM.ntf0==='granted'&&typeof setupRemind==='function')setupRemind(true);const n=$('remNo');if(n&&!pmNo('ntf'))n.remove()}
+ if(!pmNo('mic')&&typeof vcListen==='function')setTimeout(vcListen,300);
  if(!pmNo('bt')&&S.active&&S.settings.hrDevice&&typeof hrConnect==='function'&&typeof HR==='object'&&!HR.id&&$('wo').classList.contains('on'))hrConnect(false,true).catch(()=>{});
  if($('stg').classList.contains('on')&&$('pmCard'))$('pmCard').querySelector('.pmrows').innerHTML=pmRows()}
 /* запрос доступа. Возвращает true, если доступ дан */

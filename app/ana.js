@@ -196,7 +196,7 @@ function anClick(e){let b;if(typeof stClick==='function'&&stClick(e))return;if(e
 function remWeekOn(){try{return !!remState().week.on}catch(e){return false}}
 if(typeof remState==='function'){const f=remState;remState=function(){const r=f.apply(this,arguments);r.week=Object.assign({on:false,time:'10:00'},r.week||{});return r}}
 if(typeof remPlan==='function'){const f=remPlan;remPlan=function(){const L=f.apply(this,arguments);const r=remState();if(r.week.on){const m=remMin(r.week.time);L.push({id:420,title:'Итоги недели готовы 📊',body:'Сколько тренировок, сон, еда и что поправить на этой неделе.',schedule:{on:{weekday:2,hour:Math.floor(m/60),minute:m%60},allowWhileIdle:true}})}return L}}
-setTimeout(()=>{try{if(remWeekOn()&&typeof setupRemind==='function')setupRemind()}catch(e){}},3200);
+setTimeout(()=>{try{if(remWeekOn()&&typeof setupRemind==='function')setupRemind(true)}catch(e){}},3200);
 try{const N=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications;if(N&&N.addListener)N.addListener('localNotificationActionPerformed',a=>{try{if(a&&a.notification&&a.notification.id===420)setTimeout(()=>openAna('week'),400)}catch(e){}})}catch(e){}
 
 /* ===== блок «Анализ» на «Сводке»: три плитки ===== */

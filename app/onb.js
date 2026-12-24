@@ -24,9 +24,9 @@ function onbSave(k){const d=OB.d,p=S.profile,n=onbNum,K=ONB_KEYS[k];
 /* все ошибки шага сразу, у своих полей */
 function onbErrs(k){const d=OB.d,n=onbNum,E={};
  if(k==='prof'){if(!d.sex)E.sex='Выбери пол: от него зависят калории и обращение к тебе';if(!(n(d.age)>=10&&n(d.age)<=100))E.age=d.age?'Возраст от 10 до 100 лет':'Укажи возраст';
-  if(!(n(d.height)>=100&&n(d.height)<=250))E.height=d.height?'Рост от 100 до 250 см':'Укажи рост';if(d.weight&&!(n(d.weight)>=30&&n(d.weight)<=300))E.weight='Вес от 30 до 300 кг';if(!d.goal)E.goal='Выбери цель: от неё зависят калории и план'}
- if(k==='meas'){const gw=n(d.goalW),cw=n(d.weight)||curWeight();if(d.weight&&!(n(d.weight)>=30&&n(d.weight)<=300))E.weight='Вес от 30 до 300 кг';if(d.waist&&!(n(d.waist)>=40&&n(d.waist)<=200))E.waist='Талия от 40 до 200 см';
-  if(d.goalW&&!(gw>=30&&gw<=300))E.goalW='Целевой вес от 30 до 300 кг';else if(gw&&cw&&d.goal==='lose'&&gw>=cw)E.goalW='Цель «Похудеть»: целевой вес должен быть меньше текущего ('+num(cw)+' кг)';else if(gw&&cw&&d.goal==='muscle'&&gw<=cw)E.goalW='Цель «Набрать»: целевой вес должен быть больше текущего ('+num(cw)+' кг)';else if(gw&&goalWLow(gw,n(d.height)))E.goalW=goalWLow(gw,n(d.height))}
+  if(!(n(d.height)>=100&&n(d.height)<=250))E.height=d.height?'Рост от 100 до 250 см':'Укажи рост';if(d.weight&&!kgOk(n(d.weight)))E.weight=kgText();if(!d.goal)E.goal='Выбери цель: от неё зависят калории и план'}
+ if(k==='meas'){const gw=n(d.goalW),cw=n(d.weight)||curWeight();if(d.weight&&!kgOk(n(d.weight)))E.weight=kgText();if(d.waist&&!(n(d.waist)>=40&&n(d.waist)<=200))E.waist='Талия от 40 до 200 см';
+  if(d.goalW&&!kgOk(gw))E.goalW=kgText('Целевой вес');else if(gw&&cw&&d.goal==='lose'&&gw>=cw)E.goalW='Цель «Похудеть»: целевой вес должен быть меньше текущего ('+num(cw)+' кг)';else if(gw&&cw&&d.goal==='muscle'&&gw<=cw)E.goalW='Цель «Набрать»: целевой вес должен быть больше текущего ('+num(cw)+' кг)';else if(gw&&goalWLow(gw,n(d.height)))E.goalW=goalWLow(gw,n(d.height))}
  if(k==='plan'&&d.days&&!d.days.size)E.days='Отметь хотя бы один день для тренировок';return E}
 function onbDraw(){const k=ONB_STEPS[OB.i],d=OB.d,N=ONB_STEPS.length-2;
  const chips=(id,opts,has)=>`<div class="row wrapf" style="gap:8px" id="${id}">${Object.entries(opts).map(([a,n])=>`<button class="chip ${has(a)?'on':''}" data-v="${a}">${Array.isArray(n)?n[0]:n}</button>`).join('')}</div>`;

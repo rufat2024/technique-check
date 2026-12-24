@@ -2,11 +2,16 @@
    Плюс фото, которые ИИ поставил блюду или продукту (set_food_photo): телефон уменьшает и раскладывает. */
 const THS={busy:false,miss:new Set(),t:null};
 function thQ(set){let q=[];try{q=JSON.parse(localStorage.getItem('podhod-thq')||'[]')}catch(e){}if(set){try{localStorage.setItem('podhod-thq',JSON.stringify([...new Set(set)].slice(-300)))}catch(e){}return set}return q}
-function thAll(){try{return JSON.parse(localStorage.getItem('podhod-snapth')||'{}')}catch(e){return{}}}
+/* миниатюры лежат одной строкой на 1–2 МБ. Разбирать её на каждое фото в списке долго, поэтому разобранное держим в памяти, пока строка та же */
+const THC={j:null,m:{}},TH_MAX=250;
+function thAll(){let j='{}';try{j=localStorage.getItem('podhod-snapth')||'{}'}catch(e){}if(j!==THC.j){let m=null;try{m=JSON.parse(j)}catch(e){}THC.m=m&&typeof m==='object'?m:{};THC.j=j}return THC.m}
+/* добавить фото. Больше предела не храним: первыми уходят те, что уже нигде не стоят, за ними самые старые дни */
+function thPut(add){const M=thAll();Object.assign(M,add);const K=Object.keys(M),n=K.length-TH_MAX;if(n>0){const W=thWanted();K.filter(k=>!W.has(k)).concat([...W].reverse()).filter(k=>M[k]&&!(k in add)).slice(0,n).forEach(k=>delete M[k])}
+ try{const j=JSON.stringify(M);localStorage.setItem('podhod-snapth',j);THC.j=j}catch(e){}}
 {const st=snapTh;snapTh=function(id,set){const r=st.apply(this,arguments);if(set&&id){thQ(thQ().concat([id]));thSoon()}return r}}
 function thSoon(ms){clearTimeout(THS.t);THS.t=setTimeout(thSync,ms||2500)}
-/* какие фото нужны экрану: записи дневника, справочник, снимки на расчёт */
-function thWanted(){const f=S.food||{},W=new Set();Object.values(f.days||{}).forEach(x=>(x.items||[]).forEach(i=>{if(i.ph)W.add(i.ph)}));(f.ref||[]).forEach(r=>{if(r.ph)W.add(r.ph)});(f.snaps||[]).forEach(x=>{if(x.st!=='del')W.add(x.id)});(f.star||[]).concat(f.fav||[]).forEach(x=>{if(x&&x.ph)W.add(x.ph)});return W}
+/* какие фото нужны экрану, по важности: справочник, снимки на расчёт, избранное, записи дневника от свежих дней к старым */
+function thWanted(){const f=S.food||{},W=new Set(),D=f.days||{};(f.ref||[]).forEach(r=>{if(r.ph)W.add(r.ph)});(f.snaps||[]).forEach(x=>{if(x.st!=='del')W.add(x.id)});(f.star||[]).concat(f.fav||[]).forEach(x=>{if(x&&x.ph)W.add(x.ph)});Object.keys(D).sort().reverse().forEach(d=>((D[d]&&D[d].items)||[]).forEach(i=>{if(i&&i.ph)W.add(i.ph)}));return W}
 async function thSync(){if(THS.busy||typeof syncOn!=='function'||!syncOn())return;THS.busy=true;
  try{/* первый раз: всё, что уже есть на телефоне, уходит на сервер */
   if(!localStorage.getItem('podhod-thmig')){const W=thWanted();thQ(thQ().concat(Object.keys(thAll()).filter(k=>W.has(k))));localStorage.setItem('podhod-thmig','1')}
@@ -16,9 +21,10 @@ async function thSync(){if(THS.busy||typeof syncOn!=='function'||!syncOn())retur
   for(;;){const q=thQ().filter(k=>!tried.has(k));if(!q.length)break;const part=q.slice(0,20),M0=thAll(),set={};part.forEach(k=>{tried.add(k);if(M0[k])set[k]=M0[k]});
    if(Object.keys(set).length){const r=await api('/api/thumbs',{method:'PUT',body:JSON.stringify({set})});if(r.status!==200)break}
    const cur=thAll();thQ(thQ().filter(k=>!(part.includes(k)&&(!set[k]||cur[k]===set[k]))))}
-  const M=thAll();
-  const need=[...thWanted()].filter(k=>!M[k]&&!THS.miss.has(k));let got=0;
-  for(let i=0;i<need.length&&i<240;i+=40){const part=need.slice(i,i+40);const r=await api('/api/thumbs?keys='+encodeURIComponent(part.join(',')));if(r.status!==200)break;const th=(r.body&&r.body.th)||{};const cur=thAll();part.forEach(k=>{if(th[k]){cur[k]=th[k];got++}else THS.miss.add(k)});try{localStorage.setItem('podhod-snapth',JSON.stringify(cur))}catch(e){}}
+  const M=thAll(),W=[...thWanted()];
+  /* качаем не больше, чем поместится, иначе старые и новые фото вытесняли бы друг друга при каждой синхронизации */
+  const need=W.filter(k=>!M[k]&&!THS.miss.has(k)).slice(0,Math.max(0,TH_MAX-W.filter(k=>M[k]).length));let got=0;
+  for(let i=0;i<need.length&&i<240;i+=40){const part=need.slice(i,i+40);const r=await api('/api/thumbs?keys='+encodeURIComponent(part.join(',')));if(r.status!==200)break;const th=(r.body&&r.body.th)||{};const add={};part.forEach(k=>{if(th[k]){add[k]=th[k];got++}else THS.miss.add(k)});thPut(add)}
   if(got){try{if(typeof dbgLog==='function')dbgLog('данные','фото еды с сервера: '+got)}catch(e){}thRedraw()}
  }catch(e){}finally{THS.busy=false}
  try{await aiPhApply()}catch(e){}}

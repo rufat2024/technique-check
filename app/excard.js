@@ -19,7 +19,7 @@ function exExtra(id){const E=EX(id),st=exStats(id),u=st.k==='time'?' с':st.k===
  /* комплексы */
  const cx=S.cx.filter(c=>c.items.some(i=>i.ex===id));if(cx.length)html+=`<div class="card" id="exCx"><h3>В комплексах</h3><div class="list" style="margin-top:6px">${cx.map(c=>`<button class="row exrow" data-excx="${c.id}"><span class="sp">${esc(c.name)}</span><span class="mut xs">${c.items.length} упр. ›</span></button>`).join('')}</div></div>`;
  /* аналоги */
- const al=exAltsMix(E);if(al.length)html+=`<div class="card" id="exAlt"><h3>Чем заменить</h3><div class="list" style="margin-top:6px">${al.map(x=>`<button class="row exrow" data-ex="${x.id}"><div class="th" style="width:44px;height:44px;flex:none">${thumb(x)}</div><span class="sp" style="text-align:left">${esc(x.n)}<div class="mut xs">${x.eq.map(q=>EQUIP[q]).join(', ')}</div></span>${exTagHtml(E,x)}<span class="mut">›</span></button>`).join('')}</div></div>`;
+ const al=exAltsMix(E);if(al.length)html+=`<div class="card" id="exAlt"><h3>Чем заменить</h3><div class="list" style="margin-top:6px">${al.map(x=>`<button class="row exrow" data-ex="${x.id}"><div class="th" style="width:44px;height:44px;flex:none">${thumb(x)}</div><span class="sp" style="text-align:left">${esc(x.n)}<div class="mut xs">${esc(x.eq.map(q=>EQUIP[q]).join(', '))}</div></span>${exTagHtml(E,x)}<span class="mut">›</span></button>`).join('')}</div></div>`;
  anchor.insertAdjacentHTML('afterend',html);
  wrap.querySelectorAll('#exAlt [data-ex]').forEach(b=>b.onclick=e=>{e.stopPropagation();openEx(b.dataset.ex);$('exd').scrollTop=0});
  wrap.querySelectorAll('[data-excx]').forEach(b=>b.onclick=()=>{closeFull('exd');show('cx');const c=document.querySelector(`[data-cx="${b.dataset.excx}"]`);if(c)c.scrollIntoView({block:'center'})})}

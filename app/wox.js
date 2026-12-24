@@ -44,7 +44,7 @@ function nxSet(id,t){S.notes=S.notes||{};t=String(t||'').replace(/\s+/g,' ').tri
 function nxRow(id){const t=nxGet(id);return`<div class="row" data-nxr="${id}" style="margin-top:8px;gap:8px"><span class="sp" style="text-align:left"><b class="sm">${esc(EX(id).n)}</b><div class="mut xs">${t?'📌 '+esc(t):'без подсказки'}</div></span><button class="pill" data-nxed="${id}" aria-label="подсказка">${t?'✎':'＋'}</button></div>`}
 function nxBlock(rec){const box=document.querySelector('#sheetIn .wfin');if(!box||box.querySelector('#nxCard'))return;const ids=[...new Set((rec.ex||[]).filter(e=>e.kind!=='cardio'&&kindOf(EX(e.id))!=='cardio').map(e=>e.id))];if(!ids.length)return;
  const last=box.lastElementChild;last.insertAdjacentHTML('beforebegin',`<div class="card" id="nxCard" style="text-align:left;margin-top:12px"><h3>📌 На следующий раз</h3><div class="mut xs">Короткая подсказка себе, например «скамья на делении 3». Появится перед первым подходом этого упражнения.</div>${ids.map(nxRow).join('')}</div>`);
- const card=box.querySelector('#nxCard');const ok=R=>{const id=R.dataset.nxr;nxSet(id,R.querySelector('input').value);R.outerHTML=nxRow(id);toast(nxGet(id)?'Подсказка сохранена':'Подсказка убрана')};
+ const card=box.querySelector('#nxCard');const ok=R=>{const id=R.dataset.nxr,v=R.querySelector('input').value,row=()=>{const q=card.querySelector('[data-nxr="'+id+'"]');if(q)q.outerHTML=nxRow(id)};if(!v.trim()&&nxGet(id)){delUndo('Подсказка убрана','n:'+nxKey(id),()=>{nxSet(id,'');row()},row);return}nxSet(id,v);row();if(v.trim())toast('Подсказка сохранена')};
  card.addEventListener('click',e=>{const b=e.target.closest('[data-nxed]');if(b){const R=b.closest('[data-nxr]');R.innerHTML=`<input maxlength="140" value="${esc(nxGet(R.dataset.nxr))}" placeholder="${esc(EX(R.dataset.nxr).n)}: подсказка" style="flex:1;margin:0"><button class="pill acc" data-nxok>OK</button>`;R.querySelector('input').focus();return}
   const o=e.target.closest('[data-nxok]');if(o)ok(o.closest('[data-nxr]'))});
  card.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-nxr] input')){e.preventDefault();ok(e.target.closest('[data-nxr]'))}})}
@@ -99,5 +99,5 @@ function retroSheet(k){const P=rtPeriods();let p=P.find(x=>x.k===k)||P[2];const 
 /* общие обработчики */
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
  const s=t.closest('[data-short]');if(s){e.stopPropagation();const c=S.cx.find(x=>x.id===s.dataset.short);if(c)shortSheet(c);return}
- const d=t.closest('[data-nxdel]');if(d){e.stopPropagation();nxSet(d.dataset.nxdel,'');if(typeof renderWo==='function')renderWo();toast('Подсказка убрана');return}
+ const d=t.closest('[data-nxdel]');if(d){e.stopPropagation();const id=d.dataset.nxdel,re=()=>{if(typeof renderWo==='function')renderWo()};delUndo('Подсказка убрана','n:'+nxKey(id),()=>{nxSet(id,'');re()},re);return}
  if(t.closest('#rtOpen')){e.stopPropagation();retroSheet('y')}},true);
