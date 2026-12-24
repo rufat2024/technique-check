@@ -38,13 +38,17 @@ function updBoxHtml(){const n=updNew(),st=updSt(),me=UPD_ME||{ver:APP_VER};
  return`<div class="card sgc" id="updApp" style="--c:#35c26b"><div class="row"><span class="sgi">✅</span><div class="sp"><b>NookFit ${esc(me.ver)}</b><div class="mut xs">свежая версия · ${updWhen(st.at)}</div></div></div></div>`}
 /* ---------- справочники ---------- */
 const catAuto=()=>S.settings.catAuto!==false;
-const catCount=k=>k==='food'?(typeof FOOD_DB!=='undefined'?FOOD_DB.length:0):k==='ex'?ALLX.length:TEMPLATES.length;
+const catCount=k=>k==='food'?(typeof FOOD_DB!=='undefined'?FOOD_DB.length:0):k==='ex'?ALLX.length:k==='eq'?EQ_SIMPLE.length+EQ_CARDIO.length+MACH_REF.length:TEMPLATES.length;
+/* справочник новее программы: n — сколько записей эта версия не поняла и пропустила, fmt — сервер перешёл на формат, которого она не знает */
+function catNeed(){const s=catRead().srv||{};return{n:CAT_KINDS.reduce((a,k)=>a+(CAT_SKIP[k]||0),0),fmt:s.fmt>CAT_FMT}}
+function catNeedHtml(){const q=catNeed();if(!q.n&&!q.fmt)return'';const nw=updNew();
+ return`<div class="tip" id="catNeed" style="margin-top:10px">${q.fmt?'<b>Справочникам нужна новая NookFit</b><div class="mut xs">Они перешли на новый формат, эта версия его не читает.':`<b>${q.n} ${plur(q.n,'запись ждёт','записи ждут','записей ждут')} новую NookFit</b><div class="mut xs">Эта версия их не понимает, остальное обновилось.`} ${nw?'Сначала обнови программу: кнопка «Обновить» выше.':'Появятся, когда выйдет и поставится новая версия.'}</div></div>`}
 /* какие справочники на сервере новее скачанных */
 function catStale(){const c=catRead(),sv=(c.srv&&c.srv.v)||{};return CAT_KINDS.filter(k=>sv[k]&&sv[k]!==(c[k]&&c[k].v))}
 const catDay=t=>{const d=new Date(t);return d.getDate()+' '+['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'][d.getMonth()]};
 function catBoxHtml(){const c=catRead(),stale=catStale();
- return`<div class="card" id="catBox"><h2>Справочники</h2><div class="mut xs" style="margin-top:3px">Твои продукты, упражнения и комплексы не меняются</div><div class="list" style="margin-top:6px">${CAT_KINDS.map(k=>{const N=CAT_NAME[k],old=stale.includes(k),at=c[k]&&c[k].at;
-  return`<div class="srow" data-cat="${k}"><span class="sgi" style="--c:${N[2]}">${N[0]}</span><div class="sp"><b>${N[1]}</b><div class="mut xs">${catCount(k)}${at?' · '+catDay(at):''}</div></div><span class="pill" style="${old?'color:var(--acc);font-weight:700':''}">${old?'новое':'свежие'}</span></div>`}).join('')}</div>
+ return`<div class="card" id="catBox"><h2>Справочники</h2><div class="mut xs" style="margin-top:3px">Твои записи и отмеченный инвентарь не меняются</div><div class="list" style="margin-top:6px">${CAT_KINDS.map(k=>{const N=CAT_NAME[k],old=stale.includes(k),at=c[k]&&c[k].at,part=!old&&CAT_SKIP[k]>0;
+  return`<div class="srow" data-cat="${k}"><span class="sgi" style="--c:${N[2]}">${N[0]}</span><div class="sp"><b>${N[1]}</b><div class="mut xs">${catCount(k)}${at?' · '+catDay(at):''}</div></div><span class="pill" style="${old?'color:var(--acc);font-weight:700':''}">${old?'новое':part?'частично':'свежие'}</span></div>`}).join('')}</div>${catNeedHtml()}
  ${stale.length?`<button class="btn" id="catGet" style="margin-top:12px">Обновить справочники</button>`:''}</div>
  <button class="btn sec" id="updChk" style="color:var(--acc);border:1.5px solid var(--acc);background:transparent;font-weight:700">Проверить</button>
  <div class="card" style="margin-top:12px"><div class="srow" style="border-top:0;padding-top:0"><div class="sp"><b>Автообновление</b><div class="mut xs">Справочники обновляются без вопросов</div></div><button class="tg ${catAuto()?'on':''}" id="catAutoTg" aria-label="переключить"></button></div>
@@ -52,11 +56,15 @@ function catBoxHtml(){const c=catRead(),stale=catStale();
 /* спросить сервер. get=true: скачать новое; иначе качаем сами только при включённом «Автообновление» */
 async function catCheck(get){const c=catRead();let j;
  try{const have=CAT_KINDS.map(k=>k+':'+((c[k]&&c[k].v)||'')).join(',');const r=await fetch(SERVER+'/api/cat?have='+encodeURIComponent(have)+'&get='+(get||catAuto()?1:0),{cache:'no-store'});if(!r.ok)throw new Error('http');j=await r.json()}catch(e){return null}
+ /* сервер перешёл на формат новее: ничего не берём, но запоминаем, чтобы экран попросил обновить программу */
+ if(j&&typeof j.fmt==='number'&&j.fmt>CAT_FMT){c.srv=Object.assign({v:{}},c.srv,{fmt:j.fmt,at:Date.now()});catWrite(c);return{got:0}}
  if(!j||j.fmt!==CAT_FMT||!j.v||typeof j.v!=='object')return{got:0};
- c.srv={v:{},at:Date.now()};CAT_KINDS.forEach(k=>{if(typeof j.v[k]==='string'&&/^[0-9a-f]{6,64}$/.test(j.v[k]))c.srv.v[k]=j.v[k]});
- let got=0;const res={};CAT_KINDS.forEach(k=>{const it=j.items&&j.items[k];if(!Array.isArray(it)||!c.srv.v[k]||it.length>5000)return;
+ c.srv={v:{},at:Date.now(),fmt:j.fmt};CAT_KINDS.forEach(k=>{if(typeof j.v[k]==='string'&&/^[0-9a-f]{6,64}$/.test(j.v[k]))c.srv.v[k]=j.v[k]});
+ let got=0;const res={};CAT_APPLY.forEach(k=>{const it=j.items&&j.items[k];if(!Array.isArray(it)||!c.srv.v[k]||it.length>5000)return;
   if(k==='ex')catKeepGone(c.ex&&c.ex.items,it);
   c[k]={fmt:CAT_FMT,v:c.srv.v[k],at:Date.now(),items:it};res[k]=catApply(k,it);got++});
+ /* пришёл инвентарь или упражнения, а зависящие от них справочники не менялись: накладываем их скачанную копию ещё раз, теперь поймётся больше */
+ if(got)['ex','cx'].forEach(k=>{if(!res[k]&&c[k]&&c[k].fmt===CAT_FMT)try{catApply(k,c[k].items)}catch(e){}});
  if(!catWrite(c)&&typeof dbgLog==='function')try{dbgLog('err','Справочники: не хватило места, чтобы сохранить копию')}catch(e){}
  if(got){try{if(typeof NUT_C!=='undefined')NUT_C=null}catch(e){}try{render()}catch(e){}if(typeof dbgLog==='function')try{dbgLog('info','Справочники обновлены: '+JSON.stringify(res))}catch(e){}}
  return{got,res}}

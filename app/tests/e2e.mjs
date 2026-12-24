@@ -2693,7 +2693,7 @@ await test('Справочники 5.99: скачиваются с сервер�
  await pg.click('#catAutoTg');ok(await ev(pg,()=>S.settings.catAuto===false),'«Автообновление» не выключилось');
  await ev(pg,()=>{S.cx.push({id:'c_t',name:'Мой',items:[{ex:'zz_test',sets:3,reps:10,w:10,rest:60}]});save()});
  cat={...cat,v:{...cat.v,ex:'bbbbbbbbbbb2'},items:{...cat.items,ex:cat.items.ex.filter(x=>x.id!=='zz_test').concat({id:'zz_two',n:'Второе с сервера',t:'core',eq:['none'],m:['abs'],m2:[],lv:1})}};
- await pg.click('#updChk');await pg.waitForTimeout(400);ok(await pg.isVisible('#catGet')&&(await pg.innerText('[data-cat=ex]')).includes('новое')&&(await pg.innerText('[data-cat=food]')).includes('свежие'),'устаревший справочник не помечен');
+ await pg.click('#updChk');await pg.waitForTimeout(400);ok(await pg.isVisible('#catGet')&&(await pg.innerText('[data-cat=ex]')).includes('новое')&&!(await pg.innerText('[data-cat=food]')).includes('новое'),'устаревший справочник не помечен');
  ok(await ev(pg,()=>EX('zz_two').n==='zz_two'),'при выключенном «Автообновление» скачалось само');
  await pg.click('nav [data-v=sum]');await pg.waitForSelector('#catCard');ok((await pg.innerText('#catCard')).includes('упражнения'),'карточка на «Сводке» не называет справочник');
  await pg.click('#catCard [data-upd=catget]');await pg.waitForTimeout(500);ok(await ev(pg,()=>EX('zz_two').n==='Второе с сервера'),'кнопка на «Сводке» не обновила');ok(!(await pg.isVisible('#catCard')),'карточка осталась после обновления');
@@ -2703,12 +2703,45 @@ await test('Справочники 5.99: скачиваются с сервер�
 
 await test('Справочники 5.99: справочник, собранный для сервера, совпадает с зашитым (ничего не теряется и не меняется)',async pg=>{
  await import('../../server/gen-data.mjs');const {CAT}=await import('../../server/src/cat.js?'+Date.now());
- const r=await pg.evaluate(C=>{const n={ex:ALLX.length,food:FOOD_DB.length,cx:TEMPLATES.length};const bad={ex:C.items.ex.filter(x=>!catCleanEx(x)).map(x=>x.id),food:C.items.food.filter(x=>!catCleanFood(x)).map(x=>x.n),cx:C.items.cx.filter(x=>!catCleanCx(x,id=>ALLX.some(e=>e.id===id))).map(x=>x.name)};
-  const snap=JSON.stringify([ALLX,FOOD_DB,TEMPLATES.map(t=>({...t,id:undefined}))]);const res={ex:catApply('ex',C.items.ex),food:catApply('food',C.items.food),cx:catApply('cx',C.items.cx)};
-  return{n,bad,res,same:snap===JSON.stringify([ALLX,FOOD_DB,TEMPLATES.map(t=>({...t,id:undefined}))]),cn:C.n}},CAT);
- ok(!r.bad.ex.length&&!r.bad.food.length&&!r.bad.cx.length,'приложение отвергает записи своего же справочника: '+JSON.stringify(r.bad));
- ok(r.cn.ex===r.n.ex&&r.cn.food===r.n.food&&r.cn.cx===r.n.cx,'на сервере другое число записей: '+JSON.stringify([r.cn,r.n]));
- ok(r.res.ex.add===0&&r.res.food.add===0&&r.res.cx.add===0,'наложение добавило записи: '+JSON.stringify(r.res));ok(r.same,'наложение своего же справочника изменило данные: '+JSON.stringify(r.res))});
+ const r=await pg.evaluate(C=>{const n={ex:ALLX.length,food:FOOD_DB.length,cx:TEMPLATES.length,eq:catCount('eq')};const bad={eq:C.items.eq.filter(x=>!catCleanEq(x)).map(x=>x.id),ex:C.items.ex.filter(x=>!catCleanEx(x)).map(x=>x.id),food:C.items.food.filter(x=>!catCleanFood(x)).map(x=>x.n),cx:C.items.cx.filter(x=>!catCleanCx(x,id=>ALLX.some(e=>e.id===id))).map(x=>x.name)};
+  const all=()=>JSON.stringify([ALLX,FOOD_DB,TEMPLATES.map(t=>({...t,id:undefined})),EQUIP,MACH_GRP,MACH_REF,MACH,EQ_MACH,EQ_SIMPLE,EQ_CARDIO,EQ_GYM,EQ_PH]);const snap=all();const res={eq:catApply('eq',C.items.eq),ex:catApply('ex',C.items.ex),food:catApply('food',C.items.food),cx:catApply('cx',C.items.cx)};
+  return{n,bad,res,same:snap===all(),cn:C.n}},CAT);
+ ok(!r.bad.ex.length&&!r.bad.food.length&&!r.bad.cx.length&&!r.bad.eq.length,'приложение отвергает записи своего же справочника: '+JSON.stringify(r.bad));
+ ok(r.cn.ex===r.n.ex&&r.cn.food===r.n.food&&r.cn.cx===r.n.cx&&r.cn.eq===r.n.eq,'на сервере другое число записей: '+JSON.stringify([r.cn,r.n]));
+ ok(r.res.ex.add===0&&r.res.food.add===0&&r.res.cx.add===0&&r.res.eq.add===0&&r.res.eq.upd===0&&!r.res.eq.skip&&!r.res.ex.skip&&!r.res.cx.skip,'наложение добавило записи: '+JSON.stringify(r.res));ok(r.same,'наложение своего же справочника изменило данные: '+JSON.stringify(r.res))});
+await test('Инвентарь 6.15: справочник инвентаря с сервера, упражнения с новым инвентарём, «нужна новая версия»',async pg=>{
+ const PH='img/Pushups/0.jpg',exB={id:'zz_bag',n:'Удары по мешку',t:'strength',eq:['zzbag'],m:['shoulders'],m2:[],lv:1},exM={id:'zz_m',n:'Жим в тест-тренажёре',t:'strength',eq:['mach'],mc:'zzmach',m:['chest'],m2:[],lv:1};
+ const good=[{id:'zzbag',n:'Мешок',k:'inv',gym:1,ph:PH},{id:'zzmach',n:'Тест-тренажёр',k:'mach',g:'zgrp',ph:PH},{id:'zgrp',n:'Тестовая группа',k:'grp'},{id:'db',n:'Гантели',k:'inv'}];
+ const evil=[{id:'db',n:'Взлом',k:'mach',g:'legs'},{id:'zzx',n:'Неизвестный вид',k:'ufo'},{id:'constructor',n:'Ловушка',k:'inv'}];
+ let cat={fmt:1,v:{food:'aaaaaaaaaaa1',ex:'bbbbbbbbbbb1',cx:'ccccccccccc1',eq:'ddddddddddd1'},items:{food:[],cx:[],ex:[exB,exM],eq:[]}},off=false;
+ await pg.route('https://podhod.rufat2005.workers.dev/**',rt=>{const u=new URL(rt.request().url());if(off)return rt.abort();
+  if(u.pathname==='/api/app/latest')return rt.fulfill({contentType:'application/json',body:'{"rel":null}'});
+  if(u.pathname==='/api/cat'){const have={};(u.searchParams.get('have')||'').split(',').forEach(x=>{const[k,v]=x.split(':');have[k]=v});const o={fmt:cat.fmt,v:cat.v};
+   if(u.searchParams.get('get')==='1'){o.items={};for(const k in cat.v)if(k in have&&have[k]!==cat.v[k])o.items[k]=cat.items[k]}return rt.fulfill({contentType:'application/json',body:JSON.stringify(o)})}
+  return rt.fulfill({status:401,contentType:'application/json',body:'{}'})});
+ const chk=async()=>{await pg.click('#updChk');await pg.waitForTimeout(500)};
+ await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');ok((await pg.innerText('[data-cat=eq]')).includes('Инвентарь'),'нет строки «Инвентарь»');
+ const n0=await ev(pg,()=>catCount('eq'));ok(n0>30&&(await pg.innerText('[data-cat=eq]')).includes(String(n0)),'в строке не то число: '+n0);
+ /* упражнения пришли раньше инвентаря: программа их не понимает, пропускает и говорит об этом */
+ await chk();let r=await ev(pg,()=>({a:EX('zz_bag').n,b:EX('zz_m').n,need:(document.getElementById('catNeed')||{}).innerText||'',row:document.querySelector('[data-cat=ex]').innerText}));
+ ok(r.a==='zz_bag'&&r.b==='zz_m','упражнение с незнакомым инвентарём или тренажёром принято: '+JSON.stringify(r));ok(/2 записи ждут/.test(r.need)&&r.row.includes('частично'),'не сказано, что записям нужна новая версия: '+JSON.stringify(r));
+ /* пришёл инвентарь: те же упражнения (их версия не менялась) теперь понятны; чужое и занятое не принято */
+ cat={...cat,v:{...cat.v,eq:'ddddddddddd2'},items:{...cat.items,eq:good.concat(evil)}};await chk();
+ r=await ev(pg,()=>({bag:EQUIP.zzbag,simple:EQ_SIMPLE.includes('zzbag'),gym:EQ_GYM.includes('zzbag'),ph:EQ_PH.zzbag,mach:MACH.zzmach,ref:MACH_REF.find(m=>m.id==='zzmach'),grp:MACH_GRP.zgrp,db:EQUIP.db,dbM:MACH.db,dbRef:MACH_REF.some(m=>m.id==='db'),zzx:EQUIP.zzx,con:Object.prototype.hasOwnProperty.call(EQUIP,'constructor'),
+  a:EX('zz_bag').n,b:EX('zz_m').mc,names:eqNames(EX('zz_m')).join(),tile:eqTile('zzbag',false,''),n:catCount('eq'),need:(document.getElementById('catNeed')||{}).innerText||'',rowE:document.querySelector('[data-cat=eq]').innerText,rowX:document.querySelector('[data-cat=ex]').innerText}));
+ ok(r.bag==='Мешок'&&r.simple&&r.gym&&r.ph&&r.mach==='Тест-тренажёр'&&r.ref&&r.ref.g==='zgrp'&&!r.ref.eq&&r.grp==='Тестовая группа','инвентарь с сервера не применился: '+JSON.stringify(r));
+ ok(r.db==='Гантели'&&r.dbM===undefined&&!r.dbRef&&r.zzx===undefined&&!r.con,'принята чужая или вредная запись инвентаря: '+JSON.stringify(r));
+ ok(r.a==='Удары по мешку'&&r.b==='zzmach'&&r.names==='Тест-тренажёр'&&r.tile.includes('Мешок'),'упражнения с новым инвентарём не появились: '+JSON.stringify(r));
+ ok(r.n===n0+2&&/3 записи ждут/.test(r.need)&&r.rowE.includes('частично')&&r.rowX.includes('свежие'),'счёт и пометки: '+JSON.stringify([r.n,r.need,r.rowE,r.rowX]));
+ /* в инвентаре новое можно отметить, отмеченное раньше не тронуто */
+ const eq0=await ev(pg,()=>JSON.stringify([S.profile.equip,S.inv&&S.inv.mach]));
+ /* всё понятно: предупреждения нет */
+ cat={...cat,v:{...cat.v,eq:'ddddddddddd3'},items:{...cat.items,eq:good}};await chk();ok(!(await pg.$('#catNeed'))&&(await pg.innerText('[data-cat=eq]')).includes('свежие'),'предупреждение осталось, хотя всё понятно');
+ ok(await ev(pg,()=>JSON.stringify([S.profile.equip,S.inv&&S.inv.mach]))===eq0,'отмеченный инвентарь пользователя изменился');
+ /* без интернета после перезапуска работает скачанная копия */
+ off=true;await pg.reload();await pg.waitForTimeout(800);r=await ev(pg,()=>({bag:EQUIP.zzbag,mach:MACH.zzmach,a:EX('zz_bag').n,b:EX('zz_m').mc}));ok(r.bag==='Мешок'&&r.mach==='Тест-тренажёр'&&r.a==='Удары по мешку'&&r.b==='zzmach','без интернета инвентарь не применился: '+JSON.stringify(r));
+ /* сервер перешёл на новый формат: ничего не ломается, экран просит обновить программу */
+ off=false;cat={...cat,fmt:2};await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');await chk();r=await ev(pg,()=>({need:(document.getElementById('catNeed')||{}).innerText||'',bag:EQUIP.zzbag}));ok(/новая NookFit/.test(r.need)&&/формат/.test(r.need)&&r.bag==='Мешок','новый формат: '+JSON.stringify(r))});
 await test('6.02: своё упражнение: создание, правка, фильтр «Свои», вес по сторонам, доступ ИИ',async pg=>{
  await ev(pg,()=>{S.custom=[];LF.mine=false;show('lib')});ok(!(await pg.$('#libBox [data-own]')),'фильтр «Свои» виден без своих упражнений');
  await pg.click('#libBox [data-newex]');await pg.waitForSelector('#nxOk');await pg.click('#nxOk');ok(await pg.isVisible('#nxOk'),'создалось без названия');

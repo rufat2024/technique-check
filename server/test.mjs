@@ -198,7 +198,14 @@ await t('справочники: читают все без входа, отда
  const ids=new Set(b.items.ex.map(e=>e.id));assert.equal(ids.size,b.items.ex.length,'повтор id');assert.ok(ids.has('squat')&&!b.items.ex.some(e=>/^u/.test(e.id)),'id на «u» заняты своими упражнениями');
  const g=b.items.food.find(x=>x.n==='Гречка варёная');assert.equal(g.id,'f_grechka_varenaya');assert.equal(g.k,110);assert.ok(g.fb>0,'клетчатка не подтянулась');
  assert.ok(b.items.cx.every(t=>t.id&&t.items.every(i=>ids.has(i.ex))));
- const c=(await call('/api/cat?get=1&have='+encodeURIComponent('food:'+a.v.food+',ex:старое,cx:'+a.v.cx))).body;assert.deepEqual(Object.keys(c.items),['ex']);
+ const c=(await call('/api/cat?get=1&have='+encodeURIComponent('food:'+a.v.food+',ex:старое,cx:'+a.v.cx))).body;assert.deepEqual(Object.keys(c.items),['ex'],'старая версия не называет инвентарь и не получает его');
+ /* инвентарь (6.15): отдаётся тем, кто его назвал; у каждого тренажёра подкатегория и фото, упражнения ссылаются только на известное */
+ const d=(await call('/api/cat?get=1&have='+encodeURIComponent('food:'+a.v.food+',ex:'+a.v.ex+',cx:'+a.v.cx+',eq:'))).body;assert.deepEqual(Object.keys(d.items),['eq']);
+ const E=d.items.eq,grp=new Set(E.filter(x=>x.k==='grp').map(x=>x.id)),eqs=new Set(E.filter(x=>x.k!=='grp'&&x.k!=='mach').map(x=>x.id)),mcs=new Set(E.filter(x=>x.k==='mach').map(x=>x.id));
+ assert.equal(a.n.eq,E.filter(x=>x.k!=='grp'&&x.k!=='base').length);assert.ok(a.n.eq>30&&eqs.has('db')&&eqs.has('none')&&eqs.has('cable')&&mcs.has('legpress'));
+ assert.ok(E.filter(x=>x.k==='mach'||x.k==='eqm').every(x=>grp.has(x.g)&&x.ph),'тренажёр без подкатегории или фото');
+ assert.ok(b.items.ex.every(e=>e.eq.every(q=>eqs.has(q))&&(!e.mc||mcs.has(e.mc))),'упражнение ссылается на неизвестный инвентарь');
+ assert.equal((await call('/api/cat?get=1&have='+encodeURIComponent('eq:'+a.v.eq))).body.items.eq,undefined);
  assert.notEqual((await call('/api/cat',{method:'POST',token:env.PODHOD_TOKEN,body:{}})).status,200)});
 await t('свои упражнения по MCP: save_exercise, list_exercises, комплекс, удаление, галочки',async()=>{const g=(await call('/api/state',{token:B.token})).body;const s=g.state;s.share={...(s.share||{}),edit:true,plan:true,w_plan:true,w_hist:true};delete s.share.ex;delete s.share.w_ex;s.custom=[{id:'uold',n:'Моя тяга',custom:true,t:'strength',eq:['db'],m:['lats'],m2:[],lv:1,p:'row',tips:[],bad:[]}];s.cx=[];s.hist=[];
  await call('/api/state',{method:'PUT',token:B.token,body:{state:s,force:true}});const J=r=>JSON.parse(r.body.result.content[0].text);
