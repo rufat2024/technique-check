@@ -26,7 +26,7 @@ function shortSheet(c){if(S.active){toast('Сначала закончи тек�
    el.querySelectorAll('[data-shm]').forEach(b=>b.onclick=()=>{m=+b.dataset.shm;draw()});
    el.querySelector('#shGo').onclick=async()=>{closeSheet();await startItems(c.name,r.items,c.id);
     /* цель упражнения остаётся плановой: короткая тренировка не повод менять веса */
-    if(S.active){S.active.short={from,to:r.est};S.active.ex.forEach(e=>{const o=c.items.find(i=>i.ex===e.id);if(o&&e.kind!=='cardio')e.target=o.reps});save()}}})};
+    if(S.active){S.active.short={from,to:r.est};S.active.ex.forEach(e=>{const o=c.items.find(i=>i.ex===e.id);if(o&&e.kind!=='cardio'){e.target=o.reps;/* подходов меньше, чем в плане: «всё чисто» по такому упражнению не засчитываем */if(e.sets.length<o.sets)e.cut=1}});save()}}})};
  draw()}
 {const f=window.renderHome;if(typeof f==='function')window.renderHome=function(){const r=f.apply(this,arguments);
  try{document.querySelectorAll('#v-home [data-act="start"][data-cx]').forEach(b=>{const nx=b.nextElementSibling;if(nx&&nx.dataset&&nx.dataset.short!=null)return;/* повтор уже сделанного: без «Мало времени», только через подтверждение */if(b.dataset.again!=null)return;const c=S.cx.find(x=>x.id===b.dataset.cx);if(!c||woxEst(c.items)<=15)return;
