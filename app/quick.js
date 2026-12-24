@@ -120,6 +120,6 @@ if(document.readyState==='complete')qaFab();
 (function(){let y0=0,tm=0;addEventListener('scroll',()=>{const b=$('qaFab');if(!b)return;const y=scrollY;if(y>y0+6&&y>80)b.classList.add('qahide');else if(y<y0-6)b.classList.remove('qahide');y0=y;clearTimeout(tm);tm=setTimeout(()=>b.classList.remove('qahide'),1200)},{passive:true})})();
 
 /* в «Упражнениях» и справочнике еды справа стоит столбец звёзд: «+» там слева, иначе нажатие на звезду открывало «Добавить» (отчёт 5.44, R8) */
-function qaSide(){const b=$('qaFab');if(b)b.classList.toggle('qaleft',view==='lib'||(view==='eat'&&FT==='ref'))}
+function qaSide(){const b=$('qaFab');if(b)b.classList.toggle('qaleft',view==='lib'||(view==='eat'&&FT==='ref')||(view==='me'&&typeof meGrp!=='undefined'&&meGrp==='upd'))}/* в «Обновлениях» справа переключатели */
 {const s0=show;show=function(){const r=s0.apply(this,arguments);qaSide();return r};const f0=renderFood;renderFood=function(){const r=f0.apply(this,arguments);qaSide();return r}}
 window.addEventListener('load',()=>setTimeout(qaSide,0));

@@ -141,7 +141,7 @@ const EX_ANI=new Set(['bench','press','triceps','rdl','curl','bike','row','goble
 const artAnim=e=>`<div class="xf" style="aspect-ratio:1/1;max-height:340px;margin:0 auto"><img src="img/ex/${e.id}-0.webp" alt=""><img src="img/ex/${e.id}-1.webp" alt="" class="b"></div>`;
 /* фото своего упражнения: только картинка, сделанная приложением */
 const exPh=e=>e&&e.custom&&/^data:image\/jpeg;base64,[\w+/=]+$/.test(e.ph||'')?e.ph:'';
-const thumb=e=>exPh(e)?`<img src="${exPh(e)}" alt="">`:EX_ANI.has(e.id)?`<img class="exart" src="img/an/${e.id}.webp" loading="lazy" alt="">`:EX_ART.has(e.id)?`<img class="exart" src="img/ex/${e.id}-1.webp" loading="lazy" alt="">`:e.img&&!hasAnim(e)?`<img src="img/${e.img}/0.jpg" loading="lazy" alt="">`:svgFig(e);
+const thumb=e=>exPh(e)?`<img src="${exPh(e)}" alt="">`:EX_ANI.has(e.id)?`<img class="exart" src="img/at/${e.id}.webp" loading="lazy" alt="">`/* в списках неподвижный кадр анимации: он лежит в приложении (app/build/an_thumbs.py) */:EX_ART.has(e.id)?`<img class="exart" src="img/ex/${e.id}-1.webp" loading="lazy" alt="">`:e.img&&!hasAnim(e)?`<img src="img/${e.img}/0.jpg" loading="lazy" alt="">`:svgFig(e);
 const photoAnim=e=>`<div class="xf"><img src="img/${e.img}/0.jpg" alt=""><img src="img/${e.img}/1.jpg" alt="" class="b"></div>`;
 const heroImg=(items,seed)=>{const L=items.map(i=>EX(i.ex)).filter(e=>e.img);if(!L.length)return'';let h=0;for(const c of String(seed||''))h=(h*31+c.charCodeAt(0))>>>0;const E=L[h%L.length],fb=`img/${E.img}/${h%2}.jpg`;return typeof cvKey==='function'?`<div class="himg"><img src="img/cover/${cvKey(items,seed)}.webp" data-fb="${fb}" onerror="this.onerror=null;this.src=this.dataset.fb" alt=""></div>`:`<div class="himg"><img src="${fb}" alt=""></div>`};
 let animRaf=null;
@@ -172,7 +172,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='6.15';
+const APP_VER='6.16';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;

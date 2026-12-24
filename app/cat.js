@@ -93,7 +93,7 @@ function catLate(){try{mediaPrefetch();document.addEventListener('visibilitychan
    Качается только то, что назвал справочник; настройка «Только Wi-Fi» не даёт тратить мобильный интернет. */
 const MEDIA_BASE='https://raw.githubusercontent.com/rufat2024/technique-check/main/app/';/* при переезде на свой сервис меняется только этот адрес */
 const CAT_MEDIA=new Set(),CAT_AN=new Set(),CAT_ART=new Set(),MEDIA_URL=new Map(),MEDIA_JOB=new Map();
-function catMediaNote(x,o){if(x.an===1){CAT_AN.add(o.id);CAT_MEDIA.add('img/an/'+o.id+'.webp')}if(x.art===1){CAT_ART.add(o.id);CAT_MEDIA.add('img/ex/'+o.id+'-0.webp');CAT_MEDIA.add('img/ex/'+o.id+'-1.webp')}if(x.ph===1&&o.img){CAT_MEDIA.add('img/'+o.img+'/0.jpg');CAT_MEDIA.add('img/'+o.img+'/1.jpg')}}
+function catMediaNote(x,o){if(x.an===1){CAT_AN.add(o.id);CAT_MEDIA.add('img/an/'+o.id+'.webp');if(x.at===1)CAT_MEDIA.add('img/at/'+o.id+'.webp')}if(x.art===1){CAT_ART.add(o.id);CAT_MEDIA.add('img/ex/'+o.id+'-0.webp');CAT_MEDIA.add('img/ex/'+o.id+'-1.webp')}if(x.ph===1&&o.img){CAT_MEDIA.add('img/'+o.img+'/0.jpg');CAT_MEDIA.add('img/'+o.img+'/1.jpg')}}
 /* приложение показывает анимацию и рисунок по своим спискам: дополняем их тем, что обещал сервер */
 function catMediaSync(){try{if(typeof EX_ANI!=='undefined')CAT_AN.forEach(id=>EX_ANI.add(id));if(typeof EX_ART!=='undefined')CAT_ART.forEach(id=>EX_ART.add(id))}catch(e){}}
 const mediaWifi=()=>typeof S==='undefined'||!S.settings||S.settings.mediaWifi!==false;
@@ -111,13 +111,17 @@ function mediaGet(path,only){if(MEDIA_URL.has(path))return Promise.resolve(MEDIA
    Файлов img/an в APK больше нет. Анимации упражнений из своих комплексов скачиваются заранее, остальные — когда
    упражнение открыли (карточка, экран тренировки). В списках показывается уже скачанная анимация, а пока её нет —
    рисунок, фото или фигурка упражнения. */
+/* img/at/<id>.webp — неподвижный кадр анимации для списков (6.16): лежит в приложении, у новых упражнений с сервера подгружается */
+const mediaAtId=p=>{const m=/^img\/at\/([a-z0-9_]+)\.webp$/.exec(p);return m?m[1]:null};
 const mediaAnId=p=>{const m=/^img\/an\/([a-z0-9_]+)\.webp$/.exec(p);return m?m[1]:null};
 const mediaIsAn=id=>!!id&&typeof EX_ANI!=='undefined'&&EX_ANI.has(id);
 function mediaMine(){const ids=new Set();try{(S.cx||[]).forEach(c=>(c.items||[]).forEach(i=>ids.add(i.ex)));if(S.active&&S.active.ex)S.active.ex.forEach(e=>ids.add(e.id))}catch(e){}return ids}
-function mediaFallback(im,id){try{if(typeof EX_ART!=='undefined'&&EX_ART.has(id)){im.src='img/ex/'+id+'-1.webp';return}const E=EX(id);if(E&&E.img){im.src='img/'+E.img+'/0.jpg';return}if(typeof svgFig==='function'){im.outerHTML=svgFig(E);return}}catch(e){}try{im.dispatchEvent(new Event('error'))}catch(x){}}
+function mediaFallback(im,id){try{if(!im.dataset.at&&mediaIsAn(id)){im.dataset.at='1';delete im.dataset.mx;im.src='img/at/'+id+'.webp';return}if(typeof EX_ART!=='undefined'&&EX_ART.has(id)){im.src='img/ex/'+id+'-1.webp';return}const E=EX(id);if(E&&E.img){im.src='img/'+E.img+'/0.jpg';return}if(typeof svgFig==='function'){im.outerHTML=svgFig(E);return}}catch(e){}try{im.dispatchEvent(new Event('error'))}catch(x){}}
 /* картинка не нашлась в приложении: подставляем скачанную; не вышло — рисунок, фото или обычная замена */
-document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG'||im.dataset.mx)return;const p=mediaPath(im.getAttribute('src')||'');if(!p)return;const id=mediaAnId(p),an=mediaIsAn(id);if(!an&&!CAT_MEDIA.has(p))return;
+document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG'||im.dataset.mx)return;const p=mediaPath(im.getAttribute('src')||'');if(!p)return;const id=mediaAnId(p),an=mediaIsAn(id),at=mediaAtId(p);if(!an&&!at&&!CAT_MEDIA.has(p))return;
  e.stopImmediatePropagation();im.dataset.mx='1';im.style.visibility='hidden';
+ /* кадра нет в приложении: берём обещанный сервером, иначе уже скачанную анимацию, иначе рисунок, фото или фигурку */
+ if(at){im.dataset.at='1';const show=u=>{im.src=u;im.style.visibility=''};(CAT_MEDIA.has(p)?mediaGet(p):Promise.reject()).then(show).catch(()=>mediaGet('img/an/'+at+'.webp',true).then(show)).catch(()=>{im.style.visibility='';mediaFallback(im,at)});return}
  /* анимацию качаем, когда упражнение открыто (карточка, тренировка) или стоит в своём комплексе; в списках берём только скачанное */
  const only=an&&!(im.classList.contains('exani')||mediaMine().has(id));
  mediaGet(p,only).then(u=>{im.src=u;im.style.visibility=''}).catch(()=>{im.style.visibility='';if(an)mediaFallback(im,id);else try{im.dispatchEvent(new Event('error'))}catch(x){}})},true);
