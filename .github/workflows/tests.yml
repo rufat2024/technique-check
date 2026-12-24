@@ -32,6 +32,7 @@ jobs:
         run: |
           mkdir -p /tmp/pwt && cd /tmp/pwt && npm init -y >/dev/null && npm i playwright@1.63.0 >/dev/null
           npx playwright install --with-deps chromium >/dev/null
+          # широкий шрифт (WIDE) можно включить для проверки вёрстки: WIDE=0.4 node app/tests/e2e.mjs
           cd $GITHUB_WORKSPACE && SHARD=${{ matrix.part }}/4 PW_PATH=/tmp/pwt/node_modules/playwright node app/tests/e2e.mjs
       - uses: actions/upload-artifact@v4
         if: failure()
