@@ -1214,7 +1214,7 @@ await test('«Назад» во время отдыха не отменяет о
  await ev(pg,async()=>{S.settings.camSet=false;await startItems('Тест',[{ex:'curl',sets:3,reps:10,w:10,rest:60}],null)});await pg.waitForTimeout(300);
  await ev(pg,()=>startRest(60));await pg.waitForTimeout(200);ok(await ev(pg,()=>backKey()),'«Назад» не обработан');await pg.waitForTimeout(200);
  ok(!(await pg.isVisible('#wo.on'))&&await ev(pg,()=>!!(S.active&&S.active.rest)),'«Назад» отменил отдых');
- await ev(pg,()=>{S.active.rest.end=Date.now()+40000;openWorkout()});await pg.waitForTimeout(300);ok(await pg.isVisible('#rest.on'),'отдых не вернулся при открытии тренировки');
+ await ev(pg,()=>{rest.end=S.active.rest.end=Date.now()+40000;openWorkout()});await pg.waitForTimeout(300);ok(await pg.isVisible('#rest.on'),'отдых не вернулся при открытии тренировки');
  const left=await ev(pg,()=>Math.round((rest.end-Date.now())/1000));ok(left>35&&left<=40,'отдых вернулся не с тем временем: '+left);
  await ev(pg,()=>{stopRest();S.active=null;closeFull('wo')});
  /* проверка техники во встроенном режиме: тела нет в кадре дольше 4 с, просьба уходит приложению */

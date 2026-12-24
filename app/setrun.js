@@ -4,7 +4,7 @@ function srCamId(E,e){return e.kind==='cardio'?null:(E.chk||(e.kind==='reps'?'au
 function camPrefs(){try{if(localStorage.getItem('podhod-chk-facing-ch')){S.settings.camFace=localStorage.getItem('podhod-chk-facing')||'environment';localStorage.removeItem('podhod-chk-facing-ch');save()}localStorage.setItem('podhod-chk-facing',S.settings.camFace||'environment');localStorage.setItem('podhod-chk-voice',S.settings.camVoice===false?'0':'1')}catch(e){}}
 function setRun(i,j){const a=S.active;if(!a||!a.ex[i]||!a.ex[i].sets[j])return;const e=a.ex[i],E=EX(e.id);if(e.kind==='cardio')return;if($('rest').classList.contains('on'))stopRest();closeSheet();
  const cid=srCamId(E,e);SR={i,j,cid,cam:!!cid&&S.settings.camIn!==false&&!a.nocam&&!(typeof pmNo==='function'&&pmNo('cam')),t0:0,reps:0,good:0,last:'',over:false};if(!SR.cam)srGo();srDraw();try{$('wo').scrollTop=0}catch(e){}}
-function srGo(){if(!SR||SR.t0)return;SR.t0=Date.now();beep(1,660,.1)}
+function srGo(){if(!SR||SR.t0)return;SR.t0=Date.now();/* начал подход: тоже отметка, что занимаешься */if(S.active&&S.active.last)woMark();beep(1,660,.1)}
 function srDraw(){camPrefs();renderWoBase();const sc=$('srCamT');if($('srCancel'))$('srCancel').onclick=srCancel;if($('srDone'))$('srDone').onclick=()=>srFinish(false);
  if(sc)sc.onclick=()=>{if(S.active)delete S.active.nocam;S.settings.camIn=!SR.cam;save();SR.cam=!SR.cam;SR.reps=0;if(!SR.cam)srGo();srDraw()};try{$('wo').scrollTop=0}catch(e){}
  clearInterval(srDraw.t);srDraw.t=setInterval(srTick,250);srTick()}
