@@ -24,7 +24,7 @@ function slData(rec,prs){const V=recVol(rec),min=Math.max(1,Math.round((rec.dur|
   const x={n:E?E.n:e.id,sets:dn.length,ton,t,car};if(!car&&(!best||ton>best.ton||(!ton&&!best.ton&&dn.length>best.sets)))best=x;return x}).filter(x=>x.sets);
  const prev=S.hist.filter(h=>h!==rec&&h.cx&&h.cx===rec.cx&&(h.ts||0)<(rec.ts||Infinity)).slice(-1)[0],pv=prev?recVol(prev).v:0,ts=rec.ts||new Date(rec.date+'T19:00').getTime();
  return{title:rec.title||'Тренировка',date:rec.date,min,kcal,V,L,best,prs:prs||[],cmp:pv&&V.v?Math.round((V.v/pv-1)*100):null,
-  mus:Object.entries(mus).sort((a,b)=>b[1]-a[1]).slice(0,4),wk:S.hist.filter(h=>{const t=h.ts||new Date(h.date+'T19:00').getTime();return t<=ts&&ts-t<7*864e5&&(h===rec||!woFrag(h))}).length}}
+  mus:Object.entries(mus).sort((a,b)=>b[1]-a[1]).slice(0,4),wk:S.hist.filter(h=>{const t=h.ts||new Date(h.date+'T19:00').getTime();return t<=ts&&ts-t<7*864e5&&(h===rec||!woFrag(h)&&!h.log)}).length}}
 const slTon=v=>v>=1000?num((v/1000).toFixed(1))+' т':Math.round(v)+' кг';
 function slList(D){const big=(v,l)=>`<div class="slq"><b>${v}</b><span>${l}</span></div>`,S1=[];
  S1.push({c:['#1f2340','#3b2f6b'],h:`<div class="sle">🏅</div><h1>${esc(D.title)}</h1><div class="slm">${dshort(D.date)}</div><div class="slg">${big(D.min+' мин','время')}${D.kcal?big(D.kcal,'ккал'):''}${D.V.n?big(D.V.n,plur(D.V.n,'подход','подхода','подходов')):''}</div>`});

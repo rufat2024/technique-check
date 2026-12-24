@@ -55,17 +55,17 @@ const RT_MON=['янв','фев','мар','апр','май','июн','июл','а
 function rtPeriods(){const t=today(),y=+t.slice(0,4),mo=+t.slice(5,7);const pm=mo===1?[y-1,12]:[y,mo-1];const p2=n=>String(n).padStart(2,'0');const end=(yy,mm)=>ds(new Date(yy,mm,0,12));
  return[{k:'m',t:'Этот месяц',name:RT_MONF[mo-1]+' '+y,from:`${y}-${p2(mo)}-01`,to:end(y,mo),mode:'m'},{k:'pm',t:'Прошлый месяц',name:RT_MONF[pm[1]-1]+' '+pm[0],from:`${pm[0]}-${p2(pm[1])}-01`,to:end(pm[0],pm[1]),mode:'m'},
   {k:'y',t:'Этот год',name:String(y),from:`${y}-01-01`,to:`${y}-12-31`,mode:'y'},{k:'py',t:'Прошлый год',name:String(y-1),from:`${y-1}-01-01`,to:`${y-1}-12-31`,mode:'y'}]}
-function retro(p){const H=S.hist.filter(h=>h&&h.date>=p.from&&h.date<=p.to&&!h.part&&!woFrag(h));const days=new Set(H.map(h=>h.date));let min=0,vol=0,sets=0,kc=0;
+function retro(p){const H=S.hist.filter(h=>h&&h.date>=p.from&&h.date<=p.to&&!h.part&&!woFrag(h)),/* «Записи» идут в тоннаж, но не в число тренировок */T=H.filter(h=>!h.log);const days=new Set(T.map(h=>h.date));let min=0,vol=0,sets=0,kc=0;
  H.forEach(h=>{min+=(h.dur||0)/60;const V=recVol(h);vol+=V.v;sets+=V.n;kc+=histKcal(h)||0});
- const weeks=new Set(H.map(h=>weekStart(h.date))).size;
- let bars;if(p.mode==='y'){bars=RT_MON.map((l,i)=>({l,v:H.filter(h=>+h.date.slice(5,7)===i+1).length}))}
- else{const W=[];for(let d=weekStart(p.from);d<=p.to;){W.push(d);const x=new Date(d+'T12:00');x.setDate(x.getDate()+7);d=ds(x)}bars=W.map(w=>({l:dshort(w<p.from?p.from:w),v:H.filter(h=>weekStart(h.date)===w).length}))}
+ const weeks=new Set(T.map(h=>weekStart(h.date))).size;
+ let bars;if(p.mode==='y'){bars=RT_MON.map((l,i)=>({l,v:T.filter(h=>+h.date.slice(5,7)===i+1).length}))}
+ else{const W=[];for(let d=weekStart(p.from);d<=p.to;){W.push(d);const x=new Date(d+'T12:00');x.setDate(x.getDate()+7);d=ds(x)}bars=W.map(w=>({l:dshort(w<p.from?p.from:w),v:T.filter(h=>weekStart(h.date)===w).length}))}
  const cnt={};H.forEach(h=>new Set((h.ex||[]).map(e=>e.id)).forEach(id=>cnt[id]=(cnt[id]||0)+1));const fav=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([id,n])=>({id,n}));
  /* прогресс одного и того же упражнения (тот же id): лучший вес в первой и последней тренировке периода */
  const wb={};H.forEach(h=>(h.ex||[]).forEach(e=>{if(e.kind==='cardio'||e.kind==='time')return;const w=Math.max(0,...e.sets.filter(s=>s.done!==false).map(s=>s.w||0));if(w>0)(wb[e.id]=wb[e.id]||[]).push(w)}));
  let prog=null;Object.entries(wb).filter(([,a])=>a.length>=2).sort((a,b)=>b[1].length-a[1].length).slice(0,1).forEach(([id,a])=>prog={id,a:a[0],b:a[a.length-1]});
- return{n:H.length,days:days.size,min:Math.round(min),vol:Math.round(vol),sets,kc:Math.round(kc),weeks,bars,fav,prog}}
-function rtHtml(p,R){if(!R.n)return`<div class="mut" style="padding:16px 0;text-align:center">За ${p.mode==='y'?'этот год':'этот месяц'} тренировок нет.</div>`;
+ return{n:T.length,days:days.size,min:Math.round(min),vol:Math.round(vol),sets,kc:Math.round(kc),weeks,bars,fav,prog}}
+function rtHtml(p,R){if(!R.n&&!R.sets)return`<div class="mut" style="padding:16px 0;text-align:center">За ${p.mode==='y'?'этот год':'этот месяц'} тренировок нет.</div>`;
  const tile=(e,v,s,c)=>`<div class="wot" style="--c:${c}"><span class="mut xs">${e} ${s}</span><b>${v}</b></div>`;const mx=Math.max(1,...R.bars.map(b=>b.v));
  return`<div class="wotr" style="margin-top:10px">${tile('🏋',R.n,plur(R.n,'тренировка','тренировки','тренировок'),'#5b6cf0')}${tile('⏱',R.min>=120?Math.round(R.min/60)+' ч':R.min+' мин','всего','#3a9be8')}${tile('📅',R.weeks,plur(R.weeks,'неделя','недели','недель')+' с занятиями','#35c26b')}</div>
  ${R.vol?`<div class="wotr">${tile('🏋',R.vol>=1000?num((R.vol/1000).toFixed(1))+' т':R.vol+' кг','поднято','#8b6cf0')}${tile('🔥',R.kc?R.kc.toLocaleString('ru-RU'):'—','ккал','#f5683c')}${tile('✓',R.sets,'подходов','#f2a33c')}</div>`:''}
