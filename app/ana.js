@@ -160,7 +160,7 @@ function anWeekHtml(){const ws=AN.wk||anWeekDef(),R=anWeek(ws),cur=weekStart(tod
  ${!T.length?`<div class="emp"><span>📅</span><b>За эту неделю данных нет</b></div>`:''}
  <div class="srow card" style="margin-top:12px"><div class="sp">🔔 Напоминать об итогах<div class="mut xs">в понедельник в 10:00</div></div><button class="tg ${rw?'on':''}" id="anRem" aria-label="напоминание об итогах недели"></button></div>`}
 /* первый день с данными в приложении: неделю до него не показываем и за неё не ругаем */
-function anFirst(){let f='';const put=d=>{if(d&&(!f||d<f))f=d};try{(S.hist||[]).forEach(h=>put(h.date));(S.meas||[]).forEach(m=>put(m.date));put(S.planFrom);Object.entries((S.food&&S.food.days)||{}).forEach(([d,x])=>{if(x&&((x.items||[]).length||x.water))put(d)})}catch(e){}return f}
+function anFirst(){let f='';const put=d=>{if(/^\d{4}-\d\d-\d\d$/.test(d)&&(!f||d<f))f=d};try{(S.hist||[]).forEach(h=>put(h.date));(S.meas||[]).forEach(m=>put(m.date));put(S.planFrom);Object.entries((S.food&&S.food.days)||{}).forEach(([d,x])=>{if(x&&((x.items||[]).length||x.water))put(d)})}catch(e){}return f}
 function anWeekDef(){const cur=weekStart(today());if(dow()===6)return cur;const f=anFirst();return!f||f>=cur?cur:dShift(cur,-7)}
 
 /* ===== экран «Анализ» ===== */
