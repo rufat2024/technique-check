@@ -31,6 +31,35 @@ function restoreSettings(st){const now=Date.now(),from=st.settings||{};S.fmt=S.f
  fixSettings(S);save();applyTheme();render();setupRemind()}
 const askRestore=()=>new Promise(res=>{let done=0;const end=v=>{if(!done){done=1;res(v)}};sheet(`<h2>Что вернуть?</h2><button class="btn" data-rw="set" style="margin-top:14px">Настройки</button><div class="mut xs" style="margin-top:6px">Разделы, тема, напоминания, цели и избранная еда. Записи останутся как сейчас.</div><button class="btn sec" data-rw="all" style="margin-top:14px">Всё целиком</button><div class="mut xs" style="margin-top:6px">Записи и настройки на момент копии.</div><button class="btn sec" data-rw="" style="margin-top:14px">Отмена</button>`,
  el=>el.addEventListener('click',e=>{const b=e.target.closest('[data-rw]');if(b){closeSheet();end(b.dataset.rw)}}))});
+/* ===== Замена данных копией: из файла, из авто-копии, из облака (6.26) =====
+   Вход, номер правки и хеши записей остаются от этого телефона. По хешам сохранение отметит удалённым всё, чего в копии нет,
+   а записям копии ставятся свежие отметки. Поэтому облако и другие телефоны принимают возврат, а не отменяют его слиянием */
+const COPY_OWN=['sync','_rv','rev','dirty','updated','active','photos'];
+/* файл-копия: без входа в аккаунт и адреса MCP, по ним чужой человек открыл бы все данные в облаке */
+function stateFile(){saveFlush();const o=clone(S);COPY_OWN.forEach(k=>delete o[k]);return JSON.stringify(o)}
+/* копия годится, если в ней есть тренировки списком; разделы не того вида отбрасываются, чтобы не сломать запуск */
+function copyClean(d){if(!d||typeof d!=='object'||!Array.isArray(d.hist))return null;d=Object.assign({},d);COPY_OWN.forEach(k=>delete d[k]);
+ const D=defaults(),kind=v=>Array.isArray(v)?'a':v===null?'n':typeof v,obj=x=>!!x&&typeof x==='object'&&!Array.isArray(x),day=x=>/^\d{4}-\d\d-\d\d$/.test(String(x));
+ for(const k in d)if(d[k]==null||k in D&&D[k]!==null&&kind(D[k])!==kind(d[k]))delete d[k];
+ ['food','life','habits','health','himp','share','fmt','nmt','tomb','inv'].forEach(k=>{if(d[k]!=null&&!obj(d[k]))delete d[k]});
+ d.hist=d.hist.filter(h=>obj(h)&&day(h.date)).map(h=>Array.isArray(h.ex)?h:Object.assign({},h,{ex:[]}));
+ if(d.meas)d.meas=d.meas.filter(m=>obj(m)&&day(m.date));if(d.cx)d.cx=d.cx.filter(c=>obj(c)&&c.id&&Array.isArray(c.items));if(d.custom)d.custom=d.custom.filter(x=>obj(x)&&x.id&&x.n);
+ if(d.food&&d.food.days){const o={};for(const k in d.food.days){const y=d.food.days[k];if(day(k)&&obj(y))o[k]=Array.isArray(y.items)?y:Object.assign({},y,{items:[]})}d.food=Object.assign({},d.food,{days:o})}
+ return d}
+const copyNote=()=>'Записанное позже пропадёт с телефона'+(syncOn()?' и из облака':'')+'. Прежние данные останутся в «Авто-копиях».';
+const copyDone=(r,t)=>r==='wait'?t+'. В облако уйдёт, когда появится связь':t;
+async function copyApply(d,o){o=o||{};saveFlush();
+ /* в облаке могло появиться то, чего этот телефон не видел: оно тоже заменяется, а прежнее остаётся в «Копиях в облаке» */
+ let cloud=null;if(syncOn())try{const r=await Promise.race([api('/api/state'),new Promise(q=>setTimeout(()=>q(null),8000))]);if(r&&r.status===200&&r.body&&r.body.state)cloud=r.body}catch(e){}
+ saveFlush();await DBS.before(JSON.stringify(S));
+ const h0=S.health,own=S.settings||{},keep={sync:S.sync,active:o.active?S.active:null,_rv:S._rv,rev:S.rev},tomb=Object.assign({},d.tomb||{},S.tomb||{}),D=defaults();
+ const N=Object.assign(D,clone(d),keep);N.flags=N.flags||{};N.flags.ach=N.flags.ach||[];N.tomb=tomb;S=N;srcKeep(h0);S.onb=true;fixSettings(S);
+ /* браслет, весы, камера и окно относятся к этому телефону, из копии берутся, только если здесь их не настраивали */
+ RV_SET_LOCAL.forEach(k=>{if(k in own)S.settings[k]=own[k]});
+ const now=Date.now(),have=new Set();rvList(S).forEach(([t,k,x])=>{const id=t+':'+k;have.add(id);delete S.tomb[id];rvSetMt(S,t,k,x,now)});
+ if(cloud&&cloud.updated>(S.sync.base||0)){rvList(cloud.state).forEach(([t,k])=>{const id=t+':'+k;if(!have.has(id))S.tomb[id]=now});S.sync.base=cloud.updated}
+ delete S.sync.take;syncConf=[];save();saveFlush();applyTheme();render();try{if(typeof setupRemind==='function')setupRemind()}catch(e){}
+ if(!syncOn())return'ok';await push();for(let i=0;i<80&&syncBusy;i++)await new Promise(q=>setTimeout(q,100));return S.dirty?'wait':'ok'}
 async function cloudVersions(){if(!syncOn()){toast('Сначала войди в аккаунт');return}let r;try{r=await api('/api/versions')}catch(e){toast('Нет связи с сервером');return}if(r.status!==200){toast('Сервер не отдал копии');return}
  const V=(r.body&&r.body.versions)||[];
  sheet(`<h2>Копии в облаке</h2><div class="mut sm">Сервер хранит копии за 30 дней: последние 40 и по одной на каждый день. Выбери, на какую вернуться.</div>${V.length?`<div class="list" style="margin-top:8px">${V.map((v,i)=>`<div class="row"><div class="sp"><b>${esc(bkWhen(v.updated))}</b><div class="mut xs">${esc(srcName(v.src))} · тренировок ${v.info.hist||0} · замеров ${v.info.meas||0} · дней питания ${v.info.food||0}</div></div>${i?`<button class="pill acc" data-cv="${v.updated}">Вернуть</button>`:'<span class="pill">сейчас</span>'}</div>`).join('')}</div>`:'<div class="mut sm" style="margin-top:12px">Копий пока нет: появятся после следующей синхронизации.</div>'}<button class="btn sec" data-close style="margin-top:12px">Закрыть</button>`,
@@ -38,10 +67,7 @@ async function cloudVersions(){if(!syncOn()){toast('Сначала войди в
    if(what==='set'){let g;try{g=await api('/api/versions/'+b.dataset.cv)}catch(x){toast('Нет связи с сервером');return}if(g.status!==200||!g.body||!g.body.state){toast('Копия не нашлась');return}restoreSettings(g.body.state);await push();toast('Настройки возвращены');return}
    if(!(await ask('Вернуть данные на '+bkWhen(+b.dataset.cv)+'? Всё записанное позже уйдёт в историю копий, его можно будет вернуть так же.','Вернуть')))return;
    let g;try{g=await api('/api/versions/'+b.dataset.cv)}catch(x){toast('Нет связи с сервером');return}if(g.status!==200||!g.body||!g.body.state){toast('Копия не нашлась');return}
-   const keep={sync:S.sync,active:S.active,_rv:S._rv,rev:S.rev,tomb:S.tomb},h0=S.health;S=Object.assign(defaults(),g.body.state,{sync:keep.sync,active:keep.active,_rv:keep._rv,rev:keep.rev});S.tomb=Object.assign({},g.body.state.tomb||{},keep.tomb||{});srcKeep(h0);S.onb=true;fixSettings(S);
-   {const now=Date.now();rvList(S).forEach(([t,k,o])=>{const id=t+':'+k;delete S.tomb[id];rvSetMt(S,t,k,o,now)})}
-   /* сохранение отметит удалённое и изменённое свежими отметками: другие телефоны примут возврат */
-   save();applyTheme();render();await push();toast('Данные возвращены')}))}
+   const d=copyClean(g.body.state);if(!d){toast('Копия не читается');return}toast(copyDone(await copyApply(d,{active:true}),'Данные возвращены'))}))}
 
 /* правки ИИ: что изменила каждая, отмена на 30 дней */
 async function aiEdits(){if(!syncOn()){toast('Сначала войди в аккаунт');return}if(S.dirty)await push();let r;try{r=await api('/api/ai-edits')}catch(e){toast('Нет связи с сервером');return}if(r.status!==200){toast('Сервер не отдал правки');return}

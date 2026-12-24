@@ -32,7 +32,9 @@ function rvSetMt(s,t,k,o,v){if(t==='n'){s.nmt=s.nmt||{};s.nmt[k]=v}else if(RV_FM
 /* mode 'save': изменённым ставится mt, исчезнувшим отметка удаления; 'base': только запомнить текущее (после загрузки и слияния) */
 function rvTrack(s,mode){const now=Date.now(),H=s._rv&&typeof s._rv==='object'?s._rv:(s._rv={}),seen={};s.tomb=s.tomb||{};const sv=mode==='save';
  rvList(s).forEach(([t,k,o,x])=>{const id=t+':'+k,h=rvHash(x);seen[id]=1;
-  if(H[id]===undefined){H[id]=h;if(sv&&!rvMt(s,t,k,o))rvSetMt(s,t,k,o,now)}
+  /* запись, которой в прошлый раз не было: новая или возвращённая после удаления (прежний план, копия). Возвращённой нужна свежая
+     отметка правки, иначе старая проиграет отметке удаления и при слиянии запись снова исчезнет */
+  if(H[id]===undefined){H[id]=h;if(sv){const mt=rvMt(s,t,k,o);if(!mt||rvDead(s.tomb,t,k,mt))rvSetMt(s,t,k,o,now);delete s.tomb[id]}}
   else if(H[id]!==h){H[id]=h;if(sv)rvSetMt(s,t,k,o,now)}});
  const dead=[];for(const id in H)if(!seen[id]){if(sv){s.tomb[id]=now;dead.push(id)}delete H[id];if(s.fmt)delete s.fmt[id]}
  if(s.nmt)for(const k in s.nmt)if(!(s.notes&&k in s.notes))delete s.nmt[k];

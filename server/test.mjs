@@ -236,7 +236,7 @@ await t('свои упражнения по MCP: save_exercise, list_exercises, 
   const st=x=>JSON.stringify(x);const o1=J(await mcp(B.mcp,'get_overview',{})).complexes.find(x=>x.id===c.id);assert.ok(o1.circuit===true&&o1.round_rest===120,st(o1));
   await mcp(B.mcp,'save_complex',{id:c.id,name:'Спина',items:[{ex:id,sets:3,reps:10,w:20},{ex:'squat'}]});const o2=J(await mcp(B.mcp,'get_overview',{})).complexes.find(x=>x.id===c.id);assert.ok(o2.circuit===true&&o2.round_rest===120,st(o2));
   await mcp(B.mcp,'save_complex',{id:c.id,name:'Спина',items:[{ex:id,sets:3,reps:10,w:20},{ex:'squat'}],circuit:false});const o3=J(await mcp(B.mcp,'get_overview',{})).complexes.find(x=>x.id===c.id);assert.ok(o3.circuit===undefined,st(o3));}assert.ok(!(await mcp(B.mcp,'log_workout',{date:'2026-12-20',minutes:30,exercises:[{id,sets:[{reps:10,weight:20}]}]})).body.result.isError);
- assert.ok(JSON.stringify(J(await mcp(B.mcp,'get_history',{days:30}))).includes('Тяга блока к груди'));
+ assert.ok(JSON.stringify(J(await mcp(B.mcp,'get_history',{days:3650}))).includes('Тяга блока к груди'));
  /* правка попала в журнал правок ИИ */
  assert.ok(T.edits.some(e=>e.tool==='save_exercise'));
  /* удаление: из комплекса уходит, в истории название остаётся */
@@ -245,6 +245,21 @@ await t('свои упражнения по MCP: save_exercise, list_exercises, 
  /* галочки: «Менять» выключено = запись запрещена, «Читать» выключено = своих в списке нет */
  s1.share.w_ex=false;await call('/api/state',{method:'PUT',token:B.token,body:{state:s1,force:true}});await bad({name:'Икс',muscles:['abs']},/не разрешил/);assert.ok((await mcp(B.mcp,'delete_exercise',{id:'uold'})).body.result.isError);assert.equal(J(await mcp(B.mcp,'list_exercises',{mine:true})).length,1);
  s1=(await call('/api/state',{token:B.token})).body.state;s1.share.ex=false;await call('/api/state',{method:'PUT',token:B.token,body:{state:s1,force:true}});assert.equal(J(await mcp(B.mcp,'list_exercises',{mine:true})).length,0);assert.ok(J(await mcp(B.mcp,'list_exercises',{})).length>100)});
+await t('даты: неверная дата не записывается, служебные имена не трогают данные других людей',async()=>{
+ const before=(await call('/api/state',{token:A.token})).body,txt=JSON.stringify(before);const names=['__proto__','constructor','toString','2026-13-01','2026-02-30','вчера','',5,['2026-12-01'],{a:1}];
+ for(const date of names.filter(x=>x!==''))for(const [tool,args] of [['log_food',{water_ml:777}],['log_food',{name:'Суп',kcal:100}],['add_measurement',{weight:80}],['log_habit',{habit:'alc'}],['log_workout',{minutes:30}]]){
+  const r=(await mcp(B.mcp,tool,{...args,date})).body.result;assert.ok(r.isError,tool+' принял дату '+JSON.stringify(date))}
+ /* то же через снимок еды и через присланное состояние */
+ const s=(await call('/api/state',{token:B.token})).body.state,keep=JSON.stringify(s);s.food=s.food||{};s.food.snaps=[{id:'px',st:'wait',d:'__proto__',data:'data:image/png;base64,AA=='}];s.share={...s.share,food:true,edit:true};
+ await call('/api/state',{method:'PUT',token:B.token,body:{state:s,force:true}});assert.ok((await mcp(B.mcp,'log_food',{photo_id:'px',water_ml:500})).body.result.isError);
+ const raw='{"force":true,"state":'+JSON.stringify(s).replace(/}$/,',"health":{"arc":{"st":{"__proto__":5,"\\u005f_proto__":6,"constructor":7,"2026-12-01":900}}},"himp":{"days":{"__proto__":{"st":3}}}}')+'}';
+ const pr=await worker.fetch(new Request('https://x/api/state',{method:'PUT',headers:{'Content-Type':'application/json',Authorization:'Bearer '+B.token},body:raw}),env);assert.equal(pr.status,200);
+ assert.ok(!T.state.get('u:222').json.includes('"__proto__":'),'служебный ключ попал в базу');
+ const gh=JSON.parse((await mcp(B.mcp,'get_health_history',{})).body.result.content[0].text);assert.deepEqual(gh.by_day.map(x=>x.date),['2026-12-01']);
+ const probe={};for(const k of ['items','water','wl','w0','steps','date'])assert.ok(probe[k]===undefined&&Object[k]===undefined,'общий объект испорчен: '+k);
+ /* другой человек: его вода и состояние не изменились */
+ await mcp(A.mcp,'log_food',{water_ml:100,date:'2026-12-02'});const a=(await call('/api/state',{token:A.token})).body.state;assert.equal(a.food.days['2026-12-02'].water,100);
+ await call('/api/state',{method:'PUT',token:A.token,body:{state:JSON.parse(txt).state,force:true}});await call('/api/state',{method:'PUT',token:B.token,body:{state:JSON.parse(keep),force:true}})});
 await t('смена MCP-адреса, выход, удаление аккаунта',async()=>{const r=(await call('/api/mcp/rotate',{method:'POST',token:A.token})).body;assert.equal((await mcp(A.mcp,'get_overview')).status,401);assert.equal((await mcp(r.mcp,'get_overview')).status,200);
  assert.equal((await call('/api/auth/logout',{method:'POST',token:B.token})).status,200);assert.equal((await call('/api/state',{token:B.token})).status,401);
  assert.equal((await call('/api/account',{method:'DELETE',token:A.token})).status,200);assert.equal((await call('/api/state',{token:A.token})).status,401);assert.ok(!T.state.has('u:111')&&!T.users.has('111'));assert.ok(!T.hist.some(r=>r.sid==='u:111')&&!T.edits.some(r=>r.sid==='u:111'),'копии и правки ИИ не удалены');assert.ok(T.state.has('u:222')&&T.state.has('main'))});

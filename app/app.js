@@ -172,7 +172,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='6.25';
+const APP_VER='6.26';
 function sheet(html,onReady){ASK_R=null;{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -764,7 +764,7 @@ function chart(pts,color,unit,goal){if(pts.length<2)return`<div class="mut sm" s
  ${pts.map(p=>`<circle cx="${x(p)}" cy="${y(p.v)}" r="5" style="fill:${color}"/>`).join('')}
  <text x="${W-P}" y="${Math.max(22,y(L.v)-14)}" class="vl" text-anchor="end">${num(L.v)} ${unit}</text>
  <text x="${P}" y="${H-6}" class="ax">${dshort(pts[0].d)}</text><text x="${W-P}" y="${H-6}" class="ax" text-anchor="end">${dshort(L.d)}</text></svg>`}
-$('exp').onclick=()=>{const blob=new Blob([JSON.stringify(S)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nookfit-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();toast('Копия сохранена в «Загрузки»')};
+$('exp').onclick=()=>fileOut('nookfit-'+today()+'-'+hm(Date.now()).replace(/\D/g,'')+'.json',stateFile(),'application/json','Копия');
 $('imp').onclick=()=>$('impFile').click();
 /* политика внутри приложения: в окне, чтобы «Назад» не уводил со страницы */
 document.addEventListener('click',e=>{if(e.target.closest('#ppLink,[data-pp]'))sheet('<iframe src="privacypolicy.html" title="Конфиденциальность" style="width:100%;height:70vh;border:0;border-radius:12px;background:#0e1013"></iframe><button class="btn sec" data-close style="margin-top:10px">Закрыть</button>')});
@@ -775,10 +775,14 @@ function bkStatus(){const a=$('bkPhone'),b=$('bkCloud');let t=0;try{t=+localStor
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){try{DBS.flush()}catch(e){}if(S.dirty&&syncOn()&&!syncBusy)push()}});
 /* авто-копии по дням */
 $('snapBtn').onclick=async()=>{const L=await DBS.snaps();if(!L.length){toast('Авто-копий пока нет: первая появится сегодня');return}
- sheet(`<h2>Авто-копии</h2><div class="mut sm">Приложение само сохраняет копию за каждый день, когда ты что-то записывал, и хранит последние 7. Выбери день, на который вернуться.</div><div class="list" style="margin-top:8px">${L.map(x=>`<div class="row" data-snap="${x.k}" style="cursor:pointer"><div class="sp"><b>${dshort(x.d)}</b><div class="mut xs">тренировок ${x.hist} · замеров ${x.meas} · дней питания ${x.food} · комплексов ${x.cx}</div></div><span class="pill acc">Вернуть</span></div>`).join('')}</div><button class="btn sec" data-close style="margin-top:12px">Отмена</button>`,el=>el.addEventListener('click',async e=>{const r=e.target.closest('[data-snap]');if(!r)return;closeSheet();
-  if(!(await ask('Вернуть данные на '+dshort(r.dataset.snap.slice(5))+'? Всё, что записано позже, пропадёт с этого телефона.','Вернуть')))return;
-  try{const d=JSON.parse(await DBS.get(r.dataset.snap));const keep=S.sync,h0=S.health;S=hydrate(d);S.sync=keep;srcKeep(h0);S.active=null;S.onb=true;save();applyTheme();render();toast('Данные возвращены')}catch(x){toast('Не получилось прочитать копию')}}))};
-$('impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.hist)throw 0;if(await ask('Заменить текущие данные загруженной копией?','Заменить')){const h0=S.health;if(d.plan&&!d.cx){const n=defaults();migrate(d,n);S=n}else S=Object.assign(defaults(),d);srcKeep(h0);S.onb=true;fixSettings(S);S.active=null;save();applyTheme();$('onb').classList.remove('on');render();toast('Загружено')}}catch(x){toast('Это не файл копии NookFit')}e.target.value=''};
+ sheet(`<h2>Авто-копии</h2><div class="mut sm">Приложение само сохраняет копию за каждый день, когда ты что-то записывал, и хранит последние 7. Выбери день, на который вернуться.</div><div class="list" style="margin-top:8px">${L.map(x=>`<div class="row" data-snap="${x.k}" style="cursor:pointer"><div class="sp"><b>${dshort(x.d)}${x.at?' '+x.at+' · перед загрузкой копии':''}</b><div class="mut xs">тренировок ${x.hist} · замеров ${x.meas} · дней питания ${x.food} · комплексов ${x.cx}</div></div><span class="pill acc">Вернуть</span></div>`).join('')}</div><button class="btn sec" data-close style="margin-top:12px">Отмена</button>`,el=>el.addEventListener('click',async e=>{const r=e.target.closest('[data-snap]');if(!r)return;closeSheet();
+  if(!(await ask('Вернуть данные на '+dshort(r.dataset.snap.slice(5,15))+r.dataset.snap.slice(15)+'? '+copyNote(),'Вернуть')))return;
+  let d=null;try{d=copyClean(JSON.parse(await DBS.get(r.dataset.snap)))}catch(x){}if(!d){toast('Не получилось прочитать копию');return}toast(copyDone(await copyApply(d),'Данные возвращены'))}))};
+$('impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;let d=null;try{d=JSON.parse(await f.text());if(d&&d.plan&&!d.cx&&Array.isArray(d.hist)){const n=defaults();migrate(d,n);d=n}d=copyClean(d)}catch(x){d=null}e.target.value='';
+ if(!d){toast('Это не файл копии NookFit');return}
+ const fd=Object.values((d.food&&d.food.days)||{}).filter(x=>x&&(x.items||[]).length).length;
+ if(!(await ask('Заменить текущие данные копией? В файле: тренировок '+d.hist.length+', замеров '+(d.meas||[]).length+', дней питания '+fd+', комплексов '+(d.cx||[]).length+'. '+copyNote(),'Заменить')))return;
+ const r=await copyApply(d);$('onb').classList.remove('on');toast(copyDone(r,'Загружено'))};
 
 /* достижения: уведомление о новых */
 function checkAch(){try{const st=streaks();const x=Object.assign({bestStreak:st.best},totals());const got=ACH.filter(a=>a.f(achS(),x)).map(a=>a.id);const nw=got.filter(id=>!S.flags.ach.includes(id));
