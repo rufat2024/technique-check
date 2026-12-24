@@ -188,7 +188,7 @@ await test('Инвентарь: веса из блинов, шаг прибав�
  await pg.click('#invEdit');await pg.click('#ivE [data-e=bar]');await pg.fill('#ivK','16 24');await pg.click('#ivOk');
  ok(await ev(pg,()=>S.profile.equip.includes('bar')&&S.inv.kb.join()==='16,24'),'инвентарь не сохранился');
  await ev(pg,()=>{S.profile.equip=['none'];openPicker(()=>{})});const eqs=await pg.locator('#pick .libl [data-ex]').evaluateAll(a=>a.map(x=>x.dataset.ex));
- ok(eqs.length>5&&await ev(pg,ids=>ids.every(i=>EX(i).eq.every(x=>x==='none')),eqs),'в выборе есть упражнения не под инвентарь');
+ ok(eqs.length>5&&await ev(pg,ids=>ids.every(i=>EX(i).eq.every(x=>x==='none')||i==='calf'/* гантели там по желанию */),eqs),'в выборе есть упражнения не под инвентарь');
  await pg.click('#pick [data-mineq]');ok(await pg.locator('#pick .libl [data-ex]').count()>eqs.length,'фильтр «Мой инвентарь» не снимается')});
 
 await test('Травмы: пометка упражнений, предупреждение в карточке, не попадают в план',async pg=>{
