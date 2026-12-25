@@ -5,7 +5,7 @@
 import { LIB, MUS, EQUIP } from './data.js';
 import { clean, text } from './check.js';
 import { pgWhoOf } from './progc.js';
-import { food, shots, fsid, BODY_MAX } from './aifood.js';
+import { food, shots, shotsLeft, fsid, BODY_MAX } from './aifood.js';
 
 /* цена в нейронах за миллион токенов: [вход, ответ] (developers.cloudflare.com/workers-ai/platform/pricing, декабрь 2026).
    Первая модель основная, вторая запасная: на неё переходим, если первая занята или снята с работы */
@@ -179,9 +179,9 @@ async function body(req) {
 export async function chat(req, env, sid, H) {
   const now = Date.now(), day = utc(now), no = (k, more) => H.json({ error: k, message: NO[k][1], reset: NO[k][0] === 429 ? nextDay(now) : undefined, ...more }, NO[k][0]);
   if (!chatOn(env)) return req.method === 'GET' ? H.json({ on: false }) : no('off');
-  if (req.method === 'GET') return H.json({ on: true, left: await left(env, sid, day), max: lim(env).user, reset: nextDay(now), food: shots(env) ? { left: await left(env, fsid(sid), day, shots(env)), max: shots(env) } : undefined });
+  if (req.method === 'GET') return H.json({ on: true, left: await left(env, sid, day), max: lim(env).user, reset: nextDay(now), food: shots(env) ? { left: await shotsLeft(env, sid, day, { tok, neurons }), max: shots(env) } : undefined });
   const b = await body(req); if (b === 'big') return H.json({ error: 'big', message: 'Снимок слишком большой.' }, 413); if (!b || typeof b !== 'object') return no('empty');
-  if (b.kind === 'food') return food(b, { env, sid, day, reset: nextDay(now), lim: lim(env), H, X: { take, back, settle, left, tok, neurons, spent, piece, readJson, word, why } });
+  if (b.kind === 'food') return food(b, { env, sid, day, reset: nextDay(now), lim: lim(env), H, X: { take, back, settle, tok, neurons, spent, piece, readJson, word, why } });
   if (b.ok !== 1) return no('consent');
   const mode = b.kind === 'cx' || b.kind === 'swap' ? b.kind : 'ask', q = typeof b.q === 'string' ? b.q.replace(MARK, ' ').trim().slice(0, Q_MAX) : ''; if (!q && mode === 'ask') return no('empty');
   const say = L => new Response(new ReadableStream({ start(c) { L.forEach(o => c.enqueue(ev(o))); c.close(); } }), { headers: { ...SSE, ...H.CORS } });

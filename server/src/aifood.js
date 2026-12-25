@@ -18,15 +18,15 @@ const SAY = { off: [503, 'Разбор фото сейчас выключен. '
 export function jpeg(s) {
   if (typeof s !== 'string' || s.length < 200 || s.length > B64_MAX) return null;
   const b = Buffer.from(s.replace(/^data:image\/jpeg;base64,/, ''), 'base64'), out = [b.subarray(0, 2)]; if (b[0] !== 0xFF || b[1] !== 0xD8) return null;
-  let i = 2, w = 0, h = 0;
+  let i = 2, w = 0, h = 0, scan = false;
   while (i + 4 <= b.length) {
     if (b[i] !== 0xFF) return null; const m = b[i + 1]; if (m === 0xFF) { i++; continue; }
-    const n = b.readUInt16BE(i + 2); if (n < 2 || i + 2 + n > b.length) return null;
+    const n = b.readUInt16BE(i + 2); /* в снимке десяток разделов, тысячи пустых шлют, только чтобы занять сервер */if (out.length > 99 || n < 2 || i + 2 + n > b.length) return null;
     if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) { if (n < 8) return null; h = b.readUInt16BE(i + 5); w = b.readUInt16BE(i + 7); }
-    if (m === 0xDA) { const e = b.indexOf(Buffer.from([0xFF, 0xD9]), i); /* оборванный снимок */if (e < 0) return null; out.push(b.subarray(i, e + 2)); break; }
+    if (m === 0xDA) { const e = b.indexOf(Buffer.from([0xFF, 0xD9]), i); /* оборванный снимок */if (e < 0) return null; out.push(b.subarray(i, e + 2)); scan = true; break; }
     if (!((m >= 0xE1 && m <= 0xEF && m !== 0xEE) || m === 0xFE)) out.push(b.subarray(i, i + 2 + n)); i += 2 + n;
   }
-  return Math.min(w, h) >= 48 && Math.max(w, h) <= 2000 && out.length > 2 ? 'data:image/jpeg;base64,' + Buffer.concat(out).toString('base64') : null;
+  return Math.min(w, h) >= 48 && Math.max(w, h) <= 2000 && scan ? 'data:image/jpeg;base64,' + Buffer.concat(out).toString('base64') : null;
 }
 
 const NUM = { type: 'number' }, STR = { type: 'string' }, BOOL = { type: 'boolean' }, obj = p => ({ type: 'object', additionalProperties: false, required: Object.keys(p), properties: p });
@@ -77,15 +77,18 @@ async function look(env, messages, why) {
   }
   return { err };
 }
+const inTok = X => X.tok(RULES.length + TASK.length), price = X => Math.max(...EYES.map(m => X.neurons(m, inTok(X) + m[3], OUT)));
+/* сколько снимков осталось: негодные ответы в счёт не идут, но потолок нейронов мог кончиться раньше, и обещать снимки тогда нельзя */
+export async function shotsLeft(env, sid, day, X) { const max = shots(env), r = await env.DB.prepare('SELECT n, neu FROM ai_use WHERE day = ? AND sid = ?').bind(day, fsid(sid)).first(); return r && r.neu + price(X) > cap(max) ? 0 : Math.max(0, max - (r ? r.n : 0)); }
 /* X: общее с aichat.js — счётчики, разбор ответа, чистка строк */
 export async function food(b, { env, sid, day, reset, lim, H, X }) {
   const max = shots(env), me = fsid(sid), no = (k, more) => H.json({ error: k, message: SAY[k][1], reset: SAY[k][0] === 429 ? reset : undefined, ...more }, SAY[k][0]);
   if (!max) return no('off'); if (b.okph !== 1) return no('consent'); const url = jpeg(b.img); if (!url) return no('img');
-  const text = X.tok(RULES.length + TASK.length), est = Math.max(...EYES.map(m => X.neurons(m, text + m[3], OUT))), L = { user: max, day: lim.day, cap: cap(max) };
+  const text = inTok(X), est = price(X), L = { user: max, day: lim.day, cap: cap(max) };
   const deny = await X.take(env, me, day, est, L); if (deny) return no(deny, { left: deny === 'limit' ? 0 : undefined });
   const { m, r, err } = await look(env, [{ role: 'system', content: RULES }, { role: 'user', content: [{ type: 'image_url', image_url: { url } }, { type: 'text', text: TASK }] }], X.why);
   if (err) { await X.back(env, me, day, est, err); return no(err); }
   const raw = X.piece(r), res = checkFood(X.readJson(raw), X.word);
   try { await X.settle(env, me, day, X.spent(m, r.usage, X.neurons(m, text + m[3], res ? X.tok(JSON.stringify(raw).length) : OUT)) - est, !res); } catch (e) { console.log('ai_use', e.message); }
-  const left = await X.left(env, me, day, max); return res ? H.json({ food: res, left }) : no('parse', { left });
+  const left = await shotsLeft(env, sid, day, X); return res ? H.json({ food: res, left }) : no('parse', { left });
 }
