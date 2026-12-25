@@ -1,8 +1,9 @@
 /* Окно «Что съел» и справочник: фото и избранное в карточке позиции, крестик и стрелки у чисел,
    признаки привычек (алкоголь, энергетик, газировка, сладкое, фастфуд) у позиций */
 const HB_TAG=['alc','energy','soda','sweet','fast'];
-const HB_SWEET=/торт(?!ил|ел)|конфет|шоколад|печенье|печенья|морожен|(?<![а-яё])сахар(?![а-яё]* ?(нет|без))|пирожн|вафл|зефир|халва|варень|сгущ|пончик|мармелад|пахлав/i;
-function hbAuto(n){n=String(n||'');const o=[];for(const k of['alc','energy','soda','fast'])if(HB_BAD[k][2].test(n)&&!(k==='soda'&&/без сахара|zero|зеро|лайт/i.test(n)))o.push(k);if(HB_SWEET.test(n))o.push('sweet');return o}
+const HB_SWEET=/торт(?!ил|ел)|конфет|шоколад|печенье|печенья|морожен|(?<![а-яё])сахар(а|у|ом)?(?![а-яё])|сахарн[а-яё]+ (вата|пудра)|пирожн|вафл|зефир|халва|варень|сгущ|пончик|мармелад|пахлав/i;
+/* «Чай без сахара», «Кола зеро»: слово «сахар» есть, а сахара нет */
+function hbAuto(n){n=String(n||'');const o=[],no=/без (добавления |добавленного )?сахара|несладк|zero|зеро/i.test(n);for(const k of['alc','energy','soda','fast'])if(HB_BAD[k][2].test(n)&&!(k==='soda'&&(no||/лайт/i.test(n))))o.push(k);if(!no&&HB_SWEET.test(n))o.push('sweet');return o}
 /* признаки записи дневника: свои у записи, иначе из справочника, иначе по названию */
 function hbOf(i){if(Array.isArray(i.hb))return i.hb;const r=refState().find(x=>fnorm(x.n)===fnorm(i.n));if(r&&Array.isArray(r.hb))return r.hb;return hbAuto(i.n)}
 const hbSame=(a,b)=>a.length===b.length&&a.every(k=>b.includes(k));
@@ -39,10 +40,10 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   ok.insertAdjacentHTML('beforebegin',`<label class="f">Считать в привычках как</label>${hbChips('reHb',n0?hbOf({n:n0}):[])}`);const HB=el.querySelector('#reHb');let touched=!!n0;
   HB.onclick=e=>{const b=e.target.closest('[data-fhb]');if(!b)return;touched=true;b.classList.toggle('on');b.classList.toggle('bad')};
   el.querySelector('#reN').addEventListener('input',()=>{if(touched)return;const s=hbAuto(el.querySelector('#reN').value);HB.querySelectorAll('[data-fhb]').forEach(b=>{const on=s.includes(b.dataset.fhb);b.classList.toggle('on',on);b.classList.toggle('bad',on)})});
-  const s0=ok.onclick;ok.onclick=function(){const sel=hbSel(HB),n=el.querySelector('#reN').value.trim();const r=s0.apply(this,arguments);Promise.resolve(r).then(()=>{if(n)hbSetRef(n,sel)});return r}}}
+  const s0=ok.onclick;ok.onclick=function(){const sel=hbSel(HB),r=s0.apply(this,arguments);if(r)hbSetRef(r.n,sel);return r}}}
 {const rc0=refCard;refCard=function(name){rc0(name);const k=$('sheetIn').querySelector('#rcKind');if(!k)return;const s=hbOf({n:name});if(s.length)k.insertAdjacentHTML('afterend',`<div class="fpbd" id="rcHb" style="justify-content:center;margin-top:8px">${s.map(q=>`<span style="color:var(--bad)">${HB_BAD[q][0]} ${q==='sweet'?'Сладкое':q==='soda'?'Газировка':HB_BAD[q][1]}</span>`).join('')}</div>`)}}
 
 /* настройки питания: сколько позиций показывать в «Часто ем» и какие именно */
 function foodSetCard(){const f=foodState(),n=S.settings.favN||10,hide=f.favHide||[];return`<div class="card" id="foodSetCard"><h3>Питание</h3><div class="mut sm" style="margin-top:8px">Сколько показывать в «Часто ем»</div><div class="seg" style="margin-top:6px">${[5,10,15,20,99].map(v=>`<button data-favn="${v}" class="${v===n?'on':''}">${v===99?'Все':v}</button>`).join('')}</div>
- <div class="mut sm" style="margin-top:12px">Что показывать: нажми, чтобы скрыть или вернуть</div><div class="row wrapf" style="gap:6px;margin-top:6px">${f.fav.length?f.fav.map(q=>`<button class="chip ${hide.includes(q.n)?'':'on'}" data-favh="${esc(q.n)}">${esc(q.n)}</button>`).join(''):'<span class="mut sm">Список появится, когда запишешь еду.</span>'}</div></div>`}
+ <div class="mut sm" style="margin-top:12px">Что показывать: нажми, чтобы скрыть или вернуть</div><div class="row wrapf" style="gap:6px;margin-top:6px">${f.fav.length?f.fav.filter((q,i)=>i<30||hide.includes(q.n)).map(q=>`<button class="chip ${hide.includes(q.n)?'':'on'}" data-favh="${esc(q.n)}">${esc(q.n)}</button>`).join(''):'<span class="mut sm">Список появится, когда запишешь еду.</span>'}</div></div>`}
 document.addEventListener('click',e=>{let b=e.target.closest&&e.target.closest('[data-favn]');if(b){S.settings.favN=+b.dataset.favn;save();renderSet();return}b=e.target.closest&&e.target.closest('[data-favh]');if(b){const f=foodState();f.favHide=f.favHide||[];const n=b.dataset.favh,i=f.favHide.indexOf(n);if(i>=0)f.favHide.splice(i,1);else f.favHide.push(n);save();renderSet()}});

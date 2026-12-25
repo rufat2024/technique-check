@@ -7,6 +7,15 @@ async function shImg(url,name,title){const P=window.Capacitor&&Capacitor.Plugins
  try{const blob=await(await fetch(url)).blob(),file=new File([blob],name,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title});return'web'}}
  catch(e){if(e&&e.name==='AbortError')return'cancel'}
  const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();toast('Картинка сохранена в «Загрузки»');return'file'}
+/* отдать файл (копия, таблица, журнал). WebView сам файлы не скачивает: в приложении пишем в «Документы» → NookFit и показываем, где он лежит.
+   На Android 8–10 туда без разрешения не записать, тогда сразу окно «Поделиться». Об успехе говорим только по факту записи */
+async function fileOut(name,text,mime,what){const P=window.Capacitor&&Capacitor.Plugins,nat=!!(P&&P.Filesystem&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+ if(!nat){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);toast('Файл в «Загрузках»: '+name);return'file'}
+ const log=(t,e)=>{if(typeof dbgLog==='function')try{dbgLog('err',t+': '+(e&&e.message||e))}catch(x){}};
+ const send=async()=>{try{const r=await P.Filesystem.writeFile({path:name,data:text,directory:'CACHE',encoding:'utf8'});await P.Share.share({title:name,files:[r.uri],dialogTitle:'Отправить файл'});return true}catch(e){if(!/cancel/i.test(String(e&&e.message))){log('Отправить файл',e);toast('Не получилось отправить файл')}return false}};
+ let ok=false;try{await P.Filesystem.writeFile({path:'NookFit/'+name,data:text,directory:'DOCUMENTS',encoding:'utf8',recursive:true});const s=await P.Filesystem.stat({path:'NookFit/'+name,directory:'DOCUMENTS'});ok=s&&s.size>0}catch(e){log('Файл в «Документы»',e)}
+ if(!ok){const r=await send();if(!r)toast(what+': файл не сохранён');return r?'share':'fail'}
+ sheet(`<h2>${esc(what)}: файл сохранён</h2><div class="mut sm" style="margin-top:6px">Папка «Документы» → NookFit</div><div class="sm" style="margin-top:6px;word-break:break-all"><b>${esc(name)}</b></div><button class="btn" id="foSend" style="margin-top:14px">Отправить</button><button class="btn sec" data-close style="margin-top:10px">Готово</button>`,el=>{el.querySelector('#foSend').onclick=()=>send()});return'saved'}
 /* из чего собраны и слайды, и картинка */
 function slData(rec,prs){const V=recVol(rec),min=Math.max(1,Math.round((rec.dur||0)/60)),kcal=histKcal(rec)||0;const mus={};let best=null;
  const L=(rec.ex||[]).map(e=>{const E=EX(e.id),dn=(e.sets||[]).filter(s=>s.done!==false),car=e.kind==='cardio';if(!car&&E&&E.m){E.m.forEach(m=>{if(MUS[m])mus[m]=(mus[m]||0)+dn.length});(E.m2||[]).forEach(m=>{if(MUS[m])mus[m]=(mus[m]||0)+dn.length*.5})}
@@ -15,7 +24,7 @@ function slData(rec,prs){const V=recVol(rec),min=Math.max(1,Math.round((rec.dur|
   const x={n:E?E.n:e.id,sets:dn.length,ton,t,car};if(!car&&(!best||ton>best.ton||(!ton&&!best.ton&&dn.length>best.sets)))best=x;return x}).filter(x=>x.sets);
  const prev=S.hist.filter(h=>h!==rec&&h.cx&&h.cx===rec.cx&&(h.ts||0)<(rec.ts||Infinity)).slice(-1)[0],pv=prev?recVol(prev).v:0,ts=rec.ts||new Date(rec.date+'T19:00').getTime();
  return{title:rec.title||'Тренировка',date:rec.date,min,kcal,V,L,best,prs:prs||[],cmp:pv&&V.v?Math.round((V.v/pv-1)*100):null,
-  mus:Object.entries(mus).sort((a,b)=>b[1]-a[1]).slice(0,4),wk:S.hist.filter(h=>{const t=h.ts||new Date(h.date+'T19:00').getTime();return t<=ts&&ts-t<7*864e5&&(h===rec||!woFrag(h))}).length}}
+  mus:Object.entries(mus).sort((a,b)=>b[1]-a[1]).slice(0,4),wk:S.hist.filter(h=>{const t=h.ts||new Date(h.date+'T19:00').getTime();return t<=ts&&ts-t<7*864e5&&(h===rec||!woFrag(h)&&!h.log)}).length}}
 const slTon=v=>v>=1000?num((v/1000).toFixed(1))+' т':Math.round(v)+' кг';
 function slList(D){const big=(v,l)=>`<div class="slq"><b>${v}</b><span>${l}</span></div>`,S1=[];
  S1.push({c:['#1f2340','#3b2f6b'],h:`<div class="sle">🏅</div><h1>${esc(D.title)}</h1><div class="slm">${dshort(D.date)}</div><div class="slg">${big(D.min+' мин','время')}${D.kcal?big(D.kcal,'ккал'):''}${D.V.n?big(D.V.n,plur(D.V.n,'подход','подхода','подходов')):''}</div>`});
@@ -27,7 +36,8 @@ function slOpen(rec,prs){if(!$('sld')){const d=document.createElement('div');d.c
 function slDraw(){const s=SLD,x=s.L[s.i];$('sld').style.background=`linear-gradient(160deg,${x.c[0]},${x.c[1]})`;
  $('sld').innerHTML=`<div class="slp">${s.L.map((_,k)=>`<i class="${k<=s.i?'on':''}"></i>`).join('')}</div><button class="ib" id="slX" aria-label="закрыть">✕</button><div class="sls" data-sli="${s.i}">${x.h}</div><div class="slh">${s.i<s.L.length-1?'Нажми, чтобы листать':''}</div>`}
 function slClick(e){const s=SLD;if(!s)return;if(e.target.closest('#slX')||e.target.closest('#slDone')){closeFull('sld');SLD=null;return}
- if(e.target.closest('#slShare')){slShare(s.rec,s.prs);return}const w=$('sld').clientWidth,back=e.clientX<w*.3;s.i=Math.max(0,Math.min(s.L.length-1,s.i+(back?-1:1)));slDraw()}
+ if(e.target.closest('#slShare')){slShare(s.rec,s.prs);return}slGo(e.clientX<$('sld').clientWidth*.3?-1:1)}
+function slGo(k){const s=SLD;if(!s)return;s.i=Math.max(0,Math.min(s.L.length-1,s.i+k));slDraw()}
 /* картинка 1080×1350 */
 function slCanvas(rec,prs){const D=slData(rec,prs),c=document.createElement('canvas');c.width=1080;c.height=1350;const g=c.getContext('2d');
  const gr=g.createLinearGradient(0,0,1080,1350);gr.addColorStop(0,'#1f2340');gr.addColorStop(1,'#3b2f6b');g.fillStyle=gr;g.fillRect(0,0,1080,1350);

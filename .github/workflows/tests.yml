@@ -1,0 +1,41 @@
+name: Тесты
+# Тесты приложения (4 части параллельно) и сервера. Запускаются на запрос слияния и перед каждой сборкой APK.
+on:
+  pull_request:
+    paths: ['app/**', 'server/**', 'index.html', 'vision_bundle.js', '.github/workflows/**']
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - working-directory: server
+        run: npm ci --no-audit --no-fund && node gen-data.mjs && node test.mjs
+  app:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Тесты приложения, часть ${{ matrix.part }} из 4
+        run: |
+          mkdir -p /tmp/pwt && cd /tmp/pwt && npm init -y >/dev/null && npm i playwright@1.63.0 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+          # широкий шрифт (WIDE) можно включить для проверки вёрстки: WIDE=0.4 node app/tests/e2e.mjs
+          cd $GITHUB_WORKSPACE && SHARD=${{ matrix.part }}/4 PW_PATH=/tmp/pwt/node_modules/playwright node app/tests/e2e.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-shots-${{ matrix.part }}
+          path: test-shots

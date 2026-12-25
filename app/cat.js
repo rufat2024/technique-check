@@ -24,7 +24,8 @@ function catWrite(o){try{localStorage.setItem(CAT_KEY,JSON.stringify(o));return 
 /* все зашитые упражнения: основные, тренажёры зала (LIB_GYM) и внешняя база */
 const catAllEx=()=>LIB.concat(typeof LIB_GYM!=='undefined'?LIB_GYM:[],typeof LIB_EXTRA!=='undefined'?LIB_EXTRA:[]);
 const CAT_BAKED={ex:new Set(catAllEx().map(e=>e.id)),img:new Set(catAllEx().map(e=>e.img).concat(typeof IMG!=='undefined'?Object.values(IMG):[]).filter(Boolean)),cx:new Map(TEMPLATES.map(t=>[catCxId(t),t.cover||'']))};
-const catStr=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max?v.trim():null;
+/* знакам разметки в названиях и подсказках взяться неоткуда: такая строка не берётся */
+const catStr=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max&&!/[<>]/.test(v)?v.trim():null;
 const catList=(v,max,n)=>Array.isArray(v)?v.map(x=>catStr(x,max)).filter(Boolean).slice(0,n):[];
 const catNum=(v,lo,hi)=>typeof v==='number'&&isFinite(v)&&v>=lo&&v<=hi?v:null;
 const catKeys=(v,dict)=>Array.isArray(v)&&v.every(k=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(dict,k))&&v.length<=16?v.slice():null;
@@ -36,7 +37,7 @@ function catCleanEx(x){if(!x||typeof x!=='object')return null;const id=catStr(x.
  if(x.k==='reps'||x.k==='time'||x.k==='cardio')o.k=x.k;const aka=catStr(x.aka,120);if(aka)o.aka=aka;
  if(typeof x.p==='string'&&typeof POSE!=='undefined'&&POSE[x.p])o.p=x.p;if(typeof x.w==='string'&&/^[a-z]{1,12}$/.test(x.w))o.w=x.w;if(typeof x.chk==='string'&&/^[a-z]{1,20}$/.test(x.chk))o.chk=x.chk;
  /* фото: зашитое в приложение или то, что сервер обещает отдать (ph) — тогда оно подгрузится по требованию */
- if(typeof x.img==='string'&&(CAT_BAKED.img.has(x.img)||(x.ph===1&&/^[A-Za-z0-9_.\-]{1,80}$/.test(x.img)&&!x.img.includes('..'))))o.img=x.img;if(x.one===true)o.one=true;if(x.mc!=null&&x.mc!==''){if(typeof x.mc==='string'&&typeof MACH!=='undefined'&&Object.prototype.hasOwnProperty.call(MACH,x.mc))o.mc=x.mc;else return null}/* незнакомый тренажёр: без него упражнение показалось бы доступным с любым */
+ if(typeof x.img==='string'&&(CAT_BAKED.img.has(x.img)||(x.ph===1&&/^[A-Za-z0-9_.\-]{1,80}$/.test(x.img)&&!x.img.includes('..'))))o.img=x.img;if(x.one===true||x.one===1)o.one=true;if(x.alt===true||x.alt===1)o.alt=true;if(x.mc!=null&&x.mc!==''){if(typeof x.mc==='string'&&typeof MACH!=='undefined'&&Object.prototype.hasOwnProperty.call(MACH,x.mc))o.mc=x.mc;else return null}/* незнакомый тренажёр: без него упражнение показалось бы доступным с любым */
  /* тренажёры зала: asst — вес это помощь тренажёра, w0 — стартовый вес, stp — шаг груза */
  if(x.asst===1||x.asst===true)o.asst=1;{const w0=catNum(x.w0,0,500),stp=catNum(x.stp,0.25,50);if(w0!=null)o.w0=w0;if(stp!=null)o.stp=stp}
  return catMeta(x,o)}
@@ -80,7 +81,7 @@ function catApply(kind,items){const r={add:0,upd:0,skip:0};if(!Array.isArray(ite
  else if(kind==='cx'){const ids=new Set(catAllEx().map(e=>e.id)),by=new Map(TEMPLATES.map(t=>[catCxId(t),t]));
   items.forEach(x=>{const o=catCleanCx(x,id=>ids.has(id));if(!o){r.skip++;return}const old=by.get(o.id);if(old){const c=Object.assign({},o);delete c.id;if(put(old,c))return}TEMPLATES.push(o);by.set(o.id,o);r.add++})}
  else if(kind==='food'&&typeof FOOD_DB!=='undefined'){const by=new Map(FOOD_DB.map(x=>[catFoodId(x),x]));
-  items.forEach(x=>{const o=catCleanFood(x);if(!o){r.skip++;return}const id=o.id;delete o.id;const old=by.get(id);if(old){if(!old.al)delete o.al;put(old,o);CAT_FID.set(old,id);return}CAT_FID.set(o,id);FOOD_DB.push(o);by.set(id,o);r.add++})}
+  items.forEach(x=>{const o=catCleanFood(x);if(!o){r.skip++;return}const id=o.id;delete o.id;const old=by.get(id);if(old){if(!old.al)delete o.al;put(old,o);CAT_FID.set(old,id);return}CAT_FID.set(o,id);FOOD_DB.push(o);by.set(id,o);r.add++});if(typeof refDbReset==='function')refDbReset()/* имена могли поменяться: указатель базы собрать заново */}
  else if(kind==='eq'&&typeof MACH_REF!=='undefined')catApplyEq(items,r);
  CAT_SKIP[kind]=r.skip;return r}
 function catLate(){try{mediaPrefetch();document.addEventListener('visibilitychange',()=>{if(!document.hidden)mediaPrefetch()});if(typeof save==='function'){const sv=save;save=function(){const r=sv.apply(this,arguments);mediaPrefetch(5000);return r}}}catch(e){}
@@ -119,7 +120,7 @@ function mediaMine(){const ids=new Set();try{(S.cx||[]).forEach(c=>(c.items||[])
 function mediaFallback(im,id){try{if(!im.dataset.at&&mediaIsAn(id)){im.dataset.at='1';delete im.dataset.mx;im.src='img/at/'+id+'.webp';return}if(typeof EX_ART!=='undefined'&&EX_ART.has(id)){im.src='img/ex/'+id+'-1.webp';return}const E=EX(id);if(E&&E.img){im.src='img/'+E.img+'/0.jpg';return}if(typeof svgFig==='function'){im.outerHTML=svgFig(E);return}}catch(e){}try{im.dispatchEvent(new Event('error'))}catch(x){}}
 /* картинка не нашлась в приложении: подставляем скачанную; не вышло — рисунок, фото или обычная замена */
 document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG'||im.dataset.mx)return;const p=mediaPath(im.getAttribute('src')||'');if(!p)return;const id=mediaAnId(p),an=mediaIsAn(id),at=mediaAtId(p);if(!an&&!at&&!CAT_MEDIA.has(p))return;
- e.stopImmediatePropagation();im.dataset.mx='1';im.style.visibility='hidden';
+ e.stopImmediatePropagation();im.dataset.mx='1';/* 6.28: у открытого упражнения пока качается, стоит неподвижный кадр: он лежит в приложении, и экран не прыгает */const big=an&&im.classList.contains('exani');if(big)im.src='img/at/'+id+'.webp';else im.style.visibility='hidden';
  /* кадра нет в приложении: берём обещанный сервером, иначе уже скачанную анимацию, иначе рисунок, фото или фигурку */
  if(at){im.dataset.at='1';const show=u=>{im.src=u;im.style.visibility=''};(CAT_MEDIA.has(p)?mediaGet(p):Promise.reject()).then(show).catch(()=>mediaGet('img/an/'+at+'.webp',true).then(show)).catch(()=>{im.style.visibility='';mediaFallback(im,at)});return}
  /* анимацию качаем, когда упражнение открыто (карточка, тренировка) или стоит в своём комплексе; в списках берём только скачанное */

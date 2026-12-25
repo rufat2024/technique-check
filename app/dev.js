@@ -33,14 +33,14 @@ function dvAfter(){if($('stg').classList.contains('on'))renderSet();if($('onb').
 /* подключение пульса с проверкой: ждём живое значение */
 async function dvHr(x){const B=BLE();
  /* прежний датчик не теряем: если новый не дал пульс, возвращаем его */
- const old={id:S.settings.hrDevice||'',name:S.settings.hrName||''};let back=async()=>{back=()=>{};if(!old.id||old.id===x.id||S.settings.hrDevice!==x.id)return;if(HR.id===x.id)await hrDisconnect();S.settings.hrDevice=old.id;S.settings.hrName=old.name;save();dvLog('возвращён прежний датчик');dvAfter()};
+ const old={id:S.settings.hrDevice||'',name:S.settings.hrName||''};let back=async()=>{back=()=>{};if(!old.id||old.id===x.id||S.settings.hrDevice!==x.id)return;if(HR.id===x.id)await hrDisconnect();S.settings.hrDevice=old.id;S.settings.hrName=old.name;save();dvLog('возвращён прежний датчик');hbgDev();dvAfter()};
  const type=/band|watch|часы|браслет|amazfit|fit/i.test(x.name)?'band':'hr';
  sheet(`<div style="text-align:center"><h2>❤ ${esc(x.name)}</h2><div style="font-size:64px;font-weight:800;margin:10px 0 0" id="dvBpm">—</div><div class="mut" id="dvHs">Подключаюсь…</div><div class="mut xs" id="dvBat" style="margin-top:6px"></div></div><button class="btn sec" id="dvX" style="margin-top:16px">Закрыть</button>`,el=>{el.querySelector('#dvX').onclick=()=>{clearInterval(dvHr.t);const no=!dvHr.ok&&HR.id;closeSheet();dvAfter();if(no)back()}});
  try{if(HR.id&&HR.id!==x.id)await hrDisconnect();S.settings.hrDevice=x.id;S.settings.hrName=x.name;const d=dvSaveDev(type,x);
   if(!HR.id)await hrConnect(false,true);
   if(!HR.id){back();const s=$('dvHs');if(s)s.textContent='Не удалось подключиться. Проверь, что устройство рядом и не занято другим приложением.';dvLog('пульс: нет подключения');return}
   const t0=Date.now();clearInterval(dvHr.t);dvHr.ok=0;dvHr.no=0;dvHr.t=setInterval(()=>{const b=$('dvBpm'),s=$('dvHs');if(!b){clearInterval(dvHr.t);if(!dvHr.ok)back();return}const v=hrLive();
-   if(v&&Date.now()-HR.at<5000){b.textContent=v;s.textContent='Подключено, пульс идёт ✓';s.style.color='var(--ok)';if(!dvHr.ok){dvHr.ok=1;d.seen=Date.now();save();dvLog('пульс идёт: '+v)}}
+   if(v&&Date.now()-HR.at<5000){b.textContent=v;s.textContent='Подключено, пульс идёт ✓';s.style.color='var(--ok)';if(!dvHr.ok){dvHr.ok=1;d.seen=Date.now();save();hbgDev();dvLog('пульс идёт: '+v)}}
    else if(Date.now()-t0>20000){s.textContent='Связь есть, но пульс не приходит. Включи на устройстве передачу пульса и попробуй снова.';s.style.color='var(--warn)';if(!dvHr.no){dvHr.no=1;dvLog('связь есть, пульса нет')}}
    else s.textContent='Связь есть, жду пульс…'},700);
   try{const r=await B.read({deviceId:x.id,service:DV_BAT_S,characteristic:DV_BAT_C});const b=hexBytes(r.value)[0];if(b>=0&&b<=100){d.bat=b;save();const e=$('dvBat');if(e)e.textContent='Заряд '+b+'%';dvLog('заряд '+b+'%')}}catch(e){dvLog('заряд не читается: '+String(e&&e.message||e).slice(0,80))}}
@@ -78,11 +78,11 @@ devRow=function(x){const T=DEV_T[x.type]||DEV_T.other,I=dvInfo(x),c=(DV_GRP.find
  if(x.dir==='x')b='';else if(x.type==='scale'&&dvNoDir(x))b=src+'<button class="dvbt" data-dvw>⚖ Записать</button>';
  else if(x.type==='band'&&dvNoDir(x))b=src;
  else if(x.type==='scale')b='<button class="dvbt go" data-dev="scale">⚖ Взвеситься</button>';
- else if(x.type==='hr'||x.type==='band'){if(dvMine(x))b=`<button class="dvbt" data-dvtest="${x.id}">✓ Проверить</button><button class="dvbt" data-dev="hrDel">⏻ Отключить</button>`;else b=x.bid?`<button class="dvbt go" data-dvtest="${x.id}">⚡ Подключить</button>`:x.k?`<button class="dvbt go" data-dvlink="${x.id}">⚡ Подключить</button>`:'<button class="dvbt go" data-dev="hr">⚡ Подключить</button>'}
- else b=`<button class="dvbt" data-devedit="${x.id}">✎ Изменить</button>`;
- return`<div class="dvc" data-dvc="${x.id}" style="--c:${c}"><button class="dvh" data-devedit="${x.id}"><span class="sgi">${devIc(x)}</span><b class="dvn">${esc(devName(x))}</b><span class="dvdot ${I.dot}"></span></button>
+ else if(x.type==='hr'||x.type==='band'){if(dvMine(x))b=`<button class="dvbt" data-dvtest="${esc(x.id)}">✓ Проверить</button><button class="dvbt" data-dev="hrDel">⏻ Отключить</button>`;else b=x.bid?`<button class="dvbt go" data-dvtest="${esc(x.id)}">⚡ Подключить</button>`:x.k?`<button class="dvbt go" data-dvlink="${esc(x.id)}">⚡ Подключить</button>`:'<button class="dvbt go" data-dev="hr">⚡ Подключить</button>'}
+ else b=`<button class="dvbt" data-devedit="${esc(x.id)}">✎ Изменить</button>`;
+ return`<div class="dvc" data-dvc="${esc(x.id)}" style="--c:${c}"><button class="dvh" data-devedit="${esc(x.id)}"><span class="sgi">${devIc(x)}</span><b class="dvn">${esc(devName(x))}</b><span class="dvdot ${I.dot}"></span></button>
  <div class="dvl"><span>Синхронизация</span><b class="dvsy">${I.sync}</b></div><div class="dvl"><span>Состояние</span><b class="dvst">${I.st}</b></div>
- <div class="dvb">${b}<button class="dvbt del" data-devdel="${x.id}">✕ Удалить</button></div></div>`};
+ <div class="dvb">${b}<button class="dvbt del" data-devdel="${esc(x.id)}">✕ Удалить</button></div></div>`};
 devRows=function(){const L=devTidy();return DV_GRP.map(g=>{const A=L.filter(x=>(DEV_T[x.type]?x.type:'other')===g[0]);return A.length?`<div class="dvg">${g[1]}</div>`+A.map(devRow).join(''):''}).join('')};
 const devManual=devEdit;devEdit=function(id){if(id)return devManual(id);devFind()};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-dvtest]');if(!b)return;e.stopPropagation();const x=devList().find(q=>q.id===b.dataset.dvtest);if(x)dvHr({id:x.bid||S.settings.hrDevice,name:devName(x)||S.settings.hrName||'устройство'})},true);

@@ -24,8 +24,11 @@ const DBS={db:null,ok:false,busy:false,next:null,snapT:0,KEEP:7,
   return!!(n(s.hist)||n(s.meas)||n(s.cx)||n(s.custom)||n(s.notes)||Object.values((s.food&&s.food.days)||{}).some(d=>d&&(n(d.items)||d.water>0))||n(s.food&&s.food.my)||n(L.mood)||n(L.intim)||n(L.cycle&&L.cycle.periods)||n(s.habits&&s.habits.days)||n(s.himp&&s.himp.days))},
  /* авто-копия дня: последнее состояние за день по любым записям пользователя (тренировки, еда, замеры, личное); пустое состояние копию не затирает */
  async snap(json){try{const s=JSON.parse(json);if(!this.has(s))return;const ok=await this.put('snap:'+this.day(),json);if(ok)try{localStorage.setItem('nf-snap-at',String(Date.now()))}catch(e){}
-   const ks=(await this.keys()).filter(k=>String(k).startsWith('snap:')).sort();while(ks.length>this.KEEP)await this.del(ks.shift())}catch(e){}},
+   const ks=(await this.keys()).filter(k=>String(k).startsWith('snap:')&&String(k).length===15).sort();while(ks.length>this.KEEP)await this.del(ks.shift())}catch(e){}},
+ /* состояние перед загрузкой копии: ключ с временем («snap:2026-12-24 14:30»), хранятся две последние, копии дней не вытесняют */
+ async before(json){try{if(!this.has(JSON.parse(json)))return true;const d=new Date(),p=n=>String(n).padStart(2,'0');const ok=!!(await this.put('snap:'+this.day()+' '+p(d.getHours())+':'+p(d.getMinutes()),json));
+   const ks=(await this.keys()).filter(k=>String(k).startsWith('snap:')&&String(k).length>15).sort();while(ks.length>2)await this.del(ks.shift());return ok}catch(e){return false}},
  async snaps(){const ks=(await this.keys()).filter(k=>String(k).startsWith('snap:')).sort().reverse();const out=[];
-  for(const k of ks){try{const j=await this.get(k);const s=JSON.parse(j);out.push({k,d:k.slice(5),hist:(s.hist||[]).length,meas:(s.meas||[]).length,cx:(s.cx||[]).length,food:Object.values((s.food&&s.food.days)||{}).filter(d=>d&&(d.items||[]).length).length,kb:Math.round(j.length/1024)})}catch(e){}}return out},/* одно чтение на копию (разбор 5.37) */
+  for(const k of ks){try{const j=await this.get(k);const s=JSON.parse(j);out.push({k,d:k.slice(5,15),at:k.slice(16),hist:(s.hist||[]).length,meas:(s.meas||[]).length,cx:(s.cx||[]).length,food:Object.values((s.food&&s.food.days)||{}).filter(d=>d&&(d.items||[]).length).length,kb:Math.round(j.length/1024)})}catch(e){}}return out},/* одно чтение на копию (разбор 5.37) */
  async wipe(){for(const k of await this.keys())await this.del(k)}};
 DBS.ready=DBS.open().then(ok=>{try{if(ok&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}return ok});

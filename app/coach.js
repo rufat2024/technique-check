@@ -6,12 +6,14 @@ const CO_GAP=[14,28];/* дней без этой мышцы: на шаг лег�
 /* сколько дней не работала главная мышца упражнения; null: упражнение ещё ни разу не делали */
 function coGap(id){if(!lastFor(id))return null;const m=EX(id).m[0];let d='';S.hist.forEach(h=>{if(h.date>d&&(h.ex||[]).some(e=>e.id===id||EX(e.id).m[0]===m))d=h.date});
  return d?Math.max(0,Math.round((new Date(today()+'T12:00')-new Date(d+'T12:00'))/864e5)):null}
-/* вес на n шагов инвентаря ниже, но не ниже доли min от исходного; 0: подходящего веса нет */
-function coLower(E,w,n,min){const o=invOptions(E);if(!o){const v=Math.round(w*(1-.1*n)*2)/2;return v>0&&v<w?v:0}
+/* шаг веса, когда инвентарь не описан (зал): из комплекса, из справочника, иначе штанга 2,5 и остальное 1 кг */
+const wtStep=(E,st)=>st>0?+st:E.stp||(E.eq.some(q=>q==='bb'||q==='ez'||q==='smith')?2.5:1);
+/* вес на n шагов инвентаря ниже (в зале примерно на 10% за шаг, целыми шагами веса), но не ниже доли min от исходного; 0: подходящего веса нет */
+function coLower(E,w,n,min,step){const o=invOptions(E);if(!o){const st=wtStep(E,step),v=+(w-Math.max(1,Math.round(w*.1*n/st))*st).toFixed(2);return v>0&&v>=w*min-.01?v:0}
  let r=w;for(let i=0;i<n;i++){const v=o.filter(x=>x<r-.01&&x>0&&x>=w*min-.01).pop();if(v==null)break;r=v}return r<w?r:0}
 function coBackLevel(id){const g=coGap(id);if(g==null)return 0;if(g>=CO_GAP[1])return 2;if(g>=CO_GAP[0])return 1;/* после долгого перерыва возвращаемся за две тренировки */const l=lastFor(id);return l&&l.back===2?1:0}
 function coBack(items){return items.map(i=>{const E=EX(i.ex),k=kindOf(E),o=Object.assign({},i),n=k==='cardio'?0:coBackLevel(i.ex);if(!n)return o;o.back=n;
- const w=k==='reps'&&i.w>0?coLower(E,i.w,n,n>1?.7:.8):0;if(w)o.w=w;else o.reps=Math.max(k==='time'?10:3,Math.round(i.reps*(n>1?.7:.8)));return o})}
+ const w=k==='reps'&&i.w>0?coLower(E,i.w,n,n>1?.7:.8,i.step):0;if(w)o.w=w;else o.reps=Math.max(k==='time'?10:3,Math.round(i.reps*(n>1?.7:.8)));return o})}
 function coBackAsk(L,ch){const g=Math.max(...L.filter(i=>i.back).map(i=>coGap(i.ex)||0)),long=g>=CO_GAP[0];
  return new Promise(res=>sheet(`<h2>${long?'👋 С возвращением!':'👋 Ещё чуть легче'}</h2><div class="mut sm" id="coBk">${long?`Перерыв ${g} ${plur(g,'день','дня','дней')}. Начни легче, чтобы мышцы и связки привыкли.`:'Это вторая тренировка после долгого перерыва, на следующей вернётся обычный вес.'} План не меняется:</div>
  <div class="list" style="margin-top:8px">${ch.slice(0,8).map(x=>`<div class="sm">${esc(x)}</div>`).join('')}${ch.length>8?`<div class="mut xs">и ещё ${ch.length-8}</div>`:''}</div>
@@ -27,22 +29,23 @@ function coAdjust(e,j,g0,w0){if(S.settings.coAdj===false||e.noAdj||e.kind==='car
 
  /* подход записан почти сразу (меньше четверти цели): это оговорка или случайное нажатие, план по нему не режем */if(r<g0*.25)return;
  /* вес оставшихся подходов человек вписал сам: вес не трогаем, меняем только повторы, чтобы подсказка совпадала со строкой */const man=left.some(x=>x.wm);
- const g=left[0].reps,prev=e.sets.map(x=>({reps:x.reps,w:x.w})),wasLow=e.low;let nw=w,ng=g,t='';
+ const prev=e.sets.map(x=>({reps:x.reps,w:x.w})),wasLow=e.low;let nw=w,ng=left.map(x=>x.reps),t='';
+ /* подходы бывают разными (план на дату: 12×20, 10×25, 4×30): каждый меняется от своих повторов, иначе самый тяжёлый получал повторы лёгкого */const to=f=>{ng=ng.map(f)};
  if(miss>=Math.max(2,g0*.2)||rp>=9&&miss>0||rp===10){t='Подход вышел тяжёлым';
   /* человек сам взял вес больше плана: вес не трогаем, снижаем повторы */
-  const lw=!man&&e.kind==='reps'&&w>0&&w<=w0+.01?coLower(E,w,1,.75):0;if(lw){nw=lw;e.low=1}else ng=Math.max(1,Math.min(g,miss>0?r:Math.round(g*.8)))}
- else if(rp===9){t='Было на пределе';ng=Math.max(1,Math.min(g-1,Math.round(g*.9)))}
+  const lw=!man&&e.kind==='reps'&&w>0&&w<=w0+.01?coLower(E,w,1,.75):0;if(lw){nw=lw;e.low=1}else to(g=>Math.max(1,Math.min(g,Math.round(miss>0?g*r/g0:g*.8))))}
+ else if(rp===9){t='Было на пределе';to(g=>Math.max(1,Math.min(g-1,Math.round(g*.9))))}
  else if(rp&&rp<=4&&miss<=0&&e.kind==='reps'&&!e.up&&!e.back&&!S.active.light){t='Пошло легко';e.up=1;const lim=invLimit(E).length;let up=0;
-  if(w>0&&!lim&&!man){const nx=invNext(E,w,1),v=nx?(nx.max?0:nx.v):w+(E.eq.includes('bb')?2.5:1);if(v>w&&v<=w*1.15+.01)up=v}
-  if(up)nw=up;else ng=Math.max(g,Math.min(30,g+Math.max(1,Math.round(g*.15))))}
- if(!t||nw===w&&ng===g)return;
- left.forEach(x=>{if(!x.wm)x.w=nw;x.reps=ng});e.adj={t:(t+'. Дальше '+(nw!==w?`${num(nw)} кг × ${ng}`:`по ${ng}${u}`)+'.').replace('..','.'),prev,low:wasLow}}
+  if(w>0&&!lim&&!man){const nx=invNext(E,w,1),v=nx?(nx.max?0:nx.v):w+wtStep(E);if(v>w&&v<=w*1.15+.01)up=v}
+  if(up)nw=up;else to(g=>Math.max(g,Math.min(30,g+Math.max(1,Math.round(g*.15)))))}
+ if(!t||nw===w&&left.every((x,k)=>x.reps===ng[k]))return;
+ left.forEach((x,k)=>{if(!x.wm)x.w=nw;x.reps=ng[k]});const one=ng.every(v=>v===ng[0]),nt=one?ng[0]:ng.slice(0,-1).join(', ')+' и '+ng[ng.length-1];e.adj={t:(t+'. Дальше '+(nw!==w?`${num(nw)} кг × ${nt}`:(one?'по ':'')+nt+u)+'.').replace('..','.'),prev,low:wasLow}}
 function coUndo(i){const e=S.active&&S.active.ex[i];if(!e||!e.adj)return;e.sets.forEach((s,k)=>{const p=e.adj.prev[k];if(!s.done&&p){s.reps=p.reps;s.w=p.w}});if(!e.adj.low)delete e.low;delete e.adj;e.noAdj=1;save();renderWo();
  const b=$('rNextBox');if(b&&$('rest').classList.contains('on')&&b.innerHTML)b.innerHTML=restNextCard();toast('Вернул как было, это упражнение больше не меняю')}
 function coLine(e){return e.sets.every(s=>s.done)?'':e.adj?e.adj.t:e.why&&!e.sets[0].done?e.why:e.back&&!e.sets[0].done?'После перерыва чуть легче обычного.':''}
-{const f=window.startItems;window.startItems=async function(title,items,cxId){
+{const f=window.startItems;window.startItems=async function(title,items,cxId){if(!(await woReady(items)))return;
  if(S.active)return after(await f.apply(this,arguments));
- let L=null;try{if(!window.T_NOASK){const B=coBack(items),ch=lightDesc(items,B);if(ch.length&&await coBackAsk(B,ch))L=B}}catch(x){}
+ let L=null;/* care уже облегчил после болезни или в лёгкую неделю: второй раз не снижаем */try{if(!window.T_NOASK&&!window.CO_SKIP){const B=coBack(items),ch=lightDesc(items,B);if(ch.length&&await coBackAsk(B,ch))L=B}}catch(x){}
  if(!L)return after(await f.apply(this,arguments));
  /* уже облегчили: про готовность второй раз не спрашиваем */
  window.CO_SKIP=1;let r;try{r=await f.call(this,title,L,cxId)}finally{window.CO_SKIP=0}

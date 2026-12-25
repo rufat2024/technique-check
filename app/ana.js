@@ -18,10 +18,11 @@ const anSign=(v,s)=>(v>0?'+':v<0?'−':'')+s;
 
 /* сила в упражнении за тренировку: с весом расчётный максимум (вес × (1 + повторы/30)), без веса число повторов */
 function anTop(e){if(!e||!e.sets||!e.sets.length||e.kind==='cardio'||e.kind==='time')return 0;let k='reps';try{k=kindOf(EX(e.id))}catch(x){}if(k!=='reps')return 0;
- /* гравитрон: нагрузка = свой вес минус помощь, иначе убавление помощи не видно как рост */const as=isAsst(EX(e.id)),bwt=as?(curWeight()||+S.profile.weight||75):0;let v=0;e.sets.forEach(s=>{const w=as?Math.max(1,bwt+(+s.w||0)):+s.w||0,r=+s.reps||0;if(r>0)v=Math.max(v,w>0?w*(1+Math.min(r,15)/30):r)});return v}
-/* ряды по упражнениям: с весом и без веса отдельно, одна точка на день (лучшая) */
+ /* гравитрон: нагрузка = свой вес минус помощь, иначе убавление помощи не видно как рост */const as=isAsst(EX(e.id)),bwt=as?(curWeight()||+S.profile.weight||75):0;let v=0;e.sets.forEach(s=>{const w=as?Math.max(1,bwt+(+s.w||0)):+s.w||0,r=+s.reps||0;/* выше 15 повторов формула врёт, но 25 вместо 20 с тем же весом тоже рост: считаем его вчетверо слабее */if(r>0)v=Math.max(v,w>0?w*(1+Math.min(r,15)/30+Math.max(0,Math.min(r,50)-15)/120):r)});return v}
+/* ряды по упражнениям: с весом и без веса отдельно, одна точка на день (лучшая). 6.28: облегчённые (лёгкая неделя, низкая готовность, вес снижен по ходу)
+   пропускаем: вес там убавило само приложение, и упражнение выглядело падающим */
 function anSeries(from){const by={};
- S.hist.filter(h=>!h.part&&h.date>=from).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.ts||0)-(b.ts||0)).forEach(h=>(h.ex||[]).forEach(e=>{const v=anTop(e);if(!(v>0))return;
+ S.hist.filter(h=>!h.part&&h.date>=from).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.ts||0)-(b.ts||0)).forEach(h=>(h.ex||[]).forEach(e=>{if(e.soft||e.low)return;const v=anTop(e);if(!(v>0))return;
   const bw=!isAsst(EX(e.id))&&!e.sets.some(s=>(+s.w||0)>0),k=e.id+(bw?'#bw':'');const x=by[k]=by[k]||{id:e.id,bw,L:[]};const last=x.L[x.L.length-1];
   if(last&&last.d===h.date){if(v>last.v)Object.assign(last,{v,h,e});return}x.L.push({d:h.date,v,h,e})}));return by}
 /* насколько тренировка дня сильнее обычного, в %: каждое упражнение сравниваем с соседними тренировками (±2), чтобы рост силы со временем не мешал */
@@ -30,10 +31,12 @@ function anPerf(){const by=anSeries(dAgo(150)),P={};
  const out={};for(const d in P)out[d]=anAvg(P[d]);return out}
 
 /* ===== Связи ===== */
-const AN_MIN=3;
+/* 6.28: не меньше 8 дней в каждой группе и разница больше двух стандартных ошибок. При трёх днях «связью» становился обычный разброс еды и сна */
+const AN_MIN=8;
+const anSe=a=>{const m=anAvg(a);return a.reduce((s,x)=>s+(x-m)*(x-m),0)/(a.length-1)/a.length};
 function anLink(o){const a=o.a.filter(v=>v!=null&&isFinite(v)),b=o.b.filter(v=>v!=null&&isFinite(v));const ok=a.length>=AN_MIN&&b.length>=AN_MIN;
- const d=ok?anAvg(a)-anAvg(b):0;const big=ok&&Math.abs(d)>=o.thr;
- return Object.assign(o,{na:a.length,nb:b.length,ok,d,big,good:big?(d>0)===(o.dir>0):null,txt:ok?(big?(d>0?o.up:o.down):o.same)(Math.abs(d)):o.need(Math.max(0,AN_MIN-a.length),Math.max(0,AN_MIN-b.length))})}
+ const d=ok?anAvg(a)-anAvg(b):0,far=ok&&Math.abs(d)>=o.thr,big=far&&Math.abs(d)>=2*Math.sqrt(anSe(a)+anSe(b));
+ return Object.assign(o,{na:a.length,nb:b.length,ok,d,big,good:big?(d>0)===(o.dir>0):null,txt:ok?big?(d>0?o.up:o.down)(Math.abs(d)):far?'Разница есть, но пока похожа на случайную.':o.same(Math.abs(d)):o.need(Math.max(0,AN_MIN-a.length),Math.max(0,AN_MIN-b.length))})}
 function anLinks(){const from=dShift(dAgo(90),0),days=anDays(from,today()),P=anPerf(),pd=Object.keys(P).filter(d=>d>=from);const g=foodGoals();const L=[];
  const sl=d=>anSleep(d),SH=390,GD=420;
  const cnt=(n,a,b,c)=>n+' '+plur(n,a,b,c);
@@ -43,10 +46,10 @@ function anLinks(){const from=dShift(dAgo(90),0),days=anDays(from,today()),P=anP
   up:v=>`После сна 7+ ч ты сильнее на ${Math.round(v)}%, чем после ночи короче 6,5 ч.`,down:v=>`Пока наоборот: после короткой ночи сила выше на ${Math.round(v)}%. Скорее всего, совпадение.`,
   same:()=>'Сила от сна почти не зависит: разница меньше 2%.',need:(x,y)=>`Нужно больше тренировок с данными сна${x?': ещё '+cnt(x,'после хорошей ночи','после хорошей ночи','после хорошей ночи'):''}${y?(x?', ':': ещё ')+cnt(y,'после короткой','после короткой','после короткой'):''}.`}));
  /* сон → еда */
- const fdays=days.filter(d=>anFood(d)&&sl(d)>0);
+ /* сегодня ещё не доедено, а меньше 800 ккал значит, что записано не всё */const eat=d=>{const f=d<today()?anFood(d):null;return f&&f.kcal>=800?f:null},E={};days.concat(dShift(from,-1)).forEach(d=>E[d]=eat(d));const fdays=days.filter(d=>E[d]&&sl(d)>0);
  L.push(anLink({k:'sleat',ic:'🍽',c:'#f5683c',t:'Сон → аппетит',dir:-1,thr:100,fm:v=>anSign(v,Math.round(Math.abs(v))+' ккал'),
-  a:fdays.filter(d=>sl(d)<SH).map(d=>anFood(d).kcal),b:fdays.filter(d=>sl(d)>=GD).map(d=>anFood(d).kcal),
-  up:v=>`После короткой ночи ты съедаешь на ${Math.round(v)} ккал больше. Недосып разгоняет аппетит.`,down:v=>`После короткой ночи ешь даже меньше, на ${Math.round(v)} ккал.`,
+  a:fdays.filter(d=>sl(d)<SH).map(d=>E[d].kcal),b:fdays.filter(d=>sl(d)>=GD).map(d=>E[d].kcal),
+  up:v=>`После короткой ночи ты съедаешь на ${Math.round(v)} ккал больше, чем после сна 7+ ч.`,down:v=>`После короткой ночи ешь даже меньше, на ${Math.round(v)} ккал.`,
   same:()=>'Недосып на аппетит почти не влияет.',need:()=>'Нужны дни, где записаны и сон, и еда: и после короткой ночи, и после хорошей.'}));
  /* тренировка → сон */
  const nd=days.filter(d=>d<today()&&sl(dShift(d,1))>0);
@@ -55,9 +58,9 @@ function anLinks(){const from=dShift(dAgo(90),0),days=anDays(from,today()),P=anP
   up:v=>`В ночь после тренировки спишь на ${Math.round(v)} мин дольше.`,down:v=>`После тренировки спишь на ${Math.round(v)} мин меньше. Если тренируешься вечером, попробуй раньше.`,
   same:()=>'После тренировки спишь так же, как в дни отдыха.',need:()=>'Нужно больше ночей с данными сна после тренировок и после дней отдыха.'}));
  /* белок → сила */
- const gp=g.p||0,bp=pd.filter(d=>anFood(dShift(d,-1)));
+ const gp=g.p||0,bp=pd.filter(d=>E[dShift(d,-1)]);
  if(gp)L.push(anLink({k:'pwo',ic:'🥩',c:'#ec6ead',t:'Белок → сила',dir:1,thr:2,fm:v=>anSign(v,Math.round(Math.abs(v))+'%'),
-  a:bp.filter(d=>anFood(dShift(d,-1)).p>=gp*.9).map(d=>P[d]),b:bp.filter(d=>anFood(dShift(d,-1)).p<gp*.9).map(d=>P[d]),
+  a:bp.filter(d=>E[dShift(d,-1)].p>=gp*.9).map(d=>P[d]),b:bp.filter(d=>E[dShift(d,-1)].p<gp*.9).map(d=>P[d]),
   up:v=>`Когда накануне белка по норме (${gp} г), тренировка сильнее на ${Math.round(v)}%.`,down:v=>`Белок накануне на силу пока не влияет (даже −${Math.round(v)}%).`,
   same:()=>'Белок накануне на силу тренировки почти не влияет.',need:()=>'Нужно больше тренировок, перед которыми записана еда за весь день.'}));
  /* шаги → сон */
@@ -116,10 +119,10 @@ function anPRs(a,b){const by=anSeries('0000'),out=[];Object.values(by).forEach(x
 function anWeek(ws){const we=dShift(ws,6),to=we>today()?today():we,D=anDays(ws,to),pa=dShift(ws,-7),PD=anDays(pa,dShift(ws,-1));
  const m=(days,f)=>{const L=days.map(f).filter(v=>v>0);return{v:anAvg(L),n:L.length}};
  const wo=(a,b)=>{const L=S.hist.filter(h=>h.date>=a&&h.date<=b&&!h.part&&!woFrag(h));let ton=0,min=0;L.forEach(h=>{try{ton+=recVol(h).v}catch(e){}min+=(h.dur||0)/60});return{n:woDaysIn(a,b),ton:Math.round(ton),min:Math.round(min)}};
- const A=wo(ws,to),B=wo(pa,dShift(ws,-1)),fr=+S.profile.freq||3,g=foodGoals();
+ const A=wo(ws,to),B=wo(pa,dShift(ws,-1)),fr=freqAt(ws),g=foodGoals();
  const wd=wChange(7,to);
  const fA=D.map(anFood).filter(Boolean),fB=PD.map(anFood).filter(Boolean);const fm=(L,k)=>({v:anAvg(L.map(f=>f[k])),n:L.length});
- const R={ws,we,to,done:we<today(),A,B,fr,prs:anPRs(ws,to),sl:m(D,anSleep),slB:m(PD,anSleep),st:m(D,anSteps),stB:m(PD,anSteps),rh:m(D,anRest),rhB:m(PD,anRest),
+ const R={ws,we,to,done:we<today(),A,B,fr,prs:anPRs(ws,to),sl:m(D,anSleep),slB:m(PD,anSleep),st:m(D.length>1?D.filter(d=>d!==today()):D,anSteps),stB:m(PD,anSteps),rh:m(D,anRest),rhB:m(PD,anRest),
   kc:fm(fA,'kcal'),kcB:fm(fB,'kcal'),pr:fm(fA,'p'),prB:fm(fB,'p'),md:m(D,anMood),mdB:m(PD,anMood),wd,g,fd:fA.length,nd:D.length};
  /* выводы: что хорошо, на что смотреть, что сделать на следующей неделе */
  const good=[],bad=[],next=[];const goal=S.profile.goal;
@@ -160,7 +163,7 @@ function anWeekHtml(){const ws=AN.wk||anWeekDef(),R=anWeek(ws),cur=weekStart(tod
  ${!T.length?`<div class="emp"><span>📅</span><b>За эту неделю данных нет</b></div>`:''}
  <div class="srow card" style="margin-top:12px"><div class="sp">🔔 Напоминать об итогах<div class="mut xs">в понедельник в 10:00</div></div><button class="tg ${rw?'on':''}" id="anRem" aria-label="напоминание об итогах недели"></button></div>`}
 /* первый день с данными в приложении: неделю до него не показываем и за неё не ругаем */
-function anFirst(){let f='';const put=d=>{if(d&&(!f||d<f))f=d};try{(S.hist||[]).forEach(h=>put(h.date));(S.meas||[]).forEach(m=>put(m.date));put(S.planFrom);Object.entries((S.food&&S.food.days)||{}).forEach(([d,x])=>{if(x&&((x.items||[]).length||x.water))put(d)})}catch(e){}return f}
+function anFirst(){let f='';const put=d=>{if(/^\d{4}-\d\d-\d\d$/.test(d)&&(!f||d<f))f=d};try{(S.hist||[]).forEach(h=>put(h.date));(S.meas||[]).forEach(m=>put(m.date));put(S.planFrom);Object.entries((S.food&&S.food.days)||{}).forEach(([d,x])=>{if(x&&((x.items||[]).length||x.water))put(d)})}catch(e){}return f}
 function anWeekDef(){const cur=weekStart(today());if(dow()===6)return cur;const f=anFirst();return!f||f>=cur?cur:dShift(cur,-7)}
 
 /* ===== экран «Анализ» ===== */
@@ -173,9 +176,9 @@ function anStallHtml(){const L=anStalls(),W=anWeight(),bad=L.filter(s=>s.st==='s
  const why=C=>C.map(([ic,t,s])=>`<div class="row" style="gap:10px;align-items:flex-start;margin-top:8px"><span style="font-size:18px;flex:none">${ic}</span><span class="sp"><b class="sm">${t}</b><div class="mut sm">${esc(s)}</div></span></div>`).join('');
  const wTxt=W?(W.st==='up'?`<b>${W.goal==='lose'?'Вес уходит':'Вес растёт'}</b><div class="mut sm">${wSigned(W.dw)} за 3 недели. Так держать.</div>`:`<b>${W.st==='back'?(W.goal==='lose'?'Вес растёт':'Вес уходит'):'Вес стоит'}</b><div class="mut sm">${wSigned(W.dw)} за 3 недели (по медиане взвешиваний) при цели «${W.goal==='lose'?'похудеть':'набрать'}». Возможные причины:</div>${why(W.why)}`):'';
  return`${W?`<div class="card sgc" style="--c:${W.st==='up'?'#35c26b':W.st==='back'?'#f0564f':'#f5a623'};margin-top:12px"><div class="row"><span class="sgi">⚖</span><h3 class="sp">Вес тела</h3></div><div style="margin-top:6px">${wTxt}</div></div>`:''}
- ${bad.map(s=>`<div class="card sgc" style="--c:${chip[s.st][1]};margin-top:12px"><div class="row" style="gap:8px"><b class="sp">${esc(EX(s.id).n)}</b><span class="pill" style="background:${mixA(chip[s.st][1],16)};color:${chip[s.st][1]}">${chip[s.st][0]} ${s.wk} нед.</span></div>
+ ${bad.map(s=>`<div class="card sgc" style="--c:${chip[s.st][1]};margin-top:12px"><div class="row" style="gap:8px"><b class="sp">${esc(EX(s.id).n)}</b><span class="pill" style="background:${mixA(chip[s.st][1],16)};color:${inkA(chip[s.st][1])}">${chip[s.st][0]} ${s.wk} нед.</span></div>
   <div class="mut xs" style="margin-top:2px">Последний рекорд ${dshort(s.pr)}, после него ${s.since} ${plur(s.since,'тренировка','тренировки','тренировок')}</div>${anSpark(s.L)}<div class="sm" style="margin-top:8px;font-weight:700">Возможные причины</div>${why(s.why)}</div>`).join('')}
- ${L.length?`<div class="card" style="margin-top:12px"><h3>Все упражнения</h3>${L.map(s=>`<div class="row" style="margin-top:8px;gap:8px"><span class="sp sm">${esc(EX(s.id).n)}${s.bw?' <span class="mut xs">без веса</span>':''}</span><span class="pill" style="background:${mixA(chip[s.st][1],16)};color:${chip[s.st][1]}">${chip[s.st][0]}</span></div>`).join('')}</div>`
+ ${L.length?`<div class="card" style="margin-top:12px"><h3>Все упражнения</h3>${L.map(s=>`<div class="row" style="margin-top:8px;gap:8px"><span class="sp sm">${esc(EX(s.id).n)}${s.bw?' <span class="mut xs">без веса</span>':''}</span><span class="pill" style="background:${mixA(chip[s.st][1],16)};color:${inkA(chip[s.st][1])}">${chip[s.st][0]}</span></div>`).join('')}</div>`
  :`<div class="emp"><span>📈</span><b>Пока мало тренировок</b><div class="mut sm">Застой видно, когда упражнение сделано хотя бы 4 раза. Здесь появится, что растёт, что стоит и почему.</div></div>`}
  ${L.length&&!bad.length?`<div class="mut xs" style="margin:10px 2px">Застоя нет: каждое упражнение растёт или держится меньше двух недель.</div>`:''}`}
 /* маленький график силы упражнения: последние 10 тренировок */
@@ -196,7 +199,7 @@ function anClick(e){let b;if(typeof stClick==='function'&&stClick(e))return;if(e
 function remWeekOn(){try{return !!remState().week.on}catch(e){return false}}
 if(typeof remState==='function'){const f=remState;remState=function(){const r=f.apply(this,arguments);r.week=Object.assign({on:false,time:'10:00'},r.week||{});return r}}
 if(typeof remPlan==='function'){const f=remPlan;remPlan=function(){const L=f.apply(this,arguments);const r=remState();if(r.week.on){const m=remMin(r.week.time);L.push({id:420,title:'Итоги недели готовы 📊',body:'Сколько тренировок, сон, еда и что поправить на этой неделе.',schedule:{on:{weekday:2,hour:Math.floor(m/60),minute:m%60},allowWhileIdle:true}})}return L}}
-setTimeout(()=>{try{if(remWeekOn()&&typeof setupRemind==='function')setupRemind()}catch(e){}},3200);
+setTimeout(()=>{try{if(remWeekOn()&&typeof setupRemind==='function')setupRemind(true)}catch(e){}},3200);
 try{const N=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications;if(N&&N.addListener)N.addListener('localNotificationActionPerformed',a=>{try{if(a&&a.notification&&a.notification.id===420)setTimeout(()=>openAna('week'),400)}catch(e){}})}catch(e){}
 
 /* ===== блок «Анализ» на «Сводке»: три плитки ===== */
