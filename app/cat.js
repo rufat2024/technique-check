@@ -36,7 +36,7 @@ function catCleanEx(x){if(!x||typeof x!=='object')return null;const id=catStr(x.
  const o={id,n,t:x.t,eq,m,m2,lv:catNum(x.lv,1,3)||1,tips:catList(x.tips,400,12),bad:catList(x.bad,400,12)};
  if(x.k==='reps'||x.k==='time'||x.k==='cardio')o.k=x.k;const aka=catStr(x.aka,120);if(aka)o.aka=aka;
  if(typeof x.p==='string'&&typeof POSE!=='undefined'&&POSE[x.p])o.p=x.p;if(typeof x.w==='string'&&/^[a-z]{1,12}$/.test(x.w))o.w=x.w;if(typeof x.chk==='string'&&/^[a-z]{1,20}$/.test(x.chk))o.chk=x.chk;
- /* фото: зашитое в приложение или то, что сервер обещает отдать (ph) — тогда оно подгрузится по требованию */
+ /* фото: известное приложению (в APK лежит не каждое, mediaIsPh) или то, что сервер обещает отдать (ph) — тогда оно подгрузится по требованию */
  if(typeof x.img==='string'&&(CAT_BAKED.img.has(x.img)||(x.ph===1&&/^[A-Za-z0-9_.\-]{1,80}$/.test(x.img)&&!x.img.includes('..'))))o.img=x.img;if(x.one===true||x.one===1)o.one=true;if(x.alt===true||x.alt===1)o.alt=true;if(x.mc!=null&&x.mc!==''){if(typeof x.mc==='string'&&typeof MACH!=='undefined'&&Object.prototype.hasOwnProperty.call(MACH,x.mc))o.mc=x.mc;else return null}/* незнакомый тренажёр: без него упражнение показалось бы доступным с любым */
  /* тренажёры зала: asst — вес это помощь тренажёра, w0 — стартовый вес, stp — шаг груза */
  if(x.asst===1||x.asst===true)o.asst=1;{const w0=catNum(x.w0,0,500),stp=catNum(x.stp,0.25,50);if(w0!=null)o.w0=w0;if(stp!=null)o.stp=stp}
@@ -117,15 +117,19 @@ const mediaAtId=p=>{const m=/^img\/at\/([a-z0-9_]+)\.webp$/.exec(p);return m?m[1
 const mediaAnId=p=>{const m=/^img\/an\/([a-z0-9_]+)\.webp$/.exec(p);return m?m[1]:null};
 const mediaIsAn=id=>!!id&&typeof EX_ANI!=='undefined'&&EX_ANI.has(id);
 function mediaMine(){const ids=new Set();try{(S.cx||[]).forEach(c=>(c.items||[]).forEach(i=>ids.add(i.ex)));if(S.active&&S.active.ex)S.active.ex.forEach(e=>ids.add(e.id))}catch(e){}return ids}
-function mediaFallback(im,id){try{if(!im.dataset.at&&mediaIsAn(id)){im.dataset.at='1';delete im.dataset.mx;im.src='img/at/'+id+'.webp';return}if(typeof EX_ART!=='undefined'&&EX_ART.has(id)){im.src='img/ex/'+id+'-1.webp';return}const E=EX(id);if(E&&E.img){im.src='img/'+E.img+'/0.jpg';return}if(typeof svgFig==='function'){im.outerHTML=svgFig(E);return}}catch(e){}try{im.dispatchEvent(new Event('error'))}catch(x){}}
+/* 6.30: фото упражнений лежат в APK только те, что видны на экране (app/build/photos.mjs), остальные при надобности качаются, как анимации */
+const mediaIsPh=p=>{const m=/^img\/([A-Za-z0-9_.\-]{1,80})\/[01]\.jpg$/.exec(p);return!!m&&CAT_BAKED.img.has(m[1])};
+/* фото не нашлось и не скачалось: у упражнения кадр или фигурка, плитка инвентаря остаётся с подписью. Битой картинки быть не должно */
+function mediaNoPh(im){if(im.dataset.mph){if(im.classList.contains('b'))im.remove();else mediaFallback(im,im.dataset.mph)}else if(im.closest('.eqt'))im.remove();else try{im.dispatchEvent(new Event('error'))}catch(x){}}
+function mediaFallback(im,id){try{if(!im.dataset.at&&mediaIsAn(id)){im.dataset.at='1';delete im.dataset.mx;im.src='img/at/'+id+'.webp';return}if(typeof EX_ART!=='undefined'&&EX_ART.has(id)&&!im.dataset.mph){im.src='img/ex/'+id+'-1.webp';return}const E=EX(id);if(E&&E.img&&!im.dataset.mph){im.dataset.mph=id;delete im.dataset.mx;im.src='img/'+E.img+'/0.jpg';return}if(typeof svgFig==='function'){(im.closest('.xf')||im).outerHTML=svgFig(E);return}}catch(e){}try{im.dispatchEvent(new Event('error'))}catch(x){}}
 /* картинка не нашлась в приложении: подставляем скачанную; не вышло — рисунок, фото или обычная замена */
-document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG'||im.dataset.mx)return;const p=mediaPath(im.getAttribute('src')||'');if(!p)return;const id=mediaAnId(p),an=mediaIsAn(id),at=mediaAtId(p);if(!an&&!at&&!CAT_MEDIA.has(p))return;
+document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG'||im.dataset.mx)return;const p=mediaPath(im.getAttribute('src')||'');if(!p)return;const id=mediaAnId(p),an=mediaIsAn(id),at=mediaAtId(p);if(!an&&!at&&!CAT_MEDIA.has(p)&&!mediaIsPh(p))return;
  e.stopImmediatePropagation();im.dataset.mx='1';/* 6.28: у открытого упражнения пока качается, стоит неподвижный кадр: он лежит в приложении, и экран не прыгает */const big=an&&im.classList.contains('exani');if(big)im.src='img/at/'+id+'.webp';else im.style.visibility='hidden';
  /* кадра нет в приложении: берём обещанный сервером, иначе уже скачанную анимацию, иначе рисунок, фото или фигурку */
  if(at){im.dataset.at='1';const show=u=>{im.src=u;im.style.visibility=''};(CAT_MEDIA.has(p)?mediaGet(p):Promise.reject()).then(show).catch(()=>mediaGet('img/an/'+at+'.webp',true).then(show)).catch(()=>{im.style.visibility='';mediaFallback(im,at)});return}
  /* анимацию качаем, когда упражнение открыто (карточка, тренировка) или стоит в своём комплексе; в списках берём только скачанное */
  const only=an&&!(im.classList.contains('exani')||mediaMine().has(id));
- mediaGet(p,only).then(u=>{im.src=u;im.style.visibility=''}).catch(()=>{im.style.visibility='';if(an)mediaFallback(im,id);else try{im.dispatchEvent(new Event('error'))}catch(x){}})},true);
+ mediaGet(p,only).then(u=>{im.src=u;im.style.visibility=''}).catch(()=>{im.style.visibility='';if(an)mediaFallback(im,id);else mediaNoPh(im)})},true);
 /* анимации своих комплексов качаем заранее, по одной, с учётом «Только Wi-Fi». Если анимации лежат в самом приложении (браузер, старая сборка), ничего не качаем */
 let MEDIA_LOCAL=null,MEDIA_PF=0,MEDIA_RUN=false;const MEDIA_SKIP=new Set();
 function mediaProbe(){return new Promise(res=>{if(MEDIA_LOCAL!==null)return res(MEDIA_LOCAL);try{const id=[...EX_ANI][0],im=new Image();im.onload=()=>res(MEDIA_LOCAL=true);im.onerror=()=>res(MEDIA_LOCAL=false);im.src='img/an/'+id+'.webp'}catch(e){res(MEDIA_LOCAL=true)}})}
