@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'sha256-EB7v0iUOF2iIBhQSmplzTpVl0E2I44qDNI5VVA/g34w=' 'sha256-m24du4jvSXLNqFt4CC4paTX3+Wf6c+AHPOMIB5NIcx4=' 'sha256-KP8QVfEcH4+2qXLBlhC8C2C0BhnZO/1R+wcsZnDclKU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'sha256-EB7v0iUOF2iIBhQSmplzTpVl0E2I44qDNI5VVA/g34w=' 'sha256-m24du4jvSXLNqFt4CC4paTX3+Wf6c+AHPOMIB5NIcx4=' 'sha256-oO5B4XkpaH+SrpntyCGdzS3QyrZiI+gimUZv/H/j3B8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Проверка техники</title>
 <meta name="description" content="Тренер техники упражнений через камеру или видео: распознаёт позу человека, рисует скелет линиями и красит их зелёным, жёлтым или красным по качеству техники. Есть присед, жимы гантелей, тяга, трицепс, становая и бицепс, счётчик повторов и разбор каждого повтора. Похоже на фитнес-приложение с анализом позы.">
@@ -409,11 +409,11 @@ function tell(o){try{parent.postMessage(Object.assign({src:'podhod-chk',n:SN},o)
 /* камера погашена, и ни одного запроса к ней не осталось: только тогда приложение считает её выключенной */
 function idleOk(){if(IDLE&&!camAsk&&!stream)tell({t:'idle'})}
 /* страница дальше работать не может: приложение откроет новую */
-function broke(why,mdl){dbgEv('сбой: '+why);stop();if(EMBED)tell({t:'broken',why,mdl:mdl?1:0})}
+function broke(why){dbgEv('сбой: '+why);stop();if(EMBED)tell({t:'broken',why})}
 if(EMBED){SETM=null;document.documentElement.classList.add('embed');const pick=id=>EX.find(e=>e.id===id)||EX.find(e=>e.auto)||ex;ex=pick(QP.get('ex'));autoName=QP.get('name')||'';cdSec=+QP.get('delay')||0;renderChips();var started=false;let auto=QP.get('auto')==='1',tm=[],seenAt=0,saidAt=0,t0e=Date.now();
  const hello=()=>{$('empty').innerHTML=auto?'<div>Запускаю камеру…<br>Встань в кадр целиком, боком к телефону.</div>':'<div>Запускаю камеру…<br>Встань в кадр целиком, боком к телефону, и нажми «Старт».</div>'};hello();
  const b=document.createElement('button');b.id='eStart';b.textContent='▶ Старт';$('stage').appendChild(b);
- const post=t=>tell({t,reps:started?reps:0,good:started?logItems.filter(x=>x.lvl==='g').length:0,last:started&&logItems.length?(logItems[logItems.length-1].o.filter(x=>x[0]!=='g').map(x=>x[1])[0]||''):'',cam:src==='cam',started,warn:started?noteTxt():''});
+ const post=t=>tell({t,reps:started?reps:0,good:started?logItems.filter(x=>x.lvl==='g').length:0,last:started&&logItems.length?(logItems[logItems.length-1].o.filter(x=>x[0]!=='g').map(x=>x[1])[0]||''):'',cam:src==='cam',started,cd:cdEnd?Math.max(0,Math.ceil((cdEnd-performance.now())/1000)):0,warn:started?noteTxt():''});
  b.onclick=()=>{if(started||IDLE)return;started=true;resetReps();b.style.display='none';if(cdSec>0){cdEnd=performance.now()+cdSec*1000;say('Приготовься')}post('start')};
  const f=document.createElement('button');f.id='eFlip';f.textContent='🔄';f.setAttribute('aria-label','сменить камеру');f.onclick=()=>$('bFlip').click();$('stage').appendChild(f);
  const beat=on=>{tm.forEach(clearInterval);tm=on?[setInterval(()=>post('tick'),400),
@@ -473,7 +473,7 @@ async function loadNow(full){
    Если телефон не успевает, сторож ниже вернёт быструю и запомнит это. */
 const wantFull=()=>!!ex.fullModel&&(()=>{try{return localStorage.getItem('podhod-chk-slow')!=='1'}catch(e){return true}})();
 /* модель под выбранное упражнение, за ней камера */
-function prep(){const n=SN,f=wantFull();$('oFull').checked=f;loadModel(f,true).then(()=>{if(n!==SN||IDLE)return;if(landmarker)startCam();else broke('модель не загрузилась',1)})}
+function prep(){const n=SN,f=wantFull();$('oFull').checked=f;loadModel(f,true).then(()=>{if(n!==SN||IDLE)return;if(landmarker)startCam();else broke('модель не загрузилась')})}
 if(SETM||EMBED)prep();else{if(wantFull())$('oFull').checked=true;loadModel(wantFull())}
 $('oFull').onchange=e=>loadModel(e.target.checked);
 
@@ -490,15 +490,15 @@ let scr=null,scrOn=false,scrAsk=false;async function screenOn(on){if(EMBED)retur
  if(scr||scrAsk||!navigator.wakeLock)return;scrAsk=true;try{const w=await navigator.wakeLock.request('screen');if(scrOn){scr=w;w.addEventListener('release',()=>{if(scr===w)scr=null})}else w.release()}catch(e){}scrAsk=false}
 /* камеру забрали: звонок, другое приложение, свёрнутый экран. Возвращаем сами, счёт и упражнение остаются; again = такой повторный запуск, tryN = которая попытка */
 let camBack=false,endAt=0;
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(running&&src==='cam'){stop();camBack=true}}else if(camBack)startCam(true);else if(running)screenOn(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(running&&src==='cam'){stop();camBack=true}}else if(camBack)startCam(camBack);else if(running)screenOn(true)});
 function camEnded(op){if(op!==camOp)return;dbgEv('камера остановилась сама');if(document.hidden){stop();camBack=true;return}
  if(Date.now()-endAt<5000){stop();camFail('Камера остановилась: её заняло другое приложение. Нажми «Камера» ещё раз.');return}endAt=Date.now();startCam(true)}
 function camFail(t){$('status').textContent=t;if(EMBED){$('empty').style.display='';$('empty').innerHTML='<div>Камера недоступна.<br>Делай подход без неё: сам посчитай повторы и нажми «Записать подход».</div>';const b=$('eStart');if(b)b.style.display='none';tell({podhod:'nocam'})}}
-async function startCam(again,tryN){again=again===true;/* кнопка передаёт сюда событие */
- stop();/* 6.30: приложение свернули, пока камера запускалась: в фоне её не включаем, продолжим по возвращении */if(document.hidden){camBack=true;return}const op=++camOp,sz=camSize();let s0;
- try{camAsk++;try{s0=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:sz[0]},height:{ideal:sz[1]}},audio:false})}finally{camAsk--;if(op!==camOp)setTimeout(idleOk,0)}if(op!==camOp){s0.getTracks().forEach(t=>t.stop());dbgEv('камера: запуск отменён');return}if(document.hidden){s0.getTracks().forEach(t=>t.stop());camBack=true;return}stream=s0}
- catch(e){if(op!==camOp)return;dbgEv('камера не запустилась: '+(e&&e.name||e));/* после звонка камеру отдают не сразу */if(again&&(tryN||0)<3){setTimeout(()=>{if(op===camOp)startCam(true,(tryN||0)+1)},1000);return}camFail('Нет доступа к камере. Разреши приложению камеру в настройках телефона и нажми «Камера» снова.');return}
- vid.removeAttribute('src');vid.srcObject=stream;vid.loop=false;try{await vid.play()}catch(e){}if(op!==camOp)return;src='cam';{const tk=stream.getVideoTracks()[0];if(tk)tk.addEventListener('ended',()=>camEnded(op))}try{const tr=stream.getVideoTracks()[0].getSettings();dbgEv('cam '+facing+' '+tr.width+'x'+tr.height+' model '+(modelFull?'full':'lite'))}catch(e){}if(cdSec>0&&!EMBED&&!again){cdEnd=performance.now()+cdSec*1000;say('Приготовься')}go();
+async function startCam(again,tryN){/* кнопка передаёт сюда событие. 'first': самый первый запуск, отложенный из-за свёрнутого приложения. Повторяем как возврат, но отсчёт нужен */const mode=again===true||again==='first'?again:false,wait=mode||'first';again=!!mode;
+ stop();/* 6.30: приложение свернули, пока камера запускалась: в фоне её не включаем, продолжим по возвращении */if(document.hidden){camBack=wait;return}const op=++camOp,sz=camSize();let s0;
+ try{camAsk++;try{s0=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:sz[0]},height:{ideal:sz[1]}},audio:false})}finally{camAsk--;if(op!==camOp)setTimeout(idleOk,0)}if(op!==camOp){s0.getTracks().forEach(t=>t.stop());dbgEv('камера: запуск отменён');return}if(document.hidden){s0.getTracks().forEach(t=>t.stop());camBack=wait;return}stream=s0}
+ catch(e){if(op!==camOp)return;dbgEv('камера не запустилась: '+(e&&e.name||e));/* свернули или позвонили во время запуска: это не отказ, попросим ещё раз по возвращении */if(document.hidden){camBack=wait;return}/* после звонка камеру отдают не сразу */if(again&&(tryN||0)<3){setTimeout(()=>{if(op===camOp)startCam(mode,(tryN||0)+1)},1000);return}camFail('Нет доступа к камере. Разреши приложению камеру в настройках телефона и нажми «Камера» снова.');return}
+ vid.removeAttribute('src');vid.srcObject=stream;vid.loop=false;try{await vid.play()}catch(e){}if(op!==camOp)return;if(document.hidden){stop();camBack=wait;return}src='cam';{const tk=stream.getVideoTracks()[0];if(tk)tk.addEventListener('ended',()=>camEnded(op))}try{const tr=stream.getVideoTracks()[0].getSettings();dbgEv('cam '+facing+' '+tr.width+'x'+tr.height+' model '+(modelFull?'full':'lite'))}catch(e){}if(cdSec>0&&!EMBED&&mode!==true){cdEnd=performance.now()+cdSec*1000;say('Приготовься')}go();
 }
 function startFile(f){
  if(!f)return;stop();const op=++camOp;resetReps();vid.srcObject=null;fileURL=URL.createObjectURL(f);vid.src=fileURL;vid.loop=false;
