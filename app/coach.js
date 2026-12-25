@@ -60,7 +60,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-coundo]');
 
 /* ---------- 3. разбор комплекса ---------- */
 const CO_PRESS=['chest','shoulders'],CO_ROW=['lats','traps'],CO_LEGS=['quads','glutes','hams'];
-const coStr=items=>items.filter(i=>kindOf(EX(i.ex))!=='cardio');
+const coStr=items=>items.filter(i=>kindOf(EX(i.ex))!=='cardio'&&EX(i.ex).t!=='stretch');
 const coSets=(items,ms)=>coStr(items).filter(i=>ms.includes(EX(i.ex).m[0])).reduce((a,i)=>a+(i.sets||0),0);
 /* замена на ту же мышцу под инвентарь, травмы и уровень */
 function coSwap(items,k){const i=items[k],E=EX(i.ex),busy=items.map(x=>x.ex);const n=planCands(E.m[0],S.profile.lv||E.lv||3,1).find(e=>!busy.includes(e.id)&&kindOf(e)===kindOf(E));if(!n)return null;
@@ -78,7 +78,7 @@ function coFind(items,c){const F=[],eq=S.profile.equip,st=coStr(items);if(!st.le
   else if(S.profile.lv&&E.lv>S.profile.lv)add('lv',`${nm(i)}: сложнее твоего уровня`);
   else if(kindOf(E)==='reps'&&i.w>0){const o=(invOptions(E)||[]).filter(v=>v>0);if(o.length>1&&!o.some(v=>Math.abs(v-i.w)<.01)){const w=invSnap(E,i.w);F.push({k:'w:'+i.ex,t:`${nm(i)}: ${kg(i.w)} из инвентаря не собрать, ближе всего ${kg(w)}`,fix:items.map((x,q)=>q===k?Object.assign({},x,{w}):x)})}}});
  /* сначала маленькая мышца, потом упражнение, где она помогает: она уже устала */
- for(let k=0;k<items.length&&!F.some(x=>x.k.startsWith('ord:'));k++){const A=EX(items[k].ex);if(kindOf(A)==='cardio'||A.m.length>1||(A.m2||[]).length>1)continue;
+ for(let k=0;k<items.length&&!F.some(x=>x.k.startsWith('ord:'));k++){const A=EX(items[k].ex);if(kindOf(A)==='cardio'||A.t==='stretch'||A.m.length>1||(A.m2||[]).length>1)continue;
   for(let q=items.length-1;q>k;q--){const B=EX(items[q].ex);if(B.t==='strength'&&B.m[0]!==A.m[0]&&(B.m2||[]).includes(A.m[0])){const L=items.slice(),x=L.splice(k,1)[0];L.splice(q,0,x);F.push({k:'ord:'+A.id,t:`${nm(items[k])} лучше после ${nm(items[q])}: иначе ${MUS[A.m[0]].n.toLowerCase()} устанет раньше времени`,fix:L});break}}}
  /* баланс: по всей неделе, если комплекс в расписании; иначе только для тренировки на всё тело */
  const inWk=c&&Object.values(S.week).includes(c.id),W=inWk?Object.values(S.week).filter(Boolean).flatMap(id=>id===c.id?items:((S.cx.find(x=>x.id===id)||{}).items||[])):items;

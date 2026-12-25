@@ -23,6 +23,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NfUpdatePlugin.class);
         registerPlugin(PermPlugin.class);
         registerPlugin(NfFilePlugin.class);
+        registerPlugin(NfLinkPlugin.class);
+        /* ссылка на комплекс, которую уже открывали: Capacitor читает её из Intent внутри super.onCreate, поэтому убираем до него */
+        Intent l = getIntent();
+        if (l != null && l.getData() != null && !NfLogic.quickFresh(savedInstanceState != null, l.getFlags())) l.setData(null);
         super.onCreate(savedInstanceState);
         /* Android восстановил экран или открыл его из недавних: в Intent лежит старое нажатие на виджете, второй раз его не выполняем */
         Intent i = getIntent();

@@ -25,7 +25,7 @@ import org.json.JSONException;
 
 /**
  * Выбор файла в системном окне документов. Обычный <input type="file"> в WebView предлагает вместе с файлами камеру.
- * pick({kind: "json"|"csv", multiple}) → {kind, cancelled, files: [{name, text} или {name, err: "big"|"read"} или {name, uri}]}.
+ * pick({kind: "json"|"csv"|"table", multiple}) → {kind, cancelled, files: [{name, text} или {name, err: "big"|"read"} или {name, uri}]}.
  * uri: файл не влез в общий ответ, его текст отдаёт read({uri}) → {name, text} или {name, err}. Читает только то, что человек выбрал в последнем окне.
  * Отмена не ошибка. Отказ (reject) бывает только до открытия окна: "busy" (окно уже открыто) и "no picker".
  * Если Android выгрузил приложение, пока окно было открыто, ответ придёт событием appRestoredResult модуля App.

@@ -7,7 +7,7 @@ function pxFits(tp,m){return tp==='full'?true:tp==='upper'?!PX_LOW.includes(m):t
 /* выбранные мышцы идут в тренировке первыми; в длинной тренировке главная из них получает второе упражнение */
 function pxSlots(slots,tp,a,cnt){const f=(a.fm||[]).filter(m=>MUS[m]&&pxFits(tp,m)).slice(0,Math.max(1,Math.floor(cnt/2)));if(!f.length)return slots;
  const out=f.concat(slots.filter(m=>!f.includes(m)));if(cnt>=5)out.splice(Math.min(cnt-1,f.length+2),0,f[0]);return out}
-function pxCount(lv){const L=allEx().filter(e=>e.t!=='cardio'&&e.m&&e.m.length),okL=L.filter(e=>{try{return planOk(e,lv)}catch(x){return false}});
+function pxCount(lv){const L=allEx().filter(e=>!noPlan(e)&&e.m&&e.m.length),okL=L.filter(e=>{try{return planOk(e,lv)}catch(x){return false}});
  return{n:okL.length,all:L.length,none:Object.keys(MUS).filter(m=>!okL.some(e=>e.m[0]===m))}}
 const pxNames=fm=>(fm||[]).filter(m=>MUS[m]).map(m=>MUS[m].n).join(', ');
 function pxWiz(){const el=$('sheetIn'),a=PW;if(!el||!a)return;const x=el.querySelector('#pwX');if(x&&!el.querySelector('#pxF')){const fm=a.fm||[];

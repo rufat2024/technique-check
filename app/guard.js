@@ -15,7 +15,7 @@ function ngLabels(el){const a=[];if(el.getAttribute('aria-label'))a.push(el.getA
 function ngLabel(el){return ngLabels(el).join(' ')}
 function ngRange(el){if(el.dataset.ngr){const q=el.dataset.ngr.split(',');return[+q[0],+q[1]]}if(el.id&&NG_ID[el.id])return NG_ID[el.id];const dk=el.dataset.k||el.dataset.ob||'';if(dk==='weight')return[20,300];if(dk==='fat')return[3,60];if(dk==='age')return[10,100];if(dk==='height')return[100,250];if(dk==='goalW'||dk==='goalWeight')return[20,300];
  for(const t of ngLabels(el))for(const r of NG_RULES)if(r[0].test(t))return[r[1],r[2]];return[0,100000]}
-function ngIsNum(el){return el&&el.tagName==='INPUT'&&(el.type==='number'||/numeric|decimal/.test(el.getAttribute('inputmode')||''))&&el.type!=='tel'&&!el.dataset.ngOff}
+function ngIsNum(el){return el&&el.tagName==='INPUT'&&(el.type==='number'||/numeric|decimal/.test(el.getAttribute('inputmode')||''))&&el.type!=='tel'&&!("ngOff" in el.dataset)}
 function ngName(el){const t=(ngLabels(el)[0]||'Число').replace(/\(.*$/,'').replace(/[,:].*$/,'').trim();return t.length>1?t[0].toUpperCase()+t.slice(1):'Число'}
 /* проверка одного поля; пустое поле допустимо (обязательность проверяет сама форма) */
 function ngBad(el){if(!ngIsNum(el)||el.disabled)return'';if(el.validity&&el.validity.badInput)return ngName(el)+': нужно число';const raw=String(el.value).trim().replace(',','.');if(raw==='')return(NG_REQ.includes(el.id)&&el.dataset.opt==null)||el.dataset.req!=null?ngName(el)+': заполни поле':'';const v=parseFloat(raw);const[lo,hi]=ngRange(el);
