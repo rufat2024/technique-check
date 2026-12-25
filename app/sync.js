@@ -42,7 +42,7 @@ function logoutSheet(){sheet(`<h2>Выйти из аккаунта?</h2><button 
 const WIPE_LS=['podhod-v1','podhod-snapth','podhod-thq','podhod-thmig','podhod-thdel','podhod-snapup','podhod-phdel','podhod-dbg','podhod-errs','podhod-evs','podhod-debug','podhod-set','podhod-set-result','podhod-chk-hr','podhod-bkat','podhod-idb','nf-snap-at','nf-ana-seen'];
 async function phoneWipe(){/* служба пульса отдаёт накопленное до стирания, иначе замеры прежнего человека придут новому */
  try{if(HBG()&&hbgOn())await hbgSync()}catch(e){}
- /* подход, отдых и таймер кардио прежнего человека не должны всплыть у нового */try{if(typeof SR==='object'&&SR)srStop();stopRest();bkReset();if(S.active){S.active=null;closeWorkout();wake(false)}}catch(e){}clearTimeout(pushT);clearTimeout(saveT);saveQ=false;
+ /* подход, отдых и таймер кардио прежнего человека не должны всплыть у нового */try{if(typeof SR==='object'&&SR)srStop();srFree();stopRest();bkReset();if(S.active){S.active=null;closeWorkout();wake(false)}}catch(e){}clearTimeout(pushT);clearTimeout(saveT);saveQ=false;
  S=hydrate(defaults());S.updated=Date.now();skinOnce();lastJ='';try{localStorage.removeItem(KEY);WIPE_LS.forEach(k=>localStorage.removeItem(k))}catch(e){}
  try{for(let i=0;i<50&&DBS.busy;i++)await new Promise(r=>setTimeout(r,100));DBS.next=null;DBS.last=null;DBS.snapT=0;await DBS.wipe()}catch(e){}
  try{await phTx('readwrite',s=>s.clear());PH.list=[]}catch(e){}
