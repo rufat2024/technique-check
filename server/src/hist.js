@@ -328,6 +328,7 @@ export async function nightly(env, now, sessionTtl) {
   await step('versions', () => lots(12, () => env.DB.prepare('DELETE FROM state_hist WHERE rowid IN (SELECT rowid FROM state_hist WHERE updated <= ? LIMIT 50)').bind(old).run()));
   await step('edits', () => lots(6, () => env.DB.prepare('DELETE FROM ai_edits WHERE id IN (SELECT id FROM ai_edits WHERE ts < ? LIMIT 200)').bind(old).run()));
   await step('info', async () => { await env.DB.prepare('UPDATE ai_info SET pics = NULL WHERE ts < ? AND pics IS NOT NULL').bind(now - PIC_DAYS * DAY).run(); return (await env.DB.prepare('DELETE FROM ai_info WHERE ts < ?').bind(old).run()).meta.changes; });
+  await step('chat', async () => (await env.DB.prepare('DELETE FROM ai_use WHERE day < ?').bind(new Date(now - 7 * DAY).toISOString().slice(0, 10)).run()).meta.changes); /* счётчики вопросов встроенному ИИ */
   await step('log', async () => (await dtNightly(env, now)).meta.changes);
   await step('sessions', async () => { const n = (await env.DB.prepare('DELETE FROM sessions WHERE created < ?').bind(now - sessionTtl).run()).meta.changes; await env.DB.prepare("DELETE FROM session_info WHERE hash NOT LIKE 'mcp:%' AND hash NOT IN (SELECT hash FROM sessions)").run(); return n; });
   /* копии, записанные до 6.28, хранили и фото прогресса: убираем их оттуда. Через месяц таких копий не останется */

@@ -13,6 +13,7 @@ import { allow } from './rate.js';
 import { recoveryPct } from './recov.js';
 import { PG_ST, pgDay, pgMon, pgFix, pgCounts, pgWalk, pgWhoOf, pgSch, pgClose, pgSchNow, pgBack } from './progc.js';
 import { ffFind } from './find.js';
+import { chat, chatWipe } from './aichat.js';
 import { ARGS, PROG, clean, setting, fresh, mergeObj, field, PROFILE, GOALS } from './check.js';
 
 const CORS = {
@@ -801,7 +802,7 @@ async function route(req, env) {
   /* удаление аккаунта со всеми данными: обязательное право пользователя */
   if (url.pathname === '/api/account' && req.method === 'DELETE' && who.sub) {
     /* одной транзакцией: сбой посередине раньше стирал вход, а копии оставлял, и повторить было нельзя */
-    await top.DB.batch(wipeHist(top, who.sid).concat(top.DB.prepare('DELETE FROM state WHERE id IN (?, ?)').bind(who.sid, who.sid + ':th'), ['session_info', 'sessions', 'users'].map(t => top.DB.prepare(`DELETE FROM ${t} WHERE sub = ?`).bind(who.sub)))); return json({ ok: true });
+    await top.DB.batch(wipeHist(top, who.sid).concat(chatWipe(top, who.sid), top.DB.prepare('DELETE FROM state WHERE id IN (?, ?)').bind(who.sid, who.sid + ':th'), ['session_info', 'sessions', 'users'].map(t => top.DB.prepare(`DELETE FROM ${t} WHERE sub = ?`).bind(who.sub)))); return json({ ok: true });
   }
   const dt = url.searchParams.get('dt') === '1'; /* телефон умеет обмен частями (6.29); прежние версии получают прежние ответы */
   if (url.pathname === '/api/state' && req.method === 'GET') return dt ? sendParts(env, +url.searchParams.get('have') || 0, url.searchParams.get('parts') === '1', 200, {}) : sendState(env);
@@ -836,5 +837,7 @@ async function route(req, env) {
       (Array.isArray(b.del) ? b.del : []).forEach(k => { delete th[k]; });
       try { await saveTh(env, th); const kept = keys.filter(k => th[k]); return json({ ok: true, saved: kept.length, keys: kept, count: Object.keys(th).length }); } catch (e) { if (!e.conflict || i >= 5) throw e; } } }
   if (url.pathname === '/api/ai' && req.method === 'POST') return ai(req, env);
+  /* 6.33: встроенный ИИ (aichat.js) */
+  if (url.pathname === '/api/chat' && (req.method === 'POST' || req.method === 'GET')) return chat(req, env, who.sid, { json, CORS, EXMAP, loadState, ymdIn, exOf, recovery, lifeOpen, moodOut, restOut, progView, cleanItems });
   return json({ error: 'not_found' }, 404);
 }

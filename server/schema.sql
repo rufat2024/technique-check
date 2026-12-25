@@ -18,3 +18,5 @@ CREATE INDEX IF NOT EXISTS state_hist_updated ON state_hist (updated);
 CREATE TABLE IF NOT EXISTS state_log (sid TEXT NOT NULL, updated INTEGER NOT NULL, base INTEGER NOT NULL, sum TEXT NOT NULL, ops TEXT NOT NULL, PRIMARY KEY (sid, updated));
 /* общие записи без входа: свежая версия приложения (id 'app'), дальше общие справочники */
 CREATE TABLE IF NOT EXISTS pub (id TEXT PRIMARY KEY, json TEXT NOT NULL, updated INTEGER NOT NULL);
+/* 6.33: сколько вопросов человек задал встроенному ИИ за сутки (UTC) и сколько нейронов это стоило; sid '*' — все вместе (src/aichat.js). Самих вопросов здесь нет */
+CREATE TABLE IF NOT EXISTS ai_use (day TEXT NOT NULL, sid TEXT NOT NULL, n INTEGER NOT NULL, neu REAL NOT NULL, PRIMARY KEY (day, sid));
