@@ -13,6 +13,7 @@ import { allow } from './rate.js';
 import { recoveryPct } from './recov.js';
 import { PG_ST, pgDay, pgMon, pgFix, pgCounts, pgWalk, pgWhoOf, pgSch, pgClose, pgSchNow, pgBack } from './progc.js';
 import { ffFind } from './find.js';
+import { EG_MIN, egFix, egSplit, egCalc, egUnit } from './exgoalc.js';
 import { ARGS, PROG, clean, setting, fresh, mergeObj, field, PROFILE, GOALS } from './check.js';
 
 const CORS = {
@@ -168,6 +169,16 @@ function progView(s, hist) {
   const o = { status: { wait: 'ещё не началась', run: 'идёт', fin: 'пройдена' }[W.k], start: c.s, weeks: c.n }; if (W.k !== 'run') return o;
   return { ...o, week: W.w, stage: PG_ST[k][0], stage_changes: PG_ST[k][1], light_week: k === 'L', workouts_this_week: hist ? W.d : undefined, note: 'Неделя без тренировок и на паузе не засчитывается. Числа недели считает приложение, в комплексах лежат обычные.' };
 }
+/* цели по упражнениям (расчёт в app/exgoalc.js, один с приложением). Прогноза нет там же, где его нет в приложении; почему, ИИ не говорим */
+function goalsView(s) {
+  const L = egFix(s.exg); if (!L.length) return undefined; const td = ymdIn(s), ws = (s.meas || []).filter(m => m && m.weight), bw = ws.length ? +ws[ws.length - 1].weight : +(s.profile || {}).weight || 75, w = pgWhoOf(s, td), age = +(s.profile || {}).age || 0;
+  const ctx = { hist: s.hist, td, bw, lv: +(s.profile || {}).lv || 2, soft: w.soft || age > 0 && age < 18, off: w.off || ((s.med || {}).limits || []).length > 0 };
+  const num = (g, v) => g.k === 'w' ? { weight_kg: +v.toFixed(1), reps: g.r } : g.k === 'a' ? { assistance_kg: +Math.max(0, -v).toFixed(1), reps: g.r } : g.k === 't' ? { seconds: Math.floor(v) } : { reps: Math.floor(v) };
+  const S1 = { go: 'идёт к цели', near: 'по расчёту уже рядом', far: 'при таком темпе дольше года', flat: 'стоит на месте', few: 'мало данных: нужны тренировки в ' + EG_MIN + ' разные недели за последние 12', none: 'этого упражнения ещё не было', old: 'давно не делал это упражнение', off: 'без прогноза: нагрузку подбирать по самочувствию' };
+  return egSplit(L, s.hist, bw).filter(x => x.st !== 'rep').slice(-40).map(({ g, hit, st }) => { const o = { ex: g.ex, name: (s.gone || {})[g.ex] && exOf(s, g.ex).n === g.ex ? s.gone[g.ex].n : exOf(s, g.ex).n, goal: num(g, g.k === 'w' || g.k === 'a' ? g.w : g.r), set_on: g.at, deadline: g.by || undefined };
+    if (st === 'done') return { ...o, status: 'взята', reached_on: hit.d }; const R = egCalc(g, ctx);
+    return { ...o, status: S1[R.st], now_estimated: R.cur != null ? num(g, egUnit(g, R.cur, bw)) : undefined, forecast_weeks: R.st === 'go' ? { from: R.lo, to: R.hi || null } : undefined, deadline_check: R.dl ? { past: 'срок прошёл', ok: 'по темпу укладывается', tight: 'впритык', late: 'при нормальном темпе вряд ли успеть' }[R.dl] : undefined }; });
+}
 /* начать или закончить: settings.prog = {weeks, start} или {stop: true} */
 function progSet(s, v) {
   const st = s.settings = s.settings || {}, a = PROG(v, 'prog', { bad: [] }), td = ymdIn(s), p = pgFix(st.prog) || {}, end = () => pgClose(p, p.cur ? progDays(s).filter(d => d >= p.cur.s) : [], progPz(s), td, pgWhoOf(s, td));
@@ -226,7 +237,7 @@ const TOOL_SET_R = { name: 'get_app_settings', description: 'Настройки 
 const TOOL_SET_W = { name: 'set_app_settings', description: 'Поменять настройки приложения и профиль по просьбе пользователя. settings: объект ключ → новое значение (только ключи, которые вернул get_app_settings, тот же тип; у вложенного объекта меняются переданные поля). profile (блок «Профиль и цели»): name, age, height, sex (m|f), goal (lose|muscle|keep|strength), freq (1–7), lv. food_goals (блок «Питание»): kcal, p, f, c, water (0 = расчёт приложения). Программа тренировок на 8–12 недель (блок set_wo): settings.prog = { weeks: 8, 10 или 12, start: дата понедельника этой или следующей недели } начинает её поверх плана недели, { stop: true } заканчивает идущую. Других полей у prog не меняй, а подходы и веса комплексов под неделю программы не переписывай: их каждую неделю меняет само приложение. Доступы к данным для ИИ так поменять нельзя: их включает только сам пользователь.', inputSchema: { type: 'object', properties: { settings: { type: 'object' }, profile: { type: 'object' }, food_goals: { type: 'object' } } } };
 const TOOLS = [
   { name: 'get_habits', description: 'Привычки пользователя по дням за 30 дней: полезные (тренировка, шаги, вода, белок, сон, дневник питания, свои) и вредные (алкоголь, энергетики, газировка, фастфуд, поздняя еда, перебор калорий, пропуск тренировки, мало сна, свои), баланс очков. Считает приложение.', inputSchema: { type: 'object', properties: {} } },
-  { name: 'get_overview', description: 'Сводка: профиль, текущий вес, комплексы и расписание недели, программа на 8–12 недель (programme: какая неделя, этап и что он меняет; нет поля — программы нет), восстановление мышц в %, тренировки за 14 дней, заметка тренера. Во время программы в тренировках другие подходы, повторы и вес, чем в комплексах: это по плану недели, а не прогресс или спад.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'get_overview', description: 'Сводка: профиль, текущий вес, комплексы и расписание недели, программа на 8–12 недель (programme: какая неделя, этап и что он меняет; нет поля — программы нет), восстановление мышц в %, тренировки за 14 дней, заметка тренера, цели по упражнениям (exercise_goals: цель, расчётный уровень сейчас, прогноз в неделях от и до; to: null значит «не раньше чем через from»; это ориентир, не обещание, ставит цели сам пользователь в карточке упражнения). Во время программы в тренировках другие подходы, повторы и вес, чем в комплексах: это по плану недели, а не прогресс или спад.', inputSchema: { type: 'object', properties: {} } },
   { name: 'get_history', description: 'История тренировок за N дней: упражнения, подходы, веса, минуты. to: показать дни до этой даты включительно (для продолжения, если в ответе есть next_to).', inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 1, maximum: 3650, default: 30 }, to: { type: 'string', description: 'YYYY-MM-DD' } } } },
   { name: 'get_measurements', description: 'Замеры тела: вес, жир %, грудь, талия, бёдра, бицепс (см).', inputSchema: { type: 'object', properties: {} } },
   { name: 'get_health', description: 'Данные с браслета и весов (Health Connect, Bluetooth): шаги и км по дням за 14 дней, пульс по дням (средний, мин, макс, в покое), сон по ночам (минуты, глубокий, лёгкий, REM, пробуждения), кислород, вес и жир по дням, время последнего обновления.', inputSchema: { type: 'object', properties: {} } },
@@ -305,7 +316,7 @@ async function callTool(env, name, a = {}) {
   if (name === 'update_profile') { if (!Object.keys(a).length) throw new Error('Нечего менять: передай хотя бы одно поле.'); if (a.equip != null || a.place != null || a.machines !== undefined) needW('inv'); if (['goal', 'freq', 'age', 'height'].some(k => a[k] != null)) needW('profile'); }
   v.profile = profOut();
   switch (name) {
-    case 'get_overview': return { ...overview(v), programme: sh.plan ? progView(s, sh.hist) : undefined, inventory: v.inv ? { ...v.inv, note_units: 'кг; plates: w=вес блина, n=штук; dbHandle/bbBar=вес грифа' } : undefined, injuries_and_conditions: v.med, hidden_by_user: hidden };
+    case 'get_overview': return { ...overview(v), programme: sh.plan ? progView(s, sh.hist) : undefined, exercise_goals: sh.hist ? goalsView(s) : undefined, inventory: v.inv ? { ...v.inv, note_units: 'кг; plates: w=вес блина, n=штук; dbHandle/bbBar=вес грифа' } : undefined, injuries_and_conditions: v.med, hidden_by_user: hidden };
     case 'get_history': { need('hist'); const L = histView(v, a.days || 30, a.to), P = page(L, x => x.date); return P.next_to ? { next_to: P.next_to, more: P.more, workouts: P.list } : L; }
     case 'get_measurements': need('meas'); return v.meas || [];
     case 'get_progress_photos': { need('photos'); const ph = (s.photos || []).slice(-(a.limit || 6));
