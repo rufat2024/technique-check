@@ -32,7 +32,7 @@ await test('Меню: исключения смотрят в состав сво
    o.b=[B('Секрет бабушки',['pork']),B('Двойной секрет',['pork']),B('Салат особый',['nut']),B('Секрет бабушки',['fish']),B('Мамино рагу',['nut']),B('Мамино рагу',[]),B('Плов узбекский',['pork']),B('Плов узбекский',['meat']),B('Сырники',['glut']),B('Сырники',['egg']),B('Картофельное пюре',['milk']),B('Харчо',['nut']),B('Салат из капусты',['milk']),B('Картофель сырой',['milk']),B('Хлебцы рисовые',['glut']),B('Печень говяжья тушёная',['glut'])];
    o.w=[B('Борщ',[],['морковка']),B('Гречка с курицей',[],['греча']),B('Борщ',[],['картошку']),B('Гречка варёная',[],['рис']),B('Салат из капусты',[],['лук']),B('Плов узбекский',[],['лука']),B('Рис с овощами',[],['болгарский перец'])];
    o.leak=[];const RX={pork:/свин|пельмен|сосиск/i,meat:/мяс|говя|кур[иао]|индей|конин|фарш|котлета (к|г)|тефт|гуляш|печень|плов|лагман|манты|борщ/i,milk:/молок|творо|кефир|йогурт|сыр(?!ой|ая|ое)|омлет|картофельное пюре|айран|ряженк/i,glut:/хлеб(?!цы рис)|макарон|лапш|булгур|перлов|манн|лепёшк|лаваш|сырник|блин/i,nut:/орех|миндал|арахис/i,fish:/рыб|тунец|^уха/i,egg:/яй|яич|омлет|сырник/i};
-   Object.keys(RX).concat('all').forEach((k,i)=>{const ex=k==='all'?Object.keys(RX):[k];HM.seed(i+1);if(!HM.make({ex})){o.leak.push(k+' не собрано');return}HM.all().forEach(n=>ex.forEach(e=>{if(RX[e].test(n)||mnParts(n).some(q=>RX[e].test(q)&&!(e==='meat'&&/огур/i.test(q))))o.leak.push(k+': '+n)}))});
+   Object.keys(RX).concat('all').forEach((k,i)=>{const ex=k==='all'?Object.keys(RX):[k];HM.seed(i+1);if(!HM.make({ex})){o.leak.push(k+' не собрано');return}HM.all().forEach(n=>ex.forEach(e=>{if(RX[e].test(n)||mnParts(n).some(q=>RX[e].test(q)&&!(e==='meat'&&/огур|яйцо кур/i.test(q))))o.leak.push(k+': '+n)}))});
    return o});
  ok(['Секрет бабушки','Салат особый','Мамино рагу'].every(n=>r.own.includes(n)),'своё не в запасе: '+r.own.slice(-5));
  ok(J(r.b)===J(['pork','pork','nut','','unsure','','','meat','glut','egg','milk','nut','','','','']),J(r.b));
@@ -104,4 +104,39 @@ await test('Меню: путь человека: собрать, закрепи�
  await pg.click('#mnBack');ok(!await ev(pg,()=>$('menuW').classList.contains('on')),'назад');ok((await pg.innerText('#mnCard')).includes('✓ записано'),'карточка дня: '+await pg.innerText('#mnCard'));await pg.click('#mnCard [data-mnt=l]');ok(await ev(pg,()=>foodDay(today()).items.some(i=>i.ml==='l')),'обед с карточки не записался');
  /* завтрашний день съесть нельзя, невозможные условия меню не стирают */await pg.click('#mnCard [data-mno]');await pg.click('#mnDays button >> nth=1');ok(!await pg.locator('#menuW [data-mne]').count(),'завтра уже можно съесть');
  const T=await ev(pg,()=>{const was=J0(),x=mnW().o;function J0(){return JSON.stringify(mnS().d)}x.ex=Object.keys(MN_EX);x.w=['рис','гречка','картофель','овощи','салат','капуста','огурец','помидор','яблоко','банан','груша','киви','хурма','апельсин','мандарин','каша','фасоль','горох','чечевица','маш','нут','перец'];mnAgain(mnDays(),'x');return{same:was===J0(),t:$('toast').textContent}});ok(T.same&&/меню не собрать/.test(T.t),J(T))});
+/* ниже то, что нашла проверка 26.12.2026 */
+await test('Меню: исключения без дыр: «с сыром» это молочное, куриное яйцо не мясо, блюда базы и вписанные от руки продукты',async pg=>{await go(pg);
+ const r=await ev(pg,()=>{HM.who();const B=(n,ex,w)=>mnBad(n,mnOpt({ex,w})),o={},L=refState();
+   o.milk=['Тост с сыром','Слойка с сыром','Омлет с сыром','Круассан'].map(n=>B(n,['milk']));o.no=[B('Картофель сырой',['milk']),B('Колбаса сырокопчёная',['milk'])==='milk'?'milk':'',B('Овощная смесь замороженная',['milk']),B('Запеканка творожная',['nut'])];
+   o.egg=['Яйцо варёное','Омлет','Яичница'].map(n=>B(n,['meat'])+B(n,[],['курица']));o.egg2=B('Омлет',[],['куриное яйцо']);
+   o.meat=['Тандыр-гушт','Манпар','Угра-оши','Гумма','Кутабы','Беляш','Зразы','Пастрома из птицы'].map(n=>B(n,['meat']));o.glut=['Патыр','Катлама','Баурсаки','Шелпек','Чак-чак','Слойка с сыром','Рыба в кляре','Сосиска в тесте'].map(n=>B(n,['glut']));
+   /* в рецепте продукт, о котором ничего не известно */L.push({id:'u1',n:'Рис по-домашнему',k:130,p:4,f:3,c:22,g:250,kind:'d',ts:1,out:300,por:1,rc:[{n:'Рис сухой',g:100},{n:'Соус тёти Гали',g:40}]},{id:'u2',n:'Рис с дорадо',k:130,p:9,f:3,c:18,g:250,kind:'d',ts:1,out:300,por:1,rc:[{n:'Рис сухой',g:100},{n:'Дорадо',g:100}]});
+   o.un=[B('Рис по-домашнему',['nut']),B('Рис по-домашнему',[]),B('Рис с дорадо',['fish'])];
+   /* человек не ест мяса и рыбы: яйца в меню бывают */o.has=false;for(let i=1;i<5&&!o.has;i++){HM.seed(i);HM.make({ex:['meat','fish']});o.has=HM.all().some(n=>/яйцо|омлет|яичниц|шакшука/i.test(n))}return o});
+ ok(r.milk.every(x=>x==='milk')&&r.no.every(x=>!x),'молочное: '+J([r.milk,r.no]));ok(r.egg.every(x=>!x)&&r.egg2==='куриное яйцо'&&r.has,'яйца: '+J([r.egg,r.egg2,r.has]));ok(r.meat.every(x=>x==='meat'),'мясо: '+J(r.meat));ok(r.glut.every(x=>x==='glut'),'глютен: '+J(r.glut));ok(J(r.un)==='["unsure","","fish"]','неизвестный продукт: '+J(r.un))});
+
+await test('Меню: исключение важнее закрепления, чужие дни с исключённым видны, опечатка в слове заметна',async pg=>{await go(pg);
+ const r=await ev(pg,()=>{HM.who();HM.make({});const o={},D=mnDays(),q=()=>mnDayOf(D[1]).m.find(z=>z.m==='l'),nm=()=>q().i.map(i=>i[0]).join();q().i=[mnItem('Свинина тушёная',150),mnItem('Гречка варёная',150)];q().x=1;
+   mnBuild(mnDays());o.keep=nm();mnW().o=mnOpt({ex:['pork'],w:['марковь','лук']});openMenu();o.wr=$('mnWrong')?$('mnWrong').innerText:'';o.lost=$('mnLost')?$('mnLost').innerText:'';o.li=!!document.querySelector('#mnWrong img');mnAgain(mnDays(),'Меню пересобрано');o.now=nm();o.msg=$('toast').textContent;o.wr2=!!$('mnWrong');
+   /* съеденное не трогаем и о нём не предупреждаем */HM.make({});mnDayOf(today()).m[0].i=[mnItem('Свинина тушёная',150)];mnEat(today(),'b');mnW().o=mnOpt({ex:['pork']});mnBuild(mnDays());o.ate=mnDayOf(today()).m[0].i[0][0];renderMenu();o.wr3=!!$('mnWrong');closeFull('menuW');return o});
+ ok(r.keep==='Свинина тушёная,Гречка варёная'&&!/Свинина/.test(r.now)&&/заменено/.test(r.msg),J(r));ok(/Свинина тушёная/.test(r.wr)&&!r.wr2&&!r.wr3&&r.ate==='Свинина тушёная','предупреждение: '+J(r));ok(/марковь/.test(r.lost)&&!/лук/.test(r.lost),'опечатка: '+r.lost)});
+
+await test('Меню: съеденное переживает удаление меню, рецепт без граммов не роняет сборку, полночь, ещё 7 дней и отмена',async pg=>{await go(pg);
+ const r=await ev(pg,()=>{HM.who();const o={},t=today(),J=JSON.stringify;HM.make({});mnEat(t,'b');const was=mnDayOf(t).m[0].i.map(i=>[i[0],i[1]]);mnDrop();HM.seed(7);HM.make({});o.back=J(mnDayOf(t).m[0].i.map(i=>[i[0],i[1]]))===J(was)&&foodDay(t).items.length===was.length;
+   const s=mnDaySum(mnDayOf(t));o.near=Math.abs(s.k-mnNorm().k)/mnNorm().k<=.07;
+   HM.who();refState().push({id:'z',n:'Суп бабушкин',k:60,p:3,f:2,c:7,g:300,kind:'d',ts:1,rc:[{n:'Картофель сырой'}]});o.zero=HM.make({})&&J(mnRaw('Суп бабушкин',300))==='[["Суп бабушкин",300]]';
+   /* экран открыли вчера */HM.who();delete S.food.menu;openMenu();MNV.from=dAgo(1);document.querySelector('#menuW [data-mn=make]').click();o.mid=[mnDays().length,mnDays()[0]===t];
+   mnShop(mnDays());const n=J(HM.shop());document.querySelector('#menuW [data-mn=more]').click();o.two=mnDays().length;o.sel=MNV.d===fxD(t,7);o.more=!document.querySelector('#menuW [data-mn=more]');document.querySelector('#menuW [data-mn=shop]').click();o.shop=[...document.querySelectorAll('#sheet [data-mnq][aria-pressed=true]')].map(b=>b.dataset.mnq).join()===mnDays().slice(7).join();closeSheet();
+   mnShop(mnDays());mnAgain([],'');const D=mnDays().slice(7);mnUnshop(D);o.sh=J(Object.entries(HM.shop()).sort())===J(Object.entries(JSON.parse(n)).sort());return o});
+ ok(r.back&&r.near,'съеденное: '+J(r));ok(r.zero,'рецепт без граммов');ok(J(r.mid)==='[7,true]','полночь: '+J(r.mid));ok(r.two===14&&r.sel&&r.more&&r.shop&&r.sh,'ещё 7 дней: '+J(r));
+ await ev(pg,()=>{HM.make({});MNV.o=null;openMenu()});await pg.evaluate(()=>{const L=mnDays();L.slice(7).forEach(d=>{delete mnW().d[d]});renderMenu()});await pg.click('#menuW [data-mn=more]');await pg.click('#tsAct');
+ ok(await ev(pg,()=>mnDays().length===7&&Object.values(mnS().d).filter(x=>x.del).length===7),'отмена добавленных дней')});
+
+await test('Меню: обновление из облака не стирает набранное в настройках, «Назад» телефона ведёт к меню',async pg=>{await go(pg);await ev(pg,()=>{HM.who();delete S.food.menu;FD=today();FT='today';show('eat');openMenu()});
+ await pg.fill('#mnWd','кинза');await ev(pg,()=>render());ok(await pg.inputValue('#mnWd')==='кинза','набранное слово пропало');await pg.fill('#mnWd','лук и морковь');await pg.click('#menuW [data-mn=make]');ok(await ev(pg,()=>JSON.stringify(mnS().o.w))==='["лук","морковь"]','слова через «и»');
+ await pg.click('#mnOpt');await ev(pg,()=>backKey());ok(await ev(pg,()=>WIN.on('menuW')&&!!$('mnDays')),'назад из настроек');await ev(pg,()=>backKey());ok(!await ev(pg,()=>WIN.on('menuW')),'назад из меню')});
+
+await test('Меню: бобовые не ставятся к бобовым, белок добирается, когда мяса нет',async pg=>{await go(pg);
+ const r=await ev(pg,()=>{const T=mnTab(),o={two:[],low:0,n:0};for(let k=1;k<5;k++){HM.who({sex:'f',goal:'lose',age:55,height:160},72);HM.seed(k);HM.make({ex:['pork'],two:1});mnDays().forEach(d=>{o.n++;if(mnDaySum(mnDayOf(d)).p<mnDayOf(d).p)o.low++});
+   HM.who({goal:'lose'},90);HM.make({ex:['meat','fish','milk','egg']});mnDays().forEach(d=>mnDayOf(d).m.forEach(q=>{const L=q.i.filter(i=>/[LG]?L/.test(T.get(fnorm(i[0])).r));if(L.length>1)o.two.push(L.map(i=>i[0]).join('+'))}))}return o});ok(!r.two.length,r.two.join('; '));ok(r.low===0,'белок ниже цели: '+r.low+' из '+r.n)});
 };
