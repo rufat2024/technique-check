@@ -94,9 +94,11 @@ async function catCheck(get){const c=catRead();let j;
  c.srv={v:{},at:Date.now(),fmt:j.fmt};CAT_KINDS.forEach(k=>{if(typeof j.v[k]==='string'&&/^[0-9a-f]{6,64}$/.test(j.v[k]))c.srv.v[k]=j.v[k]});
  let got=0;const res={};CAT_APPLY.forEach(k=>{const it=j.items&&j.items[k];if(!Array.isArray(it)||!c.srv.v[k]||it.length>5000)return;
   if(k==='ex')catKeepGone(c.ex&&c.ex.items,it);
-  c[k]={fmt:CAT_FMT,v:c.srv.v[k],at:Date.now(),items:it};res[k]=catApply(k,it);got++});
+  c[k]={fmt:CAT_FMT,v:c.srv.v[k],at:Date.now(),av:CAT_APP,items:it};res[k]=catApply(k,it);got++});
+ /* копия скачана прошлой версией программы, а на сервере и сейчас она же: значит, свежая */
+ CAT_APPLY.forEach(k=>{const q=c[k];if(!res[k]&&q&&q.fmt===CAT_FMT&&q.av!==CAT_APP&&q.v===c.srv.v[k]){q.av=CAT_APP;res[k]=catApply(k,q.items);got++}});
  /* пришёл инвентарь или упражнения, а зависящие от них справочники не менялись: накладываем их скачанную копию ещё раз, теперь поймётся больше */
- if(got)['ex','cx'].forEach(k=>{if(!res[k]&&c[k]&&c[k].fmt===CAT_FMT)try{catApply(k,c[k].items)}catch(e){}});
+ if(got)['ex','cx'].forEach(k=>{if(!res[k]&&c[k]&&c[k].fmt===CAT_FMT)try{catUse(k,c[k])}catch(e){}});
  if(!catWrite(c)&&typeof dbgLog==='function')try{dbgLog('err','Справочники: не хватило места, чтобы сохранить копию')}catch(e){}
  if(got){try{if(typeof NUT_C!=='undefined')NUT_C=null}catch(e){}try{render()}catch(e){}if(typeof dbgLog==='function')try{dbgLog('info','Справочники обновлены: '+JSON.stringify(res))}catch(e){}}
  return{got,res}}
