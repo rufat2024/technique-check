@@ -18,10 +18,14 @@ import java.io.FileNotFoundException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import org.json.JSONException;
 
 /**
  * Выбор файла в системном окне документов. Обычный <input type="file"> в WebView предлагает вместе с файлами камеру.
- * pick({kind: "json"|"csv", multiple}) → {kind, cancelled, files: [{name, text} или {name, err: "big"|"read"}]}.
+ * pick({kind: "json"|"csv", multiple}) → {kind, cancelled, files: [{name, text} или {name, err: "big"|"read"} или {name, uri}]}.
+ * uri: файл не влез в общий ответ, его текст отдаёт read({uri}) → {name, text} или {name, err}. Читает только то, что человек выбрал в последнем окне.
  * Отмена не ошибка. Отказ (reject) бывает только до открытия окна: "busy" (окно уже открыто) и "no picker".
  * Если Android выгрузил приложение, пока окно было открыто, ответ придёт событием appRestoredResult модуля App.
  * Разрешений не нужно: доступ к выбранному файлу даёт само окно.
@@ -29,6 +33,7 @@ import java.util.List;
 @CapacitorPlugin(name = "NfFile")
 public class NfFilePlugin extends Plugin {
     private volatile boolean open;
+    private final Set<String> later = ConcurrentHashMap.newKeySet();
 
     @PluginMethod
     public void pick(PluginCall call) {
@@ -54,6 +59,7 @@ public class NfFilePlugin extends Plugin {
         open = false;
         if (call == null) return; /* экран восстановлен, а сам вызов не сохранился: отвечать некому */
         final List<Uri> list = uris(result);
+        later.clear();
         if (list.isEmpty()) { call.resolve(answer(call, new JSArray(), true)); return; }
         /* файл может лежать в облаке и читаться долго */
         new Thread(() -> {
@@ -64,10 +70,38 @@ public class NfFilePlugin extends Plugin {
                 call.resolve(answer(call, files, false));
             } catch (OutOfMemoryError e) {
                 JSArray files = new JSArray();
-                for (Uri u : list) files.put(new JSObject().put("name", NfDoc.name(null, u.getLastPathSegment())).put("err", "big"));
+                for (Uri u : list) {
+                    JSObject o = new JSObject().put("name", NfDoc.name(null, u.getLastPathSegment()));
+                    if (list.size() > 1) later(o, u); else o.put("err", "big");
+                    files.put(o);
+                }
                 call.resolve(answer(call, files, false));
             }
         }).start();
+    }
+
+    /** Один из уже выбранных файлов, которому не хватило места в общем ответе. */
+    @PluginMethod
+    public void read(PluginCall call) {
+        final String s = call.getString("uri", "");
+        if (!later.contains(s)) { call.reject("not picked"); return; }
+        new Thread(() -> {
+            final Uri u = Uri.parse(s);
+            try {
+                JSArray one = new JSArray();
+                add(one, u, NfDoc.MAX);
+                call.resolve(JSObject.fromJSONObject(one.getJSONObject(0)));
+            } catch (OutOfMemoryError e) {
+                call.resolve(new JSObject().put("name", NfDoc.name(null, u.getLastPathSegment())).put("err", "big"));
+            } catch (JSONException e) {
+                call.reject("read", e);
+            }
+        }).start();
+    }
+
+    private void later(JSObject o, Uri u) {
+        later.add(u.toString());
+        o.put("uri", u.toString());
     }
 
     private static JSObject answer(PluginCall call, JSArray files, boolean cancelled) {
@@ -104,7 +138,8 @@ public class NfFilePlugin extends Plugin {
         try (InputStream in = getContext().getContentResolver().openInputStream(u)) {
             if (in == null) throw new FileNotFoundException();
             byte[] b = NfDoc.read(in, size, left);
-            if (b == null) o.put("err", "big");
+            if (b == null && left < NfDoc.MAX) later(o, u);
+            else if (b == null) o.put("err", "big");
             else { o.put("text", NfDoc.text(b)); used = b.length; }
         } catch (Exception e) { /* доступ отозван, файл удалён, облако без сети */
             o.put("err", "read");

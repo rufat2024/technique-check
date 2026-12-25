@@ -130,7 +130,7 @@ export default async({test,ok,ev,mode,browser,BASE,ROOT,fs,path})=>{
  /* 6.30: файл выбирают в системном окне документов (модуль NfFile), а не через <input>, который в Android предлагает ещё и камеру.
     __p.calls: что попросили у модуля, __p.inp: сколько раз открыли прежний <input>; ответ даёт сам тест */
  const picker=pg=>ev(pg,()=>{window.checkAch=()=>{};window.__p={calls:[],inp:[]};const c=HTMLInputElement.prototype.click;HTMLInputElement.prototype.click=function(){if(this.type==='file'){window.__p.inp.push(this.id);return}return c.call(this)};
-  window.Capacitor={Plugins:{NfFile:{pick:o=>new Promise((res,rej)=>{window.__p.calls.push(o);window.__p.ok=res;window.__p.bad=m=>rej({message:m})})}}};
+  window.Capacitor={Plugins:{NfFile:{read:async o=>{window.__p.read=(window.__p.read||[]).concat(o.uri);const r=window.__p.later[o.uri];if(!r)throw new Error('нет доступа');return r},pick:o=>new Promise((res,rej)=>{window.__p.calls.push(o);window.__p.ok=res;window.__p.bad=m=>rej({message:m})})}}};
   S.hist=[{id:'e1',ts:1,date:'2026-12-01',title:'Моя',dur:600,ex:[]}];save()});
  const COPY=JSON.stringify({v:2,hist:[{id:'a',ts:1,date:'2026-12-01',title:'А',dur:900,ex:[]},{id:'b',ts:2,date:'2026-12-02',title:'Б',dur:900,ex:[]}],meas:[],cx:[]});
  const give=(pg,r)=>ev(pg,async r=>{window.__p.ok(r);await new Promise(q=>setTimeout(q,150))},r),pst=pg=>ev(pg,()=>({calls:window.__p.calls,inp:window.__p.inp,n:S.hist.length,ask:!!document.querySelector('#sheet.on #askY'),t:$('toast').classList.contains('on')?$('toast').textContent:''}));
@@ -170,6 +170,12 @@ export default async({test,ok,ev,mode,browser,BASE,ROOT,fs,path})=>{
   await pg.click('#hrdPick');await give(pg,{kind:'csv',cancelled:false,files:[{name:'большая.csv',err:'big'}]});ok(/слишком большой/.test(await pg.innerText('#hrdRes')),'большая таблица: '+await pg.innerText('#hrdRes'));
   await pg.click('#hrdPick');ok(J((await pst(pg)).inp)==='["hrdFile"]','большую таблицу негде выбрать');
   /* прежний <input> ведёт туда же */await pg.setInputFiles('#hrdFile',[{name:'1.csv',mimeType:'text/csv',buffer:Buffer.from(CSVP(3))},{name:'2.csv',mimeType:'text/csv',buffer:Buffer.from('a,b\n1,2\n')}]);await pg.waitForTimeout(150);ok(/Загружено замеров: 3\./.test(await pg.innerText('#hrdRes')),'обычный выбор: '+await pg.innerText('#hrdRes'))});
+
+ await test('6.30: архив пульса больше одного сообщения: остальные таблицы читаются по очереди, а каждая непрочитанная названа',async pg=>{
+  await picker(pg);await ev(pg,l=>{window.__p.later=l;hrdSheet()},{'u:2':{name:'2.csv',text:CSVP(9)},'u:3':{name:'3.csv',err:'big'},'u:4':{name:'4.csv',err:'read'}});await pg.click('#hrdPick');
+  await give(pg,{kind:'csv',cancelled:false,files:[{name:'1.csv',text:CSVP(5)},{name:'2.csv',uri:'u:2'},{name:'3.csv',uri:'u:3'},{name:'4.csv',uri:'u:4'},{name:'5.csv',uri:'u:5'},{name:'6.csv',err:'big'}]});const t=await pg.innerText('#hrdRes');
+  ok(J(await ev(pg,()=>window.__p.read))==='["u:2","u:3","u:4","u:5"]','прочитаны не те: '+J(await ev(pg,()=>window.__p.read)));ok(/Загружено замеров: 9\./.test(t),'второй файл не загружен: '+t);
+  ok(t.includes('Файлы «3.csv», «6.csv» слишком большие')&&t.includes('выбери их')&&t.includes('открыть файлы «4.csv», «5.csv»'),'названы не все: '+t);await pg.click('#hrdPick');ok(J((await pst(pg)).inp)==='["hrdFile"]','большие таблицы негде выбрать')});
 
  await test('6.30: Android выгрузил приложение, пока был открыт выбор файла: выбранная копия и таблица пульса не теряются',async()=>{
   /* модуль App хранит ответ до первого слушателя, поэтому он приходит сразу при запуске */

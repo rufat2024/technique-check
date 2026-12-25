@@ -235,7 +235,7 @@ document.querySelectorAll('.full,.sheet').forEach(WIN.watch);
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='6.29';
+const APP_VER='6.30';
 function sheet(html,onReady){ASK_R=null;sheetGone();{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -870,9 +870,11 @@ function pickFiles(kind,inp,use){const P=window.Capacitor&&Capacitor.Plugins&&Ca
  FP.at=t0;const n=++FP.n;
  P.pick({kind,multiple:!!inp.multiple}).then(r=>{if(n!==FP.n)return;FP.at=0;const L=pickGot(r);if(L.length)use(L)},e=>{if(n!==FP.n)return;FP.at=0;const m=String(e&&e.message||e);if(typeof dbgLog==='function')dbgLog('err','Выбор файла: '+m);
   if(m==='busy')return;if(Date.now()-t0<4000)inp.click();else{FP.old=true;toast('Не получилось открыть выбор файла. Попробуй ещё раз')}})}
-/* отмена: пустой список */
-function pickGot(r){const L=(r&&!r.cancelled&&r.files||[]).map(x=>({name:x.name||'файл',err:x.err||'',text:async()=>{if(x.err)throw new Error(x.err);return x.text||''}}));if(L.some(x=>x.err==='big'))FP.old=true;return L}
-const pickWhy=f=>{const n='«'+f.name.slice(0,60)+'»';return f.err==='big'?'Файл '+n+' слишком большой для этого окна. Нажми кнопку ещё раз: откроется другое, оно берёт и большие':'Не получилось открыть файл '+n+'. Скачай его на телефон и выбери снова'};
+/* отмена: пустой список. uri вместо text: файлы вместе не влезли в одно сообщение, этот модуль отдаёт отдельно, когда до него дошла очередь */
+function pickGot(r){const L=(r&&!r.cancelled&&r.files||[]).map(x=>{const o={name:x.name||'файл',err:x.err||'',text:async()=>{if(!o.err&&x.uri){let y;try{y=await Capacitor.Plugins.NfFile.read({uri:x.uri})}catch(e){}o.err=y?y.err||'':'read';if(o.err==='big')FP.old=true;else if(!o.err)return y.text||''}if(o.err)throw new Error(o.err);return x.text||''}};return o});if(L.some(x=>x.err==='big'))FP.old=true;return L}
+/* что сказать о непрочитанных: каждый назван, сначала слишком большие */
+function pickWhy(L){const nm=e=>{const a=L.filter(f=>f.err===e).map(f=>'«'+f.name.slice(0,60)+'»');return a.length?[(a.length>1?'ы ':' ')+a.slice(0,5).join(', ')+(a.length>5?' и ещё '+(a.length-5):''),a.length>1]:null},b=nm('big'),r=nm('read');
+ return[b?'Файл'+b[0]+(b[1]?' слишком большие':' слишком большой')+' для этого окна. Нажми кнопку ещё раз и выбери '+(b[1]?'их':'его')+': откроется другое, оно берёт и большие':'',r?'Не получилось открыть файл'+r[0]+'. Скачай '+(r[1]?'их':'его')+' на телефон и выбери снова':''].filter(Boolean).join('. ')}
 /* Android выгрузил приложение, пока окно было открыто: ответ приходит при новом запуске, продолжаем с того же места */
 function pickBack(r){if(!r||r.pluginId!=='NfFile'||!r.success)return;const L=pickGot(r.data);if(!L.length)return;const go=()=>setTimeout(()=>{if(r.data.kind==='csv'){hrdSheet();hrdRun(L,$('hrdRes'))}else impRun(L)},500);
  storeReady.then(()=>{if(document.readyState==='complete')go();else window.addEventListener('load',go,{once:true})})}
@@ -891,7 +893,7 @@ $('snapBtn').onclick=async()=>{const L=await DBS.snaps();if(!L.length){toast('А
   if(!(await ask('Вернуть данные на '+dshort(r.dataset.snap.slice(5,15))+r.dataset.snap.slice(15)+'? '+copyNote(),'Вернуть')))return;
   let d=null;try{d=copyClean(JSON.parse(await DBS.get(r.dataset.snap)))}catch(x){}if(!d){toast('Не получилось прочитать копию');return}toast(copyDone(await copyApply(d),'Данные возвращены'))}))};
 $('impFile').onchange=e=>{const L=[...e.target.files];if(L.length)impRun(L);e.target.value=''};
-async function impRun(L){const f=L[0];if(f.err){toast(pickWhy(f));return}let d=null;try{d=JSON.parse(await f.text());if(d&&d.plan&&!d.cx&&Array.isArray(d.hist)){const n=defaults();migrate(d,n);d=n}d=copyClean(d)}catch(x){d=null}
+async function impRun(L){const f=L[0];let d=null,tx='';try{tx=await f.text()}catch(x){if(f.err){toast(pickWhy([f]));return}}try{d=JSON.parse(tx);if(d&&d.plan&&!d.cx&&Array.isArray(d.hist)){const n=defaults();migrate(d,n);d=n}d=copyClean(d)}catch(x){d=null}
  if(!d){toast('Это не файл копии NookFit');return}
  const fd=Object.values((d.food&&d.food.days)||{}).filter(x=>x&&(x.items||[]).length).length;
  if(!(await ask('Заменить текущие данные копией? В файле: тренировок '+d.hist.length+', замеров '+(d.meas||[]).length+', дней питания '+fd+', комплексов '+(d.cx||[]).length+'. '+copyNote(),'Заменить')))return;

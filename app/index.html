@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-PMvx6L3tGS/ZKIB0rz29Mw7DMduQ5vjiMvRVxkzff5c=' 'sha256-I8eOIJR0FACXmB1dKBObSuexzwRfa/rUEgtNsxlIaT8=' 'sha256-c/P7kibIOuyPyizVTs20VXLyqlZdo8X18TPsikDyIRE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: data: blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0e1013">
 <title>NookFit</title>
@@ -67,7 +67,7 @@ h1{font-size:28px;margin:0;font-weight:800;letter-spacing:-.02em}h2{font-size:19
 .tabs button{flex:1;padding:12px 0;color:var(--mut);font-weight:600;border-bottom:2.5px solid transparent}
 .tabs button.on{color:var(--acc);border-color:var(--acc)}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--nav);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px var(--sar) calc(6px + var(--sab)) var(--sal);z-index:5}
-/* 6.30: справа место под «+» (.qafab); ширина вкладок по подписи, иначе «Тренировки» не влезали бы на узком экране */nav::after{content:'';flex:0 0 60px}nav button{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--mut);padding:4px 0}
+/* 6.30: справа место под «+» (.qafab); ширина вкладок по подписи, иначе «Тренировки» не влезали бы на узком экране */nav::after{content:'';flex:0 0 60px}nav button{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--mut);padding:4px 0}/* крупный шрифт телефона: подпись обрывается многоточием, а не с двух сторон */nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 nav button svg{width:24px;height:24px}
 nav button.on{color:var(--acc)}
 .days{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px}
@@ -606,11 +606,11 @@ button.pill:not([style*=absolute]){position:relative}button.pill::after{content:
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <nav>
- <button data-v="sum" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg>Сводка</button>
- <button data-v="hl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Здоровье</button>
- <button data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg>Тренировки</button>
- <button data-v="eat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3v7a2 2 0 0 0 4 0V3M8 3v18M17 3c-2 2-3 4-3 7s1 3 3 3v8"/></svg>Питание</button>
- <button data-v="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>Аккаунт</button>
+ <button data-v="sum" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg><span>Сводка</span></button>
+ <button data-v="hl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>Здоровье</span></button>
+ <button data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg><span>Тренировки</span></button>
+ <button data-v="eat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3v7a2 2 0 0 0 4 0V3M8 3v18M17 3c-2 2-3 4-3 7s1 3 3 3v8"/></svg><span>Питание</span></button>
+ <button data-v="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg><span>Аккаунт</span></button>
 </nav>
 
 <script>

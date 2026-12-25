@@ -1,5 +1,5 @@
 """Assemble the Podhod web bundle: app/index.html at the root, the technique checker in check/."""
-import json, re, shutil, subprocess, sys, pathlib
+import base64, hashlib, json, re, shutil, subprocess, sys, pathlib
 root = pathlib.Path(sys.argv[1]); out = pathlib.Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)
 for f in (root / 'app').iterdir():
@@ -67,6 +67,10 @@ html = html.replace('<header>', back, 1)
 hook = ('<script>try{var A=location.search.indexOf("embed=1")<0&&window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;'
         'if(A)A.addListener("backButton",function(){location.href="../index.html"})}catch(e){}</script></body>')
 html = html.replace('</body>', hook, 1)
+# политика страницы (app/build/csp.mjs): дописываем отпечаток скрипта, который добавили здесь
+code = re.search(r'<script>(.*)</script>', hook, re.S).group(1)
+assert html.count("script-src 'self'") == 1
+html = html.replace("script-src 'self'", "script-src 'self' 'sha256-" + base64.b64encode(hashlib.sha256(code.encode()).digest()).decode() + "'", 1)
 (chk / 'index.html').write_text(html, encoding='utf-8')
 size = sum(p.stat().st_size for p in out.rglob('*') if p.is_file())
 print('bundle ready:', sorted(p.name for p in out.iterdir()))

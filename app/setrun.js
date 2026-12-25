@@ -27,7 +27,8 @@ function srTick(){if(!SR||!S.active){clearInterval(srDraw.t);return}const q=srAt
 const SRF={f:null,n:0,on:0,up:false,ack:0,t:0},SR_KEEP=5*6e4,SR_HID=6e4;
 function srSend(o){SRF.f.contentWindow.postMessage(Object.assign({src:'podhod'},o),location.origin==='null'?'*':location.origin)}
 function srFree(){clearTimeout(SRF.ack);clearTimeout(SRF.t);const f=SRF.f;SRF.f=null;SRF.on=0;SRF.up=false;if(f){f.onload=null;try{f.src='about:blank'}catch(e){}f.remove()}}
-function srOpen(){const q=srAt();if(!q)return;const p={ex:SR.cid,name:EX(q.e.id).n,delay:SR.t0?0:S.settings.camDelay||0},n=SR.n=SRF.on=++SRF.n;clearTimeout(SRF.ack);clearTimeout(SRF.t);SR.hi=false;SR.wt=0;SR.keep=SRF.up;
+/* re: новая страница вместо сломавшейся посреди подхода. Человек уже на месте, второй отсчёт не нужен; во всех других случаях, даже если подход уже идёт, телефон ещё в руках */
+function srOpen(re){const q=srAt();if(!q)return;const p={ex:SR.cid,name:EX(q.e.id).n,delay:re&&SR.t0?0:S.settings.camDelay||0},n=SR.n=SRF.on=++SRF.n;clearTimeout(SRF.ack);clearTimeout(SRF.t);SR.hi=false;SR.wt=0;SR.keep=SRF.up;
  if(SRF.f&&SRF.up)try{SRF.f.id='srFr';srSend(Object.assign({cmd:'open',n,facing:S.settings.camFace||'environment',voice:S.settings.camVoice!==false},p));return}catch(e){}
  srFree();SRF.on=n;const f=SRF.f=document.createElement('iframe');f.id='srFr';f.allow='camera; microphone';f.src=`${CHECK_URL}?embed=1&ex=${encodeURIComponent(p.ex)}&name=${encodeURIComponent(p.name)}&delay=${p.delay}&auto=1&n=${n}`;
  /* вторая загрузка: страница ушла куда-то сама, такую не держим */let k=0;f.onload=()=>{if(k++)srBroken('страница сменилась')};$('wo').insertBefore(f,$('wo').firstChild)}
@@ -42,12 +43,14 @@ function srPos(){const f=SRF.f,w=$('wo'),s=w.querySelector('.srbox');if(!f||!SRF
  if(!(a.width>0)||v.join()===f._p)return;f._p=v.join();['left','top','width','height'].forEach((k,i)=>f.style[k]=v[i]+'px')}
 window.addEventListener('resize',srPos);
 /* страница сломалась или молчит: один раз открываем новую, счёт подхода сохраняется; не помогло, дальше без камеры */
-function srBroken(why){if(typeof dbgLog==='function')dbgLog('камера',why);const on=SRF.on;srFree();if(!SR||!SR.cam||!on)return;if(SR.re){srNoCam();return}SR.re=1;SR.r0=SR.reps;SR.g0=SR.good;srOpen();srPos()}
+function srBroken(why,mdl){if(typeof dbgLog==='function')dbgLog('камера',why);const on=SRF.on;srFree();if(!SR||!SR.cam||!on)return;if(SR.re){srNoCam(mdl);return}SR.re=1;SR.r0=SR.reps;SR.g0=SR.good;
+ /* приложение свёрнуто: новую откроем, когда вернутся, иначе камера включилась бы в фоне */if(document.hidden){SR.n=0;SR.back=1;return}srOpen(1);srPos()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!SR||!SR.back)return;SR.back=0;if(SR.cam&&!SR.n){srOpen(1);srPos()}});
 /* камера не запустилась: подход идёт как без камеры (картинка упражнения, таймер), настройка камеры не меняется */
-function srNoCam(){if(window.T_KEEPCAM)return;SR.cam=false;SR.nocam=1;if(S.active){S.active.nocam=1;save()}srGo();srDraw();toast('Камера недоступна: до конца тренировки без неё, повторы впишешь сам')}
+function srNoCam(mdl){if(window.T_KEEPCAM)return;SR.cam=false;SR.nocam=1;/* mdl: сама камера цела, не загрузилось распознавание, а у другого упражнения оно может быть своё. Без камеры только этот подход; второй такой подряд, и до конца тренировки */const one=mdl&&!SRF.bad;SRF.bad=mdl?1:0;if(S.active&&!one){S.active.nocam=1;save()}srGo();srDraw();toast(one?'Распознавание не загрузилось: этот подход без камеры, повторы впишешь сам':'Камера недоступна: до конца тренировки без неё, повторы впишешь сам')}
 window.addEventListener('message',ev=>{const d=ev.data;if(!d||d.src!=='podhod-chk'||!SRF.f||ev.source!==SRF.f.contentWindow||ev.origin!==location.origin)return;SRF.up=true;
  if(d.t==='idle'){if(!SRF.on&&d.n===SRF.n)clearTimeout(SRF.ack);return}if(d.t==='broken'&&!SRF.on){srFree();return}
- if(!SR||!SR.cam||!SR.n||d.n!==SR.n)return;SR.hi=true;if(d.t==='broken'){srBroken(d.why);return}if(d.podhod==='nocam'){srNoCam();return}
+ if(!SR||!SR.cam||!SR.n||d.n!==SR.n)return;SR.hi=true;if(d.t==='broken'){srBroken(d.why,d.mdl);return}if(d.cam)SRF.bad=0;if(d.podhod==='nocam'){srNoCam();return}
  if(d.say){say(d.say);return}if(d.t==='start'||d.started)srGo();const reps=(SR.r0||0)+(d.reps||0);if(reps>(SR.reps||0)&&typeof beep==='function')beep(1,880,.08);if(reps!==SR.reps&&reps>0&&reps===e2(SR))say('План выполнен');SR.reps=reps;SR.good=(SR.g0||0)+(d.good||0);/* повтор исправлен: старое замечание убираем */if(d.last!=null)SR.last=d.last;
  /* основная камера: экран отвёрнут, текста не видно. Без голоса зовём двумя низкими сигналами, не чаще раза в 20 с */
  if(d.warn&&!SR.warn&&!S.settings.voice&&Date.now()-(SR.warnAt||0)>20000){SR.warnAt=Date.now();beep(2,392,.2)}SR.warn=d.warn||'';srTick()});
