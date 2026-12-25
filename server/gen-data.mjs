@@ -4,7 +4,7 @@ const here=path.dirname(fileURLToPath(import.meta.url)),app=path.join(here,'..',
 const out=fs.readFileSync(path.join(app,'data.js'),'utf8')+'\n'+fs.readFileSync(path.join(app,'lib.js'),'utf8')+'\nconst LIB_ALL=LIB.concat(LIB_GYM,LIB_EXTRA);\nexport {LIB_ALL as LIB,MUS,EQUIP,EQ_GYM,MACH,TEMPLATES,TYPES};\n';
 fs.writeFileSync(path.join(here,'src','data.js'),out);console.log('server/src/data.js готов');
 /* 6.31: расчёт программы на недели один на приложение и сервер */
-fs.writeFileSync(path.join(here,'src','progc.js'),'/* Собрано gen-data.mjs из app/progc.js, руками не править. */\n'+fs.readFileSync(path.join(app,'progc.js'),'utf8')+'\nexport {PG_N,PG_ST,pgOkD,pgDay,pgMon,pgFix,pgCounts,pgWalk,pgWhoOf,pgSch,pgClose};\n');
+fs.writeFileSync(path.join(here,'src','progc.js'),'/* Собрано gen-data.mjs из app/progc.js, руками не править. */\n'+fs.readFileSync(path.join(app,'progc.js'),'utf8')+'\nexport {PG_N,PG_ST,pgOkD,pgDay,pgMon,pgFix,pgCounts,pgWalk,pgWhoOf,pgSch,pgClose,pgSchNow,pgMerge,pgBack};\n');
 
 /* ===== Общие справочники для приложения (5.99): server/src/cat.js =====
    Собираются из тех же файлов приложения, что зашиты в APK: питание (fooddb.js + nutdb.js), упражнения (data.js + lib.js),

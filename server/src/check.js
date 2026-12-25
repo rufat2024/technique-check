@@ -86,7 +86,7 @@ export const SETTINGS = Object.assign(Object.create(null), {
   mods: obj({ mood: B, cycle: B, intim: B, partner: B, cycleAsked: B }), cyc: obj({ wo: B, food: B, weight: B, fc: B, mode: Object.assign(oneOf(['', 'preg', 'post']), { empty: true }), due: day(), birth: day(), bf: B }),
   coach: obj({ hr: B, zone: oneOf(['auto', 'own', 'fat', 'cardio']), lo: int(30, 250), hi: int(30, 250), every: int(10, 3600), ok: B, pct: B, step: int(1, 100) }),
 });
-for (const k of ['bikeWarm', 'quickSet', 'qlog', 'restLog', 'sides', 'breath', 'circ', 'skl', 'warm', 'cool', 'noJump', 'careDl', 'rate', 'awake', 'sound', 'vibro', 'pip', 'camSet', 'camVoice', 'camIn', 'vc', 'voice', 'swipe', 'hrLine', 'nut', 'intimKcal', 'hrBg', 'hrDay']) SETTINGS[k] = B;
+for (const k of ['bikeWarm', 'quickSet', 'qlog', 'restLog', 'sides', 'breath', 'circ', 'skl', 'warm', 'cool', 'noJump', 'careDl', 'progNo', 'rate', 'awake', 'sound', 'vibro', 'pip', 'camSet', 'camVoice', 'camIn', 'vc', 'voice', 'swipe', 'hrLine', 'nut', 'intimKcal', 'hrBg', 'hrDay']) SETTINGS[k] = B;
 /* 6.31: программа на недели: начать (weeks, start) или закончить (stop). Сам объект prog ИИ не пишет: неделю считает приложение (progSet в index.js) */
 export const PROG = obj({ weeks: (v, p) => { const n = int(8, 12)(v, p); if (![8, 10, 12].includes(n)) bad(p, `программа бывает на 8, 10 или 12 недель, пришло ${show(v)}.`); return n; }, start: day(), stop: B });
 /* одно значение настройки; старое нужно только настройкам без своего описания: вид значения должен совпасть */

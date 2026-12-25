@@ -20,11 +20,12 @@ const anSign=(v,s)=>(v>0?'+':v<0?'−':'')+s;
 function anTop(e){if(!e||!e.sets||!e.sets.length||e.kind==='cardio'||e.kind==='time')return 0;let k='reps';try{k=kindOf(EX(e.id))}catch(x){}if(k!=='reps')return 0;
  /* гравитрон: нагрузка = свой вес минус помощь, иначе убавление помощи не видно как рост */const as=isAsst(EX(e.id)),bwt=as?(curWeight()||+S.profile.weight||75):0;let v=0;e.sets.forEach(s=>{const w=as?Math.max(1,bwt+(+s.w||0)):+s.w||0,r=+s.reps||0;/* выше 15 повторов формула врёт, но 25 вместо 20 с тем же весом тоже рост: считаем его вчетверо слабее */if(r>0)v=Math.max(v,w>0?w*(1+Math.min(r,15)/30+Math.max(0,Math.min(r,50)-15)/120):r)});return v}
 /* ряды по упражнениям: с весом и без веса отдельно, одна точка на день (лучшая). 6.28: облегчённые (лёгкая неделя, низкая готовность, вес снижен по ходу)
-   пропускаем: вес там убавило само приложение, и упражнение выглядело падающим */
+   пропускаем: вес там убавило само приложение, и упражнение выглядело падающим. 6.31: в неделю программы, где числа упражнения другие (e.pg), сила
+   берётся по комплексу (pgVal, prog.js); pl: такая неделя, raw и re: что поднято на самом деле, для рекордов */
 function anSeries(from){const by={};
- S.hist.filter(h=>!h.part&&h.date>=from).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.ts||0)-(b.ts||0)).forEach(h=>(h.ex||[]).forEach(e=>{if(e.soft||e.low)return;const v=anTop(e);if(!(v>0))return;
+ S.hist.filter(h=>!h.part&&h.date>=from).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.ts||0)-(b.ts||0)).forEach(h=>(h.ex||[]).forEach(e=>{if(e.soft||e.low)return;const raw=anTop(e),pl=!!e.pg&&typeof pgVal==='function',v=pl?pgVal(e):raw;if(!(v>0))return;
   const bw=!isAsst(EX(e.id))&&!e.sets.some(s=>(+s.w||0)>0),k=e.id+(bw?'#bw':'');const x=by[k]=by[k]||{id:e.id,bw,L:[]};const last=x.L[x.L.length-1];
-  if(last&&last.d===h.date){if(v>last.v)Object.assign(last,{v,h,e});return}x.L.push({d:h.date,v,h,e})}));return by}
+  if(last&&last.d===h.date){if(raw>last.raw)Object.assign(last,{raw,re:e});if(v>last.v)Object.assign(last,{v,h,e,pl});return}x.L.push({d:h.date,v,h,e,pl,raw,re:e})}));return by}
 /* насколько тренировка дня сильнее обычного, в %: каждое упражнение сравниваем с соседними тренировками (±2), чтобы рост силы со временем не мешал */
 function anPerf(){const by=anSeries(dAgo(150)),P={};
  Object.values(by).forEach(x=>{if(x.L.length<3)return;x.L.forEach((p,i)=>{const nb=x.L.slice(Math.max(0,i-2),i).concat(x.L.slice(i+1,i+3)).map(q=>q.v);if(nb.length<2)return;(P[p.d]=P[p.d]||[]).push(p.v/anMed(nb)*100-100)})});
@@ -81,8 +82,8 @@ function anLinks(){const from=dShift(dAgo(90),0),days=anDays(from,today()),P=anP
 function anStalls(){const by=anSeries(dAgo(150)),out=[];
  Object.values(by).forEach(x=>{const L=x.L;if(L.length<4||L[L.length-1].d<dAgo(28))return;
   let best=0,bi=0;L.forEach((p,i)=>{if(p.v>best*1.005){best=p.v;bi=i}});
-  const since=L.length-1-bi,pr=L[bi].d,days=anDiff(pr,today()),last3=anAvg(L.slice(-3).map(p=>p.v));
-  let st='up';if(since>=3&&days>=14)st=last3<best*.95?'down':'stall';else if(since>0)st='hold';
+  /* 6.31: застой и спад видно только по тренировкам с числами комплекса: неделю, где их поменяла программа, за «стоит» не считаем */const U=L.filter(p=>!p.pl),since=U.filter(p=>L.indexOf(p)>bi).length,pr=L[bi].d,days=anDiff(pr,today()),last3=anAvg(U.slice(-3).map(p=>p.v));
+  let st='up';if(since>=3&&days>=14&&(U.length===L.length||anDiff(pr,U[U.length-1].d)>=14))st=last3<best*.95?'down':'stall';else if(since>0)st='hold';
   out.push({id:x.id,bw:x.bw,L,st,pr,days,wk:Math.floor(days/7),best,since,why:st==='stall'||st==='down'?anWhy(x,pr,days):[]})});
  const ord={down:0,stall:1,hold:2,up:3};return out.sort((a,b)=>ord[a.st]-ord[b.st]||b.days-a.days)}
 function anWhy(x,from,days){const C=[],to=today(),pd=anDays(from,to);
@@ -91,7 +92,7 @@ function anWhy(x,from,days){const C=[],to=today(),pd=anDays(from,to);
  if(fd.length>=4&&w){const p=anAvg(fd.map(f=>f.p)),need=Math.round(w*1.6);if(p<need*.85)C.push(['🥩','Мало белка',`${Math.round(p)} г в день, а для роста силы нужно около ${need} г (1,6 г на кг веса).`])}
  const ws=S.meas.filter(m=>m.weight&&m.date>=dShift(from,-7));if(ws.length>=2){const a=ws[0],b=ws[ws.length-1],wk=anDiff(a.date,b.date)/7;if(wk>=1.5){const r=(b.weight-a.weight)/a.weight*100/wk;
   if(r<=-.8)C.push(['⚖','Быстро худеешь',`Вес уходит на ${num(+(-r).toFixed(1))}% в неделю. На большом дефиците сила обычно стоит: удержать вес на снаряде уже хорошо.`])}}
- const ps=x.L.filter(p=>p.d>=from),s0=ps[0]&&ps[0].e.sets[0];
+ const ps=x.L.filter(p=>p.d>=from&&!p.pl),s0=ps[0]&&ps[0].e.sets[0];
  if(s0&&ps.length>=3&&ps.every(p=>p.e.sets.every(s=>(+s.w||0)===(+s0.w||0)&&s.reps===s0.reps))){let nx=null;try{nx=s0.w>0?invNext(EX(x.id),s0.w,1):null}catch(e){}
   C.push(['📈','Одно и то же',`${ps.length} ${plur(ps.length,'тренировка','тренировки','тренировок')} подряд ${s0.w>0?num(s0.w)+' кг':s0.w<0?'с помощью '+num(-s0.w)+' кг':'без веса'} на ${s0.reps} повт. Тело привыкло: добавь 1–2 повтора${nx&&nx.v>s0.w&&!nx.max?' или возьми '+num(nx.v)+' кг':''}.`])}
  const rt=ps.map(p=>exRate(p.e)).filter(Boolean);if(rt.length>=2&&anAvg(rt)>=8.5)C.push(['🥵','На пределе',`Подходы ощущаются на ${num(+anAvg(rt).toFixed(1))} из 10. Нужна лёгкая неделя: вес −10%, потом снова вверх.`]);
@@ -114,11 +115,11 @@ function anWeight(){const goal=S.profile.goal;if(goal!=='lose'&&goal!=='muscle')
  return{st:dir<0?'back':'stall',dw,goal,why:C}}
 
 /* ===== Неделя ===== */
-function anPRs(a,b){const by=anSeries('0000'),out=[];Object.values(by).forEach(x=>{let best=0;x.L.forEach((p,i)=>{if(i&&p.v>best*1.005&&p.d>=a&&p.d<=b){const top=p.e.sets.slice().sort((q,r)=>(r.w||0)-(q.w||0)||(r.reps||0)-(q.reps||0))[0];out.push({id:x.id,t:x.bw?top.reps+' повт.':top.w<0?'помощь '+num(-top.w)+' кг × '+top.reps:num(top.w)+' кг × '+top.reps})}best=Math.max(best,p.v)})});
+function anPRs(a,b){const by=anSeries('0000'),out=[];Object.values(by).forEach(x=>{let best=0;x.L.forEach((p,i)=>{if(i&&p.raw>best*1.005&&p.d>=a&&p.d<=b){const top=p.re.sets.slice().sort((q,r)=>(r.w||0)-(q.w||0)||(r.reps||0)-(q.reps||0))[0];out.push({id:x.id,t:x.bw?top.reps+' повт.':top.w<0?'помощь '+num(-top.w)+' кг × '+top.reps:num(top.w)+' кг × '+top.reps})}best=Math.max(best,p.raw)})});
  const seen=new Set();return out.reverse().filter(p=>!seen.has(p.id)&&seen.add(p.id))}
 function anWeek(ws){const we=dShift(ws,6),to=we>today()?today():we,D=anDays(ws,to),pa=dShift(ws,-7),PD=anDays(pa,dShift(ws,-1));
  const m=(days,f)=>{const L=days.map(f).filter(v=>v>0);return{v:anAvg(L),n:L.length}};
- const wo=(a,b)=>{const L=S.hist.filter(h=>h.date>=a&&h.date<=b&&!h.part&&!woFrag(h));let ton=0,min=0;L.forEach(h=>{try{ton+=recVol(h).v}catch(e){}min+=(h.dur||0)/60});return{n:woDaysIn(a,b),ton:Math.round(ton),min:Math.round(min)}};
+ const wo=(a,b)=>{const L=S.hist.filter(h=>h.date>=a&&h.date<=b&&!h.part&&!woFrag(h));let ton=0,min=0;L.forEach(h=>{try{ton+=recVol(h).v}catch(e){}min+=(h.dur||0)/60});return{n:woDaysIn(a,b),ton:Math.round(ton),min:Math.round(min),/* неделя программы: нагрузку задала она */pg:L.some(h=>h.pg)}};
  const A=wo(ws,to),B=wo(pa,dShift(ws,-1)),fr=freqAt(ws),g=foodGoals();
  const wd=wChange(7,to);
  const fA=D.map(anFood).filter(Boolean),fB=PD.map(anFood).filter(Boolean);const fm=(L,k)=>({v:anAvg(L.map(f=>f[k])),n:L.length});
@@ -142,10 +143,10 @@ function anTile(ic,n,c,v,dlt,sub){return`<div class="pqt" style="--c:${c}"><div 
 function anDlt(a,b,dir,fmt,eps){if(!(b>0)||!(a>0))return'';const d=a-b;if(Math.abs(d)<(eps||0)||!d)return`<em class="pqd" style="color:var(--mut)">≈</em>`;const ok=dir===0?null:(d>0)===(dir>0);
  return`<em class="pqd" style="color:${ok===null?'var(--mut)':ok?'var(--ok)':'var(--warn)'}">${d>0?'▲ +':'▼ −'}${fmt(Math.abs(d))}</em>`}
 function anWeekHtml(){const ws=AN.wk||anWeekDef(),R=anWeek(ws),cur=weekStart(today());
- const t=v=>v>=1000?num((v/1000).toFixed(1))+' т':Math.round(v)+' кг',pct=(a,b)=>b>0?Math.round(Math.abs(a-b)/b*100)+'%':'',goal=S.profile.goal;
+ const t=v=>v>=1000?num((v/1000).toFixed(1))+' т':Math.round(v)+' кг',pct=(a,b)=>b>0?Math.round(Math.abs(a-b)/b*100)+'%':'',goal=S.profile.goal,up=/* 6.31: по программе бывает и больше, и меньше: стрелка без оценки */R.A.pg||R.B.pg?0:1;
  const T=[anTile('🏋','Тренировки','#5b6cf0',R.A.n+' из '+R.fr,anDlt(R.A.n,R.B.n,1,v=>v),'было '+R.B.n),
-  anTile('⏳','Время','#8b6cf0',R.A.min?R.A.min+' мин':'—',anDlt(R.A.min,R.B.min,1,v=>Math.round(v)+' мин',5),R.B.min?'было '+R.B.min+' мин':''),
-  R.A.ton||R.B.ton?anTile('🏆','Поднято','#19b5a5',R.A.ton?t(R.A.ton):'—',anDlt(R.A.ton,R.B.ton,1,v=>pct(R.A.ton,R.B.ton),R.B.ton*.03),R.B.ton?'было '+t(R.B.ton):''):'',
+  anTile('⏳','Время','#8b6cf0',R.A.min?R.A.min+' мин':'—',anDlt(R.A.min,R.B.min,up,v=>Math.round(v)+' мин',5),R.B.min?'было '+R.B.min+' мин':''),
+  R.A.ton||R.B.ton?anTile('🏆','Поднято','#19b5a5',R.A.ton?t(R.A.ton):'—',anDlt(R.A.ton,R.B.ton,up,v=>pct(R.A.ton,R.B.ton),R.B.ton*.03),R.B.ton?'было '+t(R.B.ton):''):'',
   anTile('⭐','Рекорды','#f2a33c',String(R.prs.length),'',R.prs[0]?esc(EX(R.prs[0].id).n):'за неделю'),
   R.sl.n?anTile('🌙','Сон','#7c6cf0',fmH(R.sl.v).replace(' мин',''),anDlt(R.sl.v,R.slB.v,1,v=>Math.round(v)+' мин',10),'в среднем за ночь'):'',
   R.st.n?anTile('👟','Шаги','#4caf50',Math.round(R.st.v).toLocaleString('ru-RU'),anDlt(R.st.v,R.stB.v,1,v=>pct(R.st.v,R.stB.v),R.stB.v*.03),'в среднем в день'):'',
