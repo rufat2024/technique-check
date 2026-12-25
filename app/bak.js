@@ -30,9 +30,9 @@ const AI_TOOL={log_workout:'записал тренировку',log_food:'за�
  save_food_item:'изменил справочник еды',update_shopping_list:'изменил список покупок',set_food_photo:'поставил фото блюду',log_habit:'отметил привычку',import_health_history:'загрузил старую историю',log_mood:'записал самочувствие',log_cycle_periods:'записал цикл',log_intimacy:'записал близость',set_app_settings:'изменил настройки',set_coach_note:'оставил сообщение'};
 const srcName=s=>s==='app'?'Телефон':s==='undo'?'Отмена правки ИИ':/^ai:/.test(s)?'ИИ: '+(AI_TOOL[s.slice(3)]||s.slice(3)):s||'';
 /* 5.55: из копии только настройки и избранная еда. Записи не трогаются, избранное дополняется тем, чего сейчас нет;
-   настройки этого телефона (браслет, камера, окно) остаются своими */
+   настройки этого телефона (браслет, камера, окно) остаются своими, программа на недели тоже: это не настройка, а то, где человек сейчас */
 function restoreSettings(st){const now=Date.now(),from=st.settings||{};S.fmt=S.fmt||{};S.tomb=S.tomb||{};
- for(const k in from)if(!RV_SET_LOCAL.includes(k)&&JSON.stringify(S.settings[k])!==JSON.stringify(from[k])){S.settings[k]=clone(from[k]);S.fmt['s:'+k]=now;delete S.tomb['s:'+k]}
+ for(const k in from)if(!RV_SET_LOCAL.includes(k)&&k!=='prog'&&JSON.stringify(S.settings[k])!==JSON.stringify(from[k])){S.settings[k]=clone(from[k]);S.fmt['s:'+k]=now;delete S.tomb['s:'+k]}
  const f=foodState(),sf=st.food||{},add=(t,cur,old,key)=>{const have=new Set(cur.map(key));(old||[]).forEach(o=>{const k=o&&key(o);if(!k||have.has(k))return;have.add(k);cur.push(Object.assign(clone(o),{mt:now}));delete S.tomb[t+':'+k]})};
  add('fs',f.star,sf.star,o=>o.n&&(o.t||'')+'|'+rvLow(o.n));add('fm',f.meals,sf.meals,o=>o.id);
  fixSettings(S);save();applyTheme();render();setupRemind()}
@@ -65,6 +65,8 @@ async function copyApply(d,o){o=o||{};saveFlush();
  const N=Object.assign(D,clone(d),keep,{share:clone(share)});N.flags=N.flags||{};N.flags.ach=N.flags.ach||[];N.tomb=tomb;S=N;srcKeep(h0);S.onb=true;fixSettings(S);
  /* браслет, весы, камера и окно относятся к этому телефону, из копии берутся, только если здесь их не настраивали */
  RV_SET_LOCAL.forEach(k=>{if(k in own)S.settings[k]=own[k]});
+ /* 6.31: программа из копии должна победить и на телефоне, который знает более позднюю */
+ {const a=pgFix(own.prog),q=cloud&&cloud.state,b=q&&pgFix((q.settings||{}).prog),p=pgBack(pgFix(S.settings.prog),a&&b?pgMerge(a,b,1,2,()=>null):a||b,uid());if(p)S.settings.prog=p}
  const now=Date.now(),have=new Set();rvList(S).forEach(([t,k,x])=>{const id=t+':'+k;have.add(id);delete S.tomb[id];rvSetMt(S,t,k,x,now)});
  if(cloud&&cloud.updated>(S.sync.base||0)){rvList(cloud.state).forEach(([t,k])=>{const id=t+':'+k;if(!have.has(id))S.tomb[id]=now});S.sync.base=cloud.updated}
  delete S.sync.take;syncConf=[];save();saveFlush();applyTheme();render();try{if(typeof setupRemind==='function')setupRemind()}catch(e){}

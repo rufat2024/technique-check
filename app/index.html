@@ -287,6 +287,11 @@ button.mchip{border:0;color:var(--tx);padding:6px 11px;font-size:12.5px}button.m
 .mrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .mrow:first-child{border-top:0}
 .bar{height:6px;border-radius:3px;background:var(--card2);overflow:hidden;margin-top:5px}.bar i{display:block;height:100%}
+/* 6.31: недели программы столбиками: высота — нагрузка, цвет — этап; впереди бледные, текущая с рамкой */
+.pgw{display:flex;gap:4px;align-items:flex-end;margin-top:12px}.pgw span{flex:1;min-width:0;text-align:center;font-size:11px;color:var(--mut);line-height:1.5}.pgw i{display:block;border-radius:5px;background:var(--c);opacity:.32}.pgw .d i,.pgw .cur i,.pgw.all i{opacity:1}.pgw .cur i{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--c)}.pgw .cur{color:var(--tx);font-weight:800}
+/* строка программы: не выше 64px, кнопка старта над ней остаётся на первом экране */.pgLn{display:block;width:100%;text-align:left;color:inherit;font:inherit;padding:9px 14px}.pgLn>span:first-child{display:flex;gap:6px;align-items:center;font-size:14px;line-height:1.43}.pgLn b{min-width:0}/* крупный шрифт телефона: этап переносится на вторую строку, а не обрезается */.pgLn .pgw{margin-top:5px}.pgLn .pgw i{border-radius:3px}.pgLn .pgw .cur i{box-shadow:none}.pgLn .pgw span{line-height:0}#pgCard{padding:0}#nextBox #pgCard{margin:12px -6px 0;background:var(--card2)}@media(max-width:350px){.pgLn>span:first-child{font-size:12.5px}}
+.pgT{display:flex;gap:10px;align-items:center;width:100%;text-align:left;color:inherit;font:inherit;padding:0}
+.pgN{width:30px;height:30px;border-radius:15px;flex:none;display:grid;place-items:center;font-size:14px;font-weight:800;color:#fff}.pgR{display:flex;gap:10px;align-items:flex-start;padding:9px 0}.pgR+.pgR{border-top:1px solid var(--line)}
 .legend{display:flex;gap:14px;justify-content:center;font-size:12px;color:var(--mut);margin:6px 0}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:5px;vertical-align:-1px}
 .demo{background:#fff;border-radius:18px;overflow:hidden;margin:4px 0 12px}
@@ -503,6 +508,7 @@ button.pill:not([style*=absolute]){position:relative}button.pill::after{content:
  <div id="coachBox" data-blk="now" data-bn="Сейчас: советы"></div>
  <div class="days" id="days" style="margin-top:12px" data-blk="days" data-bn="Дни недели"></div>
  <div id="nextBox" data-blk="next" data-bn="Тренировка дня"></div>
+ <div id="pgBox" data-blk="prog" data-bn="Программа на недели"></div>
  <div id="quickBox" data-blk="quick" data-bn="Быстрый старт"></div>
  <div id="histBox" data-blk="hist" data-bn="История и нагрузка"></div>
  <div id="sumBox" style="margin-top:12px" data-blk="week" data-bn="Итоги недели"></div>
@@ -633,7 +639,7 @@ satFix();[400,1500,4000].forEach(function(t){setTimeout(satFix,t)});addEventList
 <script src="inv.js"></script>
 <script src="plan.js"></script>
 <script src="rv.js"></script>
-<script src="norm.js"></script>
+<script src="progc.js"></script><script src="norm.js"></script>
 <script src="hint.js"></script><script src="app.js"></script>
 <script src="calc.js"></script>
 <script src="photos.js"></script>
@@ -670,7 +676,7 @@ satFix();[400,1500,4000].forEach(function(t){setTimeout(satFix,t)});addEventList
 <script src="quick.js"></script>
 <script src="ana.js"></script><script src="stat.js"></script><script src="planx.js"></script><script src="super.js"></script><script src="share.js"></script>
 <script src="goal.js"></script>
-<script src="care.js"></script><script src="help.js"></script><script src="qlog.js"></script><script src="upd.js"></script><script src="perm.js"></script><script src="myex.js"></script><script src="circ.js"></script><script src="skill.js"></script><script src="side.js"></script><script src="look.js"></script>
+<script src="care.js"></script><script src="help.js"></script><script src="qlog.js"></script><script src="upd.js"></script><script src="perm.js"></script><script src="myex.js"></script><script src="circ.js"></script><script src="skill.js"></script><script src="prog.js"></script><script src="side.js"></script><script src="look.js"></script>
 <!-- первый показ был до загрузки поздних модулей («Главное», «Анализ» и др.): рисуем ещё раз, когда всё на месте -->
 <script>try{render();nfUp=view!=='sum'||!!document.getElementById('sumPage').innerHTML}catch(e){nfErr=nfErr||String(e&&e.message||e)}if(!nfUp)nfFail();syncStart()</script>
 

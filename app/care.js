@@ -70,12 +70,12 @@ setTimeout(()=>{if(carePzList().length)careRem(true)},3600);
 function careDl(){return careS().dl||{}}
 function careLight(){return careDl().wk===weekStart(today())}
 /* сколько недель подряд были тренировки (текущая считается, если в ней уже тренировался), после прошлой лёгкой недели */
-function careWeeks(){const by={};S.hist.forEach(h=>{if(woCounts(h))by[weekStart(h.date)]=1});const cur=weekStart(today()),last=careDl().last||'';let n=0;
+function careWeeks(){const by={};S.hist.forEach(h=>{if(woCounts(h))by[weekStart(h.date)]=1});const cur=weekStart(today()),last=[careDl().last||'',typeof pgLight==='function'?pgLight():''].sort().pop();let n=0;
  for(let d=new Date(cur+'T12:00'),i=0;i<60;i++,d.setDate(d.getDate()-7)){const k=ds(d);if(k<=last)break;if(by[k])n++;else if(k!==cur)break}return n}
 function careDlWhy(){const n=careWeeks();let rd=null,sl=null;try{const r=q3Ready();if(r)rd=r.v}catch(e){}
  try{const N=nightsLast(5).filter(x=>x&&x.min>0);if(N.length>=3)sl=Math.round(N.reduce((a,x)=>a+x.min,0)/N.length)}catch(e){}
  return{n,rd,sl,go:n>=5||n>=3&&(sl!=null&&sl<360||rd!=null&&rd<45)}}
-function careDlOffer(){if(S.settings.careDl===false||carePause()||careLight()||careDl().no===weekStart(today()))return null;const w=careDlWhy();return w.go?w:null}
+function careDlOffer(){if(S.settings.careDl===false||/* 6.31: у идущей программы свои лёгкие недели */typeof pgOn==='function'&&pgOn()||carePause()||careLight()||careDl().no===weekStart(today()))return null;const w=careDlWhy();return w.go?w:null}
 function careDlOn(){const cur=weekStart(today()),D=careDl();careSet({dl:{wk:cur,last:cur,prev:D.last||''}});toast('Лёгкая неделя включена')}
 function careDlOff(){const D=careDl();careSet({dl:{last:D.prev||'',no:weekStart(today())}})}
 function careDlNo(){careSet({dl:Object.assign({},careDl(),{no:weekStart(today())})})}

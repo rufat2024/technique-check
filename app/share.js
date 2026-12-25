@@ -22,7 +22,7 @@ function slData(rec,prs){const V=recVol(rec),min=Math.max(1,Math.round((rec.dur|
   const ton=car?0:dn.reduce((a,s)=>a+(s.w||0)*repsMul(s,e.id),0),top=dn.slice().sort((a,b)=>(b.w||0)-(a.w||0)||(b.reps||0)-(a.reps||0))[0];
   const t=car?(dn[0]?dn[0].reps+' мин':'')+(e.km?' · '+num(e.km)+' км':''):top?(top.w?top.reps+wx(top.w):top.reps+(e.kind==='time'?' с':' повт.')):'';
   const x={n:E?E.n:e.id,sets:dn.length,ton,t,car};if(!car&&(!best||ton>best.ton||(!ton&&!best.ton&&dn.length>best.sets)))best=x;return x}).filter(x=>x.sets);
- const prev=S.hist.filter(h=>h!==rec&&h.cx&&h.cx===rec.cx&&(h.ts||0)<(rec.ts||Infinity)).slice(-1)[0],pv=prev?recVol(prev).v:0,ts=rec.ts||new Date(rec.date+'T19:00').getTime();
+ const prev=S.hist.filter(h=>h!==rec&&h.cx&&h.cx===rec.cx&&(h.ts||0)<(rec.ts||Infinity)).slice(-1)[0],/* разные недели программы не сравниваем, как и в итогах (woFinal) */pk=h=>h.pg&&h.pg.k!=='b'?h.pg.k:'',pv=prev&&pk(prev)===pk(rec)?recVol(prev).v:0,ts=rec.ts||new Date(rec.date+'T19:00').getTime();
  return{title:rec.title||'Тренировка',date:rec.date,min,kcal,V,L,best,prs:prs||[],cmp:pv&&V.v?Math.round((V.v/pv-1)*100):null,
   mus:Object.entries(mus).sort((a,b)=>b[1]-a[1]).slice(0,4),wk:S.hist.filter(h=>{const t=h.ts||new Date(h.date+'T19:00').getTime();return t<=ts&&ts-t<7*864e5&&(h===rec||!woFrag(h)&&!h.log)}).length}}
 const slTon=v=>v>=1000?num((v/1000).toFixed(1))+' т':Math.round(v)+' кг';
