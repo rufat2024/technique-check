@@ -63,7 +63,8 @@ back = ('<header><a href="../index.html" aria-label="Назад" style="flex:non
         'text-decoration:none">&larr;</a>')
 assert '<header>' in html
 html = html.replace('<header>', back, 1)
-hook = ('<script>try{var A=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;'
+# в тренировке (embed=1) «Назад» разбирает само приложение: иначе скрытая страница камеры открыла бы внутри себя второе приложение
+hook = ('<script>try{var A=location.search.indexOf("embed=1")<0&&window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;'
         'if(A)A.addListener("backButton",function(){location.href="../index.html"})}catch(e){}</script></body>')
 html = html.replace('</body>', hook, 1)
 (chk / 'index.html').write_text(html, encoding='utf-8')
