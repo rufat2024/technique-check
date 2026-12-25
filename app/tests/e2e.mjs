@@ -1397,7 +1397,7 @@ await test('Цикл: прогноз самочувствия по прошлы�
 });
 await test('Цикл: режимы беременность и после родов', async pg=>{
   const r=await ev(pg,()=>{S.profile.sex='f';S.profile.age=28;S.med=S.med||{};S.med.limits=[];const m=lifeMods();m.cycle=true;m.partner=false;const c=lifeState().cycle;c.manual=true;c.len=28;c.periods=[{s:dAgo(10),e:dAgo(6)}];foodState().goals.kcal=0;
-    const k0=foodGoals().kcal,cr0=careful();const st=cycSet();st.mode='preg';st.due=dAgo(-140);const M=cycMode();
+    const gl=S.profile.goal;S.profile.goal='keep';const k0=foodGoals().kcal;S.profile.goal=gl;/* дефицит в этих режимах сам не ставится: отсчёт от обычного расхода */const cr0=careful();const st=cycSet();st.mode='preg';st.due=dAgo(-140);const M=cycMode();
     const lim=n=>invLimit(EX(allEx().find(e=>e.n===n).id)).join();const L={jb:lim('Жим гантелей лёжа'),sq:lim('Гоблет-присед с гантелью')};const k1=foodGoals().kcal,ph=cycPhase(),cr=careful(),tip=coachTips()[0];
     openLife('cycle');const card=document.querySelector('#cymCard h3').textContent;document.querySelector('#cymBtn').click();const sh=!!document.querySelector('#sheetIn #cymDue');closeSheet();
     st.mode='post';st.birth=dAgo(21);st.bf=true;const P=cycMode(),k2=foodGoals().kcal,t2=coachTips()[0];st.mode='';const back=cycMode()===null&&!!cycPhase();
