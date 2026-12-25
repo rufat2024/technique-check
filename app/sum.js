@@ -8,7 +8,7 @@ let LAY_HOME=null;
 function layApply(p){const root=$('v-'+p);if(!root)return;const L=(S.layout&&S.layout[p])||null;const els=layBlocks(p);if(p==='home'&&!LAY_HOME)LAY_HOME=els.map(e=>e.dataset.blk);const ord=L&&L.ord.length?L.ord:p==='home'?LAY_HOME:null;
  els.forEach(e=>e.classList.toggle('blkOff',!!L&&L.off.includes(e.dataset.blk)));if(!ord)return;
  const par=new Map();els.forEach(e=>{if(!par.has(e.parentNode))par.set(e.parentNode,[]);par.get(e.parentNode).push(e)});
- par.forEach(list=>{const key=(e,i)=>{const k=ord.indexOf(e.dataset.blk);return k<0?1000+i:k};const sorted=list.map((e,i)=>[key(e,i),i,e]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);
+ par.forEach(list=>{const key=(e,i)=>{const k=ord.indexOf(e.dataset.blk);return k>=0?k:/* 6.31: свой порядок сохранили до программы: её строка сразу под тренировкой дня, а не в самом низу */e.dataset.blk==='prog'&&ord.includes('next')?ord.indexOf('next')+.5:1000+i};const sorted=list.map((e,i)=>[key(e,i),i,e]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);
   if(sorted.every((e,i)=>e===list[i]))return;const marks=list.map(e=>{const m=document.createComment('');e.parentNode.insertBefore(m,e);return m});sorted.forEach((e,i)=>marks[i].parentNode.replaceChild(e,marks[i]))})}
 function layGroups(p){const g=new Map();layBlocks(p).forEach(e=>{if(!g.has(e.parentNode))g.set(e.parentNode,[]);g.get(e.parentNode).push(e)});return[...g.values()]}
 function layEdit(p){const L=layGet(p);const G=layGroups(p);const many=G.length>1;

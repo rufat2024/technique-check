@@ -15,9 +15,9 @@ function shortItems(items,m){const L=items.map(i=>Object.assign({},i));const fit
  return{items:L,est:woxEst(L),over:!fits()}}
 function woxDesc(a,b){const ch=[];a.forEach(i=>{const E=EX(i.ex),o=b.find(x=>x.ex===i.ex);if(!o)ch.push(`${E.n}: в этот раз без него`);
  else if(kindOf(E)==='cardio'){if(o.reps!==i.reps)ch.push(`${E.n}: ${i.reps} → ${o.reps} мин`)}else if(o.sets!==i.sets)ch.push(`${E.n}: подходов ${i.sets} → ${o.sets}`)});return ch}
-function shortSheet(c){if(S.active){toast('Сначала закончи текущую тренировку');return}const from=woxEst(c.items);const opts=[15,20,30].filter(x=>x<from);
+function shortSheet(c){if(S.active){toast('Сначала закончи текущую тренировку');return}/* 6.31: ужимаем числа недели программы, если она идёт */const V=typeof pgFor==='function'?pgFor(c):null,IT=V?V.items:c.items,from=woxEst(IT);const opts=[15,20,30].filter(x=>x<from);
  if(!opts.length){toast(`Тренировка и так короткая, примерно ${from} мин`);return}let m=opts.includes(20)?20:opts[opts.length-1];
- const draw=()=>{const r=shortItems(c.items,m),ch=woxDesc(c.items,r.items);const mn=r.items[0]?EX(r.items[0].ex).n:'';
+ const draw=()=>{const r=shortItems(IT,m),ch=woxDesc(IT,r.items);const mn=r.items[0]?EX(r.items[0].ex).n:'';
   sheet(`<h2>⏱ Сколько есть времени?</h2><div class="mut sm">Только на этот раз. Комплекс и план не меняются, отдых между подходами тоже.</div>
   <div class="row wrapf" style="gap:6px;margin-top:10px">${opts.map(x=>`<button class="chip ${x===m?'on':''}" data-shm="${x}">${x} мин</button>`).join('')}</div>
   <div class="tip" id="shSum" style="margin-top:10px">Было ~${from} мин, станет ~${r.est} мин.${r.over?` Быстрее не выйдет: это минимум, главное упражнение «${esc(mn)}» остаётся.`:''}</div>
@@ -26,7 +26,7 @@ function shortSheet(c){if(S.active){toast('Сначала закончи тек�
    el.querySelectorAll('[data-shm]').forEach(b=>b.onclick=()=>{m=+b.dataset.shm;draw()});
    el.querySelector('#shGo').onclick=async()=>{closeSheet();await startItems(c.name,r.items,c.id);
     /* цель упражнения остаётся плановой: короткая тренировка не повод менять веса */
-    if(S.active){S.active.short={from,to:r.est};S.active.ex.forEach(e=>{const o=c.items.find(i=>i.ex===e.id);if(o&&e.kind!=='cardio'){e.target=o.reps;/* подходов меньше, чем в плане: «всё чисто» по такому упражнению не засчитываем */if(e.sets.length<o.sets)e.cut=1}});save()}}})};
+    if(S.active){S.active.short={from,to:r.est};S.active.ex.forEach(e=>{const o=IT.find(i=>i.ex===e.id);if(o&&e.kind!=='cardio'){e.target=o.reps;/* подходов меньше, чем в плане: «всё чисто» по такому упражнению не засчитываем */if(e.sets.length<(e.pb?e.pb.s:o.sets))e.cut=1}});save()}}})};
  draw()}
 {const f=window.renderHome;if(typeof f==='function')window.renderHome=function(){const r=f.apply(this,arguments);
  try{document.querySelectorAll('#v-home [data-act="start"][data-cx]').forEach(b=>{const nx=b.nextElementSibling;if(nx&&nx.dataset&&nx.dataset.short!=null)return;/* повтор уже сделанного: без «Мало времени», только через подтверждение */if(b.dataset.again!=null)return;const c=S.cx.find(x=>x.id===b.dataset.cx);if(!c||woxEst(c.items)<=15)return;

@@ -127,5 +127,8 @@ function rvPost(m,server,local){const tomb=m.tomb||{};const fmt=m.fmt||{};
  for(const id in fmt)if(tomb[id]>=fmt[id])delete fmt[id];
  if(m.food){if(Array.isArray(m.food.ref))m.food.ref=m.food.ref.filter(o=>!(o&&o.n&&rvDead(tomb,'fr',rvLow(o.n),o.mt)));
   if(Array.isArray(m.food.star))m.food.star=m.food.star.filter(o=>!(o&&o.n&&rvDead(tomb,'fs',(o.t||'')+'|'+rvLow(o.n),o.mt)))}
+ /* 6.31: программу на недели складываем по частям (progc.js): целиком победил бы более свежий кусок, и программа с другого телефона пропала бы */
+ {const v=s=>pgFix((s.settings||{}).prog),t=s=>+(s.fmt||{})['s:prog']||0,a=v(server),b=v(local);if(a&&b){const c=(m.settings.care||{}).pz,D=(m.hist||[]).filter(h=>pgCounts(h,m.week,id=>kindOf(EX(id)))).map(h=>h.date);
+  m.settings.prog=pgMerge(a,b,t(server),t(local),(c0,w)=>pgBrief(c0,w,D,Array.isArray(c)?c:[],pgWhoOf(m,today())));delete tomb['s:prog'];const at=Math.max(t(server),t(local));if(at)fmt['s:prog']=at}}
  if(Array.isArray(m.fav))m.fav=m.fav.filter(id=>!rvDead(tomb,'fv',String(id),fmt['fv:'+id]));
  if(m.food&&Array.isArray(m.food.favHide))m.food.favHide=m.food.favHide.filter(n=>!rvDead(tomb,'fh',String(n),fmt['fh:'+n]))}

@@ -7,7 +7,7 @@ function exExtra(id){const E=EX(id),st=exStats(id),u=st.k==='time'?' с':st.k===
  const wrap=$('exd').querySelector('.wrap');const cards=[...wrap.querySelectorAll('.card')];const byH=t=>cards.find(c=>{const h=c.querySelector('h3');return h&&h.textContent.trim()===t});
  /* старт */
  const mode=$('exMode')||$('exAnim');mode.insertAdjacentElement('afterend',el(`<button class="btn" id="exStart" style="margin:0 0 10px">▶ Начать тренировку с этим упражнением</button>`));
- $('exStart').onclick=async()=>{const it=newItem(id);const l=lastFor(id);if(l&&l.sets[0]&&l.sets[0].w)it.w=l.sets[0].w;closeFull('exd');await startItems(E.n,[it],null)};
+ $('exStart').onclick=async()=>{const it=newItem(id);const l=lastFor(id);if(l&&l.sets[0]&&l.sets[0].w)it.w=l.pg?l.pg.w:l.sets[0].w;closeFull('exd');await startItems(E.n,[it],null)};
  /* мышцы в процентах */
  const mc=byH('Мышцы');if(mc){const p=E.m.length,all=[...E.m.map(m=>[m,Math.round(70/p)]),...(E.m2||[]).map(m=>[m,Math.round(30/Math.max(1,(E.m2||[]).length))])];
   mc.innerHTML=`<h3>Задействованные мышцы</h3>${all.map(([m,v],i)=>`<button class="exm" data-msh="${m}"><span>${MUS[m].n}</span><div class="bar"><i style="width:${Math.min(100,v*100/Math.max(...all.map(x=>x[1])))}%;background:${i<p?'var(--acc)':'#9aa3b2'}"></i></div><b>${v}%</b></button>`).join('')}<div class="mut xs" style="margin-top:6px">Примерная доля нагрузки: основные и вспомогательные мышцы.</div>`}

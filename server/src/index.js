@@ -11,7 +11,8 @@ import { pack, packed, unpack, unpackBytes, isTooBig, TooBigError, STATE_MAX, RO
 import { dtDiff, dtApply, dtSum, dtLog, dtChain } from './delta.js';
 import { allow } from './rate.js';
 import { recoveryPct } from './recov.js';
-import { ARGS, clean, setting, fresh, mergeObj, field, PROFILE, GOALS } from './check.js';
+import { PG_ST, pgDay, pgMon, pgFix, pgCounts, pgWalk, pgWhoOf, pgSch, pgClose, pgSchNow, pgBack } from './progc.js';
+import { ARGS, PROG, clean, setting, fresh, mergeObj, field, PROFILE, GOALS } from './check.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -137,7 +138,7 @@ function histView(s, days, to) {
   const from = to ? dayBack(to, days) : ymdIn(s, Date.now() - days * 864e5);
   return (s.hist || []).filter(h => h.date >= from && (!to || h.date <= to)).map(h => ({
     date: h.date, day: DAYN[(new Date(h.date + 'T12:00').getDay() + 6) % 7], title: h.title, note: h.note || undefined, minutes: Math.round((h.dur || 0) / 60), heart_rate_avg: h.hrAvg, heart_rate_max: h.hrMax, kcal: h.kcal, km: h.km || undefined,
-    exercises: (h.ex || []).map(e => ({ id: e.id, name: exOf(s, e.id).n, target: e.target, all_sets_clean: !!e.full, effort_1_10: e.rate, sets: e.sets.map(x => (x.w < 0 ? `${x.reps} (помощь тренажёра ${-x.w}кг)` : x.w ? `${x.reps}×${x.w}кг` : `${x.reps}`) + (x.l >= 0 && x.r >= 0 && x.l !== x.r && (x.l > 0 && x.r > 0 ? Math.min(x.l, x.r) : Math.max(x.l, x.r)) === x.reps ? ` (левой ${x.l}, правой ${x.r})` : '') + (x.rpe ? ` (тяжесть ${x.rpe}/10)` : '')).join(', '), rest_plan_sec: e.rp, rest_after_set_sec: e.sets.some(x => x.rs >= 0) ? e.sets.map(x => x.rs >= 0 ? x.rs : null) : undefined, km: e.km })),
+    exercises: (h.ex || []).map(e => ({ id: e.id, name: exOf(s, e.id).n, target: e.target, all_sets_clean: !!e.full, programme_stage: e.pg && PG_ST[e.pg.k] ? PG_ST[e.pg.k][0] : undefined, effort_1_10: e.rate, sets: e.sets.map(x => (x.w < 0 ? `${x.reps} (помощь тренажёра ${-x.w}кг)` : x.w ? `${x.reps}×${x.w}кг` : `${x.reps}`) + (x.l >= 0 && x.r >= 0 && x.l !== x.r && (x.l > 0 && x.r > 0 ? Math.min(x.l, x.r) : Math.max(x.l, x.r)) === x.reps ? ` (левой ${x.l}, правой ${x.r})` : '') + (x.rpe ? ` (тяжесть ${x.rpe}/10)` : '')).join(', '), rest_plan_sec: e.rp, rest_after_set_sec: e.sets.some(x => x.rs >= 0) ? e.sets.map(x => x.rs >= 0 ? x.rs : null) : undefined, km: e.km })),
   }));
 }
 function complexesView(s) {
@@ -156,6 +157,28 @@ function overview(s) {
 }
 function snapshotForAI(s) {
   return { today: ymdIn(s), ...overview(s), last_60_days: histView(s, 60), measurements: (s.meas || []).slice(-20) };
+}
+
+/* ---------- программа на недели (расчёт в app/progc.js, один с приложением) ---------- */
+const progDays = s => (s.hist || []).filter(h => h && pgCounts(h, s.week, id => { const E = exOf(s, id); return E.k || (E.t === 'cardio' && E.p === 'bike' ? 'cardio' : 'reps'); })).map(h => h.date);
+const progPz = s => { const L = ((s.settings || {}).care || {}).pz; return Array.isArray(L) ? L : []; };
+function progView(s, hist) {
+  const c = (pgFix((s.settings || {}).prog) || {}).cur; if (!c) return undefined; const td = ymdIn(s), D = progDays(s), W = pgWalk(c, D, progPz(s), td), k = pgSchNow(c.n, pgWhoOf(s, td), W, D, td)[W.w - 1];
+  const o = { status: { wait: 'ещё не началась', run: 'идёт', fin: 'пройдена' }[W.k], start: c.s, weeks: c.n }; if (W.k !== 'run') return o;
+  return { ...o, week: W.w, stage: PG_ST[k][0], stage_changes: PG_ST[k][1], light_week: k === 'L', workouts_this_week: hist ? W.d : undefined, note: 'Неделя без тренировок и на паузе не засчитывается. Числа недели считает приложение, в комплексах лежат обычные.' };
+}
+/* начать или закончить: settings.prog = {weeks, start} или {stop: true} */
+function progSet(s, v) {
+  const st = s.settings = s.settings || {}, a = PROG(v, 'prog', { bad: [] }), td = ymdIn(s), p = pgFix(st.prog) || {}, end = () => pgClose(p, p.cur ? progDays(s).filter(d => d >= p.cur.s) : [], progPz(s), td, pgWhoOf(s, td));
+  if (a.stop) { if (a.weeks || a.start) throw new Error('prog: передай либо stop, либо weeks и start.'); if (!p.cur) throw new Error('prog: программа сейчас не идёт.'); st.prog = end(); return; }
+  if (!a.weeks || !a.start) throw new Error('prog: чтобы начать, нужны weeks (8, 10 или 12) и start; чтобы закончить, stop: true.');
+  /* в приложении в это время программу тоже не начать; причину ИИ не называем: она из личного раздела */
+  if (pgWhoOf(s, td).off) throw new Error('prog: сейчас программу начать нельзя, нагрузку лучше подбирать по самочувствию.');
+  const m = pgMon(td), nx = pgDay(m, 7); if (a.start !== m && a.start !== nx) throw new Error(`prog.start: нужен понедельник этой или следующей недели: ${m} или ${nx}.`);
+  if (a.start === m && (p.old || []).some(x => x.e >= m)) throw new Error(`prog.start: на этой неделе уже закончилась прошлая программа, новую можно начать с ${nx}.`);
+  if (p.cur && pgWalk(p.cur, progDays(s), progPz(s), td).k !== 'fin') throw new Error('prog: программа уже есть. Сначала закончи её: stop: true.');
+  if (!Object.values(s.week || {}).some(id => (s.cx || []).some(c => c && c.id === id && (c.items || []).length))) throw new Error('prog: сначала нужен план на неделю (save_complex и set_schedule).');
+  st.prog = { ...end(), cur: { id: uid(), s: a.start, n: a.weeks } };
 }
 
 /* ---------- изменения ---------- */
@@ -195,14 +218,14 @@ const TOOL_MOOD_W = { name: 'log_mood', description: 'Добавить запи�
 const TOOL_CYCLE_R = { name: 'get_cycle', description: 'Раздел «Цикл»: периоды (начало и конец), отметки по дням (боль, выделения, симптомы), настройки длины. Прогноз приблизительный, это не медицинское заключение и не способ контрацепции.', inputSchema: { type: 'object', properties: {} } };
 const TOOL_CYCLE_W = { name: 'log_cycle_periods', description: 'Записать в раздел «Цикл» прошлые или новые месячные по просьбе пользователя (например, история из таблицы). periods: массив { start: ГГГГ-ММ-ДД, end: ГГГГ-ММ-ДД (последний день, если известен) }. Начало ближе 10 дней к уже записанному считается тем же периодом: у него только дописывается конец, если его не было. remove: массив дат начала, которые надо удалить. Прогноз в приложении пересчитается сам.', inputSchema: { type: 'object', properties: { periods: { type: 'array', items: { type: 'object', properties: { start: { type: 'string' }, end: { type: 'string' } }, required: ['start'] } }, remove: { type: 'array', items: { type: 'string' } } } } };
 /* блоки настроек: ключ галочки → ключи S.settings; ИИ меняет только блоки, разрешённые пользователем */
-const SET_BLK = { set_wo: ['rest', 'bikeModes', 'bikeWarm', 'bikeWarmMin', 'coach', 'pip', 'pipA', 'pipKind', 'quickSet', 'qlog', 'restLog', 'sides', 'breath', 'circ', 'skl', 'sklSt', 'warm', 'cool', 'noJump', 'careDl', 'care', 'rate', 'awake', 'sound', 'vibro', 'duck', 'm3dSex'], set_cam: ['camDelay', 'camFace', 'camSet', 'camVoice', 'camIn'], set_voice: ['vc', 'voice'], set_rem: ['rem', 'remind'], set_look: ['mode', 'theme', 'swipe', 'hrLine', 'font'], set_prof: ['goalWeight', 'hgoals'], set_food: ['favN', 'nut', 'fast', 'foodAdapt'], set_life: ['mods', 'cyc', 'intimKcal'], set_dev: ['hrDevice', 'hrName', 'scaleName', 'hrBg', 'hrDay'] };
+const SET_BLK = { set_wo: ['rest', 'bikeModes', 'bikeWarm', 'bikeWarmMin', 'coach', 'pip', 'pipA', 'pipKind', 'quickSet', 'qlog', 'restLog', 'sides', 'breath', 'circ', 'skl', 'sklSt', 'warm', 'cool', 'noJump', 'careDl', 'care', 'prog', 'progNo', 'rate', 'awake', 'sound', 'vibro', 'duck', 'm3dSex'], set_cam: ['camDelay', 'camFace', 'camSet', 'camVoice', 'camIn'], set_voice: ['vc', 'voice'], set_rem: ['rem', 'remind'], set_look: ['mode', 'theme', 'swipe', 'hrLine', 'font'], set_prof: ['goalWeight', 'hgoals'], set_food: ['favN', 'nut', 'fast', 'foodAdapt'], set_life: ['mods', 'cyc', 'intimKcal'], set_dev: ['hrDevice', 'hrName', 'scaleName', 'hrBg', 'hrDay'] };
 /* w=false: блоки, разрешённые на чтение; w=true: разрешённые на запись */
 const setKeys = (sh, w) => { const o = Object.create(null); for (const b in SET_BLK) if (sh && sh[(w ? 'w_' : '') + b]) SET_BLK[b].forEach(k => o[k] = b); return o; };
 const TOOL_SET_R = { name: 'get_app_settings', description: 'Настройки приложения (settings: ключ → значение) и профиль (имя, возраст, рост, пол, цель, тренировок в неделю, опыт). Видны только блоки, которые пользователь разрешил читать.', inputSchema: { type: 'object', properties: {} } };
-const TOOL_SET_W = { name: 'set_app_settings', description: 'Поменять настройки приложения и профиль по просьбе пользователя. settings: объект ключ → новое значение (только ключи, которые вернул get_app_settings, тот же тип; у вложенного объекта меняются переданные поля). profile (блок «Профиль и цели»): name, age, height, sex (m|f), goal (lose|muscle|keep|strength), freq (1–7), lv. food_goals (блок «Питание»): kcal, p, f, c, water (0 = расчёт приложения). Доступы к данным для ИИ так поменять нельзя: их включает только сам пользователь.', inputSchema: { type: 'object', properties: { settings: { type: 'object' }, profile: { type: 'object' }, food_goals: { type: 'object' } } } };
+const TOOL_SET_W = { name: 'set_app_settings', description: 'Поменять настройки приложения и профиль по просьбе пользователя. settings: объект ключ → новое значение (только ключи, которые вернул get_app_settings, тот же тип; у вложенного объекта меняются переданные поля). profile (блок «Профиль и цели»): name, age, height, sex (m|f), goal (lose|muscle|keep|strength), freq (1–7), lv. food_goals (блок «Питание»): kcal, p, f, c, water (0 = расчёт приложения). Программа тренировок на 8–12 недель (блок set_wo): settings.prog = { weeks: 8, 10 или 12, start: дата понедельника этой или следующей недели } начинает её поверх плана недели, { stop: true } заканчивает идущую. Других полей у prog не меняй, а подходы и веса комплексов под неделю программы не переписывай: их каждую неделю меняет само приложение. Доступы к данным для ИИ так поменять нельзя: их включает только сам пользователь.', inputSchema: { type: 'object', properties: { settings: { type: 'object' }, profile: { type: 'object' }, food_goals: { type: 'object' } } } };
 const TOOLS = [
   { name: 'get_habits', description: 'Привычки пользователя по дням за 30 дней: полезные (тренировка, шаги, вода, белок, сон, дневник питания, свои) и вредные (алкоголь, энергетики, газировка, фастфуд, поздняя еда, перебор калорий, пропуск тренировки, мало сна, свои), баланс очков. Считает приложение.', inputSchema: { type: 'object', properties: {} } },
-  { name: 'get_overview', description: 'Сводка: профиль, текущий вес, комплексы и расписание недели, восстановление мышц в %, тренировки за 14 дней, заметка тренера.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'get_overview', description: 'Сводка: профиль, текущий вес, комплексы и расписание недели, программа на 8–12 недель (programme: какая неделя, этап и что он меняет; нет поля — программы нет), восстановление мышц в %, тренировки за 14 дней, заметка тренера. Во время программы в тренировках другие подходы, повторы и вес, чем в комплексах: это по плану недели, а не прогресс или спад.', inputSchema: { type: 'object', properties: {} } },
   { name: 'get_history', description: 'История тренировок за N дней: упражнения, подходы, веса, минуты. to: показать дни до этой даты включительно (для продолжения, если в ответе есть next_to).', inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 1, maximum: 3650, default: 30 }, to: { type: 'string', description: 'YYYY-MM-DD' } } } },
   { name: 'get_measurements', description: 'Замеры тела: вес, жир %, грудь, талия, бёдра, бицепс (см).', inputSchema: { type: 'object', properties: {} } },
   { name: 'get_health', description: 'Данные с браслета и весов (Health Connect, Bluetooth): шаги и км по дням за 14 дней, пульс по дням (средний, мин, макс, в покое), сон по ночам (минуты, глубокий, лёгкий, REM, пробуждения), кислород, вес и жир по дням, время последнего обновления.', inputSchema: { type: 'object', properties: {} } },
@@ -278,7 +301,7 @@ async function callTool(env, name, a = {}) {
   if (name === 'update_profile') { if (!Object.keys(a).length) throw new Error('Нечего менять: передай хотя бы одно поле.'); if (a.equip != null || a.place != null || a.machines !== undefined) needW('inv'); if (['goal', 'freq', 'age', 'height'].some(k => a[k] != null)) needW('profile'); }
   v.profile = profOut();
   switch (name) {
-    case 'get_overview': return { ...overview(v), inventory: v.inv ? { ...v.inv, note_units: 'кг; plates: w=вес блина, n=штук; dbHandle/bbBar=вес грифа' } : undefined, injuries_and_conditions: v.med, hidden_by_user: hidden };
+    case 'get_overview': return { ...overview(v), programme: sh.plan ? progView(s, sh.hist) : undefined, inventory: v.inv ? { ...v.inv, note_units: 'кг; plates: w=вес блина, n=штук; dbHandle/bbBar=вес грифа' } : undefined, injuries_and_conditions: v.med, hidden_by_user: hidden };
     case 'get_history': { need('hist'); const L = histView(v, a.days || 30, a.to), P = page(L, x => x.date); return P.next_to ? { next_to: P.next_to, more: P.more, workouts: P.list } : L; }
     case 'get_measurements': need('meas'); return v.meas || [];
     case 'get_progress_photos': { need('photos'); const ph = (s.photos || []).slice(-(a.limit || 6));
@@ -491,6 +514,7 @@ async function callTool(env, name, a = {}) {
       const st = s.settings = s.settings || {}; const ch = [], bad = [];
       for (const [k, v] of Object.entries(a.settings && typeof a.settings === 'object' ? a.settings : {})) {
         if (!K[k]) { bad.push(k + ': блок не разрешён или настройки нет'); continue; }
+        if (k === 'prog') { try { if (JSON.stringify(st.prog) !== JSON.stringify(v)) progSet(s, v); ch.push(k); } catch (e) { bad.push(e.message); } continue; }
         try { const shut = Object.keys(LIFE_MOD).filter(q => s.share[q] && !lifeOpen(s, q)); const w = fresh(st[k], v); if (w !== undefined) st[k] = mergeObj(st[k], setting(k, w, st[k])); ch.push(k);
           /* раздел был выключен, а галочка осталась: включение раздела не должно заодно открыть доступ, его даёт только сам пользователь */
           shut.filter(q => lifeOpen(s, q)).forEach(q => { s.fmt = s.fmt || {}; for (const w of [q, 'w_' + q]) { s.share[w] = false; s.fmt['sh:' + w] = Date.now(); } });
@@ -785,7 +809,7 @@ async function route(req, env) {
   { const mu = url.pathname.match(/^\/api\/ai-edits\/(\d+)\/undo$/); if (mu && req.method === 'POST') {
     const ed = await getAiEdit(top, who.sid, +mu[1]); if (!ed) return json({ error: 'not_found' }, 404); if (ed.undone) return json({ ok: true, already: true });
     for (let i = 0; ; i++) { const { state } = await loadState(env); if (!state) return json({ error: 'no_state' }, 409);
-      const res = undoChanges(state, ed.changes, Date.now());
+      const res = undoChanges(state, ed.changes, Date.now(), pgBack);
       /* ничего не вернулось: правка остаётся в списке неотменённой, телефон покажет причину (why) */
       if (!res.done) return json({ ok: true, ...res });
       try { const { updated } = await writeState(env, state, BASE.get(state), 'undo'); await markUndone(top, who.sid, ed.id); return json({ ok: true, ...res, updated }); }

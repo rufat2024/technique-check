@@ -21,7 +21,7 @@ function coBackAsk(L,ch){const g=Math.max(...L.filter(i=>i.back).map(i=>coGap(i.
 
 /* ---------- 2. цель на каждый подход ---------- */
 /* в прошлый раз часть подходов не дошла до плана при том же весе: цель на повтор больше прошлого, а не сразу весь план */
-function coGoals(a){if(a.light)return;a.ex.forEach(e=>{if(e.kind!=='reps'||e.back)return;const l=lastFor(e.id);if(!l||l.full||l.soft||l.target!==e.target)return;let n=0;
+function coGoals(a){if(a.light)return;a.ex.forEach(e=>{if(e.kind!=='reps'||e.back)return;const l=lastFor(e.id);if(!l||l.full||l.soft||l.target!==e.target)return;/* в неделю программы повторов было меньше по плану, а не потому что не вышло */if(l.pg&&(l.pg.k==='s'||pgDone(l)))return;let n=0;
  e.sets.forEach((s,j)=>{const p=l.sets[j];if(!p||s.done||!(p.reps>0)||p.reps>=e.target||Math.abs((p.w||0)-(s.w||0))>.01)return;const r=Math.max(Math.ceil(e.target/2),Math.min(e.target,p.reps+1));if(r<s.reps){s.reps=r;n++}});
  if(n)e.why=`В прошлый раз не все подходы дошли до ${e.target}. Цель на сегодня: на повтор больше, чем тогда.`})}
 /* после сделанного подхода: g0 и w0 цель этого подхода до записи. Меняются только ещё не сделанные подходы */
@@ -35,7 +35,7 @@ function coAdjust(e,j,g0,w0){if(S.settings.coAdj===false||e.noAdj||e.kind==='car
   /* человек сам взял вес больше плана: вес не трогаем, снижаем повторы */
   const lw=!man&&e.kind==='reps'&&w>0&&w<=w0+.01?coLower(E,w,1,.75):0;if(lw){nw=lw;e.low=1}else to(g=>Math.max(1,Math.min(g,Math.round(miss>0?g*r/g0:g*.8))))}
  else if(rp===9){t='Было на пределе';to(g=>Math.max(1,Math.min(g-1,Math.round(g*.9))))}
- else if(rp&&rp<=4&&miss<=0&&e.kind==='reps'&&!e.up&&!e.back&&!S.active.light){t='Пошло легко';e.up=1;const lim=invLimit(E).length;let up=0;
+ else if(rp&&rp<=4&&miss<=0&&e.kind==='reps'&&!e.up&&!e.back&&!S.active.light&&/* неделя программы сама задала вес легче или тяжелее */!(e.pb&&'isL'.includes(e.pb.k))){t='Пошло легко';e.up=1;const lim=invLimit(E).length;let up=0;
   if(w>0&&!lim&&!man){const nx=invNext(E,w,1),v=nx?(nx.max?0:nx.v):w+wtStep(E);if(v>w&&v<=w*1.15+.01)up=v}
   if(up)nw=up;else to(g=>Math.max(g,Math.min(30,g+Math.max(1,Math.round(g*.15)))))}
  if(!t||nw===w&&left.every((x,k)=>x.reps===ng[k]))return;

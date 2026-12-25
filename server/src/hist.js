@@ -150,7 +150,8 @@ function undoWater(s, k, b, a) {
 }
 /* отменить правку: каждая запись возвращается к «было», только если сейчас она такая, какой её сделал ИИ.
    Отметки mt, fmt и tomb ставятся так, чтобы телефоны при слиянии приняли отмену, а не вернули правку ИИ */
-export function undoChanges(s, changes, now) {
+/* back: как вернуть программу на недели (pgBack из progc.js; файл собирается, поэтому приходит из index.js) */
+export function undoChanges(s, changes, now, back = was => was) {
   let done = 0, skipped = 0, was = 0, lost = 0; s.tomb = s.tomb || {}; s.fmt = s.fmt || {};
   /* загруженных тренировок бывает до 3000: ищем их по одной карте, а не строим её заново на каждую запись */
   const W = changes.some(c => c.t === 'hw') ? new Map(SPEC.hw.get(s)) : null;
@@ -165,8 +166,11 @@ export function undoChanges(s, changes, now) {
       const id = c.t + ':' + c.k; if (v) { delete s.tomb[id]; s.fmt[id] = now; } else s.tomb[id] = now; himp(s).ts = now; done++; continue;
     }
     if (c.t === 'fd' && undoWater(s, c.k, c.b, c.a)) { done++; continue; }
+    /* программа на недели (6.31) — одно значение: поля двух разных программ не смешиваем. Менял позже — не трогаем */
+    const prog = c.t === 's' && c.k === 'prog';
+    if (prog && same(c.t, nowV, c.a)) { sp.put(s, c.k, back(c.b === undefined ? undefined : JSON.parse(J(c.b)), nowV, 'u' + now.toString(36))); mark(s, c.t, c.k, now, cur(s, c.t, c.k)); done++; continue; }
     if (!same(c.t, nowV, c.a)) {
-      if ((c.t === 's' || c.t === 'S') && isObj(nowV) && isObj(c.b) && isObj(c.a) && undoObj(nowV, c.b, c.a)) { mark(s, c.t, c.k, now, nowV); done++; continue; }
+      if (!prog && (c.t === 's' || c.t === 'S') && isObj(nowV) && isObj(c.b) && isObj(c.a) && undoObj(nowV, c.b, c.a)) { mark(s, c.t, c.k, now, nowV); done++; continue; }
       if (same(c.t, nowV, c.b)) was++; else if (nowV === undefined || (c.t === 'sp' && nowV.del)) lost++; skipped++; continue;
     }
     if (c.b === undefined) { sp.del(s, c.k); s.tomb[c.t + ':' + c.k] = now;
