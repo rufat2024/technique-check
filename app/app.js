@@ -860,7 +860,24 @@ function chart(pts,color,unit,goal){if(pts.length<2)return`<div class="mut sm" s
  <text x="${W-P}" y="${Math.max(22,y(L.v)-14)}" class="vl" text-anchor="end">${num(L.v)} ${unit}</text>
  <text x="${P}" y="${H-6}" class="ax">${dshort(pts[0].d)}</text><text x="${W-P}" y="${H-6}" class="ax" text-anchor="end">${dshort(L.d)}</text></svg>`}
 $('exp').onclick=()=>fileOut('nookfit-'+today()+'-'+hm(Date.now()).replace(/\D/g,'')+'.json',stateFile(),'application/json','Копия');
-$('imp').onclick=()=>$('impFile').click();
+/* выбор файла: на телефоне системное окно документов (модуль NfFile), потому что <input> в Android предлагает ещё и камеру. use получает файлы как у <input>:
+   name и text(), а у непрочитанного err: 'big' или 'read'. Модуля нет (браузер, прежняя сборка) или окно не открылось: прежний <input>.
+   Он же берёт файл, который для модуля слишком большой, но открыть его сам, без нового нажатия, WebView не даст (FP.old) */
+const FP={n:0,at:0,old:false};
+function pickFiles(kind,inp,use){const P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.NfFile,t0=Date.now();
+ if(!P||!P.pick||FP.old){FP.old=false;inp.click();return}
+ /* двойное нажатие. Через две минуты без ответа выбор снова доступен, а запоздавший ответ уже не нужен */if(t0-FP.at<12e4){if(t0-FP.at>2000)toast('Подожди, файл открывается');return}
+ FP.at=t0;const n=++FP.n;
+ P.pick({kind,multiple:!!inp.multiple}).then(r=>{if(n!==FP.n)return;FP.at=0;const L=pickGot(r);if(L.length)use(L)},e=>{if(n!==FP.n)return;FP.at=0;const m=String(e&&e.message||e);if(typeof dbgLog==='function')dbgLog('err','Выбор файла: '+m);
+  if(m==='busy')return;if(Date.now()-t0<4000)inp.click();else{FP.old=true;toast('Не получилось открыть выбор файла. Попробуй ещё раз')}})}
+/* отмена: пустой список */
+function pickGot(r){const L=(r&&!r.cancelled&&r.files||[]).map(x=>({name:x.name||'файл',err:x.err||'',text:async()=>{if(x.err)throw new Error(x.err);return x.text||''}}));if(L.some(x=>x.err==='big'))FP.old=true;return L}
+const pickWhy=f=>{const n='«'+f.name.slice(0,60)+'»';return f.err==='big'?'Файл '+n+' слишком большой для этого окна. Нажми кнопку ещё раз: откроется другое, оно берёт и большие':'Не получилось открыть файл '+n+'. Скачай его на телефон и выбери снова'};
+/* Android выгрузил приложение, пока окно было открыто: ответ приходит при новом запуске, продолжаем с того же места */
+function pickBack(r){if(!r||r.pluginId!=='NfFile'||!r.success)return;const L=pickGot(r.data);if(!L.length)return;const go=()=>setTimeout(()=>{if(r.data.kind==='csv'){hrdSheet();hrdRun(L,$('hrdRes'))}else impRun(L)},500);
+ storeReady.then(()=>{if(document.readyState==='complete')go();else window.addEventListener('load',go,{once:true})})}
+const impPick=()=>pickFiles('json',$('impFile'),impRun);
+$('imp').onclick=impPick;
 /* политика внутри приложения: в окне, чтобы «Назад» не уводил со страницы */
 document.addEventListener('click',e=>{if(e.target.closest('#ppLink,[data-pp]'))sheet('<iframe src="privacypolicy.html" title="Конфиденциальность" style="width:100%;height:70vh;border:0;border-radius:12px;background:#0e1013"></iframe><button class="btn sec" data-close style="margin-top:10px">Закрыть</button>')});
 /* статус копий: «Копия · сегодня 14:30» или «Копий нет» */
@@ -873,11 +890,12 @@ $('snapBtn').onclick=async()=>{const L=await DBS.snaps();if(!L.length){toast('А
  sheet(`<h2>Авто-копии</h2><div class="mut sm">Приложение само сохраняет копию за каждый день, когда ты что-то записывал, и хранит последние 7. Выбери день, на который вернуться.</div><div class="list" style="margin-top:8px">${L.map(x=>`<div class="row" data-snap="${x.k}" style="cursor:pointer"><div class="sp"><b>${dshort(x.d)}${x.at?' '+x.at+' · перед загрузкой копии':''}</b><div class="mut xs">тренировок ${x.hist} · замеров ${x.meas} · дней питания ${x.food} · комплексов ${x.cx}</div></div><span class="pill acc">Вернуть</span></div>`).join('')}</div><button class="btn sec" data-close style="margin-top:12px">Отмена</button>`,el=>el.addEventListener('click',async e=>{const r=e.target.closest('[data-snap]');if(!r)return;closeSheet();
   if(!(await ask('Вернуть данные на '+dshort(r.dataset.snap.slice(5,15))+r.dataset.snap.slice(15)+'? '+copyNote(),'Вернуть')))return;
   let d=null;try{d=copyClean(JSON.parse(await DBS.get(r.dataset.snap)))}catch(x){}if(!d){toast('Не получилось прочитать копию');return}toast(copyDone(await copyApply(d),'Данные возвращены'))}))};
-$('impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;let d=null;try{d=JSON.parse(await f.text());if(d&&d.plan&&!d.cx&&Array.isArray(d.hist)){const n=defaults();migrate(d,n);d=n}d=copyClean(d)}catch(x){d=null}e.target.value='';
+$('impFile').onchange=e=>{const L=[...e.target.files];if(L.length)impRun(L);e.target.value=''};
+async function impRun(L){const f=L[0];if(f.err){toast(pickWhy(f));return}let d=null;try{d=JSON.parse(await f.text());if(d&&d.plan&&!d.cx&&Array.isArray(d.hist)){const n=defaults();migrate(d,n);d=n}d=copyClean(d)}catch(x){d=null}
  if(!d){toast('Это не файл копии NookFit');return}
  const fd=Object.values((d.food&&d.food.days)||{}).filter(x=>x&&(x.items||[]).length).length;
  if(!(await ask('Заменить текущие данные копией? В файле: тренировок '+d.hist.length+', замеров '+(d.meas||[]).length+', дней питания '+fd+', комплексов '+(d.cx||[]).length+'. '+copyNote(),'Заменить')))return;
- const r=await copyApply(d);$('onb').classList.remove('on');toast(copyDone(r,'Загружено'))};
+ const r=await copyApply(d);$('onb').classList.remove('on');toast(copyDone(r,'Загружено'))}
 
 /* достижения: уведомление о новых */
 function checkAch(){try{const st=streaks();const x=Object.assign({bestStreak:st.best},totals());const s=achS(),got=ACH.filter(a=>a.f(s,x)).map(a=>a.id);const nw=got.filter(id=>!S.flags.ach.includes(id));
@@ -1310,7 +1328,7 @@ function backKey(){
   if(view!=='sum'){show(view==='rec'?'home':'sum');return true}
   return false}
 try{const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
- if(A)A.addListener('backButton',()=>{if(!backKey())A.minimizeApp?A.minimizeApp():A.exitApp()});
+ if(A){A.addListener('backButton',()=>{if(!backKey())A.minimizeApp?A.minimizeApp():A.exitApp()});A.addListener('appRestoredResult',pickBack)}
  else{/* в браузере держим запасную запись в истории, чтобы «Назад» не выбрасывал из приложения */
   const arm=()=>{try{history.pushState({nf:1},'')}catch(e){}};arm();window.addEventListener('popstate',()=>{if(backKey())arm()})}}catch(e){}
 /* возврат со страницы проверки техники: туда, откуда ушёл */
