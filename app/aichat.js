@@ -15,17 +15,17 @@ function chSave(){if(!CH.own||CH.own!==chOwn())return;try{localStorage.setItem(C
 
 /* ---------- текст модели: сначала esc, потом только жирный и списки ---------- */
 const chIn=s=>esc(s).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\*\*/g,'');
-function chMd(t){let o='',L='';const end=()=>{if(L)o+='</'+L+'>';L=''};
- String(t||'').split('\n').forEach(l=>{const s=l.trim();if(!s)return;let m;const li=(m=/^[-*•]\s+(.+)/.exec(s))?['ul',m[1]]:(m=/^\d{1,2}[.)]\s+(.+)/.exec(s))?['ol',m[1]]:null;
-  if(li){if(L!==li[0]){end();o+='<'+li[0]+'>';L=li[0]}o+='<li>'+chIn(li[1])+'</li>'}else{end();o+='<p>'+chIn(s.replace(/^#{1,6}\s+/,''))+'</p>'}});end();return o}
+function chMd(t){let o='',L='',m;const end=()=>{if(L)o+='</'+L+'>';L=''};
+ String(t||'').split('\n').forEach(l=>{const s=l.trim();if(!s)return;const li=(m=/^[-*•]\s+(.+)/.exec(s))?['ul',m[1]]:(m=/^(\d{1,2})[.)]\s+(.+)/.exec(s))?['ol',m[2],+m[1]]:null;
+  if(li){if(L!==li[0]){end();/* между пунктами бывают вложенные списки: номер продолжаем, а не начинаем с 1 */o+='<'+li[0]+(li[2]>1?` start="${li[2]}"`:'')+'>';L=li[0]}o+='<li>'+chIn(li[1])+'</li>'}else{end();o+='<p>'+chIn(s.replace(/^#{1,6}\s+/,''))+'</p>'}});end();return o}
 
 /* ---------- готовые вопросы: четыре–шесть, по тому, что сегодня с человеком ---------- */
 function chAsks(){const L=[],add=(i,t,k)=>L.push([i,t,k||'']),td=today(),done=woOn(td).length>0,soft=typeof cycMode==='function'&&cycMode(),pause=typeof carePause==='function'&&carePause(),eat=typeof sectOn!=='function'||sectOn('eat');
  if(pause)add('🌿','Как вернуться к тренировкам после паузы?');else if(soft)add('🌿','Какая нагрузка мне сейчас подходит?');else add('🏋',done?'Как лучше восстановиться после тренировки?':'Что сегодня тренировать?');
  if(eat){let low=false;try{const s=foodSum(),g=foodGoals();low=s.p<g.p*.8}catch(e){}add('🥗',low?'Чем добрать белок?':'Что съесть на ужин?')}
  try{const n=nightDay(td)||nightDay(dAgo(1));if(n&&n.min<SLEEP_LOW)add('🌙','Как лучше высыпаться?')}catch(e){}
- if(!pause){add('📋','Собрать комплекс','cx');if(S.cx.some(c=>(c.items||[]).length))add('🔁','Заменить упражнение','swap')}
- add('📊','Разбери мою неделю');return L.slice(0,6)}
+ if(!pause&&!chRest()){add('📋','Собрать комплекс','cx');if(S.cx.some(c=>(c.items||[]).length))add('🔁','Заменить упражнение','swap')}
+ add('📊','Разбери мою неделю');if(L.length<4)add('😴','Сколько отдыхать между тренировками?');return L.slice(0,6)}
 
 /* ---------- экран ---------- */
 function openChat(){if(!$('aich')){const d=document.createElement('div');d.className='full';d.id='aich';document.body.appendChild(d);d.addEventListener('click',chClick);
@@ -36,8 +36,8 @@ async function chState(){if(!syncOn())return;const own=CH.own;let r;try{r=await 
  if(!CH.run)chDraw()}
 const chDot=(ok,t)=>`<div class="chd"><span aria-hidden="true">${ok?'✓':'✕'}</span><span>${t}</span></div>`;
 /* что попадёт в сводку при нынешних галочках: тот же список разделов, что digest() на сервере */
-function chSees(){const nm=k=>SHARE[k]?SHARE[k][0]:shX(k)?shX(k)[1]:k,K=['profile','meas','plan','hist','food','steps','sleep','hr','inv','med'].concat(['mood','cycle'].filter(shVis)),y=K.filter(shR).map(nm),n=K.filter(k=>!shR(k)).map(nm),low=L=>esc(L.join(', ').toLowerCase());
- return(y.length?chDot(1,'<b>Уходит кратко:</b> '+low(y)):'')+(n.length?chDot(0,'<b>Закрыто для ИИ:</b> '+low(n)):'')+chDot(0,'<b>Не уходит никогда:</b> имя, почта, фото, раздел «Близость»')}
+function chSees(){const nm=k=>/* ограничения уходят только с «Травмами и болезнями» */k==='inv'?'Инвентарь':SHARE[k]?SHARE[k][0]:shX(k)?shX(k)[1]:k,K=['profile','meas','plan','ex','hist','food','steps','sleep','hr','inv','med'].concat(['mood','cycle'].filter(shVis)),y=K.filter(shR).map(nm),n=K.filter(k=>!shR(k)).map(nm),low=L=>esc(L.join(', ').toLowerCase());
+ return(y.length?chDot(1,'<b>Уходит кратко:</b> '+low(y)):'')+(n.length?chDot(0,'<b>Закрыто для ИИ:</b> '+low(n)):'')+(n.length?'<p class="mut xs">Из закрытого ИИ получает только запрет без причины, например «не предлагать дефицит калорий».</p>':'')+chDot(0,'<b>Не уходит никогда:</b> имя, почта, фото, раздел «Близость»')}
 const CH_ABOUT='<p>Отвечает программа, а не врач и не тренер. <b>Она ошибается</b>: важное проверяй, при боли и плохом самочувствии иди к врачу.</p><p>Вопрос, последние сообщения и краткая сводка твоих данных уходят на сервер NookFit и в Cloudflare Workers AI, где работает открытая модель. Cloudflare не обучает на них модели и не хранит их после ответа. Мы их тоже не храним.</p>';
 function chAgree(){return`<div class="card chc"><h2>Прежде чем спросить</h2>${CH_ABOUT}${chSees()}<p class="mut sm">История чата лежит только на этом телефоне. Сам ИИ ничего в приложении не меняет.</p><button class="btn" data-ch="ok">Понятно, начать</button><button class="btn sec" data-ch="share" style="margin-top:8px">Выбрать, что видно ИИ</button></div>`}
 const chOwnBtn='<button class="btn sec" data-ch="own" style="margin-top:10px">Спросить своего ИИ</button>';
@@ -53,12 +53,12 @@ function chDraw(){const E=$('aich');if(!E||!E.classList.contains('on'))return;if
  else{b=(CH.log.length?CH.log.map(chMsg).join(''):`<div class="mut chh">Спроси про тренировки, питание или восстановление. Ответ учтёт твои записи.</div>`)+(CH.run?`<div class="cha" id="chNow">${CH.run.t?chMd(CH.run.t):'<span class="mut">Думаю…</span>'}</div>`:'')
   +(CH.err?`<div class="card chc" role="alert"><p>${esc(CH.err.t)}</p>${CH.err.q?'<button class="btn sec" data-ch="again">Повторить</button>':''}${CH.err.own?chOwnBtn:''}</div>`:'');
   if(!CH.run)b+=`<div class="chq${CH.log.length?' chqr':''}">${chAsks().map((a,i)=>`<button class="chip" data-chq="${i}">${a[0]} ${a[1]}</button>`).join('')}</div>`}
- E.innerHTML=`<div class="topbar"><button class="ib" id="chBack" aria-label="Назад">←</button><h2 style="text-align:center">Спросить ИИ</h2>${on&&CH.ok?'<button class="ib" data-ch="info" aria-label="О встроенном ИИ и данных">ⓘ</button>':'<span style="width:44px"></span>'}</div>
+ E.innerHTML=`<div class="topbar"><button class="ib" id="chBack" aria-label="Назад">←</button><h2 style="text-align:center">Спросить ИИ</h2>${on&&(CH.ok||CH.log.length)?'<button class="ib" data-ch="info" aria-label="О встроенном ИИ и данных">ⓘ</button>':'<span style="width:44px"></span>'}</div>
  <div id="chL" role="log" aria-label="Переписка с ИИ" aria-busy="${!!CH.run}">${b}</div>
  ${open?`<div class="chf"><div class="chr"><textarea id="chQ" rows="1" maxlength="${CH_Q}" placeholder="Твой вопрос" aria-label="Твой вопрос"></textarea>${CH.run?'<button class="chs" data-ch="stop" aria-label="Остановить ответ">■</button>':'<button class="chs" data-ch="send" aria-label="Отправить вопрос">↑</button>'}</div><div class="mut xs" id="chN">${chLeft()}</div></div>`:''}`;
  const q=$('chQ');if(q){q.value=CH.draft;chGrow();if(foc)q.focus()}const l=$('chL');l.scrollTop=CH.log.length||CH.run||CH.err?l.scrollHeight:0;
  /* длинный готовый ответ читают сначала */if(!CH.run&&last&&last.r==='a'&&!CH.err){const a=[...l.querySelectorAll('.cha')].pop();if(a&&a.offsetHeight>l.clientHeight*.7)l.scrollTop=a.offsetTop-l.offsetTop-8}}
-const chLeft=()=>(CH.left==null?'':`Осталось ${num(CH.left)}${CH.max?' из '+num(CH.max):''} ${plur(CH.max||CH.left,'вопроса','вопросов','вопросов')} на сегодня. `)+'ИИ ошибается, важное проверяй.';
+const chLeft=()=>(CH.left==null?'':`Осталось ${num(CH.left)}${CH.max?' из '+num(CH.max):''} ${plur(CH.max||CH.left,'вопроса','вопросов','вопросов')} на сегодня. `)+(CH.left===0&&CH.reset>Date.now()?'Новые появятся в '+hm(CH.reset)+'. ':'')+'ИИ ошибается, важное проверяй.';
 function chGrow(){const q=$('chQ');if(!q)return;q.style.height='auto';q.style.height=Math.min(132,q.scrollHeight+2)+'px'}
 
 /* ---------- вопрос ---------- */
@@ -70,14 +70,15 @@ async function chSend(q,body,more){if(CH.run)return;q=String(q||'').trim().slice
  const run=CH.run={C:new AbortController(),t:'',stop:0},own=CH.own,prev=CH.log.filter(m=>m.t).slice(-6).map(m=>({r:m.r,t:m.t.slice(0,900)}));
  CH.err=null;CH.draft='';CH.log.push({r:'u',t:q});chSave();chDraw();
  const fail=(t,ownAi,again)=>{CH.err={t,own:!!ownAi,q:again?{q,body,more}:null}};let ans=null,dead=setTimeout(()=>run.C.abort(),90000);
- try{/* сводку сервер собирает из облака: сначала отдаём ему свежие записи */if(S.dirty)try{await chWait(push(),8000)}catch(e){}
+ try{/* сводку сервер собирает из облака: сначала отдаём ему свежие записи */if(S.dirty)try{await Promise.race([chWait(push(),8000),new Promise(r=>run.C.signal.addEventListener('abort',r))])}catch(e){}
+  /* пока ждали, вошли под другим аккаунтом: чужим ключом этот вопрос не отправляем */if(own!==chOwn())return;
   if(run.stop)throw new DOMException('stop','AbortError');
   const r=await fetch(apiUrl('/api/chat'),{method:'POST',signal:run.C.signal,headers:{Authorization:'Bearer '+S.sync.token,'Content-Type':'application/json'},body:JSON.stringify(Object.assign(b,{ok:1,log:prev}))});
-  if(!/event-stream/.test(r.headers.get('Content-Type')||'')){const j=await r.json().catch(()=>null)||{};if(own!==CH.own)return;if(j.left!=null)CH.left=+j.left||0;
+  if(!/event-stream/.test(r.headers.get('Content-Type')||'')){const j=await r.json().catch(()=>null)||{};if(own!==CH.own)return;if(j.left!=null)CH.left=+j.left||0;if(j.reset)CH.reset=+j.reset||0;
    if(r.status===200&&j.hard)ans={r:'a',t:String(j.hard),hard:1};
    else if(r.status===200){const p=chProp(more?more(j):null);if(p)ans={r:'a',t:p.why||'Вот что получилось.',p};else fail('Предложение не подошло к твоему инвентарю или ограничениям. Попробуй ещё раз.',0,1)}
    else if(r.status===401)fail('Сервер не узнал вход. Войди в аккаунт заново.');else if(r.status===404||j.error==='off'){fail('Встроенный ИИ сейчас выключен.',1)}
-   else fail(String(j.message||'Сервер ответил ошибкой '+r.status+'.').slice(0,300),r.status===429||r.status===503,r.status!==429)}
+   else fail(String(j.message||'Сервер ответил ошибкой '+r.status+'.').slice(0,300)+(r.status===429&&+j.reset>Date.now()?' Счёт обновится в '+hm(+j.reset)+'.':''),r.status===429||r.status===503,r.status!==429)}
   else{const D=new TextDecoder(),rd=r.body.getReader();let buf='',end=null,tick=0;
    for(;;){const{done,value}=await rd.read();if(done)break;clearTimeout(dead);dead=setTimeout(()=>run.C.abort(),45000);buf+=D.decode(value,{stream:true});const L=buf.split('\n');buf=L.pop();
     for(const l of L){if(!l.startsWith('data:'))continue;let j;try{j=JSON.parse(l.slice(5))}catch(e){continue}if(typeof j.t==='string')run.t=(run.t+j.t).slice(0,6000);else if(j.end||j.err)end=j}
@@ -102,9 +103,11 @@ function chSwapItem(old,id){const it=newItem(id);if(kindOf(EX(id))===kindOf(EX(o
 const chLv=()=>Math.min(+S.profile.lv||1,planSoft()?2:3);
 /* из чего выбирать: то же, из чего собирает план сам мастер (инвентарь, уровень, ограничения), по четыре на мышцу и немного кардио */
 function chPool(){const lv=chLv(),L=Object.keys(MUS).flatMap(m=>planCands(m,lv,1).slice(0,4)),c=allEx().filter(e=>e.t==='cardio'&&eqOk(e)&&!invLimit(e).length&&(e.lv||1)<=lv).slice(0,3);return[...new Set(L.concat(c).map(e=>e.id))].slice(0,60)}
-function chMake(q){const ids=chPool();if(ids.length<2){toast('Под твой инвентарь не нашлось упражнений');return}chSend(q||'Собери мне комплекс',{kind:'cx',ids},j=>j.cx&&Object.assign({k:'cx'},j.cx))}
+/* первые шесть недель после родов комплексы не собираем: силовые только после разрешения врача */
+const chRest=()=>{const m=typeof cycMode==='function'&&cycMode();return!!m&&m.k==='post'&&m.w<6},CH_REST='Первые шесть недель после родов лучше прогулки, дыхание и тазовое дно. Силовые начинают после разрешения врача';
+function chMake(q){if(chRest()){toast(CH_REST);return}const ids=chPool();if(ids.length<2){toast('Под твой инвентарь и ограничения упражнений не нашлось');return}chSend(q||'Собери мне комплекс',{kind:'cx',ids},j=>j.cx&&Object.assign({k:'cx'},j.cx))}
 function chSwap(cid,ex){const c=S.cx.find(x=>x.id===cid),E=EX(ex);if(!c)return;const k=kindOf(E),busy=c.items.map(i=>i.ex),lv=Math.max(chLv(),Math.min(E.lv||1,planSoft()?2:3)),fit=e=>(kindOf(e)==='cardio')===(k==='cardio')&&!busy.includes(e.id)&&(k==='cardio'?eqOk(e)&&!invLimit(e).length:planOk(e,lv)),A=allEx().filter(fit),m=(E.m||[])[0];
- /* сначала та же мышца и тот же счёт (повторы или секунды), потом та же мышца, потом похожее движение */const rk=e=>e.m[0]!==m?e.p===E.p?2:9:kindOf(e)===k?0:1,ids=A.filter(e=>rk(e)<9).sort((a,b)=>rk(a)-rk(b)||planScore(b,1)-planScore(a,1)).map(e=>e.id).slice(0,24);if(!ids.length){toast('Похожих упражнений под твой инвентарь нет');return}
+ /* сначала та же мышца и тот же счёт (повторы или секунды), потом та же мышца, потом похожее движение */const rk=e=>e.m[0]!==m?e.p===E.p?2:9:kindOf(e)===k?0:1,ids=A.filter(e=>rk(e)<9).sort((a,b)=>rk(a)-rk(b)||planScore(b,1)-planScore(a,1)).map(e=>e.id).slice(0,24);if(!ids.length){toast('Похожих упражнений под твой инвентарь и ограничения нет');return}
  chSend('Чем заменить «'+E.n+'»?',{kind:'swap',ex,ids,q:''},j=>j.swap&&Object.assign({k:'swap',cx:cid},j.swap))}
 function chSwapPick(){const td=S.week[dow()],L=S.cx.filter(c=>(c.items||[]).length).sort((a,b)=>(b.id===td)-(a.id===td));
  sheet(`<h2>Что заменить?</h2>${L.map(c=>`<h3 style="margin:14px 0 4px">${esc(c.name)}${c.id===td?' <span class="mut xs">сегодня</span>':''}</h3>${c.items.map(i=>`<button class="srow" data-sw="${esc(i.ex)}" data-c="${esc(c.id)}" style="width:100%;text-align:left;min-height:44px"><span class="sp">${esc(EX(i.ex).n)}</span><span class="mut">›</span></button>`).join('')}`).join('')}<button class="btn sec" data-close style="margin-top:12px">Отмена</button>`,el=>{el.onclick=e=>{const b=e.target.closest('[data-sw]');if(!b)return;closeSheet();chSwap(b.dataset.c,b.dataset.sw)}})}
@@ -115,7 +118,7 @@ function chApply(i){const m=CH.log[i],p=m&&m.p;if(!p||p.st)return;
  p.st='y';save();chSave();chDraw()}
 
 /* ---------- нажатия ---------- */
-function chInfo(){sheet(`<h2>О встроенном ИИ</h2><div class="chc" style="padding:0;margin:8px 0 0">${CH_ABOUT}${chSees()}</div><button class="btn sec" data-ci="share" style="margin-top:12px">Выбрать, что видно ИИ</button><button class="btn sec" data-ci="own" style="margin-top:8px">Спросить своего ИИ</button><button class="btn sec" data-ci="clear" style="margin-top:8px"${CH.log.length?'':' disabled'}>Очистить историю</button><button class="btn sec" data-ci="off" style="margin-top:8px">Отозвать согласие</button><button class="btn" data-close style="margin-top:8px">Закрыть</button>`,el=>{el.onclick=async e=>{const b=e.target.closest('[data-ci]');if(!b)return;const k=b.dataset.ci;
+function chInfo(){sheet(`<h2>О встроенном ИИ</h2><div class="chc" style="padding:0;margin:8px 0 0">${CH_ABOUT}${chSees()}</div><button class="btn sec" data-ci="share" style="margin-top:12px">Выбрать, что видно ИИ</button><button class="btn sec" data-ci="own" style="margin-top:8px">Спросить своего ИИ</button><button class="btn sec" data-ci="clear" style="margin-top:8px"${CH.log.length?'':' disabled'}>Очистить историю</button>${CH.ok?'<button class="btn sec" data-ci="off" style="margin-top:8px">Отозвать согласие</button>':''}<button class="btn" data-close style="margin-top:8px">Закрыть</button>`,el=>{el.onclick=async e=>{const b=e.target.closest('[data-ci]');if(!b)return;const k=b.dataset.ci;
   if(k==='share')chShare();else if(k==='own')chOther();
   else if(k==='clear'){if(!(await ask('Стереть всю переписку с ИИ на этом телефоне?','Стереть')))return;closeSheet();chStop();CH.log=[];CH.err=null;chSave();chDraw();toast('История стёрта')}
   else{closeSheet();chStop();CH.ok=0;CH.err=null;chSave();chDraw();toast('Согласие отозвано, данные больше не уходят')}}})}
@@ -131,6 +134,11 @@ function chClick(e){let b;if(e.target.closest('#chBack')){closeFull('aich');retu
  else if(k==='yes')chApply(i);else if(k==='no'){const m=CH.log[i];if(m&&m.p&&!m.p.st){m.p.st='n';chSave();chDraw()}}
  else if(k==='cx'){const m=CH.log[i];if(m&&m.p)editCx(m.p.id)}
  else if(k==='send'){const q=CH.draft.trim();if(!q){toast('Напиши вопрос');return}/* «собери комплекс» словами — то же, что кнопка */if(/^(собери|составь|сделай|придумай)[а-яё]*\s.{0,40}(комплекс|тренировк)/i.test(q))chMake(q);else chSend(q)}}
+
+/* стёрли телефон или удалили аккаунт: переписки не остаётся и в памяти, идущий ответ её не вернёт */
+function chForget(){chStop();CH.own=null;CH.ok=0;CH.log=[];CH.err=null;CH.draft='';try{localStorage.removeItem(CH_KEY)}catch(e){}}
+{const f=phoneWipe;phoneWipe=async function(){chForget();return f.apply(this,arguments)}}
+{const f=accDelete;accDelete=async function(){const r=await f.apply(this,arguments);if(!syncOn())chForget();return r}}
 
 /* ---------- вход: там же, где прежний ИИ ---------- */
 const chAsks0=aiAsks;
