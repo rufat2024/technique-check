@@ -79,7 +79,7 @@ export default async({test,ok,ev,mode,browser,BASE,ROOT,fs,path})=>{
    const N=await ev(pg,()=>{window.EX_ALL=false;window.M3D_SHOW=true;return allEx().filter(e=>e.t!=='act').length});
    await ev(pg,()=>show('lib'));await see('#libBox .libl',N,'список упражнений');await pg.click('#libBox .libl [data-ex=x_muscle_up] img');ok(await pg.isVisible('#exd.on')&&(await ev(pg,()=>$('exAnim').querySelectorAll('img').length))===2,'карточка по нажатию на фото не открылась');
    /* каждая карточка; кнопка 3D не появляется даже с проверочным флагом */
-   const c=await ev(pg,async()=>{const bad=[],box=$('exAnim')&&1;let d3=0;for(const E of allEx()){openEx(E.id);if(document.querySelector('#exMode [data-md="3"]'))d3++;const good=()=>{const b=$('exAnim'),L=[...b.querySelectorAll('img')];return L.length?L.every(i=>i.complete&&i.naturalWidth>0&&i.style.visibility!=='hidden'):!!b.querySelector('svg')};
+   const c=await ev(pg,async()=>{const bad=[],box=$('exAnim')&&1;let d3=0;for(const E of allEx()){openEx(E.id);if(document.querySelector('#exMode [data-md="3"]'))d3++;const good=()=>{const b=$('exAnim'),L=[...b.querySelectorAll('img')];return L.length?L.every(i=>i.complete&&i.naturalWidth>0&&i.style.visibility!=='hidden'):!!b.querySelector(E.t==='act'?'.acbig .acic':'svg')};
      for(let k=0;k<400&&!good();k++)await new Promise(r=>setTimeout(r,5));if(!good())bad.push(E.id)}return{bad,d3}});ok(!c.bad.length,'карточки без картинки: '+c.bad.length+' '+c.bad.slice(0,5));ok(!c.d3,'предложено 3D');
    await see('#exAlt',1,'«Чем заменить»');await ev(pg,()=>closeFull('exd'));
    await ev(pg,()=>{S.cx.push({id:'zph',name:'Проверка',items:['x_muscle_up','bench','bike','hammer','x_sumo_deadlift'].map(newItem)});save();show('cx')});await see('#v-cx',5,'комплексы');
