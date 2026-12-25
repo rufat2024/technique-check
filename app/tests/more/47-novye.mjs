@@ -13,7 +13,7 @@ await test('6.33: растяжка, занятия и упражнения «п�
  const r=await ev(pg,()=>{const bad=new Set(),seen=new Set();for(const eq of[['none'],['none','db','bench'],EQ_GYM.concat('none')])for(const lv of[1,2,3])for(const freq of[2,4,6])for(const goal of['lose','strength'])for(const seed of[1,2,3]){S.profile.equip=eq.slice();planBuild({goal,freq,days:null,dur:75,lv,focus:'all',cardio:'after',seed}).forEach(d=>d.c.items.forEach(i=>{seen.add(i.ex);const E=EX(i.ex);if(E.t==='stretch'||E.t==='act'||NO_PLAN.has(i.ex))bad.add(i.ex)}))}
   S.profile.equip=EQ_GYM.concat('none');const al=['pushup','plank','squat'].flatMap(i=>exAltsMix(EX(i)).concat(exAlts(EX(i)))).filter(e=>e.t==='stretch'||e.t==='act').map(e=>e.id),sa=exAlts(EX('s_hams')),aa=exAlts(EX('a_football'));
   return{bad:[...bad],n:seen.size,nw:[...seen].filter(i=>/^n_/.test(i)).length,al,sa:sa.map(e=>e.t),aa:aa.map(e=>e.t),it:newItem('s_child')}});
- ok(!r.bad.length&&r.n>40&&r.nw>3,J(r));ok(!r.al.length&&r.sa.length&&r.sa.every(t=>t==='stretch')&&r.aa.length&&r.aa.every(t=>t==='act'),J(r));ok(r.it.sets===2&&r.it.reps===30&&r.it.rest===10,J(r.it))});
+ ok(!r.bad.length&&r.n>40&&r.nw>3,J(r));ok(!r.al.length&&r.sa.length&&r.sa.every(t=>t==='stretch')&&!r.aa.length,J(r));ok(r.it.sets===2&&r.it.reps===30&&r.it.rest===10,J(r.it))});
 
 await test('6.33: растяжка не утомляет мышцы и не идёт в подходы за неделю, занятие утомляет в меру',async pg=>{
  const r=await ev(pg,()=>{const at=(ex)=>{S.hist=[{id:'q',date:today(),ts:Date.now()-36e5,title:'т',dur:1800,ex}];return recovery()};const z=at([{id:'s_hams',kind:'time',sets:[{reps:30},{reps:30},{reps:30},{reps:30},{reps:30},{reps:30}]}]),v=stSets(today(),today()).n,f=at([{id:'a_football',kind:'cardio',sets:[{reps:90}]}]),y=at([{id:'a_yoga',kind:'cardio',sets:[{reps:60}]}]);return{h:z.hams,v,f:f.quads,y:y.abs}});
@@ -46,4 +46,24 @@ await test('6.33: каталог с сервера сохраняет расхо
 await test('6.33: вторая волна продуктов: числа сходятся, напитки и сладкое узнаются',async pg=>{
  const r=await ev(pg,()=>{const N=n=>FOOD_DB.find(x=>x.n===n);return{n:FOOD_DB.length,bad:FOOD_DB.slice(542).filter(x=>{const e=4*x.p+9*x.f+4*x.c;return e>x.k*1.08+8}).map(x=>x.n),dr:['Кумыс','Матча латте','Цикорий','Горячий шоколад','Молоко козье'].filter(n=>!foodIsDrink(n)),sw:['Эклер','Тирамису','Чурчхела'].filter(n=>!hbAuto(n).includes('sweet')),ch:hbAuto('Печёночный торт'),q:['хинкал','кимчи','боржок','чиа','казы','песто'].map(q=>(foodFind(q)[0]||{}).n),per:foodPer('Карп')}});
  ok(r.n===739&&!r.bad.length,J([r.n,r.bad]));ok(!r.dr.length&&!r.sw.length&&!r.ch.includes('sweet')&&r.per===' сырого',J(r));ok(r.q[1]==='Кимчи'&&r.q[3]==='Семена чиа'&&r.q[5]==='Соус песто',J(r.q))});
+
+await test('6.33: ограничения по здоровью: нужное помечено, слово внутри другого слова не считается',async pg=>{
+ const r=await ev(pg,()=>{const f=(k,ids)=>{S.med.limits=[k];return ids.filter(i=>invLimit(EX(i)).length)};const o={bp:f('bp',['n_press_wide','n_pike_push','n_thruster_bb','a_aerobics']),sh:f('shoulder',['n_press_seated','s_leg_swing','n_thruster_bb','n_press_neck']),jo:f('joints',['a_ski','x_m_run']),bk:f('back',['s_cat_cow','s_child','n_bird_dog','n_hyper_weight','x_m_hyper']),nk:f('neck',['s_neck']),hr:f('heart',['a_tennis','a_hike'])};S.med.limits=[];S.settings.noJump=true;o.nj=['n_wall_push','a_football','pushup'].filter(i=>invLimit(EX(i)).length);delete S.settings.noJump;return o});
+ ok(J(r)===J({bp:['n_pike_push','n_thruster_bb','a_aerobics'],sh:['n_thruster_bb','n_press_neck'],jo:['x_m_run'],bk:['n_hyper_weight','x_m_hyper'],nk:['s_neck'],hr:['a_tennis','a_hike'],nj:['a_football','pushup']}),J(r))});
+
+await test('6.33: растяжка не идёт в цель недели как силовая, считает свои калории, без рекордов, программа её не меняет',async pg=>{
+ const r=await ev(pg,()=>{S.meas=[{date:today(),weight:80}];S.week={};const h={id:'z',date:today(),ts:Date.now(),dur:900,ex:[{id:'s_hams',kind:'time',sets:[{reps:30},{reps:30}]}]};S.cx=[{id:'c1',name:'Силовая',items:[newItem('squat'),newItem('s_hams')]},{id:'c2',name:'Р',items:[newItem('s_hams')]}];S.week={0:'c1'};const k=kcalEst(h);S.hist=[h];
+  return{cnt:woCounts(h),pl:woCounts(Object.assign({},h,{cx:'c1'})),k,any:exPrev('s_hams').any,ad:['i','r','s','L'].map(q=>J2(pgAdapt(S.cx[0],q,{}))),sets:coSets(S.cx[0].items,CO_LEGS),v:newItem('s_vacuum'),hs:newItem('n_handstand').reps,w:wmStr([{id:'s_hams',kind:'time'}]).length};function J2(L){const i=L[1];return[i.sets,i.reps,i.rest].join()}});
+ ok(!r.cnt&&r.pl,'цель недели '+J([r.cnt,r.pl]));ok(r.k===46&&!r.any&&r.w===0,J(r));ok(r.ad.every(x=>x==='2,30,10'),'программа '+J(r.ad));ok(r.sets===3&&r.v.reps===15&&r.v.sets===3&&r.hs===20,J(r))});
+
+await test('6.33: поправил минуты занятия: длительность и калории идут следом',async pg=>{
+ await ev(pg,()=>{S.meas=[{date:today(),weight:80}];S.hist=[{id:'y1',date:today(),ts:Date.now()-1e6,title:'Йога',log:1,dur:3600,kcal:184,ex:[{id:'a_yoga',kind:'cardio',target:60,full:true,rate:6,sets:[{reps:60,w:0}]}]}];save();editHist(0)});
+ const h=await ev(pg,()=>{$('heM0').value=30;$('heOk').click();return S.hist[0]});ok(h.dur===1800&&h.kcal===92&&h.ex[0].rate===6,J(h))});
+
+await test('6.33: поиск: «чудо», «кожа», «печень», «сироп», «ролик» ведут куда надо; бег и велосипед есть в «Спорте»',async pg=>{
+ const r=await ev(pg,()=>{const F=q=>(foodFind(q)[0]||{}).n,E=q=>(libFilter(allEx(),{q,t:[],eq:[],m:[]})[0]||{}).n;return{f:['чудо творожок','печень','белый шоколад','пити','чуду','коже','растительное молоко'].map(F),dish:foodIsDish('Курица с кожей запечённая'),no:['сироп','пудинг','вяленое мясо'].map(q=>{const x=foodFind(q);return x.soft?'':(x[0]||{}).n||''}),e:['ролик','степпер','ролики'].map(E),a:['бег','велосипед','прогулка'].map(q=>(actList(q)[0]||{}).id)}});
+ ok(J(r.f)===J(['Творожок фруктовый','Печень говяжья тушёная','Шоколад белый','Суп из нута с мясом','Чуду с мясом','Наурыз-коже','Молоко овсяное'])&&!r.dish,J(r));ok(!/Желе/.test(r.no[1])&&!/Суджук/.test(r.no[2]),J(r.no));ok(/ролик/i.test(r.e[0])&&!/Ролики и/.test(r.e[0])&&r.e[2]==='Ролики и самокат'&&!/Аэробика/.test(r.e[1]),J(r.e));ok(J(r.a)===J(['x_trail_running_walking','x_bicycling','a_walk']),J(r.a))});
+
+await test('6.33: советы «Как исправить» к растяжке и висам не говорят про вес и блины под пятками',async pg=>{
+ const r=await ev(pg,()=>allEx().filter(e=>e.t==='stretch'||['n_hang','n_lsit','n_high_plank','n_handstand'].includes(e.id)).flatMap(e=>e.bad.map(b=>e.id+': '+hintFix(b,e))).filter(t=>/ вес|блин|снаряд/i.test(t)));ok(!r.length,J(r))});
 };

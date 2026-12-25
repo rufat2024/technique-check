@@ -2881,7 +2881,7 @@ await test('Справочники 5.99: скачиваются с сервер�
 
 await test('Справочники 5.99: справочник, собранный для сервера, совпадает с зашитым (ничего не теряется и не меняется)',async pg=>{
  await import('../../server/gen-data.mjs');const {CAT}=await import('../../server/src/cat.js?'+Date.now());
- const r=await pg.evaluate(C=>{const n={ex:ALLX.length,food:FOOD_DB.length,cx:TEMPLATES.length,eq:catCount('eq')};const bad={eq:C.items.eq.filter(x=>!catCleanEq(x)).map(x=>x.id),ex:C.items.ex.filter(x=>!catCleanEx(x)).map(x=>x.id),food:C.items.food.filter(x=>!catCleanFood(x)).map(x=>x.n),cx:C.items.cx.filter(x=>!catCleanCx(x,id=>ALLX.some(e=>e.id===id))).map(x=>x.name)};
+ const r=await pg.evaluate(C=>{const n={ex:ALLX.filter(e=>!(/^n_/.test(e.id)&&NO_PLAN.has(e.id)))/* 6.33: «только по желанию» телефону не отдаются */.length,food:FOOD_DB.length,cx:TEMPLATES.length,eq:catCount('eq')};const bad={eq:C.items.eq.filter(x=>!catCleanEq(x)).map(x=>x.id),ex:C.items.ex.filter(x=>!catCleanEx(x)).map(x=>x.id),food:C.items.food.filter(x=>!catCleanFood(x)).map(x=>x.n),cx:C.items.cx.filter(x=>!catCleanCx(x,id=>ALLX.some(e=>e.id===id))).map(x=>x.name)};
   const all=()=>JSON.stringify([ALLX,FOOD_DB,TEMPLATES.map(t=>({...t,id:undefined})),EQUIP,MACH_GRP,MACH_REF,MACH,EQ_MACH,EQ_SIMPLE,EQ_CARDIO,EQ_GYM,EQ_PH]);const snap=all();const res={eq:catApply('eq',C.items.eq),ex:catApply('ex',C.items.ex),food:catApply('food',C.items.food),cx:catApply('cx',C.items.cx)};
   return{n,bad,res,same:snap===all(),cn:C.n}},CAT);
  ok(!r.bad.ex.length&&!r.bad.food.length&&!r.bad.cx.length&&!r.bad.eq.length,'приложение отвергает записи своего же справочника: '+JSON.stringify(r.bad));

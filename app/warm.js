@@ -17,7 +17,7 @@ const WM_STR={chest:['Растяжка груди','ладонь в стену �
 const WM_UPM=['chest','shoulders','triceps','biceps','forearms','lats','traps'],WM_LOWM=['glutes','quads','hams','calves','lowback'];
 
 /* силовые упражнения тренировки (активной или записи в истории) */
-function wmStr(ex){return(ex||[]).filter(e=>e.kind!=='cardio'&&EX(e.id)&&kindOf(EX(e.id))!=='cardio')}
+function wmStr(ex){return(ex||[]).filter(e=>e.kind!=='cardio'&&EX(e.id)&&wkKind(e.id)!=='cardio')}
 function wmMus(ex){const m=[];wmStr(ex).forEach(e=>(EX(e.id).m||[]).forEach(x=>{if(!m.includes(x))m.push(x)}));return m}
 /* разминка: 5–6 движений по 30 с под то, что сегодня работает */
 function wmPlan(ex){const m=wmMus(ex),up=m.some(x=>WM_UPM.includes(x)),low=m.some(x=>WM_LOWM.includes(x));

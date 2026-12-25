@@ -161,7 +161,7 @@ function snapshotForAI(s) {
 }
 
 /* ---------- программа на недели (расчёт в app/progc.js, один с приложением) ---------- */
-const progDays = s => (s.hist || []).filter(h => h && pgCounts(h, s.week, id => { const E = exOf(s, id); return E.k || (E.t === 'cardio' && E.p === 'bike' ? 'cardio' : 'reps'); })).map(h => h.date);
+const progDays = s => (s.hist || []).filter(h => h && pgCounts(h, s.week, id => { const E = exOf(s, id); return E.t === 'stretch' ? 'cardio' : E.k || (E.t === 'cardio' && E.p === 'bike' ? 'cardio' : 'reps'); })).map(h => h.date);
 const progPz = s => { const L = ((s.settings || {}).care || {}).pz; return Array.isArray(L) ? L : []; };
 function progView(s, hist) {
   const c = (pgFix((s.settings || {}).prog) || {}).cur; if (!c) return undefined; const td = ymdIn(s), D = progDays(s), W = pgWalk(c, D, progPz(s), td), k = pgSchNow(c.n, pgWhoOf(s, td), W, D, td)[W.w - 1];

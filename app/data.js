@@ -256,7 +256,7 @@ const TEMPLATES=[
  {name:'Зал: верх тела',emoji:'🏋',lv:2,desc:'Грудь, спина, плечи и руки на блоках и тренажёрах',items:[it('x_m_chest',4,10,35),it('x_m_latpull',4,10,35),it('x_m_cablerow',3,12,30),it('x_m_shoulder',3,12,20),it('x_m_pushdown',3,12,15,60),it('x_m_cablecurl',3,12,15,60)]},
  {name:'Зал: ноги и ягодицы',emoji:'🏋',lv:2,desc:'Низ тела на тренажёрах',items:[it('x_m_legpress',4,12,80),it('x_m_legext',3,12,25),it('x_m_legcurl',3,12,25),it('x_m_abd',3,15,30,60),it('x_m_calf',3,15,40,45),it('x_m_hyper',3,12,0,60)]},
  {name:'Растяжка на всё тело',emoji:'🧘',lv:1,desc:'15 минут после тренировки или вечером',items:[it('s_cat_cow',2,40,0,10),it('s_hams',2,30,0,10),it('s_quads',2,30,0,10),it('s_hipflex',2,30,0,10),it('s_chest',2,30,0,10),it('s_child',2,40,0,10)]},
- {name:'Спина после сидячего дня',emoji:'🪑',lv:1,desc:'10 минут, без инвентаря',items:[it('s_cat_cow',2,40,0,10),it('n_bird_dog',2,10,0,30),it('s_hipflex',2,30,0,10),it('n_wall_angel',2,10,0,30),it('s_child',2,40,0,10)]},
+ {name:'Спина после сидячего дня',emoji:'🪑',lv:1,desc:'10 минут, без инвентаря',items:[it('s_cat_cow',2,40,0,10),it('n_bird_dog',2,10,0,30),it('s_hipflex',2,30,0,10),it('s_chest',2,30,0,10),it('s_child',2,40,0,10)]},
  {name:'Кардио: интервалы',emoji:'🚴',lv:1,desc:'Велотренажёр 30 минут',items:[{ex:'bike',sets:1,reps:30,w:0,rest:0}]}
 ];
 
