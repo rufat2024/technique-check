@@ -34,3 +34,5 @@ CREATE INDEX IF NOT EXISTS bond_who_bond ON bond_who (bond);
 CREATE TABLE IF NOT EXISTS bond_code (bond TEXT PRIMARY KEY REFERENCES bond(id) ON DELETE CASCADE, hash TEXT NOT NULL, until INTEGER NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS bond_code_hash ON bond_code (hash);
 CREATE TABLE IF NOT EXISTS bond_day (mid TEXT NOT NULL REFERENCES bond_who(mid) ON DELETE CASCADE, d TEXT NOT NULL, v INTEGER NOT NULL, PRIMARY KEY (mid, d));
+/* 6.33: сколько вопросов человек задал встроенному ИИ за сутки (UTC) и сколько нейронов это стоило; sid '*' — все вместе (src/aichat.js). Самих вопросов здесь нет */
+CREATE TABLE IF NOT EXISTS ai_use (day TEXT NOT NULL, sid TEXT NOT NULL, n INTEGER NOT NULL, neu REAL NOT NULL, PRIMARY KEY (day, sid));

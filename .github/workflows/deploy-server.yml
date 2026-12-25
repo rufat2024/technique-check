@@ -49,7 +49,12 @@ jobs:
           fi
           sed -i "s/database_id = .*/database_id = \"$DBID\"/" wrangler.toml
           npx wrangler d1 execute podhod --remote --file schema.sql
-          npx wrangler deploy | tee deploy.log
+          # привязка Workers AI не должна мешать выкладке остального: не вышло с ней, пробуем без неё (встроенный ИИ ответит «выключен»)
+          if ! npx wrangler deploy | tee deploy.log; then
+            sed -i '/^# Workers AI/,$d' wrangler.toml
+            npx wrangler deploy | tee deploy.log
+            echo "::warning::Сервер выложен БЕЗ встроенного ИИ. Если в логе выше ошибка прав, добавь токену CLOUDFLARE_API_TOKEN право Account, Workers AI, Edit и запусти выкладку ещё раз"
+          fi
           echo "$PODHOD_TOKEN" | npx wrangler secret put PODHOD_TOKEN
           URL=$(grep -o 'https://[a-zA-Z0-9.-]*workers.dev' deploy.log | head -1)
           echo "URL: $URL"
