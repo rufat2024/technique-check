@@ -18,3 +18,7 @@ CREATE INDEX IF NOT EXISTS state_hist_updated ON state_hist (updated);
 CREATE TABLE IF NOT EXISTS state_log (sid TEXT NOT NULL, updated INTEGER NOT NULL, base INTEGER NOT NULL, sum TEXT NOT NULL, ops TEXT NOT NULL, PRIMARY KEY (sid, updated));
 /* общие записи без входа: свежая версия приложения (id 'app'), дальше общие справочники */
 CREATE TABLE IF NOT EXISTS pub (id TEXT PRIMARY KEY, json TEXT NOT NULL, updated INTEGER NOT NULL);
+/* комплексы по ссылке (src/cxlink.js): снимок без данных автора. sid и cx (id комплекса на телефоне автора) нужны для списка своих ссылок и наружу не уходят */
+CREATE TABLE IF NOT EXISTS cx_link (code TEXT PRIMARY KEY, sid TEXT NOT NULL, cx TEXT NOT NULL, name TEXT NOT NULL, json TEXT NOT NULL, updated INTEGER NOT NULL, exp INTEGER NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS cx_link_sid ON cx_link (sid, cx);
+CREATE INDEX IF NOT EXISTS cx_link_exp ON cx_link (exp);

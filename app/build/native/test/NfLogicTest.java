@@ -47,6 +47,18 @@ public class NfLogicTest {
         assertFalse(NfLogic.ownWindow(-1, null, "com.rufat.podhod"));
     }
 
+    @Test public void onlyLinkLeavesClipboard() {
+        assertEquals("https://podhod.rufat2005.workers.dev/k/7k2m9xqa4hwt", NfLogic.linkIn("Смотри: https://podhod.rufat2005.workers.dev/k/7k2m9xqa4hwt."));
+        assertEquals("nookfit://k/7k2m-9xqa-4hwt", NfLogic.linkIn("nookfit://k/7k2m-9xqa-4hwt"));
+        assertEquals("NF1.eyJ2IjoxLCJuYW1lIjoi_w-w", NfLogic.linkIn("1. Приседания\nNF1.eyJ2IjoxLCJuYW1lIjoi_w-w\n"));
+        assertEquals("7k2m-9xqa-4hwt", NfLogic.linkIn(" 7k2m-9xqa-4hwt \n"));
+        assertEquals("abcd-efgh-jkmn", NfLogic.linkIn("abcd-efgh-jkmn"));
+        assertEquals("", NfLogic.linkIn("Мой пароль qwerty12345"));
+        assertEquals("", NfLogic.linkIn("https://bank.example/pay?k=7k2m9xqa4hwt"));
+        assertEquals("", NfLogic.linkIn("тренировочка")); /* двенадцать букв без единой цифры */
+        assertEquals("", NfLogic.linkIn(null));
+    }
+
     @Test public void floatStaysOnScreen() {
         assertEquals(40, NfLogic.inside(40, 500, 1080));
         assertEquals(880, NfLogic.inside(1500, 200, 1080)); /* перетащили вниз, потом повернули телефон */
