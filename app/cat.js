@@ -34,7 +34,7 @@ function catCleanEx(x){if(!x||typeof x!=='object')return null;const id=catStr(x.
  if(/^u/.test(id)&&!CAT_BAKED.ex.has(id))return null;/* id на «u» заняты своими упражнениями */
  const n=catStr(x.n,80),m=catKeys(x.m,MUS),m2=catKeys(x.m2||[],MUS),eq=catKeys(x.eq,EQUIP);if(!n||!m||!m2||!eq||!eq.length||!Object.prototype.hasOwnProperty.call(TYPES,x.t))return null;
  const o={id,n,t:x.t,eq,m,m2,lv:catNum(x.lv,1,3)||1,tips:catList(x.tips,400,12),bad:catList(x.bad,400,12)};
- if(x.k==='reps'||x.k==='time'||x.k==='cardio')o.k=x.k;const aka=catStr(x.aka,120);if(aka)o.aka=aka;
+ if(x.k==='reps'||x.k==='time'||x.k==='cardio')o.k=x.k;const aka=catStr(x.aka,120);if(aka)o.aka=aka;const sy=catStr(x.sy,200);if(sy)o.sy=sy;
  if(typeof x.p==='string'&&typeof POSE!=='undefined'&&POSE[x.p])o.p=x.p;if(typeof x.w==='string'&&/^[a-z]{1,12}$/.test(x.w))o.w=x.w;if(typeof x.chk==='string'&&/^[a-z]{1,20}$/.test(x.chk))o.chk=x.chk;
  /* фото: известное приложению (в APK лежит не каждое, mediaIsPh) или то, что сервер обещает отдать (ph) — тогда оно подгрузится по требованию */
  if(typeof x.img==='string'&&(CAT_BAKED.img.has(x.img)||(x.ph===1&&/^[A-Za-z0-9_.\-]{1,80}$/.test(x.img)&&!x.img.includes('..'))))o.img=x.img;if(x.one===true||x.one===1)o.one=true;if(x.alt===true||x.alt===1)o.alt=true;if(x.mc!=null&&x.mc!==''){if(typeof x.mc==='string'&&typeof MACH!=='undefined'&&Object.prototype.hasOwnProperty.call(MACH,x.mc))o.mc=x.mc;else return null}/* незнакомый тренажёр: без него упражнение показалось бы доступным с любым */
@@ -81,7 +81,7 @@ function catApply(kind,items){const r={add:0,upd:0,skip:0};if(!Array.isArray(ite
  else if(kind==='cx'){const ids=new Set(catAllEx().map(e=>e.id)),by=new Map(TEMPLATES.map(t=>[catCxId(t),t]));
   items.forEach(x=>{const o=catCleanCx(x,id=>ids.has(id));if(!o){r.skip++;return}const old=by.get(o.id);if(old){const c=Object.assign({},o);delete c.id;if(put(old,c))return}TEMPLATES.push(o);by.set(o.id,o);r.add++})}
  else if(kind==='food'&&typeof FOOD_DB!=='undefined'){const by=new Map(FOOD_DB.map(x=>[catFoodId(x),x]));
-  items.forEach(x=>{const o=catCleanFood(x);if(!o){r.skip++;return}const id=o.id;delete o.id;const old=by.get(id);if(old){if(!old.al)delete o.al;put(old,o);CAT_FID.set(old,id);return}CAT_FID.set(o,id);FOOD_DB.push(o);by.set(id,o);r.add++});if(typeof refDbReset==='function')refDbReset()/* имена могли поменяться: указатель базы собрать заново */}
+  items.forEach(x=>{const o=catCleanFood(x);if(!o){r.skip++;return}const id=o.id;delete o.id;if(typeof FOOD_WAS!=='undefined'&&catHas(FOOD_WAS,o.n))return;/* повтор убран, а в скачанной раньше копии он ещё есть */const old=by.get(id);if(old){if(!o.al)delete o.al;/* пустое не стирает зашитое */put(old,o);CAT_FID.set(old,id);return}CAT_FID.set(o,id);FOOD_DB.push(o);by.set(id,o);r.add++});if(typeof refDbReset==='function')refDbReset()/* имена могли поменяться: указатель базы собрать заново */}
  else if(kind==='eq'&&typeof MACH_REF!=='undefined')catApplyEq(items,r);
  CAT_SKIP[kind]=r.skip;return r}
 function catLate(){try{mediaPrefetch();document.addEventListener('visibilitychange',()=>{if(!document.hidden)mediaPrefetch()});if(typeof save==='function'){const sv=save;save=function(){const r=sv.apply(this,arguments);mediaPrefetch(5000);return r}}}catch(e){}

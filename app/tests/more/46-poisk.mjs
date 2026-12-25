@@ -1,0 +1,50 @@
+/* 6.32: поиск еды и упражнений: формы слов, слова-замены, другие названия, опечатки, порядок, «точного нет, похожее» */
+export default async({test,ok,ev})=>{
+const J=JSON.stringify;
+const top=(pg,L)=>ev(pg,L=>L.map(q=>{const r=foodFind(q);return[r.soft?1:0,r[0]?r[0].n:'']}),L);
+
+await test('6.32: еду находит по обычным словам, марке, другому языку и с опечаткой',async pg=>{
+ const W={'картошка':'Картофель варёный','яйца':'Яйцо куриное','огурцы':'Огурец','куриная грудка':'Курица грудка варёная','шаверма':'Шаурма','греча':'Гречка варёная','ГРЕЧКА':'Гречка варёная','варёная гречка':'Гречка варёная','печенка куриная':'Печень куриная',
+  'сникерс':'Шоколадный батончик','coca cola':'Кола','геркулес':'Овсянка на воде','шуба':'Селёдка под шубой','маслины':'Оливки','сомса':'Самса с мясом','plov':'Плов узбекский','гричка':'Гречка варёная','бананн':'Банан','хотдог':'Хот-дог',
+  'молоко 3.2':'Молоко 3,2%','кефир 1':'Кефир 1%','сыр российский':'Сыр твёрдый','докторская колбаса':'Колбаса варёная','рис':'Рис белый варёный','чай':'Чай без сахара','печенье':'Печенье','сухая гречка':'Гречка сухая','картош':'Картофель варёный'};
+ const r=await top(pg,Object.keys(W));Object.keys(W).forEach((q,i)=>ok(r[i][1]===W[q]&&!r[i][0],`«${q}»: ${J(r[i])}, ждали ${W[q]}`));
+ const e=await top(pg,['щщщщ','абракадабра','xyzzy','','  ','%','(']);ok(e.every(x=>x[1]===''),'пустые: '+J(e));
+ const s=await top(pg,['омлет с сыром','борщ украинский']);ok(s[0][0]===1&&s[0][1]==='Омлет'&&s[1][0]===1&&s[1][1]==='Борщ','похожее: '+J(s))});
+
+await test('6.32: другие названия в базе: без повторов и чужих, не длиннее 200 знаков, «печень» и «печенье» не путаются',async pg=>{
+ const r=await ev(pg,()=>{const N=new Map(FOOD_DB.map(x=>[fnorm(x.n),x.n])),bad=[];let c=0;FOOD_DB.forEach(x=>{if(!x.al)return;c++;if(x.al.length>200)bad.push('длинно '+x.n);const L=x.al.split(';');if(L.some(a=>!a.trim()||a!==a.trim()))bad.push('пусто '+x.n);if(new Set(L.map(fnorm)).size!==L.length)bad.push('повтор '+x.n);
+   L.forEach(a=>{const o=N.get(fnorm(a));if(o&&o!==x.n)bad.push(x.n+' зовётся как '+o)})});return{c,bad,p:foodFind('печень').slice(0,2).map(x=>x.n),q:foodFind('печенье').map(x=>x.n).filter(n=>/^Печень /.test(n)),dup:FOOD_DB.length-N.size}});
+ ok(r.c>180&&!r.bad.length&&!r.dup,J(r));ok(r.p.every(n=>/^Печень /.test(n))&&!r.q.length,'печень: '+J(r))});
+
+await test('6.32: своё и избранное выше общего, но точное совпадение не уступает',async pg=>{
+ const r=await ev(pg,()=>{S.food={};const f=foodState();f.ref=[{id:'a',n:'Творог домашний',k:180,p:16,f:12,c:2,g:200,kind:'p',ts:1}];f.star=[{id:'s',t:'p',n:'Гречка с курицей',k:140,p:10,f:3.5,c:17,g:300}];save();const o={t:foodFind('творог')[0],g:foodFind('гречка').slice(0,2).map(x=>x.n),v:foodFind('гречка вареная')[0].n,n:foodFind('творог').filter(x=>x.n==='Творог домашний').length};return o});
+ ok(r.t.n==='Творог домашний'&&r.t.my===1&&r.n===1,J(r));ok(r.g[0]==='Гречка с курицей'&&r.v==='Гречка варёная',J(r))});
+
+await test('6.32: окна «Что съел», «Справочник» и рецепт ищут одинаково, похожее подписано, вес сырого и готового назван',async pg=>{
+ await ev(pg,()=>{S.food={};FD=today();show('eat');foodEdit(-1)});const f=await pg.waitForSelector('#rcpQ');
+ await pg.fill('#rcpQ','картошка жареная');ok(await pg.locator('#rcpL [data-rcp]').first().getAttribute('data-rcp')==='Картофель жареный'&&!await pg.locator('#rcpL .ffsoft').count(),'что съел');
+ await pg.fill('#rcpQ','омлет с сыром');ok((await pg.innerText('#rcpL')).startsWith('Точного нет, вот похожее'),'нет подписи: '+await pg.innerText('#rcpL'));
+ await pg.fill('#rcpQ','щщщщ');ok((await pg.innerText('#rcpL')).includes('такого нет'),'пусто');
+ await pg.fill('#rcpQ','минтай');ok((await pg.innerText('#rcpL [data-rcp="Минтай"]')).includes('на 100 г сырого'),'сырое: '+await pg.innerText('#rcpL'));await pg.click('#rcpL [data-rcp="Минтай"]');ok((await pg.innerText('#recOpen')).includes('на 100 г сырого'),'в записи: '+await pg.innerText('#recOpen'));
+ await ev(pg,()=>{closeSheet();openRef()});await pg.fill('#frQ','огурцы');ok(await pg.locator('#frList [data-rf]').first().getAttribute('data-rf')==='Огурец','справочник');await pg.fill('#frQ','омлет с сыром');ok(await pg.locator('#frList .ffsoft').count()===1,'справочник, похожее');
+ await pg.fill('#frQ','говядина постная');ok((await pg.innerText('#frList')).includes('на 100 г готового'),'готовое');
+ await pg.fill('#frQ','');ok(await pg.locator('#frList .frg').count()===3,'без запроса должны быть разделы');
+ await ev(pg,()=>{closeFull('fref');fxRecipe(null)});await pg.fill('#rbQ','морковка');ok(await pg.locator('#rbR [data-rba]').first().getAttribute('data-rba')==='Морковь','рецепт: '+await pg.innerText('#rbR'))});
+
+await test('6.32: убранные повторы: старые записи находят позицию, скачанная раньше копия справочника их не возвращает и не стирает названия',async pg=>{
+ const r=await ev(pg,()=>{const o={};o.a=(refGet('Зелёный чай')||{}).n;o.b=(refGet('чебуреки с мясом')||{}).n;const n=FOOD_DB.length;
+  catApply('food',[{id:'f_zelenyy_chay',n:'Зелёный чай',k:1,p:0,f:0,c:.2,g:250},{id:'f_'+catSlug('Гречка варёная'),n:'Гречка варёная',k:110,p:4,f:1,c:21,g:200},{id:'f_novoe',n:'Новинка с сервера',k:90,p:1,f:1,c:1,g:100,al:'диковина;чудо-каша'}]);
+  o.n=FOOD_DB.length-n;o.g=foodFind('греча')[0].n;o.al=FOOD_DB.find(x=>x.n==='Гречка варёная').al;o.w=foodFind('диковина')[0].n;S.food={};foodDay(today()).items=[{id:'q',n:'Зелёный чай',kcal:2,g:250,t:'10:00'}];o.sg=nutOf(foodDay(today()).items[0]).un;return o});
+ ok(r.a==='Чай зелёный'&&r.b==='Чебурек',J(r));ok(r.n===1&&r.g==='Гречка варёная'&&r.al.includes('каша'),J(r));ok(r.w==='Новинка с сервера'&&!r.sg,J(r))});
+
+await test('6.32: упражнения: точное выше, зал и английские слова, мышца важнее похожего слова, фильтры работают вместе с поиском',async pg=>{
+ const r=await ev(pg,()=>{const F=(q,o)=>libFilter(allEx(),Object.assign({q,t:[],eq:[],m:[]},o)).map(e=>e.n),W={};['приседания','хаммер','хип траст','жим лежа','мертвая тяга','bench press','пек дек','бицепс','подтягивания','скручевания','становая'].forEach(q=>W[q]=F(q)[0]);
+  return{W,all:F('').length===allEx().length,stop:F('упражнения для').length===allEx().length,no:F('щщщщ').length,bi:F('бицепс').slice(0,5),ham:libFilter(allEx(),{q:'бицепс бедра',t:[],eq:[],m:[]}).slice(0,4).map(e=>e.m[0]),eq:libFilter(allEx(),{q:'жим',t:[],eq:['db'],m:[]}).every(e=>e.eq.includes('db')),uniq:new Set(F('спина')).size===F('спина').length}});
+ const E={'приседания':/^Присед/,'хаммер':/тренажёре|Рычажная/,'хип траст':/^Ягодичный мост со штангой$/,'жим лежа':/^Жим штанги лёжа$/,'мертвая тяга':/^Румынская тяга/,'bench press':/^Жим штанги лёжа$/,'пек дек':/^Бабочка$/,'бицепс':/^Бицепс/,'подтягивания':/^Подтягивания$/,'скручевания':/^Скручивания$/,'становая':/^Становая тяга$/};
+ for(const q in E)ok(E[q].test(r.W[q]||''),`«${q}»: ${r.W[q]}`);ok(r.all&&r.stop&&!r.no&&r.eq&&r.uniq,J(r));ok(!r.bi.some(n=>/тяга/i.test(n)),'бицепс: '+r.bi);ok(r.ham.every(m=>m==='hams'),'бицепс бедра: '+r.ham)});
+
+await test('6.32: второе имя упражнения не меняет счёт сторон и видно в карточке, слова для поиска не видны',async pg=>{
+ const r=await ev(pg,()=>{const bad=allEx().filter(e=>EX_AKA[e.id]&&perSide(e)!==perSide(Object.assign({},e,{aka:''}))).map(e=>e.n);return{bad,long:Object.keys(EX_AKA).filter(k=>EX_AKA[k][0].length>120||EX_AKA[k][1].length>200),lost:Object.keys(EX_AKA).filter(k=>!allEx().some(e=>e.id===k))}});
+ ok(!r.bad.length&&!r.long.length&&!r.lost.length,J(r));
+ await ev(pg,()=>{const e=allEx().find(x=>x.n==='Жим ногами');openEx(e.id)});await pg.waitForTimeout(200);const t=await ev(pg,()=>document.body.innerText);ok(/Также называют: .*leg press/i.test(t)&&!/Также называют: .*жим ногами лёжа/i.test(t),'карточка')});
+};

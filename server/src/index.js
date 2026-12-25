@@ -272,7 +272,7 @@ async function callTool(env, name, a = {}) {
     a = clean(name, a, {});
     /* свои упражнения пользователя идут в конце с пометкой custom, если он не выключил «Свои упражнения» → «Читать» */
     let mine = []; try { const { state } = await loadState(env); if (state && (state.share || {}).ex !== false) mine = (Array.isArray(state.custom) ? state.custom : []).filter(e => e && e.id && e.n); } catch (e) {}
-    const w = lowRu(a.search).split(/\s+/).filter(Boolean), f = e => (!a.muscle || (e.m || []).concat(e.m2 || []).includes(a.muscle)) && (!a.equipment || (e.eq || []).includes(a.equipment)) && w.every(q => lowRu(e.n + ' ' + (e.aka || '')).includes(q));
+    const w = lowRu(a.search).split(/\s+/).filter(Boolean), f = e => (!a.muscle || (e.m || []).concat(e.m2 || []).includes(a.muscle)) && (!a.equipment || (e.eq || []).includes(a.equipment)) && w.every(q => lowRu(e.n + ' ' + (e.aka || '') + ' ' + (e.sy || '')).includes(q));
     /* без фильтра кратко: полный список это почти 100 КБ, программы ИИ такие ответы обрезают */
     const any = a.muscle || a.equipment || w.length, brief = e => ({ id: e.id, name: e.n, muscle: mName((e.m || [])[0]), assist: e.asst ? true : undefined });
     return (a.mine ? [] : LIB.filter(f).map(e => (any ? exView(e) : brief(e)))).concat(mine.filter(f).map(e => exView(e, true)));
