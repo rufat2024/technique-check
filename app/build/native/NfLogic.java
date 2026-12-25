@@ -1,5 +1,8 @@
 package com.rufat.podhod;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 /** Правила нативной части без Android-зависимостей, чтобы проверялись обычными JUnit-тестами. */
 public final class NfLogic {
     /* Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY: приложение открыли из списка недавних */
@@ -45,6 +48,18 @@ public final class NfLogic {
      */
     public static boolean hrRebuild(boolean connected, long now, long downSince, long lastTry) {
         return !connected && now - downSince >= 180000L && now - lastTry >= 300000L;
+    }
+
+    /* ссылка на комплекс, снимок «NF1.…» из сообщения или один код (12 знаков, можно с чёрточками); разбирает их app/cxlink.js */
+    private static final Pattern LINK = Pattern.compile("NF1\\.[A-Za-z0-9_-]{20,200000}|(?:https?://[^\\s/]{1,200}/|nookfit://)k/[0-9A-Za-z-]{12,20}");
+
+    /** Из буфера обмена приложению отдаём только ссылку на комплекс или код: пароль или чужая переписка туда не попадут. */
+    public static String linkIn(CharSequence t) {
+        String s = t == null ? "" : t.toString().trim();
+        Matcher m = LINK.matcher(s);
+        if (m.find()) return m.group();
+        /* код без чёрточек и без единой цифры не отличить от обычного слова */
+        return s.matches("[0-9\\p{L}](?:[ -]?[0-9\\p{L}]){11}") && s.matches("(?:.*[0-9].*|[^-]{4}-[^-]{4}-[^-]{4})") ? s : "";
     }
 
     /** Положение плавающего окна: целиком на экране, даже если экран повернули. */

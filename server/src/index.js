@@ -15,6 +15,7 @@ import { PG_ST, pgDay, pgMon, pgFix, pgCounts, pgWalk, pgWhoOf, pgSch, pgClose, 
 import { ffFind } from './find.js';
 import { EG_MIN, egFix, egSplit, egCalc, egUnit, egLow } from './exgoalc.js';
 import { menuView } from './menu.js';
+import { linkOpen, linkMine, linkWipe, linkNightly } from './cxlink.js';
 import { ARGS, PROG, clean, setting, fresh, mergeObj, field, PROFILE, GOALS } from './check.js';
 
 const CORS = {
@@ -782,7 +783,7 @@ export default {
     try { return await route(req, env); } catch (e) { return json({ error: 'server', message: e.message }, 500); }
   },
   /* раз в сутки (wrangler.toml, triggers): старые копии, журнал и просроченные входы у всех, в том числе у тех, кто давно не заходил */
-  async scheduled(ev, env) { console.log('чистка', JSON.stringify(await nightly(env, Date.now(), SESSION_TTL))); },
+  async scheduled(ev, env) { console.log('чистка', JSON.stringify({ ...await nightly(env, Date.now(), SESSION_TTL), links: await linkNightly(env, Date.now()) })); },
 };
 async function route(req, env) {
   const url = new URL(req.url);
@@ -796,6 +797,7 @@ async function route(req, env) {
   if (/^\/api\/(app\/latest|cat)$/.test(url.pathname) && !allow('open', ip)) return tooMany();
   if (url.pathname === '/api/app/latest' && req.method === 'GET') return json({ rel: await relGet(env), hist: await relHist(env) });
   if (url.pathname === '/api/cat' && req.method === 'GET') return json(catAnswer(url.searchParams.get('have'), url.searchParams.get('get') === '1'));
+  const LK = { json, tooMany, rel: relGet }; { const r = await linkOpen(url, req, env, ip, LK); if (r) return r; } /* комплекс по ссылке */
   const tok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   const who = await whoByToken(env, tok, req);
   if (!who) return json({ error: 'unauthorized' }, 401);
@@ -813,8 +815,9 @@ async function route(req, env) {
   /* удаление аккаунта со всеми данными: обязательное право пользователя */
   if (url.pathname === '/api/account' && req.method === 'DELETE' && who.sub) {
     /* одной транзакцией: сбой посередине раньше стирал вход, а копии оставлял, и повторить было нельзя */
-    await top.DB.batch(wipeHist(top, who.sid).concat(top.DB.prepare('DELETE FROM state WHERE id IN (?, ?)').bind(who.sid, who.sid + ':th'), ['session_info', 'sessions', 'users'].map(t => top.DB.prepare(`DELETE FROM ${t} WHERE sub = ?`).bind(who.sub)))); return json({ ok: true });
+    await top.DB.batch(wipeHist(top, who.sid).concat(linkWipe(top, who.sid), top.DB.prepare('DELETE FROM state WHERE id IN (?, ?)').bind(who.sid, who.sid + ':th'), ['session_info', 'sessions', 'users'].map(t => top.DB.prepare(`DELETE FROM ${t} WHERE sub = ?`).bind(who.sub)))); return json({ ok: true });
   }
+  if (url.pathname.startsWith('/api/cxlink')) { const r = await linkMine(url, req, top, who.sid, LK); if (r) return r; }
   const dt = url.searchParams.get('dt') === '1'; /* телефон умеет обмен частями (6.29); прежние версии получают прежние ответы */
   if (url.pathname === '/api/state' && req.method === 'GET') return dt ? sendParts(env, +url.searchParams.get('have') || 0, url.searchParams.get('parts') === '1', 200, {}) : sendState(env);
   /* 5.32: копии в облаке и правки ИИ */
