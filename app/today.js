@@ -58,7 +58,7 @@ function q3Html(){const rd=q3Ready();const td=today(),cid=S.week[dow()],c=S.cx.f
  else if(done){t2=woPartDay(td)?'Тренировка сделана частично':'Тренировка сделана ✓';s2='Дальше отдых, вода и сон'}
  else if(typeof carePause==='function'&&carePause()){t2='Пауза: сегодня без тренировки';s2=carePause().why==='sick'?'Выздоравливай, серии не сгорят':'Отдыхай, серии не сгорят'}
  else if(dp){t2=dp.title+(rd&&rd.v<55?' · полегче':'');s2=dp.ex.length+' упр. · запланировано на сегодня';b2=`<button class="btn s" data-dps="${esc(dp.id)}" style="flex:none;width:auto;padding:8px 14px" aria-label="Начать тренировку">▶</button>`}
- else if(c){t2=c.name+(rd&&rd.v<55?' · полегче':'');s2=c.items.length+' упр.'+(rd&&rd.v<55?' · при старте предложу облегчить':'');b2=`<button class="btn s" data-q3="start" data-cx="${c.id}" style="flex:none;width:auto;padding:8px 14px" aria-label="Начать тренировку">▶</button>`}
+ else if(c){t2=c.name+(rd&&rd.v<55?' · полегче':'');s2=c.items.length+' упр.'+(typeof pgShort==='function'?pgShort(c):'')+(rd&&rd.v<55?' · при старте предложу облегчить':'');b2=`<button class="btn s" data-q3="start" data-cx="${c.id}" style="flex:none;width:auto;padding:8px 14px" aria-label="Начать тренировку">▶</button>`}
  else if(noPlan){t2='Собрать план на неделю';s2='Пара вопросов, и комплексы готовы';go2='now:plan'}
  else{t2='День отдыха';s2='Прогулка 30–40 минут будет кстати'}
  try{const fs=foodSum(),fg=foodGoals();const left=fg.kcal-fs.kcal;s2=(s2?s2+' · ':'')+(left>=0?'еда: осталось '+left.toLocaleString('ru-RU')+' ккал':'еда: перебор '+(-left).toLocaleString('ru-RU')+' ккал')}catch(e){}

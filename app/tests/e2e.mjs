@@ -1504,7 +1504,7 @@ await test('Сводка: важное наверху, блоки страниц
  await pg.click('nav [data-v=hl]');await pg.click('#v-hl [data-layedit]');const first=await ev(pg,()=>document.querySelector('#healthBox .hgrid .hcd').dataset.blk);await pg.click(`#sheetIn [data-lt=${first}]`);await pg.click('#sheetIn [data-lt=rings]');await pg.click('#sheetIn [data-close]');
  ok(!(await pg.isVisible(`#healthBox [data-blk=${first}]`))&&!(await pg.isVisible('#healthBox .hlr')),'карточка здоровья не скрылась');await ev(pg,()=>renderHealth());ok(!(await pg.isVisible('#healthBox .hlr')),'после перерисовки блок вернулся');
  await pg.click('nav [data-v=home]');await pg.click('#v-home [data-layedit]');await pg.click('#sheetIn [data-lm=quick][data-dir="-1"]');await pg.click('#sheetIn [data-close]');
- ok((await ev(pg,()=>layBlocks('home').map(e=>e.dataset.blk).join())).startsWith('now,days,quick,next'),'блоки тренировок не переставились');
+ ok((await ev(pg,()=>layBlocks('home').map(e=>e.dataset.blk).join())).startsWith('now,days,prog,quick,next'),'блоки тренировок не переставились');
  await pg.click('nav [data-v=eat]');ok(await pg.isVisible('#v-eat [data-layedit]')&&!(await pg.isVisible('#v-me [data-layedit]')),'кнопка правки не там');
  await ev(pg,()=>{const h=hcState();h.on=true;h.hr=[{d:today(),avg:124,min:110,max:140,n:30,rest:null}];show('sum')});ok((await pg.innerText('#sumPage .snm')).includes('нет данных')&&!(await pg.innerText('#sumPage .snm')).includes('124'),'средний пульс показан как пульс покоя');await pg.waitForTimeout(120);ok(await ev(pg,()=>{const b=document.querySelector('#sumPage .sban');return /img\/bn\/(morning|day|evening|night|workout|rest|goal|attn)\.webp/.test(b.style.backgroundImage)&&document.querySelectorAll('#sumPage .icx img').length>3}),'нет картинки в шапке');
  await ev(pg,()=>{const h=hcState();h.on=true;h.sleep=[{d:today(),min:440,deep:90,light:300,rem:50,awake:5,start:new Date(Date.now()-9*36e5).toISOString(),end:new Date(Date.now()-1.5*36e5).toISOString()}];delete S.layout;show('sum')});
@@ -2493,7 +2493,7 @@ await test('Отдых 5.89: ушёл на другую вкладку во вр
 
 /* ---------- 5.87: подробная справка ---------- */
 await test('Справка 5.87: разделы нажимаются, внутри описание, шаги и кнопки перехода',async pg=>{
- await ev(pg,()=>sumHelp());ok(await pg.locator('#sheetIn [data-hlp]').count()===8,'разделов справки не 8');
+ await ev(pg,()=>sumHelp());ok(await pg.locator('#sheetIn [data-hlp]').count()===9,'разделов справки не 9');
  const bad=await ev(pg,()=>HELP.filter(t=>!t.d||t.h.length<3||!t.a.length||t.a.some(a=>typeof a[1]!=='function')).map(t=>t.k));ok(!bad.length,'неполные разделы: '+bad);
  await pg.click('#sheetIn [data-hlp=eat]');let tx=await pg.innerText('#sheetIn');ok(tx.includes('Как пользоваться')&&tx.includes('Справочник')&&!tx.includes('названия и калорий'),'нет страницы «Питание»');
  await pg.click('#hlpBack');ok((await pg.innerText('#sheetIn')).includes('Как всё устроено'),'назад к разделам не работает');

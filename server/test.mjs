@@ -507,6 +507,30 @@ await t('MCP: восстановление мышц в обзоре считае
  const min=r=>Math.min(...Object.values(r)),few=await rec(H(1,[{id:'squat',sets:sets(2)}])),many=await rec(H(1,[{id:'squat',sets:sets(8)}]));assert.ok(min(few)>=85&&min(many)<=5,'два подхода '+min(few)+', восемь '+min(many));
  const hard=await rec(H(60,[{id:'squat',sets:sets(8,{rpe:9})}])),easy=await rec(H(60,[{id:'squat',sets:sets(8,{rpe:4})}]));assert.ok(min(hard)<min(easy)-15,'тяжёлая '+min(hard)+', лёгкая '+min(easy));
  const own=await rec(H(1,[{id:'u1',sets:sets(8)}]),{gone:{u1:{id:'u1',n:'Моё',m:['chest'],m2:[],eq:[],gone:1}}});assert.ok(min(own)<=5,'удалённое своё упражнение: '+min(own))});
+/* 6.31: программа на недели: ИИ видит неделю, начинает и заканчивает через set_wo */
+const PGm=await import('./src/progc.js');const mon0=()=>PGm.pgMon(dA(0)),PS=x=>st('Б',{tz:'UTC',share:{...ALLW(),set_wo:true,w_set_wo:true},settings:{rest:90},profile:{name:'Б',age:30,height:170,goal:'muscle',freq:3,equip:['none'],lv:2},cx:[{id:'c1',name:'А',items:[{ex:'squat',sets:3,reps:10,w:20}]}],week:{0:'c1'},...x});
+const PH=(d,x)=>({id:'h'+d,date:d,ts:Date.parse(d+'T12:00Z'),title:'А',cx:'c1',dur:1800,ex:[{id:'squat',kind:'reps',sets:[{reps:10,w:20}]}],...x});
+const prog=(o)=>mcp(B.mcp,'set_app_settings',{settings:{prog:o}}).then(Jt);
+await t('6.31: программа: ИИ начинает и заканчивает её только с разрешением и только верными значениями',async()=>{const m=mon0(),nx=PGm.pgDay(m,7);
+ await setS(PS({share:{...ALLW(),set_wo:true}}));let r=await prog({weeks:8,start:m});assert.ok(!r.ok&&/не разрешён/.test(r.rejected[0]),JSON.stringify(r));
+ await setS(PS());assert.equal(Jt(await mcp(B.mcp,'get_overview')).programme,undefined);
+ for(const v of [{weeks:9,start:m},{weeks:8},{start:m},{},{weeks:8,start:PGm.pgDay(m,1)},{weeks:8,start:PGm.pgDay(m,14)},{weeks:8,start:PGm.pgDay(m,-7)},{weeks:'много',start:m},{stop:true},{stop:true,weeks:8},{cur:{id:'x',s:m,n:8}},{no:1},'8',[8],8,true]){r=await prog(v);assert.ok(!r.ok&&r.rejected.length===1,JSON.stringify([v,r]))}
+ assert.equal((await getS()).settings.prog,undefined);
+ r=await prog({weeks:12,start:nx});assert.deepEqual(r.changed,['prog']);let s=await getS();assert.ok(s.settings.prog.cur.s===nx&&s.settings.prog.cur.n===12&&s.settings.prog.cur.id&&s.fmt['s:prog']>0,JSON.stringify(s.settings.prog));let o=Jt(await mcp(B.mcp,'get_overview')).programme;assert.ok(o.status==='ещё не началась'&&o.weeks===12&&o.week===undefined,JSON.stringify(o));
+ r=await prog({weeks:8,start:m});assert.ok(/уже есть/.test(r.rejected[0]));r=await prog({stop:true});assert.ok(r.ok);s=await getS();assert.ok(!s.settings.prog.cur&&!(s.settings.prog.old||[]).length,'не начавшаяся попала в пройденные');
+ r=await prog({weeks:8,start:m});assert.ok(r.ok);s=await getS();s.hist=[PH(m)];await setS(s);const same=await prog((await getS()).settings.prog);assert.ok(same.ok&&!same.rejected,'вернул то, что прочитал: '+JSON.stringify(same));
+ r=await prog({stop:true});assert.ok(r.ok);s=await getS();assert.ok(!s.settings.prog.cur&&s.settings.prog.old[0].w===1&&s.settings.prog.old[0].d===1,JSON.stringify(s.settings.prog));
+ await setS(PS({week:{}}));r=await prog({weeks:8,start:m});assert.ok(/нужен план/.test(r.rejected[0]));
+ const L=(await call('/mcp/'+B.mcp,{method:'POST',body:{jsonrpc:'2.0',id:1,method:'tools/list'}})).body.result.tools;assert.ok(/settings\.prog/.test(L.find(x=>x.name==='set_app_settings').description)&&/программа/.test(L.find(x=>x.name==='get_overview').description))});
+await t('6.31: программа в сводке: неделя из истории и пауз, лёгкая неделя, пройдена, скрытый план, испорченная запись',async()=>{const m=mon0(),D=PGm.pgDay,s0=D(m,-28),cur={id:'a',s:s0,n:8},ov=async x=>{await setS(PS(x));return Jt(await mcp(B.mcp,'get_overview')).programme},P={settings:{prog:{cur}}};
+ let o=await ov({...P,hist:[PH(s0),PH(D(s0,8)),PH(D(s0,15)),PH(m)]});assert.deepEqual([o.week,o.stage,o.light_week,o.workouts_this_week,o.status],[4,'Лёгкая неделя',true,1,'идёт'],JSON.stringify(o));
+ o=await ov({...P,hist:[PH(s0),PH(D(s0,8),{part:1}),PH(D(s0,15),{dur:100}),PH(D(s0,16),{log:1}),PH(D(s0,22),{ex:[{id:'bike',kind:'cardio',sets:[{reps:30}]}],cx:null,wc:0})]});assert.equal(o.week,2,'незачётные записи сдвинули неделю: '+JSON.stringify(o));
+ o=await ov({settings:{prog:{cur},care:{pz:[{f:D(s0,7),t:D(s0,20)}]}},hist:[PH(s0),PH(D(s0,8)),PH(D(s0,15)),PH(D(s0,22))]});assert.equal(o.week,3,'пауза: '+JSON.stringify(o));
+ o=await ov({settings:{prog:{cur:{...cur,rp:[s0]}}},hist:[PH(s0),PH(D(s0,8))]});assert.equal(o.week,2,'повтор недели: '+JSON.stringify(o));
+ o=await ov({settings:{prog:{cur:{...cur,s:D(m,-56)}}},hist:[0,1,2,3,4,5,6,7].map(i=>PH(D(m,-56+i*7)))});assert.deepEqual([o.status,o.week],['пройдена',undefined]);
+ const u=await ov({...P,share:{...ALLW(),plan:false}});assert.equal(u,undefined,'план скрыт, а программа видна');
+ for(const p of ['x',5,[],{cur:5},{cur:{s:'2026-13-01',n:8}},{cur:{s:s0,n:7}},{cur:{s:'<b>',n:8}}])assert.equal(await ov({settings:{prog:p}}),undefined,JSON.stringify(p));
+ await setS(PS({hist:[PH(dA(1),{ex:[{id:'squat',kind:'reps',full:false,pg:{k:'s',s:3,r:10,w:20},sets:[{reps:8,w:22}]}]})]}));const h=Jt(await mcp(B.mcp,'get_history'));assert.equal(h[0].exercises[0].programme_stage,'Сила',JSON.stringify(h[0]))});
 await t('смена MCP-адреса, выход, удаление аккаунта',async()=>{const r=(await call('/api/mcp/rotate',{method:'POST',token:A.token})).body;assert.equal((await mcp(A.mcp,'get_overview')).status,401);assert.equal((await mcp(r.mcp,'get_overview')).status,200);
  assert.equal((await call('/api/auth/logout',{method:'POST',token:B.token})).status,200);assert.equal((await call('/api/state',{token:B.token})).status,401);
  assert.equal((await call('/api/account',{method:'DELETE',token:A.token})).status,200);assert.equal((await call('/api/state',{token:A.token})).status,401);for(const x of ['state','state_hist','state_log','ai_edits','ai_info','users','sessions','session_info'])assert.equal(T.rows('SELECT * FROM '+x).filter(r=>/^(u:)?111(:th)?$/.test(r.sub||r.sid||r.id||'')).length,0,x);assert.ok(T.n('state',"id IN ('u:222','main')")===2)});

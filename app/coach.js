@@ -35,7 +35,7 @@ function coAdjust(e,j,g0,w0){if(S.settings.coAdj===false||e.noAdj||e.kind==='car
   /* человек сам взял вес больше плана: вес не трогаем, снижаем повторы */
   const lw=!man&&e.kind==='reps'&&w>0&&w<=w0+.01?coLower(E,w,1,.75):0;if(lw){nw=lw;e.low=1}else to(g=>Math.max(1,Math.min(g,Math.round(miss>0?g*r/g0:g*.8))))}
  else if(rp===9){t='Было на пределе';to(g=>Math.max(1,Math.min(g-1,Math.round(g*.9))))}
- else if(rp&&rp<=4&&miss<=0&&e.kind==='reps'&&!e.up&&!e.back&&!S.active.light){t='Пошло легко';e.up=1;const lim=invLimit(E).length;let up=0;
+ else if(rp&&rp<=4&&miss<=0&&e.kind==='reps'&&!e.up&&!e.back&&!S.active.light&&/* неделя программы сама задала вес легче или тяжелее */!(e.pb&&'isL'.includes(e.pb.k))){t='Пошло легко';e.up=1;const lim=invLimit(E).length;let up=0;
   if(w>0&&!lim&&!man){const nx=invNext(E,w,1),v=nx?(nx.max?0:nx.v):w+wtStep(E);if(v>w&&v<=w*1.15+.01)up=v}
   if(up)nw=up;else to(g=>Math.max(g,Math.min(30,g+Math.max(1,Math.round(g*.15)))))}
  if(!t||nw===w&&left.every((x,k)=>x.reps===ng[k]))return;
