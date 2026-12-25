@@ -44,9 +44,11 @@ const BODY = ['weight', 'fat', 'chest', 'waist', 'hips', 'arm', 'neck', 'shoulde
 /* s: состояние ученика, share: открытые разделы, x: {td сегодня у ученика, exOf, sent: названия комплексов, которые прислал этот тренер}.
    Новое поле сюда попадает только руками, ни один объект состояния целиком не копируется */
 export function trainerCut(s, share, x) {
+  s = { ...s, custom: arr(s.custom).filter(e => e && typeof e === 'object') };
   const on = new Set(share.filter(k => SHARE.includes(k) && (!ADULT.includes(k) || adult(s)))), mon = pgMon(x.td), from = pgDay(mon, -7 * (TRAINER.weeks - 1)), inW = d => okDay(d) && d >= from && d <= x.td;
   const E = id => (typeof id === 'string' ? obj(s.gone)[id] && !arr(s.custom).some(e => e && e.id === id) ? obj(s.gone)[id] : x.exOf(s, id) : {}), out = { from, to: x.td, open: SHARE.filter(k => on.has(k) && k !== 'lim'), sum: {} };
-  const H = arr(s.hist).filter(h => h && inW(h.date)), cnt = H.filter(h => pgCounts({ ...h, ex: arr(h.ex).filter(Boolean) }, obj(s.week), id => kindE(E(id)))), days = [...new Set(cnt.map(h => h.date))].sort();
+  /* по датам: задним числом вписанная тренировка лежит в истории последней */
+  const H = arr(s.hist).filter(h => h && inW(h.date)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)), cnt = H.filter(h => pgCounts({ ...h, ex: arr(h.ex).filter(Boolean) }, obj(s.week), id => kindE(E(id)))), days = [...new Set(cnt.map(h => h.date))].sort();
   const F = f => num(f, 1, 7) || 3, norms = obj(s.norms), NK = Object.keys(norms).sort(), freq = w => { if (w >= mon) return F(obj(s.profile).freq); const k = NK.filter(q => q <= pgDay(w, 6)).pop(); return F(k ? obj(norms[k]).f : obj(s.profile).freq); };
   if (on.has('wo') || on.has('plan')) { out.sum.last = days[days.length - 1] || null; out.sum.n = days.filter(d => d >= mon).length; }
   if (on.has('plan')) {
@@ -83,7 +85,8 @@ async function list(env, sid, now) {
     env.DB.prepare(`SELECT b.id AS id, b.owner = m.sid AS mine, m.name AS me, l.stud IS m.sid AS stud, l.share AS share, w.name AS name, MAX(m.joined, COALESCE(w.joined, 0)) AS since, c.until AS code,
       (SELECT COUNT(*) FROM trainer_msg g WHERE g.bond = b.id AND g.ts > ? AND g.seen = 0 AND g.stud <> (l.stud IS m.sid)) AS fresh
       FROM bond_who m JOIN bond b ON b.id = m.bond JOIN trainer_link l ON l.bond = b.id LEFT JOIN bond_who w ON w.bond = b.id AND w.sid <> m.sid LEFT JOIN bond_code c ON c.bond = b.id AND c.until > ? WHERE m.sid = ? AND b.kind = 'coach' ORDER BY b.created, b.id`).bind(now - TRAINER.keep * DAY, now, sid),
-    env.DB.prepare('SELECT k.bond AS bond, k.ts AS ts, k.k AS k FROM trainer_link l JOIN trainer_look k ON k.bond = l.bond WHERE l.stud = ? ORDER BY k.ts DESC LIMIT ?').bind(sid, TRAINER.looks * TRAINER.coaches),
+    /* предел у каждого тренера свой: частые просмотры одного не вытесняют другого */
+    env.DB.prepare('SELECT k.bond AS bond, k.ts AS ts, k.k AS k FROM trainer_link l JOIN trainer_look k ON k.bond = l.bond WHERE l.stud = ? AND (SELECT COUNT(*) FROM trainer_look z WHERE z.bond = k.bond AND z.ts > k.ts) < ? ORDER BY k.ts DESC').bind(sid, TRAINER.looks),
     env.DB.prepare('SELECT id, name FROM trainer_ban WHERE sid = ? ORDER BY ts DESC').bind(sid),
   ])).map(r => r.results);
   return { bonds: B.map(b => ({ id: b.id, role: b.stud ? 'stud' : 'coach', me: b.me, name: b.name || '', on: b.name != null, share: shareOf(b.share).filter(k => b.stud || k !== 'lim'), fresh: b.fresh, ...(b.name != null ? { since: b.since } : b.mine ? { invite: b.code || 0 } : {}),
@@ -131,9 +134,9 @@ export async function trainerApi(url, req, env, sid, h) {
     if (await q('SELECT 1 AS x FROM trainer_ban WHERE sid = ? AND who = ?', st, coach).first()) return fail(stud ? 'ban' : 'code');
     if (await q('SELECT 1 AS x FROM trainer_link WHERE coach = ? AND stud = ?', coach, st).first()) return fail('pair');
     if (p === '/api/trainer/look') return h.json({ role: stud ? 'stud' : 'coach', from: l.name, ...(stud ? {} : { share: shareOf(l.share).filter(k => k !== 'lim') }) });
-    const name = cleanName(b.name); if (!name) return fail('name'); const A = stud ? await agree() : { L: l.share }; if (A.err) return fail(A.err);
-    const r = await DB.batch([q(`UPDATE trainer_link SET ${stud ? 'stud' : 'coach'} = ?, share = ? WHERE bond = ? AND ${stud ? 'stud' : 'coach'} IS NULL AND EXISTS (SELECT 1 FROM bond_code c WHERE c.bond = trainer_link.bond AND c.hash = ?) AND ${stud ? COACHES : STUDS}
-        AND NOT EXISTS (SELECT 1 FROM trainer_link z WHERE z.coach = ? AND z.stud = ?) AND NOT EXISTS (SELECT 1 FROM trainer_ban x WHERE x.sid = ? AND x.who = ?)`, sid, A.L, c.id, await hashOf(codeOf(b.code)), sid, stud ? TRAINER.coaches : studMax(env, sid), coach, st, st, coach),
+    const name = cleanName(b.name); if (!name) return fail('name'); const A = stud ? await agree() : {}; if (A.err) return fail(A.err);
+    const r = await DB.batch([/* галочки ставит только ученик: тренер, принимая, их не переписывает */q(`UPDATE trainer_link SET ${stud ? 'stud = ?, share = ?' : 'coach = ?'} WHERE bond = ? AND ${stud ? 'stud' : 'coach'} IS NULL AND EXISTS (SELECT 1 FROM bond_code c WHERE c.bond = trainer_link.bond AND c.hash = ?) AND ${stud ? COACHES : STUDS}
+        AND NOT EXISTS (SELECT 1 FROM trainer_link z WHERE z.coach = ? AND z.stud = ?) AND NOT EXISTS (SELECT 1 FROM trainer_ban x WHERE x.sid = ? AND x.who = ?)`, ...[sid].concat(stud ? A.L : [], c.id, await hashOf(codeOf(b.code)), sid, stud ? TRAINER.coaches : studMax(env, sid), coach, st, st, coach)),
       q('INSERT INTO bond_who (mid, bond, sid, name, joined) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM trainer_link WHERE bond = ? AND ? IN (coach, stud)) ON CONFLICT DO NOTHING', rnd(12), c.id, sid, name, now, c.id, sid),
       q('DELETE FROM bond_code WHERE bond = ? AND EXISTS (SELECT 1 FROM trainer_link WHERE bond = ? AND coach IS NOT NULL AND stud IS NOT NULL)', c.id, c.id)]);
     if (r[0].meta.changes) return all({ id: c.id });
@@ -147,7 +150,13 @@ export async function trainerApi(url, req, env, sid, h) {
   if (!what && M === 'DELETE') { const no = stud && on && url.searchParams.get('ban') === '1'; let nm = ''; if (no) nm = ((await q('SELECT name FROM bond_who WHERE bond = ? AND sid = ?', id, me.coach).first()) || {}).name || 'Тренер';
     await DB.batch((no ? ban(env, sid, me.coach, nm, now) : []).concat(q('DELETE FROM bond WHERE id = ? AND EXISTS (SELECT 1 FROM trainer_link WHERE bond = ? AND ? IN (coach, stud))', id, id, sid))); return all(); }
   if (!what && M === 'PUT') { const L = []; if (b.name !== undefined) { const name = cleanName(b.name); if (!name) return fail('name'); L.push(q('UPDATE bond_who SET name = ? WHERE sid = ? AND bond = ?', name, sid, id)); }
-    if (b.share !== undefined) { if (!stud) return fail('role'); const r = await shareIn(); if (r.err) return fail(r.err); L.push(q('UPDATE trainer_link SET share = ? WHERE bond = ? AND stud = ?', r.L, id, sid)); } if (!L.length) return fail('bad'); await DB.batch(L); return all(); }
+    if (b.share !== undefined) { if (!stud) return fail('role'); const r = await shareIn(); if (r.err) return fail(r.err); L.push(q('UPDATE trainer_link SET share = ? WHERE bond = ? AND stud = ?', r.L, id, sid)); }
+    /* set: {раздел: открыть или закрыть}. Остальные галочки не трогаем: их мог только что поменять другой телефон ученика. До 18 лет вес и питание не открываем */
+    if (b.set !== undefined) { if (!stud) return fail('role'); const K = Object.keys(obj(b.set)); if (!K.length || K.some(k => !SHARE.includes(k) || typeof b.set[k] !== 'boolean')) return fail('bad');
+      const ok = K.some(k => b.set[k] && ADULT.includes(k)) && adult(await stateOf(env, sid));
+      for (const k of K) if (!b.set[k]) L.push(q('UPDATE trainer_link SET share = (SELECT json_group_array(value) FROM json_each(trainer_link.share) WHERE value <> ?) WHERE bond = ? AND stud = ?', k, id, sid));
+        else if (ok || !ADULT.includes(k)) L.push(q("UPDATE trainer_link SET share = json_insert(share, '$[#]', ?) WHERE bond = ? AND stud = ? AND NOT EXISTS (SELECT 1 FROM json_each(trainer_link.share) WHERE value = ?)", k, id, sid, k)); if (!L.length) return all(); }
+    if (!L.length) return fail('bad'); await DB.batch(L); return all(); }
   if (what === 'code' && M === 'POST') { const no = mk(); if (no) return no; if (me.owner !== sid) return fail('role'); if (on) return fail('pair'); const code = rnd(12); await codePut(env, id, sid, await hashOf(code), now).run(); return all({ id, code }); }
   if (!on) return fail('gone');
   if (!what && M === 'GET') return stud ? fail('role') : see(env, url, id, sid, now, h, fail);
