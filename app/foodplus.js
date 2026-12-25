@@ -1,9 +1,9 @@
 /* Окно «Что съел» и справочник: фото и избранное в карточке позиции, крестик и стрелки у чисел,
    признаки привычек (алкоголь, энергетик, газировка, сладкое, фастфуд) у позиций */
 const HB_TAG=['alc','energy','soda','sweet','fast'];
-const HB_SWEET=/торт(?!ил|ел)|конфет|шоколад|печенье|печенья|морожен|(?<![а-яё])сахар(а|у|ом)?(?![а-яё])|сахарн[а-яё]+ (вата|пудра)|пирожн|вафл|зефир|халва|варень|сгущ|пончик|мармелад|пахлав/i;
+const HB_SWEET=/торт(?!ил|ел)|конфет|шоколад|печенье|печенья|морожен|(?<![а-яё])сахар(а|у|ом)?(?![а-яё])|сахарн[а-яё]+ (вата|пудра)|пирожн|вафл|зефир|халва|варень|сгущ|пончик|мармелад|пахлав|чизкейк|маффин|брауни|чоко-?пай|козинак|эскимо|булочка с корицей/i;
 /* «Чай без сахара», «Кола зеро»: слово «сахар» есть, а сахара нет */
-function hbAuto(n){n=String(n||'');const o=[],no=/без (добавления |добавленного )?сахара|несладк|zero|зеро/i.test(n);for(const k of['alc','energy','soda','fast'])if(HB_BAD[k][2].test(n)&&!(k==='soda'&&(no||/лайт/i.test(n))))o.push(k);if(!no&&HB_SWEET.test(n))o.push('sweet');return o}
+function hbAuto(n){n=String(n||'');const o=[],no=/без (добавления |добавленного )?сахара|несладк|zero|зеро|протеинов/i.test(n);for(const k of['alc','energy','soda','fast'])if(HB_BAD[k][2].test(n)&&!(k==='soda'&&(no||/лайт/i.test(n))))o.push(k);if(!no&&HB_SWEET.test(n))o.push('sweet');return o}
 /* признаки записи дневника: свои у записи, иначе из справочника, иначе по названию */
 function hbOf(i){if(Array.isArray(i.hb))return i.hb;const r=refState().find(x=>fnorm(x.n)===fnorm(i.n));if(r&&Array.isArray(r.hb))return r.hb;return hbAuto(i.n)}
 const hbSame=(a,b)=>a.length===b.length&&a.every(k=>b.includes(k));
