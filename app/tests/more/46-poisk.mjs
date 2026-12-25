@@ -58,4 +58,35 @@ await test('6.32: новые продукты: сырое, выпечка, фа�
   kind:['Тан','Кисель','Йогурт питьевой','Молоко овсяное','Крепкий алкоголь 40% (коньяк, виски)','Лазанья','Чизбургер','Шоколадно-ореховая паста'].map(k),alc:hbAuto('Крепкий алкоголь 40% (коньяк, виски)').join(),beer:hbAuto('Пиво безалкогольное').join(),fast:hbAuto('Чизбургер').join(),sw:hbAuto('Чизкейк').join()+hbAuto('Протеиновое печенье').join(),ml:['Крепкий алкоголь 40% (коньяк, виски)','Пиво безалкогольное','Пиво','Тан'].map(n=>foodDrinkMl({items:[{n,g:100}]})).join()}});
  ok(r.n>500,'позиций: '+r.n);ok(J(r.w)===J(['Макароны сухие','Чизбургер','Шоколадно-ореховая паста','Сыр сулугуни','Крепкий алкоголь 40% (коньяк, виски)','Тан','Подсластитель без калорий','Лазанья','Хлопья шоколадные','Тушёнка говяжья','Шарлотка с яблоками','Эчпочмак']),J(r.w));
  ok(r.kind.join('')==='nnnnnddp',J(r.kind));ok(r.alc==='alc'&&r.beer===''&&r.fast==='fast'&&r.sw==='sweet'&&r.ml==='0,100,0,100',J(r))});
+
+await test('6.32: сколько съел или поднял — не помеха поиску, пишут на слух — тоже',async pg=>{
+ const W={'гречка 200г':'Гречка варёная','2 яйца':'Яйцо куриное','куриная грудка 200 гр':'Курица грудка варёная','сникерс 1 шт':'Шоколадный батончик','доширак 1 пачка':'Лапша быстрого приготовления','пепси 0.33':'Кола','кефир стакан':'Кефир 1%','чай 2 сахара':'Чай с сахаром','творог 5%':'Творог 5%','кофе 3 в 1':'Кофе 3 в 1','кока кола зеро':'Кола без сахара','растворимый кофе':'Кофе чёрный'};
+ const r=await top(pg,Object.keys(W));Object.keys(W).forEach((q,i)=>ok(r[i][1]===W[q]&&!r[i][0],`«${q}»: ${J(r[i])}, ждали ${W[q]}`));
+ const E={'малако':/^Молоко/,'борш':/^Борщ$/,'агурец':/^Огур/,'снеккерс':/батончик/,'плоф':/^Плов/};const e=await top(pg,Object.keys(E));Object.keys(E).forEach((q,i)=>ok(E[q].test(e[i][1])&&e[i][2]===2,`«${q}»: ${J(e[i])}`));
+ const v=await ev(pg,()=>({v:foodFind('варенье').map(x=>x.n).filter(n=>/вар[её]н[ыа]/i.test(n)),x:(()=>{const F=q=>(libFilter(allEx(),{q,t:[],eq:[],m:[]})[0]||{}).n;return['жим лежа 80 кг','планка 1 мин','присед 100кг','жим лежа 3х10','подтягивание','разгибания ног','бокс','ноги','задняя поверхность бедра'].map(F)})()}));
+ ok(!v.v.length,'варенье: '+v.v);ok(v.x[0]==='Жим штанги лёжа'&&v.x[1]==='Планка'&&/^Присед/.test(v.x[2])&&v.x[3]==='Жим штанги лёжа'&&v.x[4]==='Подтягивания'&&/^Разгибание ног/.test(v.x[5])&&/ящик/.test(v.x[6])&&/^Присед/.test(v.x[7])&&v.x[8],J(v.x))});
+
+await test('6.32: замороженное не сладкое, вода в списке сходится с суммой, сырое не предлагается съесть, покупки ищут по-новому',async pg=>{
+ const r=await ev(pg,()=>{const h=n=>hbAuto(n).join();return{a:h('Овощная смесь замороженная'),b:h('Мороженое пломбир'),c:h('Снеки в тесте замороженные (чебупели)'),d:['Макароны сухие','Картофельное пюре сухое','Макароны с сыром','Рассольник','Эскимо в глазури','Салат листовой'].map(n=>refGet(n).kind).join('')}});
+ ok(r.a===''&&r.b==='sweet'&&r.c==='fast'&&r.d==='ppddpp',J(r));
+ const w=await ev(pg,()=>{S.food={};FD=today();const x=foodDay(today());x.items=[{id:'a',n:'Пиво безалкогольное',g:500,kcal:125,t:'19:00'},{id:'b',n:'Крепкий алкоголь 40% (коньяк, виски)',g:50,kcal:118,t:'20:00'}];const h=wlCard(x);return{s:foodSum(today()).water,z:h.includes('безалкогольное'),k:h.includes('Крепкий')}});ok(w.s===500&&w.z&&!w.k,J(w));
+ await ev(pg,()=>{closeSheet();fxShop()});await pg.fill('#shQ','яйца');ok((await pg.innerText('#shSug')).includes('Яйцо куриное'),'покупки: '+await pg.innerText('#shSug'));await pg.fill('#shQ','огурцы');ok(await pg.locator('#shSug [data-shs]').first().getAttribute('data-shs')==='Огурец','покупки, огурцы: '+await pg.innerText('#shSug'))});
+
+await test('6.32: своя изменённая позиция находится по маркам, убранные названия складываются в «Часто ем» и держат звезду',async pg=>{
+ const r=await ev(pg,()=>{S.food={};const f=foodState(),o={};f.ref=[{id:'e',n:'Энергетик',k:47,p:0,f:0,c:11,g:250,kind:'n',ts:1,al:'red bull редбулл burn monster'},{id:'g',n:'Гречка варёная',k:105,p:4,f:1,c:20,g:200,kind:'p',ts:1}];o.m=['монстр','burn','греча'].map(q=>{const x=foodFind(q)[0]||{};return x.n+x.k});
+  const d=foodDay(today());d.items=['Чебуреки с мясом','Чебуреки с мясом','Чебурек','Чебурек'].map((n,i)=>({id:'q'+i,n,kcal:280,g:100,t:'1'+i+':00'}));f.star=[{id:'s',t:'p',n:'Чебуреки с мясом',k:280,p:9,f:16,c:26,g:150}];const L=refFreq().filter(x=>/Чебур/.test(x.n));o.f=L.map(x=>x.n+x.cnt);o.st=refStarred('Чебурек')&&refStarred('Чебуреки с мясом');refStarTg('Чебурек');o.off=!refStarred('Чебурек')&&!f.star.length;return o});
+ ok(J(r.m)===J(['Энергетик47','Энергетик47','Гречка варёная105']),J(r));ok(J(r.f)===J(['Чебурек4'])&&r.st&&r.off,J(r))});
+
+await test('6.32: копия справочника от прошлой версии только добавляет, исправленные числа не затирает; свежая — обновляет',async pg=>{
+ const r=await ev(pg,()=>{const o={v:CAT_APP===APP_VER},id=n=>'f_'+catSlug(n),it=[{id:id('Черешня'),n:'Черешня',k:52,p:1.1,f:.4,c:10.6,g:150,fb:2.1,sg:12.8,sl:0},{id:'f_tolko_na_servere',n:'Только на сервере',k:77,p:1,f:1,c:16,g:100,fb:1,sg:2,sl:.5}],k=()=>refGet('Черешня').k;const was=k();
+  catUse('food',{items:it});o.old=k()===was;o.add=(refGet('Только на сервере')||{}).k;o.nut=nutRef('Только на сервере');const e=allEx().find(x=>x.n==='Жим ногами'),a=e.aka;catUse('ex',{items:[{id:e.id,n:'Старое имя',t:e.t,eq:e.eq,m:e.m,m2:[],lv:1,tips:[],bad:[]}],av:'6.31'});o.ex=e.n==='Жим ногами'&&e.aka===a;
+  catUse('food',{items:it,av:CAT_APP});o.now=k();return o});
+ ok(r.v&&r.old&&r.add===77&&r.nut&&r.nut.sl===.5&&r.ex&&r.now===52,J(r))});
+
+await test('6.32: набор по буквам: нужное не пропадает посередине слова, одна буква и цифра в конце понятны, избранное находится по маркам',async pg=>{
+ const r=await ev(pg,()=>{const bad=[];let steps=0;/* каждая третья позиция, все начала названия */FOOD_DB.forEach((x,k)=>{if(k%3)return;for(let i=2;i<=x.n.length;i++){const q=x.n.slice(0,i);if(/[ (,]$|(^|\s)(п|по|с|со|в|на|из|и|под|для|к|от|за|до)$/i.test(q))continue;steps++;const R=ffFind(q,FOOD_DB);if(!R.includes(x)||R.soft)bad.push(q+' → '+(R[0]||{}).n+(R.soft?' ~':''))}});
+  const F=q=>(foodFind(q)[0]||{}).n,o={steps,bad:bad.slice(0,20),nb:bad.length,a:['молоко 3','хлеб р','суп ч','печень к','кураг','сырни','трес','со','5%','syr','kuritsa','yaytso'].map(F)};
+  const f=foodState();f.star=['Шоколадный батончик','Кола','Чипсы'].map((n,i)=>{const x=refGet(n);return{id:'s'+i,t:'p',n,k:x.k,p:x.p,f:x.f,c:x.c,g:x.g}});o.b=['сникерс','пепси','лейс'].map(F);FR.q='сникерс';FR.tab='star';o.c=refQuickRows().includes('Шоколадный батончик');FR.q='';FR.tab='all';
+  const t=performance.now();for(let i=0;i<20;i++)foodFind('куриная грудка запеченая с овощами на гриле'+i);o.ms=(performance.now()-t)/20;return o});
+ ok(r.steps>1500&&!r.nb,'набор: '+J([r.steps,r.nb,r.bad]));ok(J(r.a)===J(['Молоко 3,2%','Хлеб ржаной','Суп чечевичный','Печень говяжья тушёная','Курага','Сырники','Треска','Сосиски','Творог 5%','Сыр твёрдый','Курица грудка варёная','Яйцо куриное']),J(r.a));ok(J(r.b)===J(['Шоколадный батончик','Кола','Чипсы'])&&r.c,'избранное: '+J([r.b,r.c]));ok(r.ms<80,'медленно: '+r.ms)});
 };

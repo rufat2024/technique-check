@@ -11,10 +11,14 @@ const refKind=x=>x.kind||(foodIsDrink(x.n)?'n':foodIsDish(x.n)?'d':'p');
 /* указатель общей базы по названию: собирается один раз, заново после обновления справочника (cat.js) или когда в базе прибавилось.
    Хранит сами позиции, поэтому новые калории видны сразу; личные позиции не кэшируются: их правят на месте */
 let REF_B=null;const refDbReset=()=>{REF_B=null};
-function refDb(){const D=typeof FOOD_DB!=='undefined'?FOOD_DB:[];if(REF_B&&REF_B.n===D.length)return REF_B;const m=new Map(),L=D.map(x=>{const k=fnorm(x.n),o={x,k,kd:FOOD_DRINK_RE.test(String(x.n).trim())?'n':foodIsDish(x.n)?'d':'p'};if(!m.has(k))m.set(k,o);return o});if(typeof FOOD_WAS!=='undefined')Object.keys(FOOD_WAS).forEach(w=>{const o=m.get(fnorm(FOOD_WAS[w]));if(o&&!m.has(fnorm(w)))m.set(fnorm(w),o)});return REF_B={n:D.length,m,L}}
+function refDb(){const D=typeof FOOD_DB!=='undefined'?FOOD_DB:[];if(REF_B&&REF_B.n===D.length)return REF_B;const m=new Map(),L=D.map(x=>{const k=fnorm(x.n),o={x,k,kd:FOOD_DRINK_RE.test(String(x.n).trim())?'n':foodIsDish(x.n)?'d':'p'};if(!m.has(k))m.set(k,o);return o});const was=new Map();if(typeof FOOD_WAS!=='undefined')Object.keys(FOOD_WAS).forEach(w=>{const o=m.get(fnorm(FOOD_WAS[w]));if(o&&!m.has(fnorm(w))){m.set(fnorm(w),o);was.set(fnorm(w),FOOD_WAS[w])}});return REF_B={n:D.length,m,L,was}}
 function refBase(n){const o=refDb().m.get(fnorm(n));return o?o.x:null}
 /* всё вместе: личные позиции заменяют одноимённые из общей базы */
-const refMy=x=>Object.assign({},x,{my:1,edited:!!refBase(x.n),kind:refKind(x)}),refCom=o=>Object.assign({},o.x,{kind:o.x.kind||o.kd});
+/* другие названия у изменённой позиции берём из общей базы: в личной записи лежит старая копия или ничего */
+const refAl=x=>{const b=(refBase(x.n)||{}).al;if(b)return b;const a=typeof x.al==='string'?x.al.trim():'';/* до 6.32 слова писали через пробел: каждое — отдельное имя */return/[;,]/.test(a)||a.split(/\s+/).length<3?a:a+';'+a.split(/\s+/).join(';')};
+/* убранный повтор под новым именем, если у человека нет своей позиции со старым */
+const refNow=n=>{const o=refDb().was.get(fnorm(n));return o&&!refState().some(x=>fnorm(x.n)===fnorm(n))?o:n};
+const refMy=x=>Object.assign({},x,{my:1,edited:!!refBase(x.n),kind:refKind(x),al:refAl(x)}),refCom=o=>Object.assign({},o.x,{kind:o.x.kind||o.kd});
 function refAll(){const seen=new Set();const out=refState().map(x=>{seen.add(fnorm(x.n));return refMy(x)});refDb().L.forEach(o=>{if(!seen.has(o.k))out.push(refCom(o))});return out}
 /* одна позиция: копия, как и в refAll, её можно менять. Весь справочник ради неё не собираем */
 function refGet(n){n=fnorm(n);const x=refState().find(q=>fnorm(q.n)===n);if(x)return refMy(x);const o=refDb().m.get(n);return o?refCom(o):null}
@@ -22,8 +26,8 @@ function refPh(n){const r=refState().find(x=>fnorm(x.n)===fnorm(n));return r&&r.
 /* фото записи дневника: своё, а если нет, то из справочника */
 function foodPh(i){return(i.ph&&snapTh(i.ph))||refPh(i.n)||''}
 /* поиск при добавлении еды: сначала личный справочник, потом избранное и общая база */
-foodFind=function(q){if(fnorm(q).length<2)return[];const mine=refState().map(x=>({n:x.n,k:x.k,p:x.p,f:x.f||0,c:x.c||0,g:x.g||100,my:1,al:x.al||''}));
- const star=foodState().star.filter(x=>x.t==='p').map(x=>({n:x.n,k:x.k,p:x.p,f:x.f||0,c:x.c||0,g:x.g||100,my:1}));return foodCut(foodUniq(mine.concat(star,typeof FOOD_DB!=='undefined'?FOOD_DB:[])),q)};
+foodFind=function(q){if(fnorm(q).length<2)return[];const mine=refState().map(x=>({n:x.n,k:x.k,p:x.p,f:x.f||0,c:x.c||0,g:x.g||100,my:1,al:refAl(x)}));
+ const star=foodState().star.filter(x=>x.t==='p').map(x=>({n:x.n,k:x.k,p:x.p,f:x.f||0,c:x.c||0,g:x.g||100,my:1,al:refAl(x)}));return foodCut(foodUniq(mine.concat(star,typeof FOOD_DB!=='undefined'?FOOD_DB:[])),q)};
 function openRef(q){FR={q:q||'',tab:'all',kind:''};openFull('fref');renderRef()}
 function refList(){let L=refAll();if(FR.tab==='my')L=L.filter(x=>x.my);if(FR.kind)L=L.filter(x=>x.kind===FR.kind);
  if(FR.q.trim())return ffFind(FR.q,L,{add:foodMyAdd});return L.sort((a,b)=>(b.my?1:0)-(a.my?1:0)||a.n.localeCompare(b.n,'ru'))}
@@ -34,20 +38,20 @@ const refKindOf=n=>{const x=refGet(n);return x&&x.kind||(foodIsDrink(n)?'n':'d')
 function refGroups(L,row,kindOf,lim){if(FR.kind||FR.q.trim()){/* при поиске порядок по точности важнее разделов */const cut=L.slice(0,150);return cut.map(row).join('')+(L.length>cut.length?`<div class="mut xs" style="text-align:center;margin-top:8px">Показано ${cut.length} из ${L.length}. Уточни поиск.</div>`:'')}
  return['d','n','p'].map(k=>{const G=L.filter(x=>kindOf(x)===k);if(!G.length)return'';const K=FR_KIND[k];
    return`<div class="frg" data-frg="${k}" style="--c:${K[2]}"><span class="tpi" style="background:${K[2]};width:30px;height:30px;border-radius:15px;font-size:15px">${K[0]}</span><b class="sp">${FR_GN[k]}</b><span class="mut sm">${G.length}</span></div>`+G.slice(0,lim).map(row).join('')+(G.length>lim?`<button class="lnk" data-frk="${k}" style="display:block;margin:6px auto 10px">Все ${FR_GN[k].toLowerCase()}: ${G.length} ›</button>`:'')}).join('')}
-function refQuickRows(){const f=foodState(),pickQ=L=>FR.q.trim()?ffFind(FR.q,L):L;const pic=(n,ic,col)=>{const ph=refPh(n);return ph?`<img src="${ph}" alt="" style="width:44px;height:44px;border-radius:12px;object-fit:cover;flex:none">`:`<span class="tpi" style="background:${col}">${ic}</span>`};
+function refQuickRows(){const f=foodState(),pickQ=L=>FR.q.trim()?ffFind(FR.q,L,{al:refAl}):L;const pic=(n,ic,col)=>{const ph=refPh(n);return ph?`<img src="${ph}" alt="" style="width:44px;height:44px;border-radius:12px;object-fit:cover;flex:none">`:`<span class="tpi" style="background:${col}">${ic}</span>`};
  if(FR.tab==='star'){const kf=x=>!FR.kind||refKindOf(x.n)===FR.kind;const L=pickQ(f.star.filter(kf));return(L.length?'<div class="mut xs" style="margin-bottom:4px">Нажми, чтобы добавить в дневник.</div>':'')+(refGroups(L,x=>`<div class="tp" data-rfs="${x.id}" role="button" style="cursor:pointer">${pic(x.n,'★','#f5a623')}<div class="sp"><b>${esc(x.n)}</b><div class="mut sm">${x.t==='p'?`${num(x.k)} ккал на 100 ${foodUnit(x.n)} · порция ${x.g||100} ${foodUnit(x.n)}`:`${num(x.kcal)} ккал · Б ${num(x.p||0)} · Ж ${num(x.f||0)} · У ${num(x.c||0)}${x.g?' · '+x.g+' '+foodUnit(x.n):''}`}</div></div><span class="mut">＋</span></div>`,x=>refKindOf(x.n),200)||`<div class="emp"><span>⭐</span><b>${FR.kind?'В этом виде избранного нет':'Избранного пока нет'}</b><div class="mut sm">Нажми звёздочку у позиции в списке «Все».</div></div>`)}
  const kf=x=>!FR.kind||refKindOf(x.n)===FR.kind;const L=pickQ(f.fav.filter(kf));return(L.length?'<div class="mut xs" style="margin-bottom:4px">То, что ты записываешь чаще всего. Нажми, чтобы добавить в дневник.</div>':'')+(refGroups(L,x=>`<div class="tp" data-rff="${f.fav.indexOf(x)}" role="button" style="cursor:pointer">${pic(x.n,'🔁','#8b6cf0')}<div class="sp"><b>${esc(x.n)}</b><div class="mut sm">${num(x.kcal)} ккал · Б ${num(x.p||0)} · Ж ${num(x.f||0)} · У ${num(x.cb||0)} · записано ${x.c||1} ${plur(x.c||1,'раз','раза','раз')}</div></div><span class="mut">＋</span></div>`,x=>refKindOf(x.n),200)||`<div class="emp"><span>🍽</span><b>Пока пусто</b><div class="mut sm">Список соберётся сам из того, что ты записываешь в дневник.</div></div>`)}
 /* «Мои» пополняется само: вписал своё блюдо в дневник или поправил калории у выбранной позиции, и оно в справочнике */
 function refLearn(n,kc,p,fc,g,P){n=String(n||'').trim();if(n.length<2||!(kc>0))return;const L=refState();const put=(name,o)=>{let r=L.find(q=>fnorm(q.n)===fnorm(name));if(!r){r={id:uid(),n:name};L.unshift(r)}Object.assign(r,o,{ts:Date.now()});save()};
  if(P&&g>0){const exp=P.k*g/100;if(fnorm(n)===fnorm(P.n)&&Math.abs(kc-exp)>Math.max(8,exp*.06)){const per=v=>Math.round((+v||0)*100/g*10)/10;put(P.n,{k:per(kc),p:per(p),f:per(fc.f),c:per(fc.c),g,kind:refKind(P)})}return}
  if(P)return;if(refBase(n)||L.some(q=>fnorm(q.n)===fnorm(n)))return;put(n.slice(0,60),{k:Math.round(kc),p:Math.round(p||0),f:fc.f||0,c:fc.c||0,g:100,kind:foodIsDrink(n)?'n':'d',auto:1})}
-const refStarred=n=>foodState().star.some(q=>fnorm(q.n)===fnorm(n));
-function refStarTg(n){const f=foodState();if(refStarred(n)){f.star=f.star.filter(q=>fnorm(q.n)!==fnorm(n));save();return false}const x=refGet(n);if(!x)return false;foodStar({t:'p',n:x.n,k:x.k,p:x.p,f:x.f||0,c:x.c||0,g:x.g||100});return true}
+const refStarred=n=>{const k=fnorm(refNow(n));return foodState().star.some(q=>fnorm(q.n)===k||fnorm(refNow(q.n))===k)};
+function refStarTg(n){const f=foodState();if(refStarred(n)){{const k=fnorm(refNow(n));f.star=f.star.filter(q=>fnorm(refNow(q.n))!==k)}save();return false}const x=refGet(n);if(!x)return false;foodStar({t:'p',n:x.n,k:x.k,p:x.p,f:x.f||0,c:x.c||0,g:x.g||100});return true}
 /* «Часто ем»: позиции справочника по числу записей в дневнике. Чего в справочнике нет, показываем по самой записи (tmp) и ничего не пишем:
    в справочник она попадёт кнопкой в карточке. Удалённое из справочника сюда не возвращается */
 function refFreq(){const f=foodState(),C=new Map(),dead=S.tomb||{};/* образец значений: последняя запись, запись с весом важнее */
- foodDayKeys().sort().forEach(d=>(f.days[d].items||[]).forEach(i=>{const k=fnorm(i.n||'');if(k.length<2)return;const o=C.get(k)||{n:i.n,c:0,x:null};o.c++;if(i.kcal>0&&(i.g>0||!(o.x&&o.x.g>0)))o.x=i;C.set(k,o)}));
- (f.fav||[]).forEach(x=>{const k=fnorm(x.n),o=C.get(k),c=x.c||1;if(!o||o.c<c)C.set(k,{n:x.n,c,x:o&&o.x||{n:x.n,kcal:x.kcal,p:x.p,f:x.f,c:x.cb,g:x.g}})});
+ foodDayKeys().sort().forEach(d=>(f.days[d].items||[]).forEach(i=>{const nm=refNow(i.n||''),k=fnorm(nm);if(k.length<2)return;const o=C.get(k)||{n:nm,c:0,x:null};o.c++;if(i.kcal>0&&(i.g>0||!(o.x&&o.x.g>0)))o.x=i;C.set(k,o)}));
+ (f.fav||[]).forEach(x=>{const nm=refNow(x.n),k=fnorm(nm),o=C.get(k),c=x.c||1;if(!o||o.c<c)C.set(k,{n:nm,c,x:o&&o.x||{n:x.n,kcal:x.kcal,p:x.p,f:x.f,c:x.cb,g:x.g}})});
  return[...C.values()].filter(o=>o.c>=2).sort((a,b)=>b.c-a.c).map(o=>{const r=refGet(o.n)||(o.x&&o.x.kcal>0&&!dead['fr:'+rvLow(o.n)]?recRefOf(o.x):null);return r&&Object.assign(r,{cnt:o.c})}).filter(Boolean).slice(0,60)}
 /* позицию, собранную по записи дневника, в справочник: с весом — на 100 г и порция, без веса — на порцию (auto) */
 function refAddTmp(R){const L=refState();if(!L.some(q=>fnorm(q.n)===fnorm(R.n)))L.unshift({id:uid(),n:R.n,k:recR1(R.k),p:recR1(R.p),f:recR1(R.f||0),c:recR1(R.c||0),g:Math.round(R.g)||100,kind:R.kind,auto:R.auto?1:undefined,ts:Date.now()});save()}

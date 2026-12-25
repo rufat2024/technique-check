@@ -55,7 +55,7 @@ function fadText(){const f=foodState(),A=f.adapt,m=fadMode(),r=(A&&A.calc)||fadC
    Алкоголь, сладкое, газировка и энергетики не советуются никогда, фастфуд не советуется при похудении.
    На плитке одна короткая причина. Клетчатка, сахар и соль: пустое значение = неизвестно, а не ноль. */
 /* только целые слова: «фасоль», «виноград», «с маслом» и «в соусе» это еда, а не приправа */
-const FX_SKIP=/(?<![а-яё])(сух(ой|ая|ое|ие)|сыр(ой|ая|ое|ые)|мука|сахар|соль|масло|уксус|соус|майонез|кетчуп|специи|дрожжи|крахмал|желатин|м[её]д|варенье|вода|водка|пиво|вино|коньяк)(?![а-яё])/i;
+const FX_SKIP=/(?<![а-яё])(сух(ой|ая|ое|ие)|сыр(ой|ая|ое|ые)|крупа|подсластитель|мука|сахар|соль|масло|уксус|соус|майонез|кетчуп|специи|дрожжи|крахмал|желатин|м[её]д|варенье|вода|водка|пиво|вино|коньяк)(?![а-яё])/i;
 const FX_BAD=['alc','energy','soda','sweet'],FX_ORD=['b','s','l','af','d'],FX_SH={b:.25,s:.06,l:.33,af:.1,d:.26};
 const FX_SN={b:'На завтрак',s:'На перекус',l:'На обед',af:'На полдник',d:'На ужин'},FX_SL={b:'на завтрак',s:'на перекус',l:'на обед',af:'на полдник',d:'на ужин'};
 const FX_MORN=/каш|овсян|мюсли|гранол|яйц|яичниц|омлет|творог|сырник|йогурт|запеканк|блин|бутерброд|тост/i;
@@ -74,7 +74,7 @@ function fxCtx(){const g=foodGoals(),s=foodSum(FD),K=g.kcal-s.kcal,f=foodState()
 function fxPick(){const X=fxCtx(),{g,K,P,Fl,Cl,T,sl}=X;if(K<150)return{K,L:[],X};
  const f=foodState(),pref=new Map();refState().forEach(x=>pref.set(fnorm(x.n),1));f.fav.forEach(x=>pref.set(fnorm(x.n),2));f.star.forEach(x=>pref.set(fnorm(x.n),3));
  const Pcap=Math.min(50,Math.max(20,P*T/K)),out=[];
- refAll().forEach(R=>{const key=fnorm(R.n),pr=pref.get(key)||0;if(pr<3&&FX_SKIP.test(R.n.replace(/без сахара/i,'')))return;
+ refAll().forEach(R=>{const key=fnorm(R.n),pr=pref.get(key)||0;if(pr<3&&(FX_SKIP.test(R.n.replace(/без сахара/i,''))||FOOD_RAW.has(R.n)||FOOD_DRY.has(R.n)))return;/* сырое сразу не едят */
   let hb=[];try{hb=hbOf(R)}catch(e){}if(hb.some(q=>FX_BAD.includes(q))||(X.lose&&hb.includes('fast')))return;
   /* напитки только белковые (кефир, коктейль): остальное не еда */
   if(R.kind==='n'&&!(R.k>0&&(R.p||0)*4/R.k>=.24))return;
@@ -171,7 +171,7 @@ function fxShop(){sheet(`<h2>🛒 Покупки</h2><div class="row" style="gap
    const c=el.querySelector('#shClr');c.textContent=dn?'Убрать купленное ('+dn+')':'';c.style.display=dn?'block':'none'};draw();
   const Q=el.querySelector('#shQ'),A=el.querySelector('#shA');const add=n=>{const t=String(A.value||'').trim(),g=/^\d+([.,]\d+)?\s*(г|гр)?$/i.test(t)?parseFloat(t.replace(',','.')):/^\d+([.,]\d+)?\s*кг$/i.test(t)?parseFloat(t.replace(',','.'))*1000:0;if(!fxShopAdd(n||Q.value,g?'':t,g,foodIsDrink(n||Q.value))){toast('Впиши, что купить');return}Q.value='';A.value='';el.querySelector('#shSug').innerHTML='';draw()};
   el.querySelector('#shAdd').onclick=()=>add();Q.onkeydown=e=>{if(e.key==='Enter')add()};
-  Q.oninput=()=>{const tk=fnorm(Q.value).split(/\s+/).filter(Boolean);el.querySelector('#shSug').innerHTML=tk.length?refAll().filter(x=>tk.every(t=>fnorm(x.n).includes(t))).sort((a,b)=>(b.my?1:0)-(a.my?1:0)||a.n.length-b.n.length).slice(0,6).map(x=>`<button class="chip" data-shs="${esc(x.n)}">${esc(x.n)}</button>`).join(''):''};
+  Q.oninput=()=>{el.querySelector('#shSug').innerHTML=Q.value.trim()?/* в магазине берут продукты, а не готовые блюда */ffFind(Q.value,refAll(),{add:x=>foodMyAdd(x)+(x.kind==='d'?-1:0)+(ffRaw(x)?.4:0)}).slice(0,6).map(x=>`<button class="chip" data-shs="${esc(x.n)}">${esc(x.n)}</button>`).join(''):''};
   el.querySelector('#shSug').onclick=e=>{const b=e.target.closest('[data-shs]');if(b)add(b.dataset.shs)};
   /* покупка удаляется отметкой del, поэтому «Вернуть» снимает её, а не достаёт запись из корзины */
   const back=(t,ids)=>toastAct(t,'Вернуть',()=>{const n=Date.now();fxShopL().forEach(x=>{if(ids.includes(x.id)&&x.del){delete x.del;x.ts=n}});save();draw();if(view==='eat')renderFood();toast('Возвращено')});

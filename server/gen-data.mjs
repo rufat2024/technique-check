@@ -6,6 +6,9 @@ fs.writeFileSync(path.join(here,'src','data.js'),out);console.log('server/src/da
 /* 6.31: расчёт программы на недели один на приложение и сервер */
 fs.writeFileSync(path.join(here,'src','progc.js'),'/* Собрано gen-data.mjs из app/progc.js, руками не править. */\n'+fs.readFileSync(path.join(app,'progc.js'),'utf8')+'\nexport {PG_N,PG_ST,pgOkD,pgDay,pgMon,pgFix,pgCounts,pgWalk,pgWhoOf,pgSch,pgClose,pgSchNow,pgMerge,pgBack};\n');
 
+/* 6.32: поиск один на приложение и сервер */
+fs.writeFileSync(path.join(here,'src','find.js'),'/* Собрано gen-data.mjs из app/find.js, руками не править. */\n'+fs.readFileSync(path.join(app,'find.js'),'utf8')+'\nexport {ffFind};\n');
+
 /* ===== Общие справочники для приложения (5.99): server/src/cat.js =====
    Собираются из тех же файлов приложения, что зашиты в APK: питание (fooddb.js + nutdb.js), упражнения (data.js + lib.js),
    готовые комплексы (data.js), инвентарь и тренажёры (data.js, с 6.15). Телефон сверяет отпечаток (v) и скачивает справочник, только когда он изменился.
