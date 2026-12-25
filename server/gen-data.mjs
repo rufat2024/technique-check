@@ -7,7 +7,7 @@ fs.writeFileSync(path.join(here,'src','data.js'),out);console.log('server/src/da
 fs.writeFileSync(path.join(here,'src','progc.js'),'/* Собрано gen-data.mjs из app/progc.js, руками не править. */\n'+fs.readFileSync(path.join(app,'progc.js'),'utf8')+'\nexport {PG_N,PG_ST,pgOkD,pgDay,pgDiff,pgMon,pgFix,pgCounts,pgWalk,pgWhoOf,pgSch,pgClose,pgSchNow,pgMerge,pgBack};\n');
 
 /* цели по упражнениям: расчёт один на приложение и сервер. Даты считает progc.js */
-fs.writeFileSync(path.join(here,'src','exgoalc.js'),'/* Собрано gen-data.mjs из app/exgoalc.js, руками не править. */\nimport {pgDay,pgDiff,pgMon,pgOkD} from \'./progc.js\';\n'+fs.readFileSync(path.join(app,'exgoalc.js'),'utf8')+'\nexport {EG_MIN,egFix,egSplit,egCalc,egUnit};\n');
+fs.writeFileSync(path.join(here,'src','exgoalc.js'),'/* Собрано gen-data.mjs из app/exgoalc.js, руками не править. */\nimport {pgDay,pgDiff,pgMon,pgOkD} from \'./progc.js\';\n'+fs.readFileSync(path.join(app,'exgoalc.js'),'utf8')+'\nexport {EG_MIN,egFix,egSplit,egCalc,egUnit,egLow};\n');
 
 /* 6.32: поиск один на приложение и сервер */
 fs.writeFileSync(path.join(here,'src','find.js'),'/* Собрано gen-data.mjs из app/find.js, руками не править. */\n'+fs.readFileSync(path.join(app,'find.js'),'utf8')+'\nexport {ffFind};\n');

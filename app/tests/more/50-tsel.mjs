@@ -18,14 +18,14 @@ await test('Цель: прогноз по тренду даёт от и до, н
   run('few',()=>EG.line(E,6,3,up));run('none',()=>{});run('old',()=>EG.wo(E,[[70,5,80],[60,5,82],[50,5,84],[45,5,86],[40,5,88]]));
   run('gap',()=>EG.wo(E,[[80,5,80],[73,5,82],[66,5,84],[59,5,86],[14,5,80],[7,5,82],[1,5,84]]));
   run('jump',()=>EG.line(E,24,3,(w,i)=>[5,i<12?40+w*.5:80+(w-5)]));run('fast',()=>EG.line(E,24,3,w=>[5,50+w*3]));run('far',()=>EG.line(E,20,4,w=>[5,80+w*.8]),{w:200});run('near',()=>EG.line(E,20,4,w=>[8,90+w*.5]));
-  run('late',L,{by:dShift(today(),21)});run('okd',L,{by:dShift(today(),400)});run('past',L,{by:dAgo(2)});
+  run('late',L,{by:dShift(today(),21)});run('okd',L,{by:dShift(today(),400)});run('past',L,{by:dAgo(2)});run('ages',()=>EG.line(E,20,4,w=>[5,80+w*.8]),{w:135,by:'2099-01-01'});run('open',()=>EG.line(E,20,4,(w,i)=>[5,80+Math.floor(i/5)*2.5]),{w:110,by:'2050-01-01'});
   /* неделя программы: силу берём по комплексу, а не по числам недели */run('prog',()=>{L();S.hist.slice(-4).forEach(h=>{const s=h.ex[0].sets[0],w=s.w;h.ex[0].pg={k:'v',s:1,r:5,w,n:[1,7,w-10]};s.reps=7;s.w=w-10})});
   const w=n=>egWk(n,1);o.decel=[w(10)/10,w(20)/20,w(40)/40];o.back=Math.abs(egGain(1,egWk(30,1))-30);return o});
  ok(r.up.st==='go'&&r.up.lo>=8&&r.up.hi>r.up.lo&&r.up.hi<=52&&Math.abs(r.up.cur-88)<2,'рост: '+J(r.up));
  ok(r.typo.st==='go'&&Math.abs(r.typo.lo-r.up.lo)<=3&&Math.abs(r.typo.cur-r.up.cur)<1.5,'опечатки: '+J([r.typo,r.up]));ok(r.light.st==='go'&&Math.abs(r.light.lo-r.up.lo)<=2,'лёгкие: '+J(r.light));
  ok(r.flat.st==='flat'&&!r.flat.lo&&r.stall.st==='flat','стоит: '+J([r.flat,r.stall]));ok(r.down.st==='flat'&&r.down.dn===1,'падает: '+J(r.down));ok(r.few.st==='few'&&r.few.W===3&&r.none.st==='none'&&r.old.st==='old','мало: '+J([r.few,r.none,r.old]));
  ok(r.gap.st==='few'&&r.gap.cut==='gap'&&r.gap.W===3,'перерыв: '+J(r.gap));ok(r.jump.cut==='jump'&&r.jump.b<.03,'смена снаряда: '+J(r.jump));ok(r.fast.st==='go'&&r.fast.fast===1&&r.fast.lo>=8,'потолок темпа: '+J(r.fast));
- ok(r.far.st==='far'&&r.near.st==='near',J([r.far,r.near]));ok(r.late.dl==='late'&&r.okd.dl==='ok'&&r.past.dl==='past','срок: '+J([r.late,r.okd,r.past]));ok(r.prog.st==='go'&&Math.abs(r.prog.cur-r.up.cur)<1,'программа: '+J(r.prog));
+ ok(r.far.st==='far'&&r.near.st==='near',J([r.far,r.near]));ok(r.late.dl==='late'&&r.okd.dl==='ok'&&r.past.dl==='past'&&r.ages.st==='far'&&r.ages.dl==='ok'&&r.open.dl==='ok','срок: '+J([r.late,r.okd,r.past,r.ages,r.open]));ok(r.prog.st==='go'&&Math.abs(r.prog.cur-r.up.cur)<1,'программа: '+J(r.prog));
  ok(r.decel[0]>1&&r.decel[1]>r.decel[0]&&r.decel[2]>r.decel[1]&&r.back<1e-6,'затухание: '+J(r.decel))});
 
 await test('Цель: ставится в карточке упражнения, окно проверяет числа и сразу говорит про срок, правка и удаление с возвратом',async()=>{const pg=await page();
@@ -83,4 +83,23 @@ await test('Цель: список в «Анализе», своё удалён�
  await pg.click('#ana [data-eg=pick]');await pg.waitForTimeout(200);ok(await pg.isVisible('#pick .libl')&&!await pg.locator('#pick [data-pk=bike]').count(),'выбор упражнения');await pg.click('#pkBack');
  /* узкий экран и крупный шрифт: вбок ничего не вылезает, выбранная вкладка видна */
  for(const [w,k] of [[320,1],[320,1.4],[360,1.3]]){await pg.setViewportSize({width:w,height:740});const b=await ev(pg,async k=>{const z=()=>{const L=[...document.querySelectorAll('.full.on *')].map(e=>[e,parseFloat(getComputedStyle(e).fontSize)]);L.forEach(([e,f])=>e.style.fontSize=f*k+'px')},W=innerWidth,out=s=>[...document.querySelectorAll(s)].filter(e=>e.getBoundingClientRect().right>W+1&&e.offsetParent).map(e=>e.className||e.tagName);renderAna();z();const g=document.querySelector('#ana .seg');g.scrollLeft=g.scrollWidth;await new Promise(r=>setTimeout(r,400));const on=g.querySelector('.on').getBoundingClientRect(),a=out('#ana .wrap>*,#ana .egr *');openEx('bench');z();await new Promise(r=>setTimeout(r,500));const c=out('#exGoal,#exGoal div,#exGoal button,#exGoal span');closeFull('exd');return{on:on.right<=W,a,c}},k);ok(b.on&&!b.a.length&&!b.c.length,w+'×'+k+': '+J(b))}});
+
+await test('Цель: подтягивания с отягощением считаются вместе со своим весом, «Повторы» только там, где бывает подход без веса',async()=>{const pg=await page();
+ const r=await ev(pg,()=>{const o={},P=(f,w,n)=>{EG.reset();EG.line('pullup',20,4,f);return EG.goal('pullup','w',w,n,{o:egOwn(EX('pullup'))})},R=g=>{const R=EG.calc(g);return{st:R.st,lo:R.lo,hi:R.hi,cur:egLvl(g,R.cur,R.bw)}},H=(w,i)=>[5,5+Math.floor(i/2.5)*1.25];
+  o.add=R(P(H,20,5));o.same=R(P(w=>[5,w<4?0:w<8?5:10],20,5));o.weak=R(P(()=>[2,0],5,8));o.free=R(P((w,i)=>[4+Math.floor(i/3),0],15,5));
+  EG.reset();EG.line('pullup',20,4,H);egSheet('pullup');o.v=[+$('egW').value,$('egPv').textContent];$('egOk').click();o.o=S.exg[0].o;o.keep=hydrate(clone(forServer())).exg[0].o;
+  o.own=['pullup','x_m_dips','pushup','x_m_kneeraise','x_scapular_pull_up','bench','squat'].map(x=>egOwn(EX(x)));o.asst=egOwn(allEx().find(isAsst));o.fix=egFix([{id:'a',ex:'b',k:'w',w:5,r:5,at:'2026-12-01',o:'<b>'},{id:'c',ex:'b',k:'r',w:0,r:5,at:'2026-12-01',o:1}]).map(g=>'o' in g);
+  o.k=['bench','pushup','calf','x_band_skull_crusher'].map(x=>egKinds(EX(x)).join(''));EG.wo('bench',[[2,20,0]]);o.k2=egKinds(EX('bench')).join('');return o});
+ ok(r.add.st==='go'&&r.add.lo>=4&&r.add.hi<=30&&/^1[345]/.test(r.add.cur),'с весом: '+J(r.add));ok(r.same.st==='go','прибавки по 5 кг приняты за смену снаряда: '+J(r.same));ok(flat(r.weak.cur)==='без веса × 2','слабее цели: '+J(r.weak));ok(r.free.cur&&r.free.st!=='none','подходы без веса не учтены: '+J(r.free));
+ ok(r.v[0]>=15&&r.v[0]<=20&&/При таком темпе/.test(r.v[1])&&r.o===1&&r.keep===1,'окно: '+J([r.v,r.o,r.keep]));ok(J(r.own)==='[1,1,0.65,0,0,0,0]'&&r.asst===0&&J(r.fix)==='[false,false]',J([r.own,r.asst,r.fix]));ok(J(r.k)==='["w","wr","wr","wr"]'&&r.k2==='wr','виды: '+J([r.k,r.k2]))});
+
+await test('Цель: ступеньку, которая уже сделана, не предлагает; быстрое второе нажатие не заводит вторую цель; удаление не возвращает прежнюю',async()=>{const pg=await page();
+ const r=await ev(pg,()=>{const o={},E='bench',L=x=>EG.line(E,12,6,(w,i)=>[10,i===8?x:18+i*.5]),st=()=>{const g=EG.goal(E,'w',40,10,{at:dAgo(60)}),m=egStep(g,EG.calc(g),EX(E));openEx(E);const b=!!document.querySelector('#exGoal [data-eg=mid]');closeFull('exd');return[m&&m.w,b]};L(22);o.ok=st();EG.reset();L(29);o.was=st();
+  EG.reset();EG.line(E,12,6,()=>[10,16]);openEx(E);egSheet(E);const b=$('egOk');b.click();b.click();o.n=S.exg.length;closeFull('exd');
+  EG.reset();EG.goal(E,'w',22,10,{id:'a'});EG.goal(E,'w',24,10,{id:'b'});EG.goal('curl','w',14,10,{id:'c'});saveFlush();egDel('b');o.del=S.exg.map(g=>g.id).join();o.cur=!!egCur(E);$('tsAct').click();saveFlush();o.back=S.exg.map(g=>g.id).sort().join();o.tomb=Object.keys(S.tomb).filter(k=>/^eg:[ab]$/.test(k)).length;o.cur2=egCur(E).id;return o});
+ ok(r.ok[0]>24&&r.ok[0]<=29&&r.ok[1],'обычная ступенька пропала: '+J(r.ok));ok(r.was[0]===null&&!r.was[1],'сделанная ступенька: '+J(r.was));ok(r.n===1,'двойное нажатие: '+r.n);ok(r.del==='c'&&!r.cur&&r.back==='a,b,c'&&!r.tomb&&r.cur2==='b','удаление: '+J(r))});
+
+await test('Цель: при беременности «Анализ» не ведёт в пустой выбор упражнения, правка старой цели ничего не подсказывает',async()=>{const pg=await page();
+ const r=await ev(pg,()=>{const o={};S.profile.sex='f';S.settings.cyc={mode:'preg',due:dShift(today(),100)};openAna('goals');o.empty=[!!document.querySelector('#ana [data-eg=pick]'),!!$('egNo'),/Выбери упражнение/.test($('ana').innerText)];EG.line('pushup',12,6,()=>[10,0]);const g=EG.goal('pushup','r',0,30);renderAna();o.list=[!!document.querySelector('#ana [data-eg=pick]'),!!$('egNo')];egSheet('pushup',g.id);o.chips=!!$('egK');o.del=!!$('egDel');closeSheet();S.settings.cyc={};renderAna();o.after=!!document.querySelector('#ana [data-eg=pick]');egSheet('pushup',g.id);o.chips2=!!$('egK');return o});
+ ok(J(r.empty)==='[false,true,false]'&&J(r.list)==='[false,true]'&&!r.chips&&r.del&&r.after&&r.chips2,J(r))});
 };

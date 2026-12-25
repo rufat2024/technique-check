@@ -13,7 +13,7 @@ import { allow } from './rate.js';
 import { recoveryPct } from './recov.js';
 import { PG_ST, pgDay, pgMon, pgFix, pgCounts, pgWalk, pgWhoOf, pgSch, pgClose, pgSchNow, pgBack } from './progc.js';
 import { ffFind } from './find.js';
-import { EG_MIN, egFix, egSplit, egCalc, egUnit } from './exgoalc.js';
+import { EG_MIN, egFix, egSplit, egCalc, egUnit, egLow } from './exgoalc.js';
 import { ARGS, PROG, clean, setting, fresh, mergeObj, field, PROFILE, GOALS } from './check.js';
 
 const CORS = {
@@ -173,11 +173,11 @@ function progView(s, hist) {
 function goalsView(s) {
   const L = egFix(s.exg); if (!L.length) return undefined; const td = ymdIn(s), ws = (s.meas || []).filter(m => m && m.weight), bw = ws.length ? +ws[ws.length - 1].weight : +(s.profile || {}).weight || 75, w = pgWhoOf(s, td), age = +(s.profile || {}).age || 0;
   const ctx = { hist: s.hist, td, bw, lv: +(s.profile || {}).lv || 2, soft: w.soft || age > 0 && age < 18, off: w.off || ((s.med || {}).limits || []).length > 0 };
-  const num = (g, v) => g.k === 'w' ? { weight_kg: +v.toFixed(1), reps: g.r } : g.k === 'a' ? { assistance_kg: +Math.max(0, -v).toFixed(1), reps: g.r } : g.k === 't' ? { seconds: Math.floor(v) } : { reps: Math.floor(v) };
+  const num = (g, v) => g.k === 'w' ? { weight_kg: +Math.max(0, v).toFixed(1), reps: g.r } : g.k === 'a' ? { assistance_kg: +Math.max(0, -v).toFixed(1), reps: g.r } : g.k === 't' ? { seconds: Math.floor(v) } : { reps: Math.floor(v) };
   const S1 = { go: 'идёт к цели', near: 'по расчёту уже рядом', far: 'при таком темпе дольше года', flat: 'стоит на месте', few: 'мало данных: нужны тренировки в ' + EG_MIN + ' разные недели за последние 12', none: 'этого упражнения ещё не было', old: 'давно не делал это упражнение', off: 'без прогноза: нагрузку подбирать по самочувствию' };
   return egSplit(L, s.hist, bw).filter(x => x.st !== 'rep').slice(-40).map(({ g, hit, st }) => { const o = { ex: g.ex, name: (s.gone || {})[g.ex] && exOf(s, g.ex).n === g.ex ? s.gone[g.ex].n : exOf(s, g.ex).n, goal: num(g, g.k === 'w' || g.k === 'a' ? g.w : g.r), set_on: g.at, deadline: g.by || undefined };
     if (st === 'done') return { ...o, status: 'взята', reached_on: hit.d }; const R = egCalc(g, ctx);
-    return { ...o, status: S1[R.st], now_estimated: R.cur != null ? num(g, egUnit(g, R.cur, bw)) : undefined, forecast_weeks: R.st === 'go' ? { from: R.lo, to: R.hi || null } : undefined, deadline_check: R.dl ? { past: 'срок прошёл', ok: 'по темпу укладывается', tight: 'впритык', late: 'при нормальном темпе вряд ли успеть' }[R.dl] : undefined }; });
+    return { ...o, status: S1[R.st], now_estimated: R.cur != null ? egLow(g, R.cur, bw) ? { weight_kg: 0, reps: egLow(g, R.cur, bw) } : num(g, egUnit(g, R.cur, bw)) : undefined, forecast_weeks: R.st === 'go' ? { from: R.lo, to: R.hi || null } : undefined, deadline_check: R.dl ? { past: 'срок прошёл', ok: 'по темпу укладывается', tight: 'впритык', late: 'при нормальном темпе вряд ли успеть' }[R.dl] : undefined }; });
 }
 /* начать или закончить: settings.prog = {weeks, start} или {stop: true} */
 function progSet(s, v) {
