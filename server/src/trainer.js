@@ -114,9 +114,9 @@ export async function trainerApi(url, req, env, sid, h) {
   if (p === '/api/trainer' && M === 'POST') {
     const no = mk(); if (no) return no; const stud = b.role === 'stud'; if (!stud && b.role !== 'coach') return fail('bad'); const name = cleanName(b.name); if (!name) return fail('name');
     const A = stud ? await agree() : { L: '[]' }; if (A.err) return fail(A.err); const key = okKey(b.key), id = key ? await idOf('coach', sid, key, b.role) : rnd(12), code = rnd(12);
-    /* пределы считает сама база в том же запросе: два телефона разом их не обойдут */
+    /* пределы считает сама база в том же запросе: два телефона разом их не обойдут. Повтор ученика после сбоя связи приносит его последние галочки */
     const r = await DB.batch([q(`INSERT INTO bond (id, kind, owner, info, created, until) SELECT ?, 'coach', ?, '{}', ?, 0 WHERE ${stud ? COACHES : STUDS} ON CONFLICT(id) DO NOTHING`, id, sid, now, sid, stud ? TRAINER.coaches : studMax(env, sid)),
-      q('INSERT INTO trainer_link (bond, coach, stud, share) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bond WHERE id = ? AND owner = ?) ON CONFLICT(bond) DO NOTHING', id, stud ? null : sid, stud ? sid : null, A.L, id, sid),
+      q('INSERT INTO trainer_link (bond, coach, stud, share) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bond WHERE id = ? AND owner = ?) ON CONFLICT(bond) DO UPDATE SET share = excluded.share WHERE trainer_link.stud = excluded.stud', id, stud ? null : sid, stud ? sid : null, A.L, id, sid),
       q('INSERT INTO bond_who (mid, bond, sid, name, joined) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bond WHERE id = ? AND owner = ?) ON CONFLICT(sid, bond) DO UPDATE SET name = excluded.name', rnd(12), id, sid, name, now, id, sid),
       q('INSERT INTO bond_code (bond, hash, until) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM trainer_link WHERE bond = ? AND (coach IS NULL OR stud IS NULL) AND ? IN (coach, stud)) ON CONFLICT(bond) DO UPDATE SET hash = excluded.hash, until = excluded.until', id, await hashOf(code), now + CODE_DAYS * DAY, id, sid)]);
     return r[2].meta.changes ? all({ id, ...(r[3].meta.changes ? { code } : {}) }) : fail(stud ? 'coaches' : 'studs');
