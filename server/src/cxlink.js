@@ -20,7 +20,7 @@ const show = c => c.match(/.{4}/g).join('-');
 
 /* ---------- проверка снимка ---------- */
 const EXM = new Map(LIB.map(e => [e.id, e])), own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-class Bad extends Error {}
+export class Bad extends Error {}
 const bad = m => { throw new Bad(m); };
 const str = (v, max, rows) => (typeof v === 'string' && v.length <= 4000 ? text(max, { name: true, line: rows })(v, '') : '');
 const int = (v, lo, hi, p) => (Number.isInteger(v) && v >= lo && v <= hi ? v : bad(p));

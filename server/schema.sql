@@ -36,3 +36,17 @@ CREATE UNIQUE INDEX IF NOT EXISTS bond_code_hash ON bond_code (hash);
 CREATE TABLE IF NOT EXISTS bond_day (mid TEXT NOT NULL REFERENCES bond_who(mid) ON DELETE CASCADE, d TEXT NOT NULL, v INTEGER NOT NULL, PRIMARY KEY (mid, d));
 /* 6.33: сколько вопросов человек задал встроенному ИИ за сутки (UTC) и сколько нейронов это стоило; sid '*' — все вместе (src/aichat.js). Самих вопросов здесь нет */
 CREATE TABLE IF NOT EXISTS ai_use (day TEXT NOT NULL, sid TEXT NOT NULL, n INTEGER NOT NULL, neu REAL NOT NULL, PRIMARY KEY (day, sid));
+/* живой тренер и ученик (src/trainer.js): вид связи bond.kind = 'coach', здесь кто есть кто (coach, stud: аккаунты; NULL — приглашение ещё не принято) и что ученик открыл (share: JSON-массив разделов).
+   trainer_msg: сообщения и комплексы, stud 1 — от ученика, cx: снимок комплекса, st: ответ ученика на него; живут 90 дней. trainer_look: когда тренер смотрел (k: l — список, c — карточка).
+   trainer_ban: sid закрыл приглашения от who. Удаление связи стирает всё, кроме trainer_ban */
+CREATE TABLE IF NOT EXISTS trainer_link (bond TEXT PRIMARY KEY REFERENCES bond(id) ON DELETE CASCADE, coach TEXT, stud TEXT, share TEXT NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS trainer_link_pair ON trainer_link (coach, stud);
+CREATE INDEX IF NOT EXISTS trainer_link_stud ON trainer_link (stud);
+CREATE TABLE IF NOT EXISTS trainer_msg (id TEXT PRIMARY KEY, bond TEXT NOT NULL REFERENCES bond(id) ON DELETE CASCADE, stud INTEGER NOT NULL, ts INTEGER NOT NULL, text TEXT NOT NULL, cx TEXT, name TEXT NOT NULL, n INTEGER NOT NULL, st TEXT NOT NULL, seen INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS trainer_msg_bond ON trainer_msg (bond, ts);
+CREATE INDEX IF NOT EXISTS trainer_msg_ts ON trainer_msg (ts);
+CREATE TABLE IF NOT EXISTS trainer_look (bond TEXT NOT NULL REFERENCES bond(id) ON DELETE CASCADE, ts INTEGER NOT NULL, k TEXT NOT NULL, PRIMARY KEY (bond, ts, k));
+CREATE INDEX IF NOT EXISTS trainer_look_ts ON trainer_look (ts);
+CREATE TABLE IF NOT EXISTS trainer_ban (id TEXT PRIMARY KEY, sid TEXT NOT NULL, who TEXT NOT NULL, name TEXT NOT NULL, ts INTEGER NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS trainer_ban_pair ON trainer_ban (sid, who);
+CREATE INDEX IF NOT EXISTS trainer_ban_who ON trainer_ban (who);
