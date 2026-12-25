@@ -112,11 +112,3 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)nfwPush();e
 window.addEventListener('nfquick',()=>nfwTake());
 window.addEventListener('load',()=>{qaFab();setTimeout(()=>{nfwTake();nfwPush()},1200)});
 if(document.readyState==='complete')qaFab();
-
-/* 5.39: «+» прячется, пока листаешь вниз, и возвращается при прокрутке вверх или остановке (не закрывает кнопки и подписи справа) */
-(function(){let y0=0,tm=0;addEventListener('scroll',()=>{const b=$('qaFab');if(!b)return;const y=scrollY;if(y>y0+6&&y>80)b.classList.add('qahide');else if(y<y0-6)b.classList.remove('qahide');y0=y;clearTimeout(tm);tm=setTimeout(()=>b.classList.remove('qahide'),1200)},{passive:true})})();
-
-/* в «Упражнениях» и справочнике еды справа стоит столбец звёзд: «+» там слева, иначе нажатие на звезду открывало «Добавить» (отчёт 5.44, R8) */
-function qaSide(){const b=$('qaFab');if(b)if(b){b.classList.toggle('qaleft',view==='lib'||(view==='eat'&&FT==='ref'));b.style.display=view==='me'&&typeof meGrp!=='undefined'&&meGrp==='upd'?'none':''}}/* в «Обновлениях» кнопка закрывала переключатели и подписи: там её нет */
-{const s0=show;show=function(){const r=s0.apply(this,arguments);qaSide();return r};const f0=renderFood;renderFood=function(){const r=f0.apply(this,arguments);qaSide();return r}}
-window.addEventListener('load',()=>setTimeout(qaSide,0));

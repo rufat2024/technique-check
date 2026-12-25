@@ -156,7 +156,6 @@ try{catLate()}catch(e){}
 try{ME_T.push(['upd','⬇️','Обновления','#35c26b']);ME_G.upd=['⬇️','Обновления'];
  const hb=$('helpBox');if(hb&&!$('updBox'))hb.insertAdjacentHTML('afterend','<div id="updBox" data-grp="upd" class="hidden"></div>');
  const ms=meSub;meSub=function(g){if(g==='upd'){const n=updNew();return n?'вышла NookFit '+updVer(n,UPD_ME):catStale().length?'есть новое в справочниках':'NookFit '+APP_VER+', свежая'}return ms.apply(this,arguments)};
- {const mo=meOpen;meOpen=function(){const r=mo.apply(this,arguments);try{if(typeof qaSide==='function')qaSide()}catch(e){}return r}}
  const rm=renderMe;renderMe=function(){rm.apply(this,arguments);try{const b=$('updBox');if(b)b.innerHTML=updBoxAll()}catch(e){}};
  const rs=window.renderSum;if(typeof rs==='function')window.renderSum=function(){const r=rs.apply(this,arguments);try{updSumCard()}catch(e){}return r}}catch(e){}
 /* на телефоне проверяем сами не чаще раза в 6 часов; в браузере только кнопкой */
