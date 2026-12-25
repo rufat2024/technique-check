@@ -4,7 +4,7 @@
    Хеши содержимого лежат только на телефоне (S._rv), на сервер не уходят.
    Тип: h тренировка (ключ id), f запись еды (id, день входит в содержимое: перенос = правка), m замер (дата), n заметка (ключ). */
 const RV_KEEP_DAYS=120;
-function rvHash(x){const j=JSON.stringify(x,(k,v)=>k==='mt'||k==='kcalSrc'||k==='wc'?undefined:v)||'';let h=5381;for(let i=0;i<j.length;i++)h=(h*33+j.charCodeAt(i))|0;return h}
+function rvHash(x){const j=JSON.stringify(x,(k,v)=>k==='mt'||k==='kcalSrc'||k==='wc'||k==='imp'||k==='im'/* метка переноса у каждого телефона своя */?undefined:v)||'';let h=5381;for(let i=0;i<j.length;i++)h=(h*33+j.charCodeAt(i))|0;return h}
 const rvIdH=h=>h.id||(h.ts?String(h.ts):h.date+'|'+h.title);
 /* все записи состояния: [тип, ключ, объект для mt, что хешировать] */
 function rvList(s){const L=[];

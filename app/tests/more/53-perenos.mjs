@@ -34,7 +34,7 @@ const F3=F1.replace(FH,'Дата,Ккал ( ккал),Жир( г),Насыщ( г
 
 /* файл в окне: как после выбора. want: чего ждать */
 const give=async(pg,text,want='#imxGo',name='файл.csv')=>{await ev(pg,([t,n])=>{closeSheet();imxRun([{name:n,text:async()=>t}])},[text,name]);await pg.waitForSelector(want)};
-const go=async pg=>{await pg.click('#imxGo');await pg.waitForSelector('#imxUn')};
+const go=async pg=>{await pg.click('#imxGo');await pg.waitForSelector('#imxUn,#askY');/* есть упражнения без пары */if(await pg.isVisible('#askY'))await pg.click('#askY');await pg.waitForSelector('#imxUn')};
 const ex=(pg,d)=>ev(pg,d=>{const h=S.hist.find(x=>x.date===d);return h&&JSON.parse(JSON.stringify(h))},d);
 
 await test('Перенос: таблица названий Strong и Hevy: больше 200, все упражнения есть в каталоге, порядок слов и дефисы не мешают',async pg=>{
@@ -126,10 +126,38 @@ await test('Перенос: программа не перескакивает �
   await imxRun([{name:'h.csv',text:async()=>t}]);await imxGo();return[S.hist.length,a[0],pgNow().w,a[1]===plan(),streaks().thisWeek,suggestion({ex:'bbbench',sets:3,reps:8,w:80})]},[HH].concat(['7 Dec 2026','9 Dec 2026','14 Dec 2026','16 Dec 2026'].map(d=>hv('A',d+', 18:00',d+', 19:00','Bench Press (Barbell)',[['',80,8],['',80,8]]))).join('\n'));ok(J(r)===J([4,1,1,true,0,null]),J(r))});
 
 await test('Перенос: один файл на двух телефонах не удваивается, отменённое после слияния не возвращается',async pg=>{
- const r=await ev(pg,async t=>{S.hist=[];S.tomb={};S._rv={};save();saveFlush();const base=JSON.stringify(S),load=j=>{S=hydrate(JSON.parse(j))},imp=async()=>{await imxRun([{name:'h.csv',text:async()=>t}]);await imxGo();return JSON.stringify(S)};
+ const r=await ev(pg,async t=>{ask=async()=>true;S.hist=[];S.tomb={};S._rv={};save();saveFlush();const base=JSON.stringify(S),load=j=>{S=hydrate(JSON.parse(j))},imp=async()=>{await imxRun([{name:'h.csv',text:async()=>t}]);await imxGo();return JSON.stringify(S)};
   const A=await imp();load(base);await new Promise(r=>setTimeout(r,1100));const B=await imp(),m=mergeAll(JSON.parse(A),JSON.parse(B),0,[]);const o=[m.hist.length];
   /* отмена на телефоне с аккаунтом: отметки удаления уходят в облако */load(A);S.sync.base=1;const c=S.hist[0].imp,q=ask;ask=async()=>true;await imxUndo(c);ask=q;const C=JSON.stringify(S);o.push(S.hist.length,Object.keys(S.tomb).filter(k=>/^h:im/.test(k)).length,mergeAll(JSON.parse(A),JSON.parse(C),0,[]).hist.length,mergeAll(JSON.parse(C),JSON.parse(A),0,[]).hist.length);
   /* тот же файл ещё раз: теперь записи новее отметок удаления */load(C);await imp();o.push(mergeAll(JSON.parse(C),JSON.parse(JSON.stringify(S)),0,[]).hist.length);S.sync.base=0;return o},H1);ok(J(r)===J([2,0,2,0,0,2]),J(r))});
+
+await test('Перенос: своё упражнение на двух телефонах одно, конфликтов из-за метки переноса нет',async pg=>{
+ const r=await ev(pg,async t=>{ask=async()=>true;S.hist=[];S.custom=[];S.food={days:{}};S.tomb={};S._rv={};save();saveFlush();const base=JSON.stringify(S),since=Date.now();await new Promise(r=>setTimeout(r,20));const imp=async()=>{for(const x of t){await imxRun([{name:'h.csv',text:async()=>x}]);await imxGo()}return JSON.parse(JSON.stringify(S))};
+  const A=await imp();S=hydrate(JSON.parse(base));await new Promise(r=>setTimeout(r,1100));const B=await imp(),conf=[],m=mergeAll(A,B,since,conf),id=m.custom[0].id;return{h:m.hist.length,f:m.food.days['2025-11-01'].items.length,c:m.custom.length,used:m.hist.some(h=>h.ex.some(e=>e.id===id)),conf:conf.length,own:A.hist[0].imp!==B.hist[0].imp}},[H1.replace(/Zzz[^"]*/g,'Zzz Shoulder Thing'),F1]);ok(J(r)===J({h:2,f:3,c:1,used:true,conf:0,own:true}),J(r))});
+
+await test('Перенос: большой чужой файл в одну строку не подвешивает экран',async pg=>{
+ const r=await ev(pg,()=>['abc,def "x" 12,'.repeat(5e5),'"'.repeat(4e6),'",'.repeat(2e6)].map(t=>{const a=performance.now(),w=imxWhat(t);return[!!w.err,Math.round(performance.now()-a)]}));ok(r.every(x=>x[0]&&x[1]<6000),J(r))});
+
+await test('Перенос: названия не латиницей не сливаются, выбор для каждого свой и запоминается',async pg=>{
+ const T=[HH,hv('А','12 Mar 2025, 18:00','12 Mar 2025, 19:00','卧推',[['',80,8]]),hv('А','12 Mar 2025, 18:00','12 Mar 2025, 19:00','深蹲',[['',90,8]]),hv('А','12 Mar 2025, 18:00','12 Mar 2025, 19:00','Bench Press (Barbell)',[['',70,8]])].join('\n');await ev(pg,()=>{S.hist=[];S.settings.impMap={};save()});await give(pg,T);
+ /* без пары подходы не теряются молча: сначала вопрос, «нет» возвращает к списку */await pg.click('#imxGo');ok(/упражнений: 2[\s\S]*卧推, 深蹲/.test(await pg.innerText('#sheetIn')),'не спросил: '+await pg.innerText('#sheetIn'));await pg.click('#askN');await pg.waitForSelector('#imxGo');ok(await ev(pg,()=>!S.hist.length),'записал до ответа');
+ await ev(pg,()=>{imxSet(IMX.P.N.find(q=>q.n==='卧推'),{id:'bench',st:'ok'})});await pg.waitForSelector('#imx:not(.wait) #imxGo');await ev(pg,()=>{imxSet(IMX.P.N.find(q=>q.n==='深蹲'),{st:'no'})});await pg.waitForSelector('#imx:not(.wait) #imxGo');
+ /* «не переносить» выбрал человек: переспрашивать не о чем */await pg.click('#imxGo');await pg.waitForSelector('#imxUn,#askY');ok(await pg.isVisible('#imxUn'),'переспросил');const r=await ev(pg,async t=>{const m=S.settings.impMap;S.hist=[];await imxRun([{name:'a',text:async()=>t}]);return[m,IMX.P.N.map(q=>[q.n,q.st,q.id||''])]},T);
+ ok(J(r)===J([{'卧推':'bench','深蹲':'-'},[['卧推','ok','bench'],['深蹲','no',''],['Bench Press (Barbell)','ok','bbbench']]]),J(r))});
+
+await test('Перенос: частые нажатия «Перенести» делают одну запись и одну копию, копии одной минуты не затирают друг друга',async pg=>{
+ await ev(pg,()=>{S.hist=[{id:'my',date:'2025-01-05',ts:+new Date(2025,0,5,19),title:'Моя',dur:2400,ex:[]}];save();saveFlush();window.BC=0;const f=DBS.before.bind(DBS);DBS.before=async j=>{BC++;await new Promise(r=>setTimeout(r,120));return f(j)}});await give(pg,H1.replace(/Zzz[^"]*/g,'Plank'));
+ await ev(pg,()=>{const b=$('imxGo');b.click();b.click();setTimeout(()=>b.click(),60)});await pg.waitForSelector('#imxUn');await pg.waitForTimeout(400);const n=await ev(pg,()=>[BC,S.hist.length]);ok(J(n)===J([1,3]),J(n));await pg.click('#imxUn');await pg.click('#askY');await pg.waitForFunction(()=>S.hist.length===1);
+ const c=await ev(pg,async()=>(await DBS.snaps()).filter(x=>x.at).map(x=>x.hist));ok(J(c)===J([3,1]),'копии: '+J(c))});
+
+await test('Перенос: разминка на время сохраняется, разминка без рабочих подходов названа пропущенной',async pg=>{
+ await ev(pg,()=>{S.hist=[];save()});await give(pg,[HH,hv('А','12 Mar 2025, 18:00','12 Mar 2025, 19:00','Plank',[['warmup','','','',20],['','','','',60]]),hv('А','12 Mar 2025, 18:00','12 Mar 2025, 19:00','Bench Press (Barbell)',[['warmup',40,10]])].join('\n'));
+ const t=await pg.innerText('#imx');ok(/Разминка, 1 подход: сохраню/.test(t)&&/Разминка без рабочих подходов, пропущу 1 подход/.test(t),t);await go(pg);const h=await ex(pg,'2025-03-12');ok(h.ex.length===1&&J(h.ex[0].wu)==='[[0,20]]',J(h));await ev(pg,()=>editHist(0));ok((await pg.innerText('#heImp')).includes('20 с'),await pg.innerText('#heImp'))});
+
+await test('Перенос: отмена одного из двух переносов за тот же день оставляет минуты второго, расход и достижения пересчитаны',async pg=>{
+ const r=await ev(pg,async h=>{ask=async()=>true;S.hist=[];S.meas=[{date:dAgo(5),weight:80}];S.health={};S.flags.ach=[];save();saveFlush();const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],d=n=>{const[y,m,q]=dAgo(n).split('-');return+q+' '+M[m-1]+' '+y},run=async(H,x,n)=>{await imxRun([{name:'f',text:async()=>[h].concat(n.map(k=>`"${x}","${d(k)}, ${H}:00","${d(k)}, ${H}:50",,"${x}",,"",0,"normal",80,8,,,`)).join('\n')}]);await imxGo()};
+  await run(10,'Bench Press (Barbell)',[3,20]);await run(18,'Squat (Barbell)',[3,20]);hcArc();const a=S.health.arc,k=dAgo(20),f=dAgo(3),o=[a.mn[k],a.kc[f]>0,S.flags.ach.includes('first')];await imxUndo(imxBatches()[0].c);o.push(a.mn[k],S.hist.length,S.flags.ach.includes('first'));await imxUndo(imxBatches()[0].c);o.push(k in a.mn,S.flags.ach.includes('first'),S.hist.length);return o},HH);
+ ok(J(r)===J([100,true,true,50,2,true,false,false,0]),J(r))});
 
 await test('Перенос: системное окно файлов, продолжение после выгрузки приложения, строка в мастере первого запуска',async()=>{
  const pg=await real({init:()=>{window.PK=[];window.Capacitor={Plugins:{NfFile:{pick:o=>{PK.push(o);return new Promise(r=>window.PR=r)}}}}}});await ev(pg,()=>{S.profile.age=30;S.profile.height=170;S.onb=true;S.meas=[{date:'2025-03-01',weight:60}];onbStart();OB.i=ONB_STEPS.indexOf('done');onbDraw()});
