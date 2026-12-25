@@ -464,6 +464,9 @@ body.win-on{overflow:hidden}
 #sld .slh{position:absolute;left:0;right:0;bottom:calc(22px + var(--sab));text-align:center;font-size:13px;opacity:.55}#sld .btn.sec{background:rgba(255,255,255,.14);color:#fff}
 .strow{margin-top:12px;cursor:pointer}.stb{position:relative;height:8px;border-radius:4px;background:var(--card2);margin-top:6px;overflow:hidden}.stb i{display:block;height:100%;border-radius:4px}.stb em{position:absolute;top:0;bottom:0;width:2px;background:var(--tx);opacity:.45}
 .stnum{width:18px;text-align:center;color:var(--mut);flex:none}#ana .seg button{font-size:13px}
+/* цели по упражнениям (exgoal.js) */
+#ana .seg{overflow-x:auto;scrollbar-width:none}#ana .seg::-webkit-scrollbar{display:none}#ana .seg button{flex:1 0 auto;padding:8px 5px}
+.egr{display:block;width:100%;text-align:left;color:inherit;font:inherit}.egh{display:flex;gap:8px;align-items:center;min-height:28px}.egh>.sp{min-width:0;overflow-wrap:anywhere}.egb{height:8px;border-radius:4px;background:color-mix(in srgb,var(--acc) 18%,var(--card2));margin-top:10px;overflow:hidden}.egb i{display:block;height:100%;border-radius:4px;background:var(--acc)}.ege{display:flex;justify-content:space-between;gap:10px;margin-top:5px}.ege span:last-child{text-align:right}.egc{display:block;width:100%;height:auto;margin-top:10px;overflow:visible}.egc text{font-size:11px;fill:var(--mut)}.egbt{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.egbt .btn{flex:1 1 auto;min-height:44px}
 /* 5.37 «Цель»: план к весу, вехи, смена программы */
 .glp{display:flex;flex-direction:column;gap:2px;align-items:flex-start;text-align:left;border:0;border-radius:14px;padding:10px;background:color-mix(in srgb,#5b6cf0 10%,var(--card2));color:var(--tx);font:inherit}.glp b{font-size:14px}.glp span{font-size:12px}
 .glm{gap:10px;padding:7px 0;border-top:1px solid var(--line)}.glm.now{background:color-mix(in srgb,var(--acc) 8%,transparent);border-radius:10px;padding:7px 6px}
@@ -640,7 +643,7 @@ satFix();[400,1500,4000].forEach(function(t){setTimeout(satFix,t)});addEventList
 <script src="inv.js"></script>
 <script src="plan.js"></script>
 <script src="rv.js"></script>
-<script src="progc.js"></script><script src="norm.js"></script>
+<script src="progc.js"></script><script src="exgoalc.js"></script><script src="norm.js"></script>
 <script src="hint.js"></script><script src="app.js"></script>
 <script src="calc.js"></script>
 <script src="photos.js"></script>
@@ -678,7 +681,7 @@ satFix();[400,1500,4000].forEach(function(t){setTimeout(satFix,t)});addEventList
 <script src="quick.js"></script>
 <script src="ana.js"></script><script src="stat.js"></script><script src="planx.js"></script><script src="super.js"></script><script src="share.js"></script>
 <script src="goal.js"></script>
-<script src="care.js"></script><script src="help.js"></script><script src="qlog.js"></script><script src="act.js"></script><script src="upd.js"></script><script src="perm.js"></script><script src="myex.js"></script><script src="circ.js"></script><script src="skill.js"></script><script src="prog.js"></script><script src="side.js"></script><script src="look.js"></script>
+<script src="care.js"></script><script src="help.js"></script><script src="qlog.js"></script><script src="act.js"></script><script src="upd.js"></script><script src="perm.js"></script><script src="myex.js"></script><script src="circ.js"></script><script src="skill.js"></script><script src="prog.js"></script><script src="side.js"></script><script src="exgoal.js"></script><script src="look.js"></script>
 <!-- первый показ был до загрузки поздних модулей («Главное», «Анализ» и др.): рисуем ещё раз, когда всё на месте -->
 <script>try{render();nfUp=view!=='sum'||!!document.getElementById('sumPage').innerHTML}catch(e){nfErr=nfErr||String(e&&e.message||e)}if(!nfUp)nfFail();syncStart()</script>
 

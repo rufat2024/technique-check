@@ -43,7 +43,7 @@ function demoDefaults(){
       c('c3','Становая и бицепс',[{ex:'deadlift',sets:3,reps:10,w:30,rest:120,step:2.5},{ex:'curl',sets:3,reps:12,w:12,rest:75,step:1}]),
       c('c4','Велотренажёр',[{ex:'bike',sets:1,reps:35,w:0,rest:0}])],
   week:{0:'c1',1:'c4',2:'c2',3:'c4',4:'c3',5:'c4',6:null},
-  hist:[],meas:[],fav:[],recent:[],custom:[],notes:{},flags:{ach:[]},active:null,recOv:{},sync:{url:'',token:'',base:0},updated:0,
+  hist:[],meas:[],fav:[],recent:[],custom:[],exg:[],notes:{},flags:{ach:[]},active:null,recOv:{},sync:{url:'',token:'',base:0},updated:0,
   settings:{sound:true,vibro:true,voice:false,rest:90,theme:'light',accent:'#bf8068',skin:'sandS',awake:true,duck:'duck',camSet:false,camDelay:5,rate:true,quickSet:true,warm:true,cool:true,remind:{on:false,time:'18:00'},goalWeight:null}}}
 let S=load();
 const BOOT_EMPTY=!localStorage.getItem(KEY);
