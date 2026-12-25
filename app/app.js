@@ -236,7 +236,7 @@ document.querySelectorAll('.full,.sheet').forEach(WIN.watch);
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='6.32';
+const APP_VER='6.33';
 function sheet(html,onReady){ASK_R=null;sheetGone();{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
