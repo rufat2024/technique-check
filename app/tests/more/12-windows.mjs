@@ -98,7 +98,7 @@ export default async({test,ok,ev,SRVR,fs,path,ROOT})=>{
   const dir=path.join(ROOT,'app'),html=fs.readFileSync(path.join(dir,'index.html'),'utf8');
   /* разрешённое: только украшения, без которых всё работает. Новое правило лучше сделать классом из кода (WIN.sync в app.js) */
   const OK={
-   '.wostage iframe{height:clamp(240px,calc(100dvh - 470px - var(--sab) - var(--sat)),56vh)}':'строкой выше у той же камеры стоит обычная высота 56vh'};
+   '.wostage .srbox{height:clamp(240px,calc(100dvh - 470px - var(--sab) - var(--sat)),56vh)}':'строкой выше у той же камеры стоит обычная высота 56vh'};
   let css=html;for(const k in OK){ok(html.includes(k),'в списке исключений лишнее: '+k);css=css.split(k).join('')}
   const bad=[/.{0,50}:has\(.{0,40}/,/.{0,50}\d(?:dvh|svh|lvh)\b.{0,20}/,/.{0,50}[;{\s](?:rotate|translate|scale):.{0,20}/];
   for(const b of bad){const m=css.match(b);ok(!m,'index.html: '+(m&&m[0]))}

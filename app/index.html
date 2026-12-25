@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-PMvx6L3tGS/ZKIB0rz29Mw7DMduQ5vjiMvRVxkzff5c=' 'sha256-I8eOIJR0FACXmB1dKBObSuexzwRfa/rUEgtNsxlIaT8=' 'sha256-c/P7kibIOuyPyizVTs20VXLyqlZdo8X18TPsikDyIRE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: data: blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0e1013">
 <title>NookFit</title>
@@ -67,7 +67,7 @@ h1{font-size:28px;margin:0;font-weight:800;letter-spacing:-.02em}h2{font-size:19
 .tabs button{flex:1;padding:12px 0;color:var(--mut);font-weight:600;border-bottom:2.5px solid transparent}
 .tabs button.on{color:var(--acc);border-color:var(--acc)}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--nav);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px var(--sar) calc(6px + var(--sab)) var(--sal);z-index:5}
-nav button{flex:1;min-width:0;overflow:hidden;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--mut);padding:4px 0}
+/* 6.30: справа место под «+» (.qafab); ширина вкладок по подписи, иначе «Тренировки» не влезали бы на узком экране */nav::after{content:'';flex:0 0 60px}nav button{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--mut);padding:4px 0}/* крупный шрифт телефона: подпись обрывается многоточием, а не с двух сторон */nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 nav button svg{width:24px;height:24px}
 nav button.on{color:var(--acc)}
 .days{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px}
@@ -140,9 +140,9 @@ body::before,.full.on::before{content:'';position:fixed;top:0;left:0;right:0;hei
 .exrow{width:100%;background:none;border:0;color:var(--tx);font:inherit;gap:10px;padding:8px 0;text-align:left}.exrow .sp{text-align:left}
 .wop{margin:0 -16px;padding:0;border-radius:0!important;box-shadow:none!important;background:none!important}
 .wostage{position:relative;background:#fff;overflow:hidden;min-height:44vh;display:grid}
-.wostage .woan{margin:0;border-radius:0!important;min-height:44vh;background:#fff;padding:0 64px 0 52px}.wostage .woan.cam{padding:0;background:#000}.wostage .woan img,.wostage .woan .exart,.wostage .woan .xf{max-height:44vh;width:100%;object-fit:contain}.wostage .exani{background:#fff}
-.wostage iframe{display:block;width:100%;height:56vh;border:0}
-.wostage{z-index:0}.wostage iframe{height:clamp(240px,calc(100dvh - 470px - var(--sab) - var(--sat)),56vh)}.wostage.cam .worgt{bottom:74px}.wostage.cam .wohr{bottom:14px}
+.wostage .woan{margin:0;border-radius:0!important;min-height:44vh;background:#fff;padding:0 64px 0 52px}.wostage .woan.cam{padding:0;background:none}.wostage .woan img,.wostage .woan .exart,.wostage .woan .xf{max-height:44vh;width:100%;object-fit:contain}.wostage .exani{background:#fff}
+.wostage .srbox{width:100%;height:56vh}
+.wostage{z-index:0}.wostage .srbox{height:clamp(240px,calc(100dvh - 470px - var(--sab) - var(--sat)),56vh)}.wostage.cam .worgt{bottom:74px}.wostage.cam .wohr{bottom:14px}
 .wohero.srun .wotb,.wohero.srun [data-add],.wohero.srun [data-swo],.wohero.srun~*{display:none!important}.wohero.srun .woinf{padding-bottom:8px}.wohero.srun .wobar{background:var(--bg)}
 .wocue{position:absolute;left:52px;right:70px;top:10px;background:rgba(28,31,48,.9);color:#fff;border-radius:12px;padding:8px 12px;font-size:14px;line-height:1.3;z-index:2}.wocue:empty{display:none}.wocue.pop{animation:pop .35s}
 .wolft{position:absolute;left:6px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:3}.wic{width:40px;height:40px;border-radius:12px;border:0;background:rgba(255,255,255,.86);font-size:19px;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.12)}.wic.act{outline:2px solid var(--acc)}.wic[data-l]{height:48px;width:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.05;background:#fff;color:#14171c}.wic[data-l]::after{content:attr(data-l);font-size:9px;font-weight:600;color:#5b6472;letter-spacing:-.2px}html:not([data-theme=light]) .wostage:not(.bkst){background:#cfd3da}html:not([data-theme=light]) .wostage .woan:not(.cam){background:#fff;filter:brightness(.82)}@media(orientation:landscape) and (max-height:520px){.wostage:not(.bkst){min-height:78vh}.wostage .woan{min-height:78vh}.wostage .woan img,.wostage .woan .exart,.wostage .woan .xf{max-height:78vh}.wolft{display:grid;grid-template-columns:auto auto;gap:6px}.wostage .woan:not(.cam){padding:0 70px 0 110px}}
@@ -174,7 +174,9 @@ body.rest-on .wocue{z-index:5!important;pointer-events:none}#woStage #rest>div.r
 #rest #rCheer{font-size:16px;min-height:22px}#rest .rnx{font-size:14px;line-height:1.35;opacity:.9;background:none;padding:0;text-align:center}#rest .hrp{background:rgba(255,255,255,.12);color:#fff;font-size:14px;padding:4px 10px}
 #wo{background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 11%,var(--bg)),var(--bg) 46%)}
 .wohero{border-radius:28px;border:0;box-shadow:0 14px 36px color-mix(in srgb,var(--acc) 16%,transparent)}.wohero .woan{border-radius:22px}.wohero .wot{border-radius:18px;background:color-mix(in srgb,var(--card) 62%,transparent);box-shadow:0 4px 14px rgba(20,23,28,.05)}
-.srv.cam{background:#000;min-height:0}.srv iframe{display:block;width:100%;height:min(54vh,460px);border:0}
+.srv.cam{min-height:0}.srv .srbox{width:100%;height:min(54vh,460px);box-shadow:0 0 0 100vmax #000/* чёрное вокруг картинки, внутри прозрачно */}
+/* 6.30: страница камеры лежит под кадром тренировки, кадр над ней прозрачный и нажатия пропускает, а его кнопки и окно отдыха остаются сверху. srFr = идёт подход, srFrI = ждёт следующего */
+#wo>iframe{display:none;position:absolute;z-index:0;border:0;background:#000}#wo>#srFr{display:block}#wo .wostage.cam{background:none;pointer-events:none}#wo .wostage.cam .woan{pointer-events:none}#wo .wostage.cam>button,#wo .wostage.cam>.wolft,#wo .wostage.cam>.worgt{pointer-events:auto}
 .srt .wot b{font-size:24px;white-space:nowrap}.wot.hrp.big b{font-size:28px}
 .vcp{opacity:.45}.vcp.on{opacity:1;color:#ef4444;animation:vcb 1.6s infinite}@keyframes vcb{50%{opacity:.55}}
 #rCheer{font-size:19px;font-weight:800;min-height:26px;margin:2px 0}#rCheer span{display:inline-block;animation:pop .5s}
@@ -420,14 +422,13 @@ body.win-on{overflow:hidden}
 #ptr{position:fixed;left:50%;top:calc(var(--sat) + 6px);width:40px;height:40px;margin-left:-20px;border-radius:20px;background:var(--card);box-shadow:0 4px 14px rgba(0,0,0,.18);display:grid;place-items:center;font-size:20px;color:var(--acc);z-index:30;transform:translateY(calc(-80px - var(--sat)));pointer-events:none}#ptr.spin{animation:ptrs .8s linear infinite}/* transform, а не отдельное свойство поворота, его WebView 95 не знает, и значок обновления не крутился. 8px — место значка, пока идёт обновление (art.js) */@keyframes ptrs{from{transform:translateY(8px)}to{transform:translateY(8px) rotate(360deg)}}
 .m3c{position:absolute;right:8px;bottom:8px;left:8px;display:flex;gap:6px;align-items:center;justify-content:flex-end}.m3c button{min-width:36px;height:32px;padding:0 9px;border-radius:10px;background:#eef0f6;color:#3a3f52;font-weight:700;font-size:13px}.m3c button.on{background:#5b6cf0;color:#fff}.m3h{margin-right:auto;font-size:11px;color:#9aa0ad}
 /* 5.35 «Удобство»: кнопка «+», быстрые окна, сравнение периодов */
-.qafab{position:fixed;right:calc(16px + var(--sar));bottom:calc(72px + var(--sab));z-index:6;width:58px;height:58px;border-radius:29px;border:0;background:var(--acc);color:var(--bg);display:grid;place-items:center;box-shadow:0 6px 18px color-mix(in srgb,var(--acc) 45%,rgba(0,0,0,.25));transition:transform .08s}
+/* 6.30: «+» стоит в строке меню справа, своё место ему оставляет nav: над страницей он закрывал кнопки и числа, пока её не прокрутишь */
+.qafab{position:fixed;right:calc(8px + var(--sar));bottom:calc(6px + var(--sab));z-index:6;width:48px;height:48px;border-radius:24px;border:0;background:var(--acc);color:var(--bg);display:grid;place-items:center;transition:transform .08s}@media(max-width:340px){nav::after{flex-basis:54px}.qafab{right:calc(4px + var(--sar))}}
 .fsch{display:inline-flex;max-width:100%;white-space:pre}.fsch span{overflow:hidden;text-overflow:ellipsis;min-width:0}#fxPick .tl{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start}.tl>.fxw{display:inline-block;margin-top:7px;padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:700;line-height:1.2;color:var(--tx);background:color-mix(in srgb,var(--c) 24%,transparent)}
-.qafab svg{width:28px;height:28px}.qafab:active{transform:scale(.93)}
-.qafab.qaleft{right:auto;left:calc(16px + var(--sal))}.qafab.qahide{transform:translateY(140px);opacity:0;pointer-events:none}.qafab{transition:transform .2s,opacity .2s}
+.qafab svg{width:26px;height:26px}.qafab:active{transform:scale(.93)}
 
-/* место под меню уже даёт body (74px + --sab), здесь только запас, чтобы «+» не закрывал последнюю карточку; где внизу видна узкая «Настроить страницу» по центру, «+» встаёт сбоку от неё */
-#v-sum,#v-hl,#v-home,#v-eat,#v-me,#v-cx,#v-lib,#v-rec{padding-bottom:52px}
-@media(min-width:351px){.layBtn{margin-bottom:-40px}}
+/* место под меню уже даёт body (74px + --sab), здесь только небольшой запас под последней карточкой */
+#v-sum,#v-hl,#v-home,#v-eat,#v-me,#v-cx,#v-lib,#v-rec{padding-bottom:10px}
 .qag{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 4px;margin-top:8px}.qagr{margin-top:14px;padding:10px 8px 12px;border-radius:18px;background:var(--card2)}.qagh{padding-left:6px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}.qag .qs b{font-size:11.5px;white-space:normal;text-align:center;line-height:1.15}
 .qle{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:10px 12px;border-radius:16px;background:var(--card2);color:inherit;font:inherit;text-align:left;border:0}.qle b{display:block;font-size:16px}.qle .xs{display:block}.qli{width:46px;height:46px;border-radius:13px;overflow:hidden;flex:none;display:grid;place-items:center}.qli>*{width:100%!important;height:100%!important}
 .sdg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.qlt output{display:block;font-size:26px;font-weight:800;line-height:1.3}.brl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 2px}.brl.one{grid-template-columns:1fr}.brl>div{border-radius:14px;padding:7px 12px;line-height:1.25}.brl .in{background:color-mix(in srgb,#5b6cf0 16%,var(--card))}.brl .out{background:color-mix(in srgb,#35c26b 16%,var(--card))}.brl b{display:block;font-size:14px}.brl span{font-size:12px;color:var(--mut)}
@@ -605,11 +606,11 @@ button.pill:not([style*=absolute]){position:relative}button.pill::after{content:
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <nav>
- <button data-v="sum" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg>Сводка</button>
- <button data-v="hl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Здоровье</button>
- <button data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg>Тренировки</button>
- <button data-v="eat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3v7a2 2 0 0 0 4 0V3M8 3v18M17 3c-2 2-3 4-3 7s1 3 3 3v8"/></svg>Питание</button>
- <button data-v="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>Аккаунт</button>
+ <button data-v="sum" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg><span>Сводка</span></button>
+ <button data-v="hl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>Здоровье</span></button>
+ <button data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg><span>Тренировки</span></button>
+ <button data-v="eat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3v7a2 2 0 0 0 4 0V3M8 3v18M17 3c-2 2-3 4-3 7s1 3 3 3v8"/></svg><span>Питание</span></button>
+ <button data-v="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg><span>Аккаунт</span></button>
 </nav>
 
 <script>

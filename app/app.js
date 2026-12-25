@@ -163,8 +163,8 @@ const EX_ANI=new Set(['bench','press','triceps','rdl','curl','bike','row','goble
 const artAnim=e=>`<div class="xf" style="aspect-ratio:1/1;max-height:340px;margin:0 auto"><img src="img/ex/${e.id}-0.webp" alt=""><img src="img/ex/${e.id}-1.webp" alt="" class="b"></div>`;
 /* фото своего упражнения: только картинка, сделанная приложением */
 const exPh=e=>e&&e.custom&&/^data:image\/jpeg;base64,[\w+/=]+$/.test(e.ph||'')?e.ph:'';
-const thumb=e=>exPh(e)?`<img src="${exPh(e)}" alt="">`:EX_ANI.has(e.id)?`<img class="exart" src="img/at/${e.id}.webp" loading="lazy" alt="">`/* в списках неподвижный кадр анимации: он лежит в приложении (app/build/an_thumbs.py) */:EX_ART.has(e.id)?`<img class="exart" src="img/ex/${e.id}-1.webp" loading="lazy" alt="">`:e.img&&!hasAnim(e)?`<img src="img/${e.img}/0.jpg" loading="lazy" alt="">`:svgFig(e);
-const photoAnim=e=>`<div class="xf"><img src="img/${e.img}/0.jpg" alt=""><img src="img/${e.img}/1.jpg" alt="" class="b"></div>`;
+const thumb=e=>exPh(e)?`<img src="${exPh(e)}" alt="">`:EX_ANI.has(e.id)?`<img class="exart" src="img/at/${e.id}.webp" loading="lazy" alt="">`/* в списках неподвижный кадр анимации: он лежит в приложении (app/build/an_thumbs.py) */:EX_ART.has(e.id)?`<img class="exart" src="img/ex/${e.id}-1.webp" loading="lazy" alt="">`:e.img&&!hasAnim(e)?`<img src="img/${e.img}/0.jpg" data-mph="${e.id}" loading="lazy" alt="">`:svgFig(e);
+const photoAnim=e=>`<div class="xf"><img src="img/${e.img}/0.jpg" data-mph="${e.id}" alt=""><img src="img/${e.img}/1.jpg" data-mph="${e.id}" alt="" class="b"></div>`;/* data-mph: чья это фотография; её может не быть в APK (cat.js, mediaIsPh) */
 let animRaf=null;
 function animate(el,e){cancelAnimationFrame(animRaf);const t0=performance.now();const per=e.p==='bike'?900:e.p==='jack'?1000:2600;
  const f=now=>{if(!document.body.contains(el))return;const ph=((now-t0)%per)/per;const t=e.p==='bike'?ph:(1-Math.cos(ph*2*Math.PI))/2;el.innerHTML=figure(e,t);animRaf=requestAnimationFrame(f)};animRaf=requestAnimationFrame(f)}
@@ -235,7 +235,7 @@ document.querySelectorAll('.full,.sheet').forEach(WIN.watch);
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='6.29';
+const APP_VER='6.30';
 function sheet(html,onReady){ASK_R=null;sheetGone();{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -860,7 +860,26 @@ function chart(pts,color,unit,goal){if(pts.length<2)return`<div class="mut sm" s
  <text x="${W-P}" y="${Math.max(22,y(L.v)-14)}" class="vl" text-anchor="end">${num(L.v)} ${unit}</text>
  <text x="${P}" y="${H-6}" class="ax">${dshort(pts[0].d)}</text><text x="${W-P}" y="${H-6}" class="ax" text-anchor="end">${dshort(L.d)}</text></svg>`}
 $('exp').onclick=()=>fileOut('nookfit-'+today()+'-'+hm(Date.now()).replace(/\D/g,'')+'.json',stateFile(),'application/json','Копия');
-$('imp').onclick=()=>$('impFile').click();
+/* выбор файла: на телефоне системное окно документов (модуль NfFile), потому что <input> в Android предлагает ещё и камеру. use получает файлы как у <input>:
+   name и text(), а у непрочитанного err: 'big' или 'read'. Модуля нет (браузер, прежняя сборка) или окно не открылось: прежний <input>.
+   Он же берёт файл, который для модуля слишком большой, но открыть его сам, без нового нажатия, WebView не даст (FP.old) */
+const FP={n:0,at:0,old:false};
+function pickFiles(kind,inp,use){const P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.NfFile,t0=Date.now();
+ if(!P||!P.pick||FP.old){FP.old=false;inp.click();return}
+ /* двойное нажатие. Через две минуты без ответа выбор снова доступен, а запоздавший ответ уже не нужен */if(t0-FP.at<12e4){if(t0-FP.at>2000)toast('Подожди, файл открывается');return}
+ FP.at=t0;const n=++FP.n;
+ P.pick({kind,multiple:!!inp.multiple}).then(r=>{if(n!==FP.n)return;FP.at=0;const L=pickGot(r);if(L.length)use(L)},e=>{if(n!==FP.n)return;FP.at=0;const m=String(e&&e.message||e);if(typeof dbgLog==='function')dbgLog('err','Выбор файла: '+m);
+  if(m==='busy')return;if(Date.now()-t0<4000)inp.click();else{FP.old=true;toast('Не получилось открыть выбор файла. Попробуй ещё раз')}})}
+/* отмена: пустой список. uri вместо text: файлы вместе не влезли в одно сообщение, этот модуль отдаёт отдельно, когда до него дошла очередь */
+function pickGot(r){const L=(r&&!r.cancelled&&r.files||[]).map(x=>{const o={name:x.name||'файл',err:x.err||'',text:async()=>{if(!o.err&&x.uri){let y;try{y=await Capacitor.Plugins.NfFile.read({uri:x.uri})}catch(e){}o.err=y?y.err||'':'read';if(o.err==='big')FP.old=true;else if(!o.err)return y.text||''}if(o.err)throw new Error(o.err);return x.text||''}};return o});if(L.some(x=>x.err==='big'))FP.old=true;return L}
+/* что сказать о непрочитанных: каждый назван, сначала слишком большие */
+function pickWhy(L){const nm=e=>{const a=L.filter(f=>f.err===e).map(f=>'«'+f.name.slice(0,60)+'»');return a.length?[(a.length>1?'ы ':' ')+a.slice(0,5).join(', ')+(a.length>5?' и ещё '+(a.length-5):''),a.length>1]:null},b=nm('big'),r=nm('read');
+ return[b?'Файл'+b[0]+(b[1]?' слишком большие':' слишком большой')+' для этого окна. Нажми кнопку ещё раз и выбери '+(b[1]?'их':'его')+': откроется другое, оно берёт и большие':'',r?'Не получилось открыть файл'+r[0]+'. Скачай '+(r[1]?'их':'его')+' на телефон и выбери снова':''].filter(Boolean).join('. ')}
+/* Android выгрузил приложение, пока окно было открыто: ответ приходит при новом запуске, продолжаем с того же места */
+function pickBack(r){if(!r||r.pluginId!=='NfFile'||!r.success)return;const L=pickGot(r.data);if(!L.length)return;const go=()=>setTimeout(()=>{if(r.data.kind==='csv'){hrdSheet();hrdRun(L,$('hrdRes'))}else impRun(L)},500);
+ storeReady.then(()=>{if(document.readyState==='complete')go();else window.addEventListener('load',go,{once:true})})}
+const impPick=()=>pickFiles('json',$('impFile'),impRun);
+$('imp').onclick=impPick;
 /* политика внутри приложения: в окне, чтобы «Назад» не уводил со страницы */
 document.addEventListener('click',e=>{if(e.target.closest('#ppLink,[data-pp]'))sheet('<iframe src="privacypolicy.html" title="Конфиденциальность" style="width:100%;height:70vh;border:0;border-radius:12px;background:#0e1013"></iframe><button class="btn sec" data-close style="margin-top:10px">Закрыть</button>')});
 /* статус копий: «Копия · сегодня 14:30» или «Копий нет» */
@@ -873,11 +892,12 @@ $('snapBtn').onclick=async()=>{const L=await DBS.snaps();if(!L.length){toast('А
  sheet(`<h2>Авто-копии</h2><div class="mut sm">Приложение само сохраняет копию за каждый день, когда ты что-то записывал, и хранит последние 7. Выбери день, на который вернуться.</div><div class="list" style="margin-top:8px">${L.map(x=>`<div class="row" data-snap="${x.k}" style="cursor:pointer"><div class="sp"><b>${dshort(x.d)}${x.at?' '+x.at+' · перед загрузкой копии':''}</b><div class="mut xs">тренировок ${x.hist} · замеров ${x.meas} · дней питания ${x.food} · комплексов ${x.cx}</div></div><span class="pill acc">Вернуть</span></div>`).join('')}</div><button class="btn sec" data-close style="margin-top:12px">Отмена</button>`,el=>el.addEventListener('click',async e=>{const r=e.target.closest('[data-snap]');if(!r)return;closeSheet();
   if(!(await ask('Вернуть данные на '+dshort(r.dataset.snap.slice(5,15))+r.dataset.snap.slice(15)+'? '+copyNote(),'Вернуть')))return;
   let d=null;try{d=copyClean(JSON.parse(await DBS.get(r.dataset.snap)))}catch(x){}if(!d){toast('Не получилось прочитать копию');return}toast(copyDone(await copyApply(d),'Данные возвращены'))}))};
-$('impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;let d=null;try{d=JSON.parse(await f.text());if(d&&d.plan&&!d.cx&&Array.isArray(d.hist)){const n=defaults();migrate(d,n);d=n}d=copyClean(d)}catch(x){d=null}e.target.value='';
+$('impFile').onchange=e=>{const L=[...e.target.files];if(L.length)impRun(L);e.target.value=''};
+async function impRun(L){const f=L[0];let d=null,tx='';try{tx=await f.text()}catch(x){if(f.err){toast(pickWhy([f]));return}}try{d=JSON.parse(tx);if(d&&d.plan&&!d.cx&&Array.isArray(d.hist)){const n=defaults();migrate(d,n);d=n}d=copyClean(d)}catch(x){d=null}
  if(!d){toast('Это не файл копии NookFit');return}
  const fd=Object.values((d.food&&d.food.days)||{}).filter(x=>x&&(x.items||[]).length).length;
  if(!(await ask('Заменить текущие данные копией? В файле: тренировок '+d.hist.length+', замеров '+(d.meas||[]).length+', дней питания '+fd+', комплексов '+(d.cx||[]).length+'. '+copyNote(),'Заменить')))return;
- const r=await copyApply(d);$('onb').classList.remove('on');toast(copyDone(r,'Загружено'))};
+ const r=await copyApply(d);$('onb').classList.remove('on');toast(copyDone(r,'Загружено'))}
 
 /* достижения: уведомление о новых */
 function checkAch(){try{const st=streaks();const x=Object.assign({bestStreak:st.best},totals());const s=achS(),got=ACH.filter(a=>a.f(s,x)).map(a=>a.id);const nw=got.filter(id=>!S.flags.ach.includes(id));
@@ -928,14 +948,15 @@ function woHero(a,nx){const hr=typeof hrLive==='function'?hrLive():0,z=hr?hrZone
  <div class="row" style="gap:8px;margin-top:10px">${e.kind==='cardio'?'':`<button class="btn sec s sp" id="woDo" data-i="${i}" data-j="${j}">✓ Уже сделан</button><button class="btn sec s sp" data-wed="${i},${j}">✎ Изменить</button>`}</div></div>`}
 function renderWo(){const a=S.active;if(!a)return;woFix(a);const nx=typeof curSet==='function'?curSet():nextSet();
  const dn=a.ex.reduce((x,e)=>x+e.sets.filter(s=>s.done).length,0),all=a.ex.reduce((x,e)=>x+e.sets.length,0);
- $('wo').innerHTML=`<div class="topbar wotop"><button class="ib" id="woClose" aria-label="свернуть" title="Свернуть">⌄</button><div class="sp"><div class="mut xs" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.title)} · ${dn} из ${all}</div><b${a.ex.every(e=>e.kind==='cardio')?' style="display:none"':''}>Время: <span id="woClock">${fmt((Date.now()-a.start-woIdle(a))/1000)}</span></b></div><button class="ib" id="woSnd" aria-label="голос">${S.settings.voice?'🔊':'🔇'}</button><button class="lnk" id="woFinTop" style="font-weight:800">Готово</button></div><div class="wrap" style="padding-top:0">
+ /* 6.30: страница камеры живёт всю тренировку. Вынуть её из разметки значит загрузить заново, поэтому меняем всё вокруг неё */[...$('wo').childNodes].forEach(n=>{if(n.nodeName!=='IFRAME')n.remove()});
+ $('wo').insertAdjacentHTML('beforeend',`<div class="topbar wotop"><button class="ib" id="woClose" aria-label="свернуть" title="Свернуть">⌄</button><div class="sp"><div class="mut xs" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.title)} · ${dn} из ${all}</div><b${a.ex.every(e=>e.kind==='cardio')?' style="display:none"':''}>Время: <span id="woClock">${fmt((Date.now()-a.start-woIdle(a))/1000)}</span></b></div><button class="ib" id="woSnd" aria-label="голос">${S.settings.voice?'🔊':'🔇'}</button><button class="lnk" id="woFinTop" style="font-weight:800">Готово</button></div><div class="wrap" style="padding-top:0">
  <div class="bar" style="margin:0 0 6px"><i style="width:${all?dn/all*100:0}%;background:var(--acc)"></i></div>
  ${a.ex.length?woHero(a,nx)+'<h3 style="margin:16px 4px 6px">Вся тренировка</h3>':'<div class="card" id="woNone" style="text-align:center;margin-bottom:12px"><h2 style="margin:6px 0">Здесь нет упражнений</h2><div class="mut sm">Добавь упражнение или закрой эту тренировку.</div></div>'}
  ${a.ex.map((e,i)=>{const E=EX(e.id);const u=unitOf(e.kind);return`<div class="card"><div class="row"><div class="th" data-ex="${E.id}" style="cursor:pointer">${thumb(E)}</div><div class="sp" data-ex="${E.id}" style="cursor:pointer"><h3>${esc(E.n)}</h3><div class="mut sm">${e.kind==='cardio'?e.target+' мин':e.sets.length+'×'+e.target+(u?' '+u:'')+(e.kind==='reps'?' · '+kg(e.sets[0].w):'')}</div></div>${E.chk||e.kind==='reps'?`<button class="pill acc" data-act="check" data-id="${E.chk||'auto'}" data-nm="${esc(E.n)}" style="padding:7px 11px;font-size:13px">📷 Техника</button>`:''}</div>
  ${e.kind==='cardio'?(e.sets[0].done?`<div class="tip up">✓ ${e.sets[0].reps} мин${e.km?' · '+num(e.km)+' км':''}</div>`:`<button class="btn out" style="margin-top:12px" data-bike="${i}">▶ ${e.id==='bike'?'Запустить таймер велотренажёра':'Запустить таймер'}</button>`):
  `<div class="sets">${e.sets.map((s,j)=>`<button class="set ${s.done?(s.reps>=e.target?'ok':'part'):''} ${nx&&nx[0]===i&&nx[1]===j?'next':''}" data-i="${i}" data-j="${j}"><b>${s.reps}${u?'<small> '+u+'</small>':''}</b>${s.w?wn(s.w)+' кг':e.kind==='time'?'▶':'×'}${s.rpe?' '+rateDot(s.rpe):''}</button>`).join('')}<button class="set" data-add="${i}"><b>+</b>подход</button></div>`}</div>`}).join('')}
  <button class="btn sec" id="woAddEx">+ Упражнение</button>
- <button class="btn" id="woFinish" style="margin:10px 0 ${a.ex.length?10:24}px">${!a.ex.length?'Закрыть тренировку':nx?'Закончить досрочно':'Закончить тренировку ✓'}</button>${a.ex.length?'<button class="btn sec" id="woCancel" style="margin:0 0 24px">Отменить тренировку</button>':''}</div>`;if($('woCancel'))$('woCancel').onclick=woCancel;
+ <button class="btn" id="woFinish" style="margin:10px 0 ${a.ex.length?10:24}px">${!a.ex.length?'Закрыть тренировку':nx?'Закончить досрочно':'Закончить тренировку ✓'}</button>${a.ex.length?'<button class="btn sec" id="woCancel" style="margin:0 0 24px">Отменить тренировку</button>':''}</div>`);if($('woCancel'))$('woCancel').onclick=woCancel;
  $('woClose').onclick=()=>{/* быстрое «Кардио», в котором ничего не сделано: не оставляем висеть. Таймер идёт или на паузе: только сворачиваем */const q=S.active;if(q&&q.quick&&!bike.run&&!(bike.paused>0)&&!q.ex.some(e=>e.sets.some(x=>x.done))&&!(typeof SR==='object'&&SR)){woDrop();return}closeWorkout()};
  $('woFinish').onclick=finishWorkout;
  $('woAddEx').onclick=()=>openPicker(ids=>{ids.forEach(id=>{const i=newItem(id);const k=kindOf(EX(id));S.active.ex.push({id,kind:k,rest:i.rest,target:i.reps,sets:[...Array(k==='cardio'?1:i.sets)].map(()=>({reps:i.reps,w:i.w,done:false}))})});save();renderWo()});
@@ -1310,7 +1331,7 @@ function backKey(){
   if(view!=='sum'){show(view==='rec'?'home':'sum');return true}
   return false}
 try{const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
- if(A)A.addListener('backButton',()=>{if(!backKey())A.minimizeApp?A.minimizeApp():A.exitApp()});
+ if(A){A.addListener('backButton',()=>{if(!backKey())A.minimizeApp?A.minimizeApp():A.exitApp()});A.addListener('appRestoredResult',pickBack)}
  else{/* в браузере держим запасную запись в истории, чтобы «Назад» не выбрасывал из приложения */
   const arm=()=>{try{history.pushState({nf:1},'')}catch(e){}};arm();window.addEventListener('popstate',()=>{if(backKey())arm()})}}catch(e){}
 /* возврат со страницы проверки техники: туда, откуда ушёл */

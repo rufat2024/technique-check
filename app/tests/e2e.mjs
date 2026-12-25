@@ -22,7 +22,7 @@ function ok(c,m){if(!c)throw new Error(m)}
 /* часть теста проверить нельзя (нет WebGL и подобное): пишем это в итог, а не выдаём за полный проход */
 const part=m=>{PART.push(m);console.log('   ◐ проверено не всё:',m)};
 /* новая страница. Ошибки всех страниц, открытых тестом, проверяет test(), сам он их и закрывает */
-async function open(opt,b=browser){const ctx=await b.newContext({viewport:{width:390,height:844},...opt});const pg=await ctx.newPage();pg.setDefaultTimeout(15000);pg.setDefaultNavigationTimeout(30000);pg.errs=[];pg.on('pageerror',e=>pg.errs.push(e.message));OPEN.push(pg);
+async function open(opt,b=browser){const ctx=await b.newContext({viewport:{width:390,height:844},...opt});const pg=await ctx.newPage();pg.setDefaultTimeout(15000);pg.setDefaultNavigationTimeout(30000);pg.errs=[];pg.on('pageerror',e=>pg.errs.push(e.message));/* политика страниц (app/build/csp.mjs) что-то запретила: значит, это не работает и у человека */pg.on('console',m=>{if(/Content Security Policy/.test(m.text()))pg.errs.push(m.text().slice(0,300))});OPEN.push(pg);
  /* после перезагрузки ждём, пока приложение прочитает данные: на медленной машине паузы в 400 мс на это не хватало */const rl=pg.reload.bind(pg);pg.reload=async o=>{const r=await rl(o);await pg.evaluate(()=>typeof storeReady==='object'?Promise.race([storeReady,new Promise(q=>setTimeout(q,5000))]).then(()=>1,()=>1):1).catch(()=>{});return r};if(process.env.CATCH)await catches(pg);
   /* WIDE=0.4: буквы шире, как у шрифтов Linux и части телефонов: ловит вёрстку, которая держится впритык */if(process.env.WIDE)await pg.addInitScript(w=>addEventListener('DOMContentLoaded',()=>document.head.insertAdjacentHTML('beforeend',`<style>body *{letter-spacing:${w}px}</style>`)),process.env.WIDE);return pg}
 /* приложение загрузилось: данные прочитаны и прошли отложенные на 50–120 мс шаги запуска. Первый обход миниатюр (thsync.js, через 0,4 с) снимаем: без синхронизации он пустой, а тест, который её тут же включил, получил бы лишний запрос */
@@ -2010,7 +2010,7 @@ await test('Разбор 5.37: save() пишет на диск пачкой, а 
  const r=await ev(pg,()=>{S.profile.name='Пачка';save();const now=JSON.parse(localStorage.getItem('podhod-v2')||'{}');const before=(now.profile||{}).name;saveFlush();const after=(JSON.parse(localStorage.getItem('podhod-v2')||'{}').profile||{}).name;S.profile.name='После';save();return{before,after}});
  ok(r.after==='Пачка','после записи: '+JSON.stringify(r));await pg.reload();await pg.waitForTimeout(400);ok(await ev(pg,()=>S.profile.name)==='После','перезагрузка потеряла правку')});
 await test('Разбор 5.37: color-mix заменяется преобладающим цветом в старых WebView',async pg=>{
- const f=await ev(pg,async()=>{const CS=CSS.supports;CSS.supports=()=>false;const t=await (await fetch('cmix.js')).text();(0,eval)(t);CSS.supports=CS;return[cmixFix('background:color-mix(in srgb,var(--c) 13%,var(--card))'),cmixFix('color-mix(in srgb,var(--c) 75%,var(--tx))')]});
+ /* eval до первого await: после него политика страницы (app/build/csp.mjs) его уже не пускает */const f=await ev(pg,t=>{const CS=CSS.supports;CSS.supports=()=>false;(0,eval)(t);CSS.supports=CS;return[cmixFix('background:color-mix(in srgb,var(--c) 13%,var(--card))'),cmixFix('color-mix(in srgb,var(--c) 75%,var(--tx))')]},fs.readFileSync(path.join(ROOT,'app/cmix.js'),'utf8'));
  ok(f[0]==='background:var(--card)'&&f[1]==='var(--c)','замена: '+JSON.stringify(f))});
 await test('Ключ 5.41: фото прогресса возвращаются из облака после переустановки, удалённые не возвращаются',async pg=>{
  const r=await ev(pg,async()=>{const px='data:image/jpeg;base64,/9j/4AAQ';
@@ -2062,7 +2062,7 @@ await test('Отчёт 5.44, R7, R8: косой свайп только лист
   const o={side:go(65,320)};await new Promise(q=>setTimeout(q,30));o.down=go(285,340);refreshAll=ra;return o});
  ok(r.side==='0cx'&&r.down==='1home',JSON.stringify(r));
  for(const w of [390,412,480]){await pg.setViewportSize({width:w,height:780});for(const v of ['lib','ref']){await ev(pg,v=>{if(v==='lib')show('lib');else openRef('')},v);await pg.waitForTimeout(400);
-  const h=await ev(pg,()=>[...document.querySelectorAll('[data-fav],[data-rfst]')].filter(e=>{const b=e.getBoundingClientRect();if(!b.width)return false;const t=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);return t&&t.closest('#qaFab')}).length);ok(h===0,v+' '+w+': закрыто звёзд '+h)}}});
+  const h=await ev(pg,()=>[...document.querySelectorAll('[data-fav],[data-rfst]')].filter(e=>{const b=e.getBoundingClientRect();/* звезда под строкой меню и так не видна */if(!b.width||b.y+b.height/2>=document.querySelector('nav').getBoundingClientRect().top)return false;const t=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);return t&&t.closest('#qaFab')}).length);ok(h===0,v+' '+w+': закрыто звёзд '+h)}}});
 await test('Числа 5.39: вес по медиане, обрывки не считаются, одна шкала нормы',async pg=>{
  const r=await ev(pg,()=>{const d=n=>dShift(today(),-n);S.profile.goal='lose';
   S.meas=[{date:d(19),weight:97.4},{date:d(7),weight:99.3},{date:d(6),weight:100.7},{date:d(5),weight:98.5},{date:d(4),weight:98.7},{date:d(1),weight:98.8},{date:d(0),weight:98.6}];
@@ -2969,8 +2969,8 @@ await test('Картинки 6.00: анимация нового упражне�
 await test('Кадры 6.16: в списках у упражнения с анимацией наш неподвижный кадр, он лежит в приложении',async pg=>{
  const r=await ev(pg,()=>({ids:[...EX_ANI],th:thumb(EX('kneepush')),img:EX('kneepush').img||''}));const dir=path.join(ROOT,'app','img');
  const no=r.ids.filter(id=>fs.existsSync(path.join(dir,'an',id+'.webp'))&&!fs.existsSync(path.join(dir,'at',id+'.webp')));ok(!no.length,'нет кадра для списка (запусти python3 app/build/an_thumbs.py): '+no.join());
- /* в «Обновлениях» кнопки «+» нет: она закрывала переключатели; на других экранах «Аккаунта» она на месте */
- await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');ok(!(await pg.isVisible('#qaFab')),'«+» виден в «Обновлениях»');
+ /* 6.30: «+» стоит в строке меню и переключатели «Обновлений» не закрывает, поэтому есть на всех экранах */
+ await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');ok(await pg.isVisible('#qaFab')&&await ev(pg,()=>$('qaFab').getBoundingClientRect().top>=document.querySelector('nav').getBoundingClientRect().top),'в «Обновлениях» «+» нет или он над страницей');
  await ev(pg,()=>meOpen(''));ok(await pg.isVisible('#qaFab'),'«+» пропал вне «Обновлений»');await pg.click('nav [data-v=home]');ok(await pg.isVisible('#qaFab'),'«+» пропал на «Тренировках»');
  ok(r.th.includes('img/at/kneepush.webp')&&!r.th.includes('img/an/'),'список берёт не кадр: '+r.th);ok(r.img!=='Incline_Push-Up','у отжиманий с колен фото другого упражнения');
  await ev(pg,()=>show('lib'));await pg.waitForTimeout(600);

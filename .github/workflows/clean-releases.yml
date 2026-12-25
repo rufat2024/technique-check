@@ -1,0 +1,45 @@
+name: Clean old releases
+# Уборка старых выпусков podhod-1…177 вместе с метками. Запускается только вручную: Actions → Clean old releases → Run workflow.
+# Без слова УДАЛИТЬ в поле ничего не удаляет, только показывает список. Удалённый выпуск вернуть нельзя.
+# Выпуски с 178-го, podhod-develop, podhod-server и всё остальное не трогает.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Напиши УДАЛИТЬ, чтобы удалить. Пусто: только показать список'
+        required: false
+        default: ''
+permissions:
+  contents: write
+concurrency:
+  group: clean-releases
+  cancel-in-progress: false
+jobs:
+  clean:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      CONFIRM: ${{ inputs.confirm }}
+      LAST: 177
+    steps:
+      - name: Старые выпуски
+        run: |
+          set -euo pipefail
+          # только метки вида podhod-<число> с числом не больше LAST
+          pick() { grep -E '^podhod-[0-9]+$' | awk -F- -v m="$LAST" '$2+0 >= 1 && $2+0 <= m' | sort -t- -k2 -n; }
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name' > all.txt
+          pick < all.txt > del.txt || true
+          echo "Всего выпусков: $(wc -l < all.txt), старых: $(wc -l < del.txt)"
+          cat del.txt
+          if [ "$CONFIRM" != "УДАЛИТЬ" ]; then echo "::notice::Ничего не удалено: старых выпусков $(wc -l < del.txt). Чтобы удалить, запусти ещё раз и напиши УДАЛИТЬ"; exit 0; fi
+          # страховка: нынешний выпуск должен быть новее границы, иначе людям нечего будет скачать
+          NOW=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name); echo "Нынешний выпуск: $NOW"
+          case "$NOW" in podhod-[0-9]*) ;; *) echo "Нынешний выпуск не podhod-<число>, останавливаюсь"; exit 1;; esac
+          test "${NOW#podhod-}" -gt "$LAST"
+          while read -r T; do gh release delete "$T" --yes --cleanup-tag < /dev/null; echo "удалён $T"; sleep 1; done < del.txt
+          # метки, у которых выпуска не было
+          gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/podhod-" --jq '.[].ref' | sed 's#refs/tags/##' | pick > tags.txt || true
+          while read -r T; do gh api -X DELETE "repos/$GH_REPO/git/refs/tags/$T" < /dev/null; echo "удалена метка $T"; done < tags.txt
+          echo "::notice::Готово, удалено выпусков: $(wc -l < del.txt)"
