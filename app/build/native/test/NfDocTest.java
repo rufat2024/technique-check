@@ -20,6 +20,7 @@ public class NfDocTest {
         for (String m : new String[] { "application/json", "text/*", "application/octet-stream" }) assertTrue(m, Arrays.asList(NfDoc.mimes("json")).contains(m));
         for (String m : new String[] { "text/*", "text/comma-separated-values", "application/vnd.ms-excel", "application/octet-stream" }) assertTrue(m, Arrays.asList(NfDoc.mimes("csv")).contains(m));
         assertArrayEquals(NfDoc.mimes("json"), NfDoc.mimes(null));
+        assertArrayEquals(NfDoc.mimes("csv"), NfDoc.mimes("table"));
         /* ни камеры, ни картинок в списке нет */
         for (String k : new String[] { "json", "csv" }) for (String m : NfDoc.mimes(k)) assertTrue(m, m.startsWith("text/") || m.startsWith("application/"));
     }
@@ -46,6 +47,13 @@ public class NfDocTest {
         assertEquals("", NfDoc.text(new byte[0]));
         assertEquals("", NfDoc.text(new byte[] { (byte) 0xEF, (byte) 0xBB, (byte) 0xBF }));
         assertEquals("a\uFFFD", NfDoc.text(new byte[] { 'a', (byte) 0xFF }));
+    }
+
+    /* таблица, сохранённая в Excel как «Текст Юникод» */
+    @Test public void utf16() {
+        String s = "Дата;Жим";
+        assertEquals(s, NfDoc.text(("\uFEFF" + s).getBytes(StandardCharsets.UTF_16LE)));
+        assertEquals(s, NfDoc.text(("\uFEFF" + s).getBytes(StandardCharsets.UTF_16BE)));
     }
 
     @Test public void fileName() {

@@ -138,10 +138,12 @@ function sleepOut(n) {
 }
 /* пульс покоя: старые версии подставляли минимум по тренировке */
 function restOut(x) { const r = x.rest || null; if (!r) return null; if (x.cover == null && (r > 90 || r >= x.avg - 3)) return null; return r; }
+/* откуда тренировка перенесена (app/imp.js): первая буква метки */
+const IMP_SRC = { s: 'Strong', h: 'Hevy' };
 function histView(s, days, to) {
   const from = to ? dayBack(to, days) : ymdIn(s, Date.now() - days * 864e5);
   return (s.hist || []).filter(h => h.date >= from && (!to || h.date <= to)).map(h => ({
-    date: h.date, day: DAYN[(new Date(h.date + 'T12:00').getDay() + 6) % 7], title: h.title, note: h.note || undefined, minutes: Math.round((h.dur || 0) / 60), heart_rate_avg: h.hrAvg, heart_rate_max: h.hrMax, kcal: h.kcal, km: h.km || undefined,
+    date: h.date, day: DAYN[(new Date(h.date + 'T12:00').getDay() + 6) % 7], title: h.title, note: h.note || undefined, minutes: Math.round((h.dur || 0) / 60), heart_rate_avg: h.hrAvg, heart_rate_max: h.hrMax, kcal: h.kcal || undefined, km: h.km || undefined, imported_from: IMP_SRC[String(h.imp || '')[0]],
     exercises: (h.ex || []).map(e => ({ id: e.id, name: exOf(s, e.id).n, target: e.target, all_sets_clean: !!e.full, programme_stage: e.pg && PG_ST[e.pg.k] ? PG_ST[e.pg.k][0] : undefined, effort_1_10: e.rate, sets: e.sets.map(x => (x.w < 0 ? `${x.reps} (помощь тренажёра ${-x.w}кг)` : x.w ? `${x.reps}×${x.w}кг` : `${x.reps}`) + (x.l >= 0 && x.r >= 0 && x.l !== x.r && (x.l > 0 && x.r > 0 ? Math.min(x.l, x.r) : Math.max(x.l, x.r)) === x.reps ? ` (левой ${x.l}, правой ${x.r})` : '') + (x.rpe ? ` (тяжесть ${x.rpe}/10)` : '')).join(', '), rest_plan_sec: e.rp, rest_after_set_sec: e.sets.some(x => x.rs >= 0) ? e.sets.map(x => x.rs >= 0 ? x.rs : null) : undefined, km: e.km })),
   }));
 }
@@ -164,7 +166,8 @@ function snapshotForAI(s) {
 }
 
 /* ---------- программа на недели (расчёт в app/progc.js, один с приложением) ---------- */
-const progDays = s => (s.hist || []).filter(h => h && pgCounts(h, s.week, id => { const E = exOf(s, id); return E.t === 'stretch' ? 'cardio' : E.k || (E.t === 'cardio' && E.p === 'bike' ? 'cardio' : 'reps'); })).map(h => h.date);
+/* перенесённое из другого приложения (h.imp) недели идущей программы не двигает: так же считает приложение (pgDays) */
+const progDays = s => (s.hist || []).filter(h => h && !(h.imp && h.date >= (((s.settings || {}).prog || {}).cur || {}).s) && pgCounts(h, s.week, id => { const E = exOf(s, id); return E.t === 'stretch' ? 'cardio' : E.k || (E.t === 'cardio' && E.p === 'bike' ? 'cardio' : 'reps'); })).map(h => h.date);
 const progPz = s => { const L = ((s.settings || {}).care || {}).pz; return Array.isArray(L) ? L : []; };
 function progView(s, hist) {
   const c = (pgFix((s.settings || {}).prog) || {}).cur; if (!c) return undefined; const td = ymdIn(s), D = progDays(s), W = pgWalk(c, D, progPz(s), td), k = pgSchNow(c.n, pgWhoOf(s, td), W, D, td)[W.w - 1];

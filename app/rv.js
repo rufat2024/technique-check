@@ -4,7 +4,7 @@
    Хеши содержимого лежат только на телефоне (S._rv), на сервер не уходят.
    Тип: h тренировка (ключ id), f запись еды (id, день входит в содержимое: перенос = правка), m замер (дата), n заметка (ключ). */
 const RV_KEEP_DAYS=120;
-function rvHash(x){const j=JSON.stringify(x,(k,v)=>k==='mt'||k==='kcalSrc'||k==='wc'?undefined:v)||'';let h=5381;for(let i=0;i<j.length;i++)h=(h*33+j.charCodeAt(i))|0;return h}
+function rvHash(x){const j=JSON.stringify(x,(k,v)=>k==='mt'||k==='kcalSrc'||k==='wc'||k==='imp'||k==='im'/* метка переноса у каждого телефона своя */?undefined:v)||'';let h=5381;for(let i=0;i<j.length;i++)h=(h*33+j.charCodeAt(i))|0;return h}
 const rvIdH=h=>h.id||(h.ts?String(h.ts):h.date+'|'+h.title);
 /* все записи состояния: [тип, ключ, объект для mt, что хешировать] */
 function rvList(s){const L=[];
@@ -128,7 +128,7 @@ function rvPost(m,server,local){const tomb=m.tomb||{};const fmt=m.fmt||{};
  if(m.food){if(Array.isArray(m.food.ref))m.food.ref=m.food.ref.filter(o=>!(o&&o.n&&rvDead(tomb,'fr',rvLow(o.n),o.mt)));
   if(Array.isArray(m.food.star))m.food.star=m.food.star.filter(o=>!(o&&o.n&&rvDead(tomb,'fs',(o.t||'')+'|'+rvLow(o.n),o.mt)))}
  /* 6.31: программу на недели складываем по частям (progc.js): целиком победил бы более свежий кусок, и программа с другого телефона пропала бы */
- {const v=s=>pgFix((s.settings||{}).prog),t=s=>+(s.fmt||{})['s:prog']||0,a=v(server),b=v(local);if(a&&b){const c=(m.settings.care||{}).pz,D=(m.hist||[]).filter(h=>pgCounts(h,m.week,wkKind)).map(h=>h.date);
+ {const v=s=>pgFix((s.settings||{}).prog),t=s=>+(s.fmt||{})['s:prog']||0,a=v(server),b=v(local);if(a&&b){const c=(m.settings.care||{}).pz,D=(m.hist||[]).filter(h=>!h.imp&&pgCounts(h,m.week,wkKind)).map(h=>h.date);
   m.settings.prog=pgMerge(a,b,t(server),t(local),(c0,w)=>pgBrief(c0,w,D,Array.isArray(c)?c:[],pgWhoOf(m,today())));delete tomb['s:prog'];const at=Math.max(t(server),t(local));if(at)fmt['s:prog']=at}}
  if(server.exg||local.exg)m.exg=rvMergeObjs('eg',egFix(server.exg),egFix(local.exg),o=>o.id,tomb);
  if(Array.isArray(m.fav))m.fav=m.fav.filter(id=>!rvDead(tomb,'fv',String(id),fmt['fv:'+id]));
