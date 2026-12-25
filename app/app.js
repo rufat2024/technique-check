@@ -235,7 +235,7 @@ document.querySelectorAll('.full,.sheet').forEach(WIN.watch);
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='6.31';
+const APP_VER='6.32';
 function sheet(html,onReady){ASK_R=null;sheetGone();{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -550,7 +550,7 @@ function editItem(i,done){const E=EX(i.ex);const k=kindOf(E);
 
 /* ================= УПРАЖНЕНИЯ ================= */
 const LF={q:'',fav:false,t:[],eq:[],m:[]};
-function libFilter(list,f){const qt=libQt(f.q);return list.filter(e=>{const hay=libHay(e);return qt.every(t=>libTok(hay,t))}).filter(e=>(!f.fav||S.fav.includes(e.id))&&(!f.own||e.custom)&&(!f.mine||eqOk(e))&&(!f.t.length||f.t.includes(e.t))&&(!(f.eq.length||(f.mc||[]).length)||e.eq.some(x=>f.eq.includes(x))||(f.mc||[]).includes(e.mc))&&(!f.m.length||e.m.concat(e.m2||[]).some(x=>f.m.includes(x))))}
+function libFilter(list,f){const L=list.filter(e=>(!f.fav||S.fav.includes(e.id))&&(!f.own||e.custom)&&(!f.mine||eqOk(e))&&(!f.t.length||f.t.includes(e.t))&&(!(f.eq.length||(f.mc||[]).length)||e.eq.some(x=>f.eq.includes(x))||(f.mc||[]).includes(e.mc))&&(!f.m.length||e.m.concat(e.m2||[]).some(x=>f.m.includes(x))));return libQt(f.q).length?libRank(L,f.q):L}
 function libRow(e,pickSel){return`<div class="exr" data-ex="${e.id}" ${pickSel?'data-pk="'+e.id+'"':''} style="cursor:pointer"><div class="th">${thumb(e)}</div><div class="sp"><h3>${esc(e.n)}</h3><div class="mut sm">${esc(mnames(e))}</div><div style="margin-top:3px">${lvl(e.lv)} <span class="mut xs">${esc(eqNames(e).join(', '))}</span>${e.custom?' <span class="xs myxt">своё</span>':''}${invLimit(e).length?' <span class="xs" style="color:var(--warn)">⚠ '+invLimit(e).join(', ').toLowerCase()+'</span>':''}</div></div>${pickSel?`<span class="chk ${pickSel.has(e.id)?'on':''}">${pickSel.has(e.id)?'✓':''}</span>`:''}<button class="star ${S.fav.includes(e.id)?'on':''}" data-fav="${e.id}">★</button></div>`}
 /* выбранный фильтр называет себя («Грудь +2»), крестик снимает только его */
 function libControls(f){const nm=(k,v)=>k==='t'?TYPES[v]:k==='eq'?EQUIP[v]||MACH[v]:(MUS[v]||{}).n;const lb=(k,d)=>{const L=k==='eq'?f.eq.concat(f.mc||[]):f[k];return L.length?`${esc(String(nm(k,L[0])||d))}${L.length>1?' +'+(L.length-1):''} <span data-fx="${k}" style="margin-left:2px;opacity:.75">×</span>`:d};

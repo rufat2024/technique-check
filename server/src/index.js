@@ -12,6 +12,7 @@ import { dtDiff, dtApply, dtSum, dtLog, dtChain } from './delta.js';
 import { allow } from './rate.js';
 import { recoveryPct } from './recov.js';
 import { PG_ST, pgDay, pgMon, pgFix, pgCounts, pgWalk, pgWhoOf, pgSch, pgClose, pgSchNow, pgBack } from './progc.js';
+import { ffFind } from './find.js';
 import { ARGS, PROG, clean, setting, fresh, mergeObj, field, PROFILE, GOALS } from './check.js';
 
 const CORS = {
@@ -272,10 +273,13 @@ async function callTool(env, name, a = {}) {
     a = clean(name, a, {});
     /* свои упражнения пользователя идут в конце с пометкой custom, если он не выключил «Свои упражнения» → «Читать» */
     let mine = []; try { const { state } = await loadState(env); if (state && (state.share || {}).ex !== false) mine = (Array.isArray(state.custom) ? state.custom : []).filter(e => e && e.id && e.n); } catch (e) {}
-    const w = lowRu(a.search).split(/\s+/).filter(Boolean), f = e => (!a.muscle || (e.m || []).concat(e.m2 || []).includes(a.muscle)) && (!a.equipment || (e.eq || []).includes(a.equipment)) && w.every(q => lowRu(e.n + ' ' + (e.aka || '')).includes(q));
+    const w = lowRu(a.search).split(/\s+/).filter(Boolean), f = e => (!a.muscle || (e.m || []).concat(e.m2 || []).includes(a.muscle)) && (!a.equipment || (e.eq || []).includes(a.equipment)) ;
+    /* сначала по точности, как в приложении (формы слов, вторые имена, опечатки), потом совпадения внутри слова */
+    const byQ = L => { L = L.filter(f); if (!w.length) return L; const R = ffFind(a.search, L.map(e => ({ n: String(e.n), al: String(e.aka || '').split(',').join(';') + (e.sy ? ';' + e.sy : ''), e })), { ex: 1, soft: false }).map(x => x.e), S = new Set(R);
+      return R.concat(L.filter(e => !S.has(e) && w.every(q => lowRu(e.n + ' ' + (e.aka || '') + ' ' + (e.sy || '')).includes(q)))); };
     /* без фильтра кратко: полный список это почти 100 КБ, программы ИИ такие ответы обрезают */
     const any = a.muscle || a.equipment || w.length, brief = e => ({ id: e.id, name: e.n, muscle: mName((e.m || [])[0]), assist: e.asst ? true : undefined });
-    return (a.mine ? [] : LIB.filter(f).map(e => (any ? exView(e) : brief(e)))).concat(mine.filter(f).map(e => exView(e, true)));
+    return (a.mine ? [] : byQ(LIB).map(e => (any ? exView(e) : brief(e)))).concat(byQ(mine).map(e => exView(e, true)));
   }
   const s = await needState(env);
   /* что Rufat разрешил показывать Claude (галочки в приложении) */
@@ -467,7 +471,7 @@ async function callTool(env, name, a = {}) {
     }
     case 'get_nutrition': { need('food'); const f = s.food || {}; const from = a.to ? dayBack(a.to, a.days || 14) : ymdIn(s, Date.now() - (a.days || 14) * 864e5);
       const all = Object.keys(f.days || {}).filter(d => d >= from && (!a.to || d <= a.to)).sort().map(d => { const x = f.days[d]; const it = x.items || [];
-        return { date: d, kcal: Math.round(it.reduce((q, i) => q + (+i.kcal || 0), 0)), protein_g: Math.round(it.reduce((q, i) => q + (+i.p || 0), 0)), fat_g: Math.round(it.reduce((q, i) => q + (+i.f || 0), 0)), carbs_g: Math.round(it.reduce((q, i) => q + (+i.c || 0), 0)), water_ml: (x.water || 0) + Math.round(it.reduce((q, i) => q + (/^(чай|кофе|капучино|латте|эспрессо|американо|раф|какао|сок|компот|морс|кола|лимонад|квас|энергетик|смузи|молочный коктейль|кефир|молоко|айран|вода|изотоник|холодный чай)/i.test(String(i.n || '').trim()) ? (+i.g || 0) : 0), 0)), fiber_g: x.nx ? x.nx.fb : undefined, sugar_g: x.nx ? x.nx.sg : undefined, salt_g: x.nx ? x.nx.sl : undefined, no_data_items: x.nx && x.nx.un ? x.nx.un : undefined, items: it.map(i => ({ time: i.t, name: i.n, kcal: i.kcal, protein_g: i.p || 0, fat_g: i.f, carbs_g: i.c, grams: i.g })) }; });
+        return { date: d, kcal: Math.round(it.reduce((q, i) => q + (+i.kcal || 0), 0)), protein_g: Math.round(it.reduce((q, i) => q + (+i.p || 0), 0)), fat_g: Math.round(it.reduce((q, i) => q + (+i.f || 0), 0)), carbs_g: Math.round(it.reduce((q, i) => q + (+i.c || 0), 0)), water_ml: (x.water || 0) + Math.round(it.reduce((q, i) => q + (/^(чай|кофе|капучино|латте|эспрессо|американо|раф|какао|сок|компот|морс|кола|лимонад|квас|энергетик|смузи|молочный коктейль|кефир|молоко|айран|вода|изотоник|холодный чай|тан|кисель|йогурт (высокобелковый )?питьевой|протеиновый коктейль|пиво безалк[а-яё]*)(?![а-яё])/i.test(String(i.n || '').trim()) ? (+i.g || 0) : 0), 0)), fiber_g: x.nx ? x.nx.fb : undefined, sugar_g: x.nx ? x.nx.sg : undefined, salt_g: x.nx ? x.nx.sl : undefined, no_data_items: x.nx && x.nx.un ? x.nx.un : undefined, items: it.map(i => ({ time: i.t, name: i.n, kcal: i.kcal, protein_g: i.p || 0, fat_g: i.f, carbs_g: i.c, grams: i.g })) }; });
       const fs = (s.settings || {}).fast, P = page(all, x => x.date), days = P.list;
       return { goals_per_day: f.goals && (f.goals.kcal || f.goals.p || f.goals.water) ? { kcal: f.goals.kcal || null, protein_g: f.goals.p || null, fat_g: f.goals.f || null, carbs_g: f.goals.c || null, water_ml: f.goals.water || null, note: 'null = считает приложение из профиля' } : 'считает приложение из профиля', fasting: fs && fs.on ? { fast_hours: fs.h || 16, eating_window_start: fs.s || '12:00', eating_window_hours: 24 - (fs.h || 16) } : undefined, next_to: P.next_to, more: P.more, days, note: days.length ? undefined : 'Записей пока нет: дневник ведётся в приложении (Главная → Питание).' }; }
     case 'get_habits': { if (s.share && s.share.habits === false) throw new Error(OFF); const L = habView(s, sh); return L.length ? { days: L, note: 'pts: +1 за полезную, −1 за вредную (алкоголь −2)' } : { empty: true, hint: 'Данных пока нет: приложение начнёт считать привычки после обновления и синхронизации.' }; }

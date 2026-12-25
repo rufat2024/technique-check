@@ -90,8 +90,8 @@ async function hbgSync0(P){try{
   {const st=await P.status(),dev=S.settings.hrDevice||'',mac=hbgMac();/* служба работает с адресом прежнего устройства */const other=st.running&&mac&&mac!==dev;
    if(st.running&&(!hbgOn()||other)){await P.stop();hbgMac('')}if(hbgOn()&&(!st.running||other))await P.start({deviceId:dev});if(hbgOn())hbgMac(dev)}
   /* 5.21: пакетами с подтверждением. Служба удаляет замеры из файла только после ack, то есть после того, как они сохранены здесь */
-  let n=0,tot=0,old=false;for(let pass=0;pass<20;pass++){const r=await P.take({max:5000});const A=(r&&r.samples)||[];if(r&&r.full&&pass===0){hrdLog('фон: память службы заполнена, забираю');}
-   if(A.length){const o=hrOwn();const have=new Set(o.map(x=>Math.floor(x[0]/60))),y=Date.parse(isoDay(dAgo(1)))/1000;A.forEach(x=>{const s=+x[0],v=+x[1];if(!(s>0)||!(v>=25&&v<=240))return;const k=Math.floor(s/60);if(have.has(k))return;have.add(k);o.push([Math.round(s),v]);n++;if(s<y)old=true});
+  let n=0,tot=0,old=false,all=null;for(let pass=0;pass<20;pass++){const r=await P.take({max:5000});const A=(r&&r.samples)||[];if(r&&r.full&&pass===0){hrdLog('фон: память службы заполнена, забираю');}
+   if(A.length){/* 6.32: между пачками держим непрореженный набор: день на стыке двух пачек считался по прореженному началу и терял свой максимум */const o=all=all||hrOwn().slice();hcState().own=o;const have=new Set(o.map(x=>Math.floor(x[0]/60))),y=Date.parse(isoDay(dAgo(1)))/1000;A.forEach(x=>{const s=+x[0],v=+x[1];if(!(s>0)||!(v>=25&&v<=240))return;const k=Math.floor(s/60);if(have.has(k))return;have.add(k);o.push([Math.round(s),v]);n++;if(s<y)old=true});
     /* дни считаем по полному набору и только потом прореживаем: за неделю без приложения копится до 10 000 замеров */
     o.sort((a,b)=>a[0]-b[0]);try{hrOwnDays()}catch(e){}hcState().own=hrOwnTrim(o);tot+=A.length;saveSoft();if(typeof saveFlush==='function')saveFlush();/* ack только после того, как запись точно легла на диск (п. 5) */if(!(await lastSaved))break}
    if(r&&r.upto>0&&P.ack)await P.ack({upto:r.upto});if(!(r&&r.more))break}

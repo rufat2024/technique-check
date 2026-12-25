@@ -10,6 +10,10 @@
    справочник NookFit); v — версия записи. Версия всего справочника — отпечаток его содержимого. */
 /* CAT_KINDS — порядок строк на экране; CAT_APPLY — порядок наложения: инвентарь первым, упражнения ссылаются на него, комплексы на упражнения */
 const CAT_KEY='nf-cat',CAT_FMT=1,CAT_KINDS=['food','ex','cx','eq'],CAT_APPLY=['eq','food','ex','cx'];
+/* 6.32: версия программы, при которой копия скачана (av). Копия от прошлой версии старше зашитого: она только добавляет новое, исправленные числа не затирает.
+   Совпадает с APP_VER (app.js грузится позже), это проверяет тест */
+const CAT_APP='6.32';
+const catUse=(k,q)=>catApply(k,q.items,q.av!==CAT_APP);
 /* сколько записей каждого справочника эта версия программы не поняла и пропустила (им нужна программа новее) */
 const CAT_SKIP={};
 const CAT_NAME={food:['🥗','Питание','#f5a623',['продукт','продукта','продуктов']],ex:['🏋️','Упражнения','#5b6cf0',['упражнение','упражнения','упражнений']],cx:['📋','Комплексы','#9d7bff',['комплекс','комплекса','комплексов']],eq:['🔧','Инвентарь','#19b5a5',['позиция','позиции','позиций']]};
@@ -34,7 +38,7 @@ function catCleanEx(x){if(!x||typeof x!=='object')return null;const id=catStr(x.
  if(/^u/.test(id)&&!CAT_BAKED.ex.has(id))return null;/* id на «u» заняты своими упражнениями */
  const n=catStr(x.n,80),m=catKeys(x.m,MUS),m2=catKeys(x.m2||[],MUS),eq=catKeys(x.eq,EQUIP);if(!n||!m||!m2||!eq||!eq.length||!Object.prototype.hasOwnProperty.call(TYPES,x.t))return null;
  const o={id,n,t:x.t,eq,m,m2,lv:catNum(x.lv,1,3)||1,tips:catList(x.tips,400,12),bad:catList(x.bad,400,12)};
- if(x.k==='reps'||x.k==='time'||x.k==='cardio')o.k=x.k;const aka=catStr(x.aka,120);if(aka)o.aka=aka;
+ if(x.k==='reps'||x.k==='time'||x.k==='cardio')o.k=x.k;const aka=catStr(x.aka,120);if(aka)o.aka=aka;const sy=catStr(x.sy,200);if(sy)o.sy=sy;
  if(typeof x.p==='string'&&typeof POSE!=='undefined'&&POSE[x.p])o.p=x.p;if(typeof x.w==='string'&&/^[a-z]{1,12}$/.test(x.w))o.w=x.w;if(typeof x.chk==='string'&&/^[a-z]{1,20}$/.test(x.chk))o.chk=x.chk;
  /* фото: известное приложению (в APK лежит не каждое, mediaIsPh) или то, что сервер обещает отдать (ph) — тогда оно подгрузится по требованию */
  if(typeof x.img==='string'&&(CAT_BAKED.img.has(x.img)||(x.ph===1&&/^[A-Za-z0-9_.\-]{1,80}$/.test(x.img)&&!x.img.includes('..'))))o.img=x.img;if(x.one===true||x.one===1)o.one=true;if(x.alt===true||x.alt===1)o.alt=true;if(x.mc!=null&&x.mc!==''){if(typeof x.mc==='string'&&typeof MACH!=='undefined'&&Object.prototype.hasOwnProperty.call(MACH,x.mc))o.mc=x.mc;else return null}/* незнакомый тренажёр: без него упражнение показалось бы доступным с любым */
@@ -73,19 +77,21 @@ function catApplyEq(items,r){const set=(d,k,v)=>{if(d[k]===v)return 0;const nw=!
   if(o.gym)addTo(EQ_GYM,o.id);
   if(o.ph){CAT_MEDIA.add(o.ph);if(EQ_PH[o.id]!==o.ph){EQ_PH[o.id]=o.ph;c=c||1}}
   if(c===2)r.add++;else if(c===1)r.upd++})}
-/* наложить справочник на то, что в памяти. Возвращает, сколько записей добавлено (add), обновлено (upd) и пропущено как непонятные (skip) */
-function catApply(kind,items){const r={add:0,upd:0,skip:0};if(!Array.isArray(items))return r;const put=(old,o)=>{if(old){if(JSON.stringify(Object.assign({},old,o))!==JSON.stringify(old)){Object.assign(old,o);r.upd++}return true}return false};
+/* клетчатку, сахар и соль дневник берёт из NUT_BASE (nutri.js) по названию */
+function catNut(o){if(typeof NUT_BASE!=='undefined'&&o.fb!=null&&o.sg!=null&&o.sl!=null)NUT_BASE.set(fnorm(o.n),{fb:o.fb,sg:o.sg,sl:o.sl})}
+/* наложить справочник на то, что в памяти. onlyNew — только добавить чего нет. Возвращает, сколько записей добавлено (add), обновлено (upd) и пропущено как непонятные (skip) */
+function catApply(kind,items,onlyNew){const r={add:0,upd:0,skip:0};if(!Array.isArray(items))return r;const put=(old,o)=>{if(old&&onlyNew)return true;if(old){if(JSON.stringify(Object.assign({},old,o))!==JSON.stringify(old)){Object.assign(old,o);r.upd++}return true}return false};
  if(kind==='ex'){const X=typeof LIB_EXTRA!=='undefined'?LIB_EXTRA:null,by=new Map(catAllEx().map(e=>[e.id,e]));
   items.forEach(x=>{const o=catCleanEx(x);if(!o){r.skip++;return}catMediaNote(x,o);if(put(by.get(o.id),o))return;if(!X)return;X.push(o);by.set(o.id,o);if(typeof ALLX!=='undefined')ALLX.push(o);r.add++});catMediaSync();
   if(typeof libFix==='function')try{libFix()}catch(e){}}
  else if(kind==='cx'){const ids=new Set(catAllEx().map(e=>e.id)),by=new Map(TEMPLATES.map(t=>[catCxId(t),t]));
   items.forEach(x=>{const o=catCleanCx(x,id=>ids.has(id));if(!o){r.skip++;return}const old=by.get(o.id);if(old){const c=Object.assign({},o);delete c.id;if(put(old,c))return}TEMPLATES.push(o);by.set(o.id,o);r.add++})}
  else if(kind==='food'&&typeof FOOD_DB!=='undefined'){const by=new Map(FOOD_DB.map(x=>[catFoodId(x),x]));
-  items.forEach(x=>{const o=catCleanFood(x);if(!o){r.skip++;return}const id=o.id;delete o.id;const old=by.get(id);if(old){if(!old.al)delete o.al;put(old,o);CAT_FID.set(old,id);return}CAT_FID.set(o,id);FOOD_DB.push(o);by.set(id,o);r.add++});if(typeof refDbReset==='function')refDbReset()/* имена могли поменяться: указатель базы собрать заново */}
- else if(kind==='eq'&&typeof MACH_REF!=='undefined')catApplyEq(items,r);
+  items.forEach(x=>{const o=catCleanFood(x);if(!o){r.skip++;return}const id=o.id;delete o.id;if(typeof FOOD_WAS!=='undefined'&&catHas(FOOD_WAS,o.n))return;/* повтор убран, а в скачанной раньше копии он ещё есть */const old=by.get(id);if(old){if(!o.al)delete o.al;/* пустое не стирает зашитое */if(!onlyNew)catNut(o);put(old,o);CAT_FID.set(old,id);return}CAT_FID.set(o,id);catNut(o);FOOD_DB.push(o);by.set(id,o);r.add++});if(typeof refDbReset==='function')refDbReset()/* имена могли поменяться: указатель базы собрать заново */}
+ else if(kind==='eq'&&typeof MACH_REF!=='undefined')catApplyEq(onlyNew?items.filter(x=>!(x&&(x.k==='grp'?catHas(MACH_GRP,x.id):catHas(EQUIP,x.id)||MACH_REF.some(m=>m.id===x.id)))):items,r);
  CAT_SKIP[kind]=r.skip;return r}
 function catLate(){try{mediaPrefetch();document.addEventListener('visibilitychange',()=>{if(!document.hidden)mediaPrefetch()});if(typeof save==='function'){const sv=save;save=function(){const r=sv.apply(this,arguments);mediaPrefetch(5000);return r}}}catch(e){}
- try{catMediaSync();const c=catRead();if(c.food&&c.food.fmt===CAT_FMT)catApply('food',c.food.items)}catch(e){}}
+ try{catMediaSync();const c=catRead();if(c.food&&c.food.fmt===CAT_FMT)catUse('food',c.food)}catch(e){}}
 
 /* ===== Картинки и анимации по требованию (6.00) =====
    Справочник с сервера говорит, у каких упражнений есть анимация (an), рисунок (art) и фото (ph). Если такого файла
@@ -136,4 +142,4 @@ function mediaProbe(){return new Promise(res=>{if(MEDIA_LOCAL!==null)return res(
 function mediaPrefetch(ms){clearTimeout(MEDIA_PF);MEDIA_PF=setTimeout(async()=>{if(MEDIA_RUN)return;MEDIA_RUN=true;try{if(await mediaProbe())return;
   for(const id of mediaMine()){if(!mediaIsAn(id))continue;const p='img/an/'+id+'.webp';if(MEDIA_URL.has(p)||MEDIA_SKIP.has(p))continue;try{await mediaGet(p)}catch(e){if(e&&e.message==='wifi')return;MEDIA_SKIP.add(p)}}}catch(e){}finally{MEDIA_RUN=false}},ms==null?4000:ms)}
 /* при запуске: инвентарь, упражнения и комплексы накладываются сразу (до того, как приложение соберёт свои списки), питание — когда загрузится его база (catLate) */
-{const c=catRead();try{if(c.eq&&c.eq.fmt===CAT_FMT)catApply('eq',c.eq.items);if(c.ex&&c.ex.fmt===CAT_FMT)catApply('ex',c.ex.items);if(c.cx&&c.cx.fmt===CAT_FMT)catApply('cx',c.cx.items)}catch(e){}}
+{const c=catRead();try{if(c.eq&&c.eq.fmt===CAT_FMT)catUse('eq',c.eq);if(c.ex&&c.ex.fmt===CAT_FMT)catUse('ex',c.ex);if(c.cx&&c.cx.fmt===CAT_FMT)catUse('cx',c.cx)}catch(e){}}

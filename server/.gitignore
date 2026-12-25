@@ -4,3 +4,4 @@ src/data.js
 .dev.vars
 src/cat.js
 src/progc.js
+src/find.js

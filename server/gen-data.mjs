@@ -6,6 +6,9 @@ fs.writeFileSync(path.join(here,'src','data.js'),out);console.log('server/src/da
 /* 6.31: расчёт программы на недели один на приложение и сервер */
 fs.writeFileSync(path.join(here,'src','progc.js'),'/* Собрано gen-data.mjs из app/progc.js, руками не править. */\n'+fs.readFileSync(path.join(app,'progc.js'),'utf8')+'\nexport {PG_N,PG_ST,pgOkD,pgDay,pgMon,pgFix,pgCounts,pgWalk,pgWhoOf,pgSch,pgClose,pgSchNow,pgMerge,pgBack};\n');
 
+/* 6.32: поиск один на приложение и сервер */
+fs.writeFileSync(path.join(here,'src','find.js'),'/* Собрано gen-data.mjs из app/find.js, руками не править. */\n'+fs.readFileSync(path.join(app,'find.js'),'utf8')+'\nexport {ffFind};\n');
+
 /* ===== Общие справочники для приложения (5.99): server/src/cat.js =====
    Собираются из тех же файлов приложения, что зашиты в APK: питание (fooddb.js + nutdb.js), упражнения (data.js + lib.js),
    готовые комплексы (data.js), инвентарь и тренажёры (data.js, с 6.15). Телефон сверяет отпечаток (v) и скачивает справочник, только когда он изменился.
@@ -18,7 +21,7 @@ const D=new Function(rd('data.js').replace("'use strict';",'')+'\n'+rd('lib.js')
 const fnorm=t=>String(t).toLowerCase().replace(/ё/g,'е').trim();
 const uniq=(items,what)=>{const s=new Set();items.forEach(x=>{if(!/^[a-z][a-z0-9_]*$/.test(x.id))throw new Error(what+': плохой id «'+x.id+'»');if(s.has(x.id))throw new Error(what+': повтор id «'+x.id+'»');s.add(x.id)});return items};
 const pick=(o,keys)=>{const r={};keys.forEach(k=>{if(o[k]!==undefined&&o[k]!==''&&o[k]!==null)r[k]=o[k]});return r};
-const exKeys=['id','n','aka','t','eq','m','m2','lv','k','p','w','chk','img','one','alt','asst','w0','stp','mc','tips','bad','src','v'];
+const exKeys=['id','n','aka','sy','t','eq','m','m2','lv','k','p','w','chk','img','one','alt','asst','w0','stp','mc','tips','bad','src','v'];
 /* у упражнений по очереди на каждую сторону (alt) пометку one не шлём: версия 6.25 знает только её и вдвое занизила бы поднятый вес */
 const noOne=e=>{if(e.alt)delete e.one;return e};
 const ex=uniq(D.LIB.map(e=>pick({...e,img:e.img||D.IMG[e.id]},exKeys)).concat(D.LIB_GYM.map(e=>pick(e,exKeys)),D.LIB_EXTRA.map(e=>pick(e,exKeys))).map(noOne),'упражнения');
