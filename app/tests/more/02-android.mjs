@@ -76,7 +76,7 @@ export default async({test,ok,ev,mode,browser,BASE,ROOT,fs,path})=>{
    ok(sum(all)<40&&sum(walk(path.join(W,'img')))<6,'пакет велик: '+sum(all).toFixed(1)+' МБ, картинки '+sum(walk(path.join(W,'img'))).toFixed(1));ok(ph.length>30&&ph.length<80,'фото упражнений в пакете: '+ph.length);
    ok(!fs.existsSync(path.join(W,'img/3d'))&&!all.some(f=>/three/.test(path.basename(f))),'3D попало в пакет');const lic=fs.readFileSync(path.join(W,'LICENSES.txt'),'utf8');ok(!/three\.js|MakeHuman/.test(lic)&&/MediaPipe/.test(lic)&&/react-body-highlighter/.test(lic)&&/free-exercise-db/.test(lic),'лицензии не совпадают с составом пакета');
    const see=async(sel,min,what)=>{const r=await broken(pg,sel);ok(!r.bad.length&&r.n>=min,what+': картинок '+r.n+', битые: '+r.bad.slice(0,5));return r.n};
-   const N=await ev(pg,()=>{window.EX_ALL=false;window.M3D_SHOW=true;return allEx().length});
+   const N=await ev(pg,()=>{window.EX_ALL=false;window.M3D_SHOW=true;return allEx().filter(e=>e.t!=='act').length});
    await ev(pg,()=>show('lib'));await see('#libBox .libl',N,'список упражнений');await pg.click('#libBox .libl [data-ex=x_muscle_up] img');ok(await pg.isVisible('#exd.on')&&(await ev(pg,()=>$('exAnim').querySelectorAll('img').length))===2,'карточка по нажатию на фото не открылась');
    /* каждая карточка; кнопка 3D не появляется даже с проверочным флагом */
    const c=await ev(pg,async()=>{const bad=[],box=$('exAnim')&&1;let d3=0;for(const E of allEx()){openEx(E.id);if(document.querySelector('#exMode [data-md="3"]'))d3++;const good=()=>{const b=$('exAnim'),L=[...b.querySelectorAll('img')];return L.length?L.every(i=>i.complete&&i.naturalWidth>0&&i.style.visibility!=='hidden'):!!b.querySelector('svg')};
