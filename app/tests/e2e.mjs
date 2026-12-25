@@ -216,7 +216,7 @@ await test('Инвентарь: веса из блинов, шаг прибав�
  await pg.click('#invEdit');await pg.click('#ivE [data-e=bar]');await pg.fill('#ivK','16 24');await pg.click('#ivOk');
  ok(await ev(pg,()=>S.profile.equip.includes('bar')&&S.inv.kb.join()==='16,24'),'инвентарь не сохранился');
  await ev(pg,()=>{S.profile.equip=['none'];openPicker(()=>{})});const eqs=await pg.locator('#pick .libl [data-ex]').evaluateAll(a=>a.map(x=>x.dataset.ex));
- ok(eqs.length>5&&await ev(pg,ids=>ids.every(i=>EX(i).eq.every(x=>x==='none')||i==='calf'/* гантели там по желанию */),eqs),'в выборе есть упражнения не под инвентарь');
+ ok(eqs.length>5&&await ev(pg,ids=>ids.every(i=>EX(i).eq.includes('none')/* гантели могут быть по желанию */),eqs),'в выборе есть упражнения не под инвентарь');
  await pg.click('#pick [data-mineq]');ok(await pg.locator('#pick .libl [data-ex]').count()>eqs.length,'фильтр «Мой инвентарь» не снимается')});
 
 await test('Травмы: пометка упражнений, предупреждение в карточке, не попадают в план',async pg=>{
@@ -1914,7 +1914,7 @@ await test('Удобство 5.35: кнопка «+», вода одним на�
  await ev(pg,()=>{show('sum');const f=foodState();refState().push({id:'ov1',n:'Овсянка тест',k:120,p:4,g:100});f.days[dAgo(1)]={items:[{id:'a1',t:'08:00',n:'Овсянка тест',kcal:300,p:10,u:'g',a:250,g:250}],water:0};save()});
  ok(await pg.isVisible('#qaFab'),'нет кнопки «+»');{const top=await ev(pg,()=>{const r=$('qaFab').getBoundingClientRect(),e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return e&&(e.closest('#qaFab')?'':e.outerHTML.slice(0,120))});ok(!top,'кнопку «+» закрывает: '+top)}await tap('#qaFab');ok(await pg.isVisible('#sheet [data-qa=water]'),'окно не открылось');
  ok(await pg.locator('#sheet .qarc,#sheet #qaWl').count()===0,'в окне «+» остались «Недавнее» или полоска воды');
- {const g=await ev(pg,()=>[...document.querySelectorAll('#sheet [data-qg]')].map(x=>x.dataset.qg+':'+[...x.querySelectorAll('[data-qa]')].map(b=>b.dataset.qa).join('.')).join(' '));ok(g.startsWith('tr:wo.cx.log.cardio eat:food.water.scan.snap hl:weight.meas.mood.habit'),'плитки не по группам: '+g)}
+ {const g=await ev(pg,()=>[...document.querySelectorAll('#sheet [data-qg]')].map(x=>x.dataset.qg+':'+[...x.querySelectorAll('[data-qa]')].map(b=>b.dataset.qa).join('.')).join(' '));ok(g.startsWith('tr:wo.cx.log.cardio.act eat:food.water.scan.snap hl:weight.meas.mood.habit'),'плитки не по группам: '+g)}
  await tap('[data-qa=water]');await tap('[data-qa=water]');ok(await ev(pg,()=>qaWaterNow())===500,'вода не 500');ok(await pg.isVisible('#sheet [data-qa=water]'),'окно закрылось после воды');
  await tap('#tsAct');ok(await ev(pg,()=>qaWaterNow())===250,'отмена воды не сработала');
  await tap('[data-qa=mood]');await tap('#sheet [data-mood=happy]');ok(await ev(pg,()=>lifeState().mood.some(x=>x.m==='happy'&&x.d===today())),'самочувствие не записалось');

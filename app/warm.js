@@ -30,14 +30,17 @@ function wmCool(ex){const m=wmMus(ex).filter(x=>WM_STR[x]).slice(0,4);if(!m.incl
 function wmSet(a){const e=wmStr(a&&a.ex)[0];if(!e||e.sets.some(s=>s.done))return null;const w=e.sets[0]&&e.sets[0].w;if(!(w>=6))return null;const E=EX(e.id);
  let v=w*.6;const o=typeof invOptions==='function'?(invOptions(E)||[]).filter(x=>x>0):[];if(o.length>1){const lo=o.filter(x=>x<=v+.01);v=lo.length?lo[lo.length-1]:0}else v=Math.round(v);
  return v>0&&v<w-.01?{id:e.id,w:v,r:8}:null}
+/* 6.33: картинка движения, если такое есть в справочнике */
+const WM_ID={'Круги руками':'s_arm_circles','Махи ногой':'s_leg_swing','Повороты корпуса':'s_torso_twist','Растяжка груди':'s_chest','Поза ребёнка':'s_child','Растяжка бедра спереди':'s_quads','Растяжка бедра сзади':'s_hams','Растяжка икр':'s_calves'};
+const wmPic=n=>{const id=WM_ID[n]||'';return id&&EX_ANI.has(id)?id:''};
 function wmMin(L){return Math.max(1,Math.round(L.reduce((a,x)=>a+x.s,0)/60))}
 
 /* окно с таймером: движение, сколько осталось, «Дальше»; в конце вызывает done(true), при закрытии раньше done(false) */
 let WM_T=null;
 function wmRun(title,L,done){let i=0,left=L[0].s,fin=false;const end=ok=>{if(fin)return;fin=true;clearInterval(WM_T);WM_T=null;done&&done(ok)};
- const draw=()=>{const x=L[i];$('wmN').textContent=x.n;$('wmH').textContent=x.h;$('wmL').textContent=left;$('wmK').textContent=`${i+1} из ${L.length}`;$('wmNx').textContent=i<L.length-1?'Дальше':'Готово';$('wmBar').style.width=Math.round((i+(1-left/x.s))/L.length*100)+'%'};
+ const draw=()=>{const x=L[i];$('wmN').textContent=x.n;{const id=wmPic(x.n),p=$('wmP');if(p.dataset.id!==id){p.dataset.id=id;p.innerHTML=id?`<img src="img/an/${id}.webp" style="background-image:url(img/at/${id}.webp)" alt="">`:''}}$('wmH').textContent=x.h;$('wmL').textContent=left;$('wmK').textContent=`${i+1} из ${L.length}`;$('wmNx').textContent=i<L.length-1?'Дальше':'Готово';$('wmBar').style.width=Math.round((i+(1-left/x.s))/L.length*100)+'%'};
  const step=()=>{if(i>=L.length-1){closeSheet();beep(2,880,.12);end(true);return}i++;left=L[i].s;beep(1,660,.08);say(L[i].n);draw()};
- sheet(`<div style="text-align:center"><div class="mut sm" id="wmK"></div><h2 id="wmN" style="margin:6px 0 4px"></h2><div class="mut sm" id="wmH" style="min-height:36px"></div>
+ sheet(`<div style="text-align:center"><div class="mut sm" id="wmK"></div><h2 id="wmN" style="margin:6px 0 4px"></h2><div class="mut sm" id="wmH" style="min-height:36px"></div><div id="wmP"></div>
   <div id="wmL" style="font-size:64px;font-weight:800;line-height:1.1;margin:8px 0">30</div>
   <div style="height:6px;border-radius:3px;background:var(--line,#ddd);overflow:hidden"><div id="wmBar" style="height:100%;width:0;background:var(--acc);transition:width .3s"></div></div>
   <button class="btn" id="wmNx" style="margin-top:14px">Дальше</button><button class="btn sec" id="wmEnd" style="margin-top:10px">Закончить</button></div>`,el=>{

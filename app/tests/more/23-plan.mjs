@@ -100,7 +100,7 @@ export default async({test,ok,ev,SRVR,idle})=>{
 
  await test('6.28: уровни: вариант не легче базового, новичку подтягивания не ставятся',async pg=>{
   await ev(pg,HELP);const r=await ev(pg,()=>{const L=i=>EX(i).lv,A=allEx().filter(e=>!e.custom),o={};o.pull=A.filter(e=>/^подтягивани/i.test(e.n)&&e.eq.includes('bar')&&!e.eq.includes('band')&&e.t==='strength'&&e.id!=='x_inverted_row'&&e.lv<3).map(e=>e.n);
-   o.push=A.filter(e=>/^отжимани/i.test(e.n)&&e.p!=='dips'&&!/от скамьи|с колен|гравитрон|тренаж/i.test(e.n)&&e.lv<L('pushup')).map(e=>e.n);o.bb=A.filter(e=>e.eq.some(x=>x==='bb'||x==='ez')&&e.lv<2&&!['biceps','forearms','traps','calves'].includes(e.m[0])).map(e=>e.n);
+   o.push=A.filter(e=>/^отжимани/i.test(e.n)&&e.p!=='dips'&&!/от скамьи|от стены|с колен|гравитрон|тренаж/i.test(e.n)&&e.lv<L('pushup')).map(e=>e.n);o.bb=A.filter(e=>e.eq.some(x=>x==='bb'||x==='ez')&&e.lv<2&&!['biceps','forearms','traps','calves'].includes(e.m[0])).map(e=>e.n);
    o.sq=A.filter(e=>/^(присед|глубокий присед|фронтальный).*(штанг|стойк|присед$)/i.test(e.n)&&e.eq.join()==='bb'&&e.lv<L('bbsquat')).map(e=>e.n);S.hist=[];placeSet('home');S.profile.equip=['none','bar'];o.plan=mkPlan({lv:1}).flatMap(d=>d.ex).filter(i=>L(i)>1);return o});
   for(const k in r)ok(!r[k].length,k+': '+r[k])});
 

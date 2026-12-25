@@ -31,7 +31,7 @@ const EQ_PH={db:'img/Dumbbell_Alternate_Bicep_Curl/0.jpg',bb:'img/Barbell_Deadli
  bike:'img/Bicycling_Stationary/0.jpg',tread:'img/Running_Treadmill/0.jpg',ellip:'img/Elliptical_Trainer/0.jpg',rower:'img/Rowing_Stationary/0.jpg',mach:'img/Leg_Press/0.jpg',
  ghr:'img/Glute_Ham_Raise/0.jpg',dipm:'img/Dip_Machine/0.jpg',tbar:'img/Lying_T-Bar_Row/0.jpg',bicm:'img/Machine_Bicep_Curl/0.jpg',tricm:'img/Machine_Triceps_Extension/0.jpg',
  stair:'img/Stairmaster/0.jpg',band:'img/Band_Pull_Apart/0.jpg',ball:'img/Exercise_Ball_Crunch/0.jpg',trx:'img/Suspended_Row/0.jpg',rope:'img/Rope_Jumping/0.jpg',roller:'img/Ab_Roller/0.jpg'};
-const TYPES={strength:'Силовое',cardio:'Кардио',core:'Пресс и кор'};
+const TYPES={strength:'Силовое',cardio:'Кардио',core:'Пресс и кор',stretch:'Растяжка',act:'Спорт и занятия'};
 const LEVELS=['','Новичок','Средний','Опытный'];
 
 /* библиотека: id, n(название), aka, t(тип), eq[], m(основные), m2(вспомогательные), lv, p(анимация), w(снаряд на анимации), k(режим: reps|time|cardio), chk(id в проверке техники), tips[], bad[] */
@@ -169,7 +169,7 @@ const LIB_GYM=[
   tips:['Пятки свисают с платформы','Поднимайся высоко на носки, опускайся до растяжения'],bad:[]},
  {id:'x_m_abd',n:'Разведение ног в тренажёре',t:'strength',eq:['mach'],mc:'abd',m:['glutes'],m2:[],lv:1,p:'jack',img:'Thigh_Abductor',w0:30,stp:5,
   tips:['Спина прижата','Разводи ноги плавно, возвращай медленно'],bad:[]},
- {id:'x_m_add',n:'Сведение ног в тренажёре',t:'strength',eq:['mach'],mc:'add',m:['glutes'],m2:['hams'],lv:1,p:'jack',img:'Thigh_Adductor',w0:30,stp:5,
+ {id:'x_m_add',n:'Сведение ног в тренажёре',t:'strength',eq:['mach'],mc:'add',m:['hams'],m2:[],lv:1,p:'jack',img:'Thigh_Adductor',w0:30,stp:5,
   tips:['Спина прижата','Своди ноги плавно, без удара грузов'],bad:[]},
  {id:'x_m_hyper',n:'Гиперэкстензия',t:'strength',eq:['mach'],mc:'hyper',m:['lowback'],m2:['glutes','hams'],lv:1,p:'jack',img:'Hyperextensions_Back_Extensions',stp:2.5,
   tips:['Валик под бёдрами, таз свободен','Поднимайся до прямой линии тела, не выше','Спина ровная на всём пути'],bad:[]},
@@ -255,6 +255,8 @@ const TEMPLATES=[
  {name:'Зал: всё тело на тренажёрах',emoji:'🏋',lv:1,desc:'Для начала в зале, 3 раза в неделю',items:[it('x_m_legpress',3,12,60),it('x_m_chest',3,12,30),it('x_m_latpull',3,12,25),it('x_m_shoulder',3,12,20),it('x_m_legcurl',3,12,20),it('x_m_abmach',3,15,20,45)]},
  {name:'Зал: верх тела',emoji:'🏋',lv:2,desc:'Грудь, спина, плечи и руки на блоках и тренажёрах',items:[it('x_m_chest',4,10,35),it('x_m_latpull',4,10,35),it('x_m_cablerow',3,12,30),it('x_m_shoulder',3,12,20),it('x_m_pushdown',3,12,15,60),it('x_m_cablecurl',3,12,15,60)]},
  {name:'Зал: ноги и ягодицы',emoji:'🏋',lv:2,desc:'Низ тела на тренажёрах',items:[it('x_m_legpress',4,12,80),it('x_m_legext',3,12,25),it('x_m_legcurl',3,12,25),it('x_m_abd',3,15,30,60),it('x_m_calf',3,15,40,45),it('x_m_hyper',3,12,0,60)]},
+ {name:'Растяжка на всё тело',emoji:'🧘',lv:1,desc:'15 минут после тренировки или вечером',items:[it('s_cat_cow',2,40,0,10),it('s_hams',2,30,0,10),it('s_quads',2,30,0,10),it('s_hipflex',2,30,0,10),it('s_chest',2,30,0,10),it('s_child',2,40,0,10)]},
+ {name:'Спина после сидячего дня',emoji:'🪑',lv:1,desc:'10 минут, без инвентаря',items:[it('s_cat_cow',2,40,0,10),it('n_bird_dog',2,10,0,30),it('s_hipflex',2,30,0,10),it('n_wall_angel',2,10,0,30),it('s_child',2,40,0,10)]},
  {name:'Кардио: интервалы',emoji:'🚴',lv:1,desc:'Велотренажёр 30 минут',items:[{ex:'bike',sets:1,reps:30,w:0,rest:0}]}
 ];
 

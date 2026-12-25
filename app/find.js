@@ -114,7 +114,7 @@ function ffNoQty(q){const L=ffNorm(q).split(/[\s.]+/).filter(Boolean),R=L.filter
 /* поиск: L — позиции {n, al}, o.add(x) — прибавка своим и избранным, o.al(x) — откуда брать другие названия, o.ex — упражнения (без слов-замен еды),
    o.typo:false и o.soft:false — без опечаток и без «похожего». Ответ — массив позиций по убыванию точности; у него soft: 0 точный, 1 только похожее,
    2 нашлось с поправкой на опечатку */
-function ffFind(q,L,o){o=o||{};q=String(q==null?'':q).slice(0,80);const n=ffNorm(q).trim(),done=(R,soft)=>{if(o.add)R.forEach(e=>{e.r+=o.add(e.x)||0});const a=R.sort((a,b)=>b.r-a.r||a.i-b.i).map(e=>e.x);a.soft=soft||0;return a};
+function ffFind(q,L,o){o=o||{};q=String(q==null?'':q).slice(0,80);const n=ffNorm(q).trim(),tl=(/\S\s+([а-яa-z])$/.exec(n)||[])[1],done=(R,soft)=>{/* начали второе слово, «печень к»: сначала то, где есть слово на эту букву */if(tl)R.forEach(e=>{if(ffNorm(e.x.n).split(/[^а-яa-z0-9]+/).slice(1).some(w=>w.length>1&&w[0]===tl))e.r+=.35});if(o.add)R.forEach(e=>{e.r+=o.add(e.x)||0});const a=R.sort((a,b)=>b.r-a.r||a.i-b.i).map(e=>e.x);a.soft=soft||0;return a};
  if(!n)return done([]);if(q.trim().length===1)return done(L.map((x,i)=>({x,i,r:ffNorm(x.n).startsWith(n)?1:0})).filter(e=>e.r));
  const open=!/\s$/.test(q);/* после пробела слово закончено */
  const mk=t=>{const W=ffWords(t).slice(0,8);return W.map((w,i)=>{const z=ffWord(w,o.ex),c={w,s:z.s,g:z.g,e:z.e,z:z.z,m:[new Map(),new Map(),new Map()],last:open&&i===W.length-1};if(!o.ex&&w.length>=4&&(z.s[0]!=='#'||z.g)){const pre=new Set();FF_SY.forEach((v,k)=>{if(k.startsWith(w))pre.add(v)});if(pre.size)c.pre=pre}return c})};/* слово не дописали: «картош» */

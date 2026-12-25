@@ -109,7 +109,7 @@ function qlSave(more){const q=QL,E=EX(q.id),k=q.k,sets=k==='cardio'?1:Math.round
  return qlSave2(q,E,k,sets,reps,isAsst(E)?-w||0:w,more)}
 function qlSave2(q,E,k,sets,reps,w,more){
  const d=qlDay(),past=d<today(),P=exPrev(q.id),dur=k==='cardio'?reps*60:k==='time'?sets*reps:sets*Math.max(20,reps*3);
- const ex={id:q.id,kind:k,target:reps,full:true,sets:[...Array(sets)].map(()=>({reps,w}))};
+ const ex={id:q.id,kind:k,target:reps,full:true,sets:[...Array(sets)].map(()=>({reps,w}))};if(q.rate)ex.rate=q.rate;/* занятие: легко, обычно, тяжело (act.js) */
  let rec=QLR&&S.hist.includes(QLR)&&QLR.date===d?QLR:null;
  if(rec){/* «Записать и ещё»: то же упражнение второй раз добавляет подходы, новое встаёт следом */
   const o=rec.ex.find(e=>e.id===q.id);if(o){/* у кардио один подход: минуты складываются, правка и итоги показывают только его */if(k==='cardio')o.sets[0].reps+=reps;else o.sets.push(...ex.sets);o.full=true}else rec.ex.push(ex);
