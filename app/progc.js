@@ -39,10 +39,11 @@ function pgWhoOf(s,td){const p=s.profile||{},c=(s.settings||{}).cyc||{},g=['lose
  const off=p.sex==='f'&&(c.mode==='preg'&&!!c.due||c.mode==='post'&&pd>=0&&pd<84);return{goal:g,lv:+p.lv||1,soft:(+p.age||0)>=50||((s.med||{}).limits||[]).length>0||off,off}}
 function pgSch(n,who){const T=who.soft?PG_SCH.soft:who.lv<2?who.goal==='strength'?PG_SCH.new1:PG_SCH.soft:PG_SCH[who.goal]||PG_SCH.keep,s=T[n]||T[8];return who.off?s.replace(/[^L]/g,'b'):s}
 /* первая неделя после перерыва от 28 дней. days: все засчитанные тренировки, не только из программы. Вернулся с пятницы по воскресенье — такой
-   огрызок за неделю не считаем, и следующая тоже. Считается из истории, поэтому на двух телефонах ответ один */
-function pgBackWk(days,cw,td){let p='';for(const d of [...new Set(days)].filter(d=>pgOkD(d)&&d<=td).sort()){if(p&&pgDiff(p,d)>=PG_GAP){const m=pgMon(d);if(cw===m||pgDiff(m,d)>3&&cw===pgDay(m,7))return true}p=d}return!!p&&pgDiff(p,td)>=PG_GAP}
-/* схема, какой она стала сейчас: после долгого перерыва объём, «Сила» и прочая нагрузка этой недели уступают место «Закрепляем» */
-function pgSchNow(n,who,W,days,td){const s=pgSch(n,who);return W.k==='run'&&!'iL'.includes(s[W.w-1])&&pgBackWk(days,W.cw,td)?s.slice(0,W.w-1)+'b'+s.slice(W.w):s}
+   огрызок за неделю не считаем, и следующая тоже. Считается из истории, поэтому на двух телефонах ответ один. Раньше чем за 90 дней до недели не смотрим, кроме последней тренировки до них */
+function pgBackWk(days,cw,td){let p='';const lo=pgDay(cw,-90);let far='';const N=new Set();days.forEach(d=>{if(!pgOkD(d)||d>td)return;if(d<lo){if(d>far)far=d}else N.add(d)});if(far)N.add(far);for(const d of [...N].sort()){if(p&&pgDiff(p,d)>=PG_GAP){const m=pgMon(d);if(cw===m||pgDiff(m,d)>3&&cw===pgDay(m,7))return true}p=d}return!!p&&pgDiff(p,td)>=PG_GAP}
+/* схема, какой она была и стала: в первую неделю после долгого перерыва объём, «Сила» и прочая нагрузка уступают место «Закрепляем». Пройденные недели
+   считаем так же: иначе «Закрепляем» запомнилась бы как «Сила», и следующая «Сила» считалась бы второй подряд */
+function pgSchNow(n,who,W,days,td){const s=[...pgSch(n,who)],b=(k,w,to)=>{if(s[w-1]&&!'iL'.includes(s[w-1])&&pgBackWk(days,k,to))s[w-1]='b'};(W.done||[]).forEach(x=>b(x.k,x.w,pgDay(x.k,6)));if(W.k==='run')b(W.cw,W.w,td);return s.join('')}
 /* короткий итог программы c для old. L: недели, где тренировался */
 function pgRec(c,e,L,days,who){const sch=pgSch(c.n,who),l=L.filter(x=>sch[x.w-1]==='L').pop(),r={id:c.id,s:c.s,e,n:c.n,w:L.length,d:new Set(days.filter(d=>d>=c.s&&d<=e)).size};if(l)r.l=l.k;return r}
 /* id, которых больше нет: по ним слияние не вернёт отменённую программу с телефона, который об отмене не знал. old длиннее пяти укорачивается сюда же */
@@ -61,6 +62,6 @@ function pgMerge(a,b,ta,tb,brief){const J=JSON.stringify;if(J(a)===J(b))return a
  const C=[N.cur,O.cur].filter((c,i,L)=>c&&!x.has(c.id)&&!M.has(c.id)&&L.findIndex(q=>q&&q.id===c.id)===i);if(C[0])o.cur=C[0];if(C[1]){const r=brief(C[1],C[0]);if(r)M.set(r.id,r);else x.add(C[1].id)}
  o.old=[...M.values()];if(!o.old.length)delete o.old;return pgGone(o,[...x])}
 /* вернуть прежнее значение was (копия целиком, отмена правки ИИ) поверх нынешнего now. Чего в was не было, считается закрытым, а программа, которую с тех
-   пор закончили, продолжается под новым id: иначе слияние со вторым телефоном отменило бы возврат */
-function pgBack(was,now,id){if(!now)return was;const o=Object.assign({},was||{}),n=(now.old||[]).map(x=>x.id).concat(now.x||[]),have=(o.old||[]).map(x=>x.id).concat(o.x||[],o.cur?o.cur.id:[]),x=n.concat(now.cur?now.cur.id:[]).filter(i=>!have.includes(i));
+   пор закончили, продолжается под новым id: иначе слияние со вторым телефоном отменило бы возврат. С записями о пройденных то же самое */
+function pgBack(was,now,id){if(!now)return was;const o=Object.assign({},was||{}),gx=new Set(now.x||[]);if(o.old)o.old=o.old.map(r=>{let q=r.id;while(gx.has(q))q+='r';return q===r.id?r:Object.assign({},r,{id:q})});const n=(now.old||[]).map(x=>x.id).concat(now.x||[]),have=(o.old||[]).map(x=>x.id).concat(o.x||[],o.cur?o.cur.id:[]),x=n.concat(now.cur?now.cur.id:[]).filter(i=>!have.includes(i));
  if(o.cur&&n.includes(o.cur.id)){x.push(o.cur.id);o.cur=Object.assign({},o.cur,{id})}return pgGone(o,x)}

@@ -261,7 +261,7 @@ await test('6.31: «Сила» без следующего веса: при це
   /* отдых упёрся в предел времени */const t={items:[{ex:'bbsquat',sets:3,reps:8,w:40,rest:170,step:10},{ex:'curl',sets:3,reps:8,w:25,rest:180,step:5}]};o.lim=HX.L(pgAdapt(t,'s',W('strength')));
   S.profile.goal='strength';S.profile.lv=3;S.cx=[{id:'g',name:'Г',items:clone(c.items)}];S.week={2:'g'};S.hist=[];for(let i=0;i<2;i++)HX.wo(pgDay('2026-12-07',i*7+2),'g');HX.prog('2026-12-07',8);o.now=HX.now();show('home');o.row=$('pgCard').innerText;pgOpen();o.sheet=$('sheetIn').innerText;closeSheet();o.home=[...document.querySelectorAll('#nextBox .pgWas')].map(x=>x.textContent).join();
   S.settings.prog=undefined;pgNew();o.nw=$('sheetIn').innerText;closeSheet();S.cx[0].items[1]={ex:'curl',sets:4,reps:12,w:20,rest:90,step:1};o.one=pgWhat('s');return o});
- ok(J(r.str)==='["bbsquat 4x8@40/120","curl 4x8@25/105"]','цель «сила»: '+J(r.str));ok(r.str2.some(x=>/ 5x8@/.test(x))&&r.str2.every(x=>/x8@/.test(x)),'вторая подряд: '+J(r.str2));ok(r.mus.every(x=>/4x9@(40|25)\/90/.test(x)),'мышцы: '+J(r.mus));ok(/3x8@40\/180/.test(r.lim[0])&&/3x8@25\/180/.test(r.lim[1]),'предел отдыха: '+J(r.lim));
+ ok(J(r.str)==='["bbsquat 4x8@40/120","curl 4x8@25/105"]','цель «сила»: '+J(r.str));ok(r.str2.some(x=>/ 5x8@/.test(x))&&r.str2.every(x=>/ 5x8@|x9@/.test(x))/* подход не поместился: повтор сверху */,'вторая подряд: '+J(r.str2));ok(r.mus.every(x=>/4x9@(40|25)\/90/.test(x)),'мышцы: '+J(r.mus));ok(/3x8@40\/180/.test(r.lim[0])&&/3x8@25\/180/.test(r.lim[1]),'предел отдыха: '+J(r.lim));
  ok(r.now==='run,3,s'&&!/вес на шаг больше/i.test(r.row+r.sheet+r.nw)&&/повторы те же, отдых длиннее/.test(r.sheet)&&/повторы те же, отдых длиннее/.test(r.nw)&&/отдых 90 с, сейчас 120 с/.test(r.home),'слова: '+J(r));ok(/^вес на шаг больше.*отдых длиннее$/.test(r.one),'одно растёт: '+r.one)});
 
 /* ---------- данные ---------- */
@@ -302,4 +302,46 @@ await test('6.31: вышел из мастера — выключатель пр
  await ev(pg,()=>{window.T_NOASK=false;S.cx=[];S.week={0:null,1:null,2:null,3:null,4:null,5:null,6:null};PW=null;save();show('home')});await pg.click('#homeMore');await pg.click('#sheetIn [data-hm=prog]');await pg.click('#pwF [data-v="3"]');await pg.click('#pwGo');ok(await pg.getAttribute('#ppProg','aria-checked')==='true','сбросился от выбора в мастере');await pg.click('#ppBack');await pg.click('#pwGo');ok(await pg.getAttribute('#ppProg','aria-checked')==='true','сбросился от «К вопросам»');
  for(const out of [()=>closeSheet(),()=>WIN.close(WIN.top())]){await ev(pg,out);await ev(pg,()=>planWizard());await pg.click('#pwGo');ok(await pg.getAttribute('#ppProg','aria-checked')==='false','остался включён');await pg.click('#ppProg')}
  await ev(pg,()=>closeSheet());await pg.click('#homeMore');await pg.click('#sheetIn [data-hm=prog]');await pg.click('#pwGo');await pg.click('#ppSave');await pg.waitForSelector('#pgGo')});
+
+/* ---------- вторая проверка ---------- */
+await test('6.31: одно упражнение в лёгкий и в тяжёлый день: оба комплекса растут на шаг в неделю, итог сравнивает каждый с самим собой',async()=>{const pg=await page();
+ const r=await ev(pg,()=>{const o={},it=(ex,sets,reps,w)=>({ex,sets,reps,w,rest:120,step:2.5});S.profile.goal='strength';S.profile.lv=3;S.settings.place='gym';S.profile.equip=[...new Set(S.profile.equip.concat('bb'))];window.invOptions=()=>null;
+  S.cx=[{id:'li',name:'Лёгкий',items:[it('squat',3,10,80)]},{id:'he',name:'Тяжёлый',items:[it('squat',5,5,100)]}];S.week={0:'li',1:null,2:'he',3:null,4:null,5:null,6:null};const m=weekStart(today()),H=S.cx[1].items[0],L=S.cx[0].items[0];
+  const ex=(i,x)=>[Object.assign({id:'squat',kind:'reps',target:i.reps,full:true,sets:[...Array(i.sets)].map(()=>({reps:i.reps,w:i.w}))},x)];
+  S.hist=[];for(let i=1;i<3;i++){HX.wo(dShift(m,-7*i),'li',{ex:ex(L)});HX.wo(dShift(m,-7*i+2),'he',{ex:ex(H)})}HX.prog(dShift(m,-14),10);
+  /* третья неделя, «Сила»: в понедельник был лёгкий день, сегодня тяжёлый сделан чисто */HX.wo(m,'li',{ex:ex(L)});const V=pgFor(S.cx[1]).items[0];o.k=pgNow().st;HX.wo(today(),'he',{ex:ex({reps:V.reps,sets:V.sets,w:V.w},{target:5,full:undefined,pg:{k:V.pb.k,s:V.pb.s,r:V.pb.r,w:V.pb.w,n:V.pb.n}})});save();
+  o.he=!!suggestion(H);H.w=102.5;o.two=!!suggestion(H);H.w=100;/* быстрый старт с тем же упражнением не из плана */S.hist=S.hist.filter(h=>h.date!==m);HX.wo(m,'li',{cx:undefined,ex:ex({reps:10,sets:2,w:60})});
+  o.q=!!suggestion(H);
+  /* итог: комплексы не менялись */S.hist=[];for(let i=8;i>0;i--){HX.wo(dShift(m,-7*i),'li',{ex:ex(L)});HX.wo(dShift(m,-7*i+2),'he',{ex:ex(H)})}const g=()=>pgGrow(dShift(m,-56),today()).L.map(x=>[x.a.w,x.b.w,x.t].join());o.same=g();
+  S.hist.filter(h=>h.date>=dShift(m,-14)).forEach(h=>h.ex[0].sets.forEach(q=>q.w+=10));o.up=g();
+  /* план пересобрали посреди программы: комплексы другие, сравнение остаётся */S.hist.forEach(h=>{if(h.date>=dShift(m,-21))h.cx=h.cx+'2'});o.re=g();return o});
+ ok(r.k==='s'&&r.he&&!r.two&&r.q,'прибавка тяжёлому дню: '+J(r));ok(J(r.same)==='["100,100,так же"]','неизменный план: '+J(r.same));ok(J(r.up)==='["100,110,+10 кг"]','рост: '+J(r.up));ok(r.re.length===1&&/\+10 кг|сила/.test(r.re[0]),'после нового плана: '+J(r.re))});
+
+await test('6.31: после чистой «Силы» и прибавки следующая тренировка не говорит «не все подходы дошли»; лёгкие тренировки не из плана не выглядят спадом',async()=>{const pg=await page();
+ const r=await ev(pg,()=>{const o={},ex=(reps,w,pg,x)=>[Object.assign({id:'squat',kind:'reps',target:10,pg,sets:[...Array(4)].map(()=>({reps,w}))},x)],run=l=>{S.hist=[];HX.wo('2026-12-18','c1',{ex:l});const a={ex:[{id:'squat',kind:'reps',target:10,sets:[...Array(4)].map(()=>({reps:10,w:90}))}]};coGoals(a);return[a.ex[0].sets[0].reps,!!a.ex[0].why].join()};
+  o.s=run(ex(8,90,{k:'s',s:4,r:10,w:87.5,n:[4,8,90]}));o.v=run(ex(8,90,{k:'v',s:4,r:10,w:90,n:[5,10,90]}));o.plain=run(ex(8,90));
+  S.hist=[];for(let i=1;i<=6;i++){HX.wo(dShift(today(),-7*(7-i)),'c1',{ex:ex(8,100+i,{k:'sv'[i%2],s:4,r:10,w:98+i,n:[4,8,100+i]})});HX.wo(dShift(today(),-7*(7-i)+2),'c1',{cx:undefined,ex:ex(10,60)})}o.st=anStalls().find(x=>x.id==='squat').st;
+  /* настоящий спад виден */S.hist.forEach(h=>{if(h.ex[0].pg&&h.date>dShift(today(),-22))h.ex[0].pg.w=80,h.ex[0].pg.n=[4,8,82],h.ex[0].sets.forEach(q=>q.w=82)});o.dn=anStalls().find(x=>x.id==='squat').st;return o});
+ ok(r.s==='10,false'&&r.v==='9,true'&&r.plain==='9,true','цель на подход: '+J(r));ok(!/down|stall/.test(r.st),'ложный спад: '+r.st);ok(r.dn==='down','настоящий спад пропал: '+r.dn)});
+
+await test('6.31: неделя «Закрепляем» после перерыва так и помнится; две «Силы» подряд различаются, даже когда веса и подхода не прибавить',async()=>{const pg=await page();
+ const r=await ev(pg,()=>{const o={},who={goal:'muscle',lv:2},c={s:'2026-09-28',n:8},D=[0,7,14,21,28].map(q=>pgDay(c.s,q)).concat('2026-12-07'),W=pgWalk(c,D,[],'2026-12-16');o.w=W.w;o.sch=pgSchNow(8,who,W,D,'2026-12-16');o.full=pgSch(8,who);
+  const W0=pgWalk(c,D.slice(0,5).concat('2026-11-02'),[],'2026-11-10');o.no=pgSchNow(8,who,W0,D.slice(0,5).concat('2026-11-02'),'2026-11-10');
+  window.invOptions=()=>[10,16,24];const it=(sets,reps)=>({id:'x',items:[{ex:'bench',sets,reps,w:24,rest:90},{ex:'row',sets,reps,w:24,rest:90}]}),f=(g,s2,cx)=>pgAdapt(cx,'s',{goal:g,lv:3,s2}).map(i=>i.sets+'x'+i.reps+'/'+i.rest).join();
+  o.pairs=['strength','muscle','keep','lose'].flatMap(g=>[it(5,8),it(5,12),it(3,10),Object.assign(it(3,12),{circ:true,circR:90}),{id:'y',items:it(4,10).items.map(i=>Object.assign(i,{ss:'a'}))}].map((cx,i)=>[g,i,f(g,false,cx),f(g,true,cx)])).filter(x=>x[2]===x[3]);return o});
+ ok(r.w===7&&r.sch===r.full.slice(0,5)+'b'+r.full.slice(6),'схема: '+J(r));ok(r.no===r.full,'без перерыва: '+J(r));ok(!r.pairs.length,'одинаковые недели «Силы»: '+J(r.pairs))});
+
+await test('6.31: после перерыва строка тренировки не врёт и «Как в комплексе» возвращает всё; пауза до конца недели и скрытая карточка дня',async()=>{const pg=await page();
+ const r=await ev(pg,async()=>{const o={};HX.at(6);const c=S.cx.find(x=>x.id==='c2'),b=c.items[0].ex;S.hist=S.hist.filter(h=>h.date<'2026-12-01'||!(h.ex||[]).some(e=>e.id===b||EX(e.id).m[0]===EX(b).m[0]));save();
+  window.T_NOASK=false;S.settings.rate=false;const p=startCx('c2');for(let i=0;i<40&&!$('coY')&&!S.active;i++){await new Promise(q=>setTimeout(q,50));const n=document.querySelector('#sheet.on #rdN,#sheet.on [data-rd=no]');if(n)n.click()}if($('coY'))$('coY').click();await p;window.T_NOASK=true;
+  const e=S.active&&S.active.ex[0];o.back=!!(e&&e.back);o.t=$('woPg')?$('woPg').innerText:'';if(S.active){if(!S.active.pg)S.active.pg={w:6,n:8,k:'s'};pgPlain();o.n=S.active.ex.map((e,i)=>{const q=c.items[i];return q&&kindOf(EX(q.ex))!=='cardio'?e.sets.length===q.sets&&e.sets.every(s=>s.reps===q.reps&&(s.w||0)===(q.w||0))&&!e.back:true});woDrop()}
+  /* пауза */HX.at(3);HX.wo('2026-12-21','c1');const pz=(f,t)=>{S.settings.care={pz:[{f,t,why:'trip',rem:0}]};return pgCnt(pgNow())};o.in=pz('2026-12-23','2026-12-25');o.sun=pz('2026-12-23','2026-12-27');o.out=pz('2026-12-23','2026-12-30');o.open=pz('2026-12-23',null);S.settings.care={};return o});
+ ok(r.back&&(!r.t||/легче после перерыва/.test(r.t)),'строка: '+J(r));ok(r.n&&r.n.every(Boolean),'числа не вернулись: '+J(r));ok(/программа идёт дальше/.test(r.in)&&/программа идёт дальше/.test(r.sun)&&/подождёт/.test(r.out)&&/подождёт/.test(r.open),'пауза: '+J([r.in,r.sun,r.out,r.open]));
+ await ev(pg,()=>{HX.at(3);S.layout={home:{ord:[],off:['next']}};show('home');layApply('home')});ok(await pg.isVisible('#pgCard')&&await ev(pg,()=>!!document.querySelector('#pgBox #pgCard')),'скрыли карточку дня, пропала и программа');await ev(pg,()=>{S.layout={}});
+ /* крупный шрифт: этап виден целиком */await pg.setViewportSize({width:320,height:640});await ev(pg,()=>{HX.at(2,12);show('home');document.querySelector('.pgLn>span').style.fontSize='18.2px'});ok(await ev(pg,()=>{const b=document.querySelector('.pgLn b');return b.scrollWidth<=b.clientWidth+1&&/Набираем объём/.test(b.innerText)&&document.documentElement.scrollWidth<=320}),'этап обрезан')});
+
+await test('6.31: вернули раннюю копию, потом позднюю: итог пройденной программы не пропадает на втором телефоне',async pg=>{
+ const r=await ev(pg,()=>{const o3={id:'A',s:'2026-10-05',e:'2026-10-25',n:8,w:3,d:9},early={cur:{id:'A',s:'2026-10-05',n:8}},late={old:[o3],cur:{id:'B',s:'2026-11-02',n:8}},s1=pgBack(early,late,'N1'),s2=pgBack(late,s1,'N2'),n=p=>(p.old||[]).length+'/'+(p.cur?p.cur.s:''),m=(a,b)=>pgMerge(a,b,1,2,()=>null);
+  return{s1:n(s1),s2:n(s2),a:n(m(s2,s1)),b:n(m(s1,s2)),c:n(m(m(late,s1),s2)),ids:new Set((s2.old||[]).map(x=>x.id).concat(s2.x||[],s2.cur.id)).size===(s2.old||[]).length+(s2.x||[]).length+1}});
+ ok(r.s2==='1/2026-11-02'&&r.a===r.s2&&r.b===r.s2&&r.c===r.s2&&r.ids,'итог пропал: '+J(r));ok(r.s1.endsWith('2026-10-05'),J(r))});
 };

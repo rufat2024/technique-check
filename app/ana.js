@@ -84,6 +84,7 @@ function anStalls(){const by=anSeries(dAgo(150)),out=[];
   let best=0,bi=0;L.forEach((p,i)=>{if(p.v>best*1.005){best=p.v;bi=i}});
   /* 6.31: застой и спад видно только по тренировкам с числами комплекса: неделю, где их поменяла программа, за «стоит» не считаем */const U=L.filter(p=>!p.pl),since=U.filter(p=>L.indexOf(p)>bi).length,pr=L[bi].d,days=anDiff(pr,today()),last3=anAvg(U.slice(-3).map(p=>p.v));
   let st='up';if(since>=3&&days>=14&&(U.length===L.length||anDiff(pr,U[U.length-1].d)>=14))st=last3<best*.95?'down':'stall';else if(since>0)st='hold';
+  /* недели программы держат прежний уровень, а ниже только лёгкие тренировки не из плана: это не спад */if(st==='down'){const P=L.slice(bi+1).filter(p=>p.pl).slice(-3);if(P.length&&anAvg(P.map(p=>p.v))>=best*.95)st='hold'}
   out.push({id:x.id,bw:x.bw,L,st,pr,days,wk:Math.floor(days/7),best,since,why:st==='stall'||st==='down'?anWhy(x,pr,days):[]})});
  const ord={down:0,stall:1,hold:2,up:3};return out.sort((a,b)=>ord[a.st]-ord[b.st]||b.days-a.days)}
 function anWhy(x,from,days){const C=[],to=today(),pd=anDays(from,to);

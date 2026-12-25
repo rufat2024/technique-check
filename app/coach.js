@@ -21,7 +21,7 @@ function coBackAsk(L,ch){const g=Math.max(...L.filter(i=>i.back).map(i=>coGap(i.
 
 /* ---------- 2. цель на каждый подход ---------- */
 /* в прошлый раз часть подходов не дошла до плана при том же весе: цель на повтор больше прошлого, а не сразу весь план */
-function coGoals(a){if(a.light)return;a.ex.forEach(e=>{if(e.kind!=='reps'||e.back)return;const l=lastFor(e.id);if(!l||l.full||l.soft||l.target!==e.target)return;let n=0;
+function coGoals(a){if(a.light)return;a.ex.forEach(e=>{if(e.kind!=='reps'||e.back)return;const l=lastFor(e.id);if(!l||l.full||l.soft||l.target!==e.target)return;/* в неделю программы повторов было меньше по плану, а не потому что не вышло */if(l.pg&&(l.pg.k==='s'||pgDone(l)))return;let n=0;
  e.sets.forEach((s,j)=>{const p=l.sets[j];if(!p||s.done||!(p.reps>0)||p.reps>=e.target||Math.abs((p.w||0)-(s.w||0))>.01)return;const r=Math.max(Math.ceil(e.target/2),Math.min(e.target,p.reps+1));if(r<s.reps){s.reps=r;n++}});
  if(n)e.why=`В прошлый раз не все подходы дошли до ${e.target}. Цель на сегодня: на повтор больше, чем тогда.`})}
 /* после сделанного подхода: g0 и w0 цель этого подхода до записи. Меняются только ещё не сделанные подходы */
