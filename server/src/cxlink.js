@@ -64,7 +64,7 @@ export async function linkOpen(url, req, env, ip, h) {
   if (url.pathname === '/.well-known/assetlinks.json') return h.json(APP_LINKS);
   const m = url.pathname.match(/^\/(k|api\/cxlink)\/([^/]{1,60})\/?$/); if (!m) return null; const page = m[1] === 'k';
   if (!allow('open', ip)) return page ? html(429, note1('Слишком много запросов', 'Открой ссылку ещё раз через минуту.')) : h.tooMany();
-  const r = await live(env, codeOf(m[2]));
+  let r; try { r = await live(env, codeOf(m[2])); } catch (e) { if (!page) throw e; return html(500, note1('Комплекс не открылся', 'Сервер не ответил. Попробуй ещё раз через минуту.')); } /* человеку в браузере страница, а не JSON */
   if (!r) return page ? html(404, note1('Комплекс не открылся', 'Ссылку закрыли, её срок вышел или в коде опечатка. Попроси прислать новую.')) : h.json({ error: 'not_found', message: 'Ссылку закрыли, её срок вышел или в коде опечатка.' }, 404);
   if (req.method === 'GET') await opened(env, r); const cx = JSON.parse(r.json);
   if (!page) return h.json({ cx }); let rel = null; try { rel = await h.rel(env); } catch (e) {}
@@ -102,17 +102,20 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => `&#${c.char
 const num = n => String(n).replace('.', ','), plur = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c);
 const secs = s => (s >= 60 && s % 60 === 0 ? s / 60 + ' мин' : s + ' с');
 const CSS = ':root{--b:#f4f5f8;--c:#fff;--t:#1c1f26;--m:#5d6470;--l:#e4e6ec;--a:#4a57d6}@media(prefers-color-scheme:dark){:root{--b:#0e1013;--c:#181b20;--t:#eef0f3;--m:#9aa1ab;--l:#2b3038;--a:#a5aeff}}*{box-sizing:border-box}body{margin:0;background:var(--b);color:var(--t);font:16px/1.45 system-ui,sans-serif}main{max-width:560px;margin:0 auto;padding:20px 16px 40px}h1{font-size:1.5rem;line-height:1.2;margin:4px 0}h1,li,p{overflow-wrap:anywhere}.m{color:var(--m);font-size:.9rem}.c{background:var(--c);border:1px solid var(--l);border-radius:18px;padding:4px 16px;margin:16px 0}ol{list-style:none;margin:0;padding:0}ol>li{padding:12px 0;border-top:1px solid var(--l)}ol>li:first-child{border:0}ul{margin:6px 0 0;padding-left:18px}.n{white-space:pre-line;margin-top:4px}.p{display:inline-block;font-size:.8rem;padding:1px 8px;border:1px solid var(--l);border-radius:9px;color:var(--m)}.b{display:block;text-align:center;text-decoration:none;background:var(--a);color:var(--b);font-weight:700;border-radius:14px;padding:14px}.k{font:700 1.2rem ui-monospace,monospace;user-select:all}a{color:var(--a)}';
+const list = (h, L) => (L && L.length ? `${h ? `<div class="m">${h}</div>` : ''}<ul class="m">${L.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '');
 const note1 = (h, t) => `<h1>${esc(h)}</h1><p class="m">${esc(t)}</p>`;
 function html(status, body, cx) {
   const nonce = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64'), t = cx ? cx.name : 'NookFit', n = cx ? cx.items.length : 0;
   return new Response(`<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="light dark"><title>${esc(t)}${cx ? ' · NookFit' : ''}</title>${cx ? `<meta property="og:title" content="${esc(t)}"><meta property="og:description" content="Комплекс для NookFit: ${n} ${plur(n, 'упражнение', 'упражнения', 'упражнений')}">` : ''}<style nonce="${nonce}">${CSS}</style></head><body><main><div class="m"><b>NookFit</b></div>${body}</main></body></html>`,
     { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': `default-src 'none'; style-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' } });
 }
+/* повторы на одну сторону: то же правило, что perSide в app.js */
+const side = e => !!(e.alt || e.id === 'row' || /поперемен|одной рук|одной ног|(отведение|приведение|сгибание|разгибание) ноги/i.test((e.n || '') + ' ' + (e.aka || '')));
 function view(cx, code, rel) {
   const O = new Map((cx.own || []).map(o => [o.id, o])), n = cx.items.length;
-  const li = cx.items.map(i => { const o = O.get(i.ex), k = kind(o || EXM.get(i.ex) || {}), L = [k === 'cardio' ? i.reps + ' мин' : `${i.sets} × ${i.reps}${k === 'time' ? ' с' : ''}`];
-    if (i.w) L.push(i.w < 0 ? `помощь ${num(-i.w)} кг` : num(i.w) + ' кг'); if (k !== 'cardio' && !cx.circ && i.rest) L.push('отдых ' + secs(i.rest));
-    return `<li><b>${esc(i.n)}</b>${o ? ' <span class="p">упражнение автора</span>' : ''}${i.ss && !cx.circ ? ' <span class="p">суперсет</span>' : ''}<div class="m">${esc(L.join(' · '))}</div>${o && o.tips.length ? `<ul class="m">${o.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${i.note ? `<div class="m n">Заметка: ${esc(i.note)}</div>` : ''}</li>`; }).join('');
+  const li = cx.items.map(i => { const o = O.get(i.ex), E = o || EXM.get(i.ex) || {}, k = kind(E), L = [k === 'cardio' ? i.reps + ' мин' : `${i.sets} × ${i.reps}${k === 'time' ? ' с' : side(E) ? ' на сторону' : ''}`];
+    if (i.w) L.push(i.w < 0 ? `помощь ${num(-i.w)} кг` : num(i.w) + ' кг' + (!side(E) && !E.one && (E.eq || []).includes('db') ? ' ×2' : '')); if (k !== 'cardio' && !cx.circ && i.rest) L.push('отдых ' + secs(i.rest));
+    return `<li><b>${esc(i.n)}</b>${o ? ' <span class="p">упражнение автора</span>' : ''}${i.ss && !cx.circ ? ' <span class="p">суперсет</span>' : ''}<div class="m">${esc(L.join(' · '))}</div>${o ? list('', o.tips) + list('Ошибки:', o.bad) : ''}${i.note ? `<div class="m n">Заметка: ${esc(i.note)}</div>` : ''}</li>`; }).join('');
   return `<h1>${esc(cx.name)}</h1><div class="m">${n} ${plur(n, 'упражнение', 'упражнения', 'упражнений')}${cx.circ ? ` · по кругу, отдых после круга ${secs(cx.circR)}` : ''}</div><div class="c"><ol>${li}</ol></div>
 <a class="b" href="nookfit://k/${code}">Открыть в NookFit</a><p class="m">Кнопка не сработала? В приложении открой «Тренировки», «Комплексы», «Готовые программы», нажми «Добавить по ссылке» и введи код:</p><p class="k">${show(code)}</p>${rel && /^https:\/\/github\.com\//.test(rel.url) ? `<p class="m">Нет приложения? <a href="${esc(rel.url)}" rel="noreferrer">Скачать NookFit для Android</a></p>` : ''}`;
 }

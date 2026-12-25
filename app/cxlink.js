@@ -13,7 +13,7 @@ const cxlRows=v=>(Array.isArray(v)?v:[]).slice(0,12).map(x=>cxlTx(x,200)).filter
 const cxlInt=(v,lo,hi,d)=>{v=Math.round(+v);return isFinite(v)?Math.max(lo,Math.min(hi,v)):d};
 
 /* ---------- снимок своего комплекса ---------- */
-/* o: {w: вместе с весами, note: вместе с заметками}. lost: сколько строк не ушло (упражнение удалено, описания нет) */
+/* o: {w: вместе с весами, note: вместе с заметками}. lost: сколько строк не ушло (упражнение удалено, описания нет), cut: сколько не вошло в предел */
 function cxlMake(c,o){const P={v:1,name:cxlTx(c.name,80)||'Комплекс'},own=[],id2={},ss={};let lost=0,g=0;o=o||{};
  if(c.circ){P.circ=1;P.circR=cxlInt(c.circR||90,10,900,90)}if(o.w)P.w=1;P.items=[];
  (c.items||[]).slice(0,CXL_MAX).forEach(i=>{const E=EX(i.ex),k=kindOf(E);let ex=i.ex;
@@ -23,7 +23,7 @@ function cxlMake(c,o){const P={v:1,name:cxlTx(c.name,80)||'Комплекс'},ow
     if(r&&E.one)x.one=true;if(r&&E.alt)x.alt=true;x.tips=cxlRows(E.tips);x.bad=cxlRows(E.bad);own.push(x)}ex=id2[ex]}
   const x={ex,n:cxlTx(E.n,80),sets:k==='cardio'?1:cxlInt(i.sets,1,20,3),reps:cxlInt(i.reps,1,600,10),rest:cxlInt(i.rest,0,900,90)},nt=o.note?cxlTx(S.notes[i.ex],500,1):'';
   if(i.ss&&k!=='cardio'&&!c.circ)x.ss=ss[i.ss]=ss[i.ss]||'s'+(++g);if(o.w)x.w=k==='reps'?Math.max(-300,Math.min(500,Math.round((+i.w||0)*100)/100)):0;if(nt)x.note=nt;P.items.push(x)});
- if(own.length)P.own=own;/* та же чистка, что у получателя: предпросмотр и сравнение со ссылкой показывают ровно то, что он увидит */return{P:cxlClean(P).P||P,lost}}
+ if(own.length)P.own=own;/* та же чистка, что у получателя: предпросмотр и сравнение со ссылкой показывают ровно то, что он увидит */return{P:cxlClean(P).P||P,lost,cut:Math.max(0,(c.items||[]).length-CXL_MAX)}}
 /* одинаковы ли снимки: названия общих упражнений не в счёт, у сервера они могут быть новее */
 const cxlKey=P=>JSON.stringify([P.name,P.circ||0,P.circR||0,P.w||0,P.items.map(i=>[i.ex,i.sets,i.reps,i.rest,i.ss||'',i.w||0,i.note||'']),(P.own||[]).map(e=>[e.id,e.n,e.t,e.k,e.m,e.m2,e.eq,e.lv,e.p,!!e.one,!!e.alt,e.tips,e.bad])]);
 
@@ -52,7 +52,8 @@ function cxlParse(t){t=String(t||'').slice(0,3e5).trim();const d=/NF1\.([A-Za-z0
  const u=/(https?:\/\/[^\s\/]+\/|nookfit:\/\/)k\/([0-9A-Za-z-]+)/i.exec(t);
  if(u){const c=cxlCode(u[2]);if(!c)return{err:'code'};if(/^nookfit/i.test(u[1]))return{code:c};const at=cxlOrg(u[1]);return at&&(at===cxlOrg(SERVER)||at===cxlMine())?{code:c,at}:{err:'host'}}
  const c=cxlCode(t);return c?{code:c}:{err:/https?:\/\//i.test(t)?'host':'none'}}
-const cxlEnc=P=>{const Q=Object.assign({},P,{items:P.items.map(i=>{const x=Object.assign({},i);delete x.n;return x})});let s='';new TextEncoder().encode(JSON.stringify(Q)).forEach(b=>{s+=String.fromCharCode(b)});return'NF1.'+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+/* название общего упражнения едет в коде: у получателя версия может быть старее, тогда он увидит хотя бы имя. У своих оно уже есть в own */
+const cxlEnc=P=>{const Q=Object.assign({},P,{items:P.items.map(i=>{const x=Object.assign({},i);if((P.own||[]).some(e=>e.id===i.ex))delete x.n;return x})});let s='';new TextEncoder().encode(JSON.stringify(Q)).forEach(b=>{s+=String.fromCharCode(b)});return'NF1.'+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
 const cxlDec=t=>{try{return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))))}catch(e){return null}};
 
 /* ---------- как комплекс выглядит у другого человека ---------- */
@@ -61,9 +62,10 @@ function cxlLine(P,i,E){const k=E?kindOf(E):'reps',L=[k==='cardio'?i.reps+' ми
  if(i.w)L.push(kg(i.w)+(i.w>0&&E&&!perSide(E)&&(E.eq||[]).includes('db')&&!E.one?' ×2':''));if(k!=='cardio'&&!P.circ&&i.rest)L.push('отдых '+cxlSec(i.rest));return L.join(' · ')}
 const cxlEx=(P,i)=>(P.own||[]).find(e=>e.id===i.ex)||exLib(i.ex);
 const cxlHead=P=>P.items.length+' '+plur(P.items.length,'упражнение','упражнения','упражнений')+(P.circ?' · по кругу, отдых после круга '+cxlSec(P.circR):'');
-function cxlHtml(P){const tag=t=>` <span class="pill ssp">${t}</span>`;
+/* mine: предпросмотр у автора. Пометки ⚠ о его здоровье получатель не увидит, поэтому их там нет */
+function cxlHtml(P,mine){const tag=t=>` <span class="pill ssp">${t}</span>`;
  return`<div class="cxlP"><b style="font-size:17px;overflow-wrap:anywhere">${esc(P.name)}</b><div class="mut sm">${esc(cxlHead(P))}</div>${P.items.map(i=>{const E=cxlEx(P,i),o=E&&!exLib(i.ex);
-  return`<div class="exr"${i.miss?' style="opacity:.75"':''}><div class="th">${E?thumb(E):''}</div><div class="sp" style="min-width:0"><h3 style="overflow-wrap:anywhere">${esc(i.n)}${o?tag('упражнение автора'):''}${i.ss?tag('суперсет'):''}${E?invLimMark(E):''}</h3><div class="mut sm">${i.miss?'⚠ В твоей версии NookFit такого упражнения нет, оно не добавится':esc(cxlLine(P,i,E))}</div>${o&&E.tips.length?`<div class="mut xs" style="margin-top:4px">${E.tips.map(esc).join('<br>')}</div>`:''}${i.note?`<div class="xs" style="margin-top:4px;white-space:pre-line;overflow-wrap:anywhere">📝 ${esc(i.note)}</div>`:''}</div></div>`}).join('')}</div>`}
+  return`<div class="exr"${i.miss?' style="opacity:.75"':''}><div class="th">${E?thumb(E):''}</div><div class="sp" style="min-width:0"><h3 style="overflow-wrap:anywhere">${esc(i.n)}${o?tag('упражнение автора'):''}${i.ss?tag('суперсет'):''}${E&&!mine?invLimMark(E):''}</h3><div class="mut sm">${i.miss?'⚠ В твоей версии NookFit такого упражнения нет, оно не добавится':esc(cxlLine(P,i,E))}</div>${o&&E.tips.length?`<div class="mut xs" style="margin-top:4px">${E.tips.map(esc).join('<br>')}</div>`:''}${o&&E.bad.length?`<div class="mut xs" style="margin-top:4px">Ошибки:<br>${E.bad.map(esc).join('<br>')}</div>`:''}${i.note?`<div class="xs" style="margin-top:4px;white-space:pre-line;overflow-wrap:anywhere">📝 ${esc(i.note)}</div>`:''}</div></div>`}).join('')}</div>`}
 function cxlText(P){return'Комплекс «'+P.name+'», '+cxlHead(P)+'\n\n'+P.items.map((i,k)=>(k+1)+'. '+i.n+': '+cxlLine(P,i,cxlEx(P,i))+(i.ss?' (суперсет)':'')+(i.note?'\n   '+i.note.replace(/\n/g,'\n   '):'')).join('\n')+'\n\nЧтобы добавить его в NookFit, скопируй всё сообщение и открой «Тренировки», «Комплексы», «Готовые программы», «Добавить по ссылке».\n'+cxlEnc(P)}
 
 /* ---------- отправить и скопировать ---------- */
@@ -94,7 +96,7 @@ function cxlShare(id){const c=S.cx.find(x=>x.id===id);if(!c)return;if(!(c.items|
  const draw=()=>{if(!here())return;const M=make(),ch=!!st.link&&cxlKey(st.link.P)!==cxlKey(M.P),live=!!st.link,A=acts(ch);
   box.innerHTML=`<h2>Поделиться комплексом</h2><div class="mut sm">Имя, почта, вес тела и история тренировок не уходят.</div>${live?A:''}
    ${has.w||has.note?`<div class="list" style="margin-top:12px">${has.w?tg('w','Вместе с весами','без них вес подставится под получателя'):''}${has.note?tg('note','Вместе с заметками','твои заметки к этим упражнениям'):''}</div>`:''}
-   <div class="mut sm" style="margin:14px 0 6px">${live&&!ch?'По ссылке видно это:':'Получатель увидит это:'}</div>${cxlHtml(M.P)}${M.lost?`<div class="mut xs" style="margin-top:6px">Удалённые упражнения не уйдут: ${M.lost}.</div>`:''}${live?'':A}
+   <div class="mut sm" style="margin:14px 0 6px">${live&&!ch?'По ссылке видно это:':'Получатель увидит это:'}</div>${cxlHtml(M.P,true)}${M.lost?`<div class="mut xs" style="margin-top:6px">Удалённые упражнения не уйдут: ${M.lost}.</div>`:''}${M.cut?`<div class="tip" id="clCut" style="margin-top:6px">Уйдут первые ${CXL_MAX} упражнений, больше в ссылку не входит. Не уйдёт: ${M.cut}.</div>`:''}${live?'':A}
    ${live?`${txt}<button class="btn sec" data-cl="close" style="margin-top:10px;color:var(--bad)">Закрыть ссылку</button>`:''}${syncOn()?'<button class="lnk" data-cl="all" style="margin-top:6px;min-height:44px">Мои ссылки ›</button>':''}<button class="btn sec" data-close style="margin-top:10px">Готово</button>`};
  const take=r=>{const q=cxlClean(r.link);if(!q.P)return null;return Object.assign({},r,{P:q.P})};
  const ask0=async()=>{if(!syncOn())return;st.link=undefined;st.err=null;draw();const r=await cxlApi('/api/cxlinks?cx='+encodeURIComponent(c.id));if(!r.ok){st.err=r;draw();return}
@@ -105,13 +107,18 @@ function cxlShare(id){const c=S.cx.find(x=>x.id===id);if(!c)return;if(!(c.items|
   send(){return cxlSend({title:'Комплекс «'+st.link.P.name+'»',text:'Комплекс «'+st.link.P.name+'» для NookFit',url:url()},'Ссылка скопирована')},copy(){return cxlCopy(url(),'Ссылка скопирована')},
   text(){return cxlSend({title:'Комплекс «'+make().P.name+'»',text:cxlText(make().P)},'Комплекс скопирован текстом')},textc(){return cxlCopy(cxlText(make().P),'Комплекс скопирован текстом')},retry:ask0,all:()=>cxlList(),
   async login(){if(await googleLogin()){if(S.cx.some(x=>x.id===id))cxlShare(id);else toast('Комплексы загружены из аккаунта, выбери нужный')}},
-  async close(){await cxlClose(st.link.code,st.link.P.name);cxlShare(id)}};
+  async close(){if(await cxlClose(st.link.code,st.link.P.name)!==null)cxlShare(id)}};
  sheet('<div id="clShare" data-cxl><h2>Поделиться комплексом</h2></div>',el=>{box=el.querySelector('#clShare');el.addEventListener('click',e=>{const t=e.target.closest('[data-clt]'),b=e.target.closest('[data-cl]');if(t){st[t.dataset.clt]=!st[t.dataset.clt];draw()}else if(b&&!b.disabled)go[b.dataset.cl]()})});draw();ask0()}
+/* окно ожидания ответа. Возвращает проверку: оно ещё на экране. Нет — человек ушёл в другое окно, и ответ его не затирает */
+let CXL_N=0;
+function cxlWait(h,t,no){const me=++CXL_N;sheet(`<div id="clWait" data-cxl></div><h2>${h}</h2><div class="mut sm" role="status">${t}</div><button class="btn sec" data-close style="margin-top:14px">${no||'Отмена'}</button>`);return()=>me===CXL_N&&!!$('clWait')&&$('sheet').classList.contains('on')}
+/* true: закрыта, false: нет, null: пока ждали, человек ушёл в другое окно */
 async function cxlClose(code,name){if(!(await ask('Закрыть ссылку на «'+esc(name)+'»?<br><span class="mut sm" style="font-weight:400">По ней больше ничего не откроется. У тех, кто уже добавил комплекс, он останется.</span>','Закрыть ссылку')))return false;
- const r=await cxlApi('/api/cxlink/'+code,{method:'DELETE'});/* уже закрыта с другого телефона: итог тот же */if(r.ok||r.st===404){toast('Ссылка закрыта');return true}toast(r.err);return false}
-async function cxlList(){const r=await cxlApi('/api/cxlinks');if(!r.ok){toast(r.err);return}const L=r.b.links||[];
+ const here=cxlWait('Мои ссылки','Закрываю ссылку…','Скрыть'),r=await cxlApi('/api/cxlink/'+code,{method:'DELETE'}),ok=!!(r.ok||r.st===404);/* 404: уже закрыта с другого телефона, итог тот же */toast(ok?'Ссылка закрыта':r.err);return here()?ok:null}
+async function cxlList(){const here=cxlWait('Мои ссылки','Загружаю…'),r=await cxlApi('/api/cxlinks');if(!here())return;
+ if(!r.ok){sheet(`<div data-cxl></div><h2>Мои ссылки</h2><div class="mut sm" role="alert">${esc(r.err)}</div><button class="btn" id="clRe" style="margin-top:14px">Повторить</button><button class="btn sec" data-close style="margin-top:10px">Закрыть</button>`,el=>{el.querySelector('#clRe').onclick=()=>cxlList()});return}const L=r.b.links||[];
  sheet(`<div data-cxl></div><h2>Мои ссылки</h2><div class="mut sm">Комплексы, которыми ты делишься. По закрытой ссылке ничего не откроется.</div><div class="list" id="clL" style="margin-top:10px">${L.map((x,k)=>{const c=S.cx.find(q=>q.id===x.cx);return`<div class="row"><div class="sp" style="min-width:0"><b style="overflow-wrap:anywhere">${esc(x.name)}</b><div class="mut xs">${esc(cxlShow(cxlCode(x.code)||'000000000000'))} · до ${esc(dfull(ds(new Date(+x.exp||0))))}${c?'':' · комплекс удалён'}</div>${c?`<button class="lnk" data-clo="${k}" style="min-height:44px">Открыть ›</button>`:''}</div><button class="btn s sec" data-clx="${k}" aria-label="Закрыть ссылку на ${esc(x.name)}" style="min-height:44px">Закрыть</button></div>`}).join('')||'<div class="mut">Ссылок пока нет. Открой свой комплекс и нажми «Поделиться».</div>'}</div><button class="btn sec" data-close style="margin-top:12px">Готово</button>`,
-  el=>{el.querySelector('#clL').onclick=async e=>{const o=e.target.closest('[data-clo]'),x=e.target.closest('[data-clx]');if(o)cxlShare(L[+o.dataset.clo].cx);else if(x){const q=L[+x.dataset.clx];await cxlClose(q.code,q.name);cxlList()}}})}
+  el=>{el.querySelector('#clL').onclick=async e=>{const o=e.target.closest('[data-clo]'),x=e.target.closest('[data-clx]');if(o)cxlShare(L[+o.dataset.clo].cx);else if(x){const q=L[+x.dataset.clx];if(await cxlClose(q.code,q.name)!==null)cxlList()}}})}
 
 /* ---------- добавить чужой комплекс ---------- */
 const CXL_ERR={none:'Это не похоже на ссылку или код комплекса. Код состоит из 12 знаков.',host:'Эта ссылка ведёт не в NookFit.',code:'В ссылке ошибка: скопируй её целиком.',bad:'Комплекс не разобрать: похоже, текст скопирован не целиком.',new:'Комплекс сделан в более новой версии NookFit. Обнови приложение и открой его ещё раз.'};
@@ -125,10 +132,8 @@ function cxlAsk(v,err){sheet(`<div data-cxl></div><h2>Добавить по сс
 async function cxlGet(p){const H=p.at?[p.at]:[...new Set([cxlOrg(SERVER),cxlMine()])].filter(Boolean);let r;
  for(const h of H){try{r=await netJson(h+'/api/cxlink/'+p.code,{},15000)}catch(e){return{err:'Нет связи с сервером. Проверь интернет и попробуй ещё раз.',net:1}}if(r.status===200&&r.body)return{x:r.body.cx}}
  return{err:r.status===429?'Слишком много запросов подряд. Попробуй через минуту.':[404,401].includes(r.status)?'Ссылку закрыли, её срок вышел или в коде опечатка. Попроси прислать новую.':'Сервер не ответил, попробуй позже.',net:r.status>=500||r.status===429}}
-let CXL_N=0;
-async function cxlOpen(raw){const p=cxlParse(raw);if(p.err){cxlAsk(raw,CXL_ERR[p.err]);return}let x;const me=++CXL_N;
- if(p.data)x=cxlDec(p.data);else{sheet('<div id="clWait" data-cxl></div><h2>Комплекс по ссылке</h2><div class="mut sm" role="status">Открываю…</div><button class="btn sec" data-close style="margin-top:14px">Отмена</button>');const r=await cxlGet(p);
-  /* пока ждали, окно закрыли или открыли другое */if(me!==CXL_N||!$('clWait')||!$('sheet').classList.contains('on'))return;
+async function cxlOpen(raw){const p=cxlParse(raw);if(p.err){cxlAsk(raw,CXL_ERR[p.err]);return}let x;
+ if(p.data)x=cxlDec(p.data);else{const here=cxlWait('Комплекс по ссылке','Открываю…'),r=await cxlGet(p);if(!here())return;
   if(r.err){sheet(`<div data-cxl></div><h2>Комплекс не открылся</h2><div class="mut sm" role="alert">${esc(r.err)}</div>${r.net?'<button class="btn" id="clRe" style="margin-top:14px">Повторить</button>':''}<button class="btn sec" id="clOth" style="margin-top:10px">Ввести другой код</button><button class="btn sec" data-close style="margin-top:10px">Закрыть</button>`,el=>{const b=el.querySelector('#clRe');if(b)b.onclick=()=>cxlOpen(raw);el.querySelector('#clOth').onclick=()=>cxlAsk('')});return}x=r.x}
  const q=cxlClean(x);if(q.err){if(p.data)cxlAsk(raw,CXL_ERR[q.err]);else sheet(`<div data-cxl></div><h2>Комплекс не открылся</h2><div class="mut sm">${esc(q.err==='new'?CXL_ERR.new:'Приложение не понимает этот комплекс. Обнови NookFit и попробуй ещё раз.')}</div><button class="btn sec" data-close style="margin-top:14px">Закрыть</button>`);return}cxlTake(q.P)}
 /* подходит ли комплекс этому человеку: то же, что показывают готовые программы */
@@ -137,11 +142,13 @@ function cxlWarn(P){const L=[],G=P.items.filter(i=>!i.miss),E=G.map(i=>cxlEx(P,i
  const lm=[...new Set(E.flatMap(e=>invLimit(e)))];if(lm.length)L.push('⚠ Осторожно: '+lm.join(', ').toLowerCase()+'. Есть упражнения с нагрузкой на них.');
  const hard=(S.profile.lv||1)<2?E.filter(e=>e.lv===3).map(e=>e.n):[];if(hard.length)L.push('Для опытных: '+hard.join(', ')+'.');
  if(L.length)L.push('Упражнения можно заменить в комплексе.');if(W.off||W.soft||(+S.profile.age||99)<18)L.push('Комплекс собран не под тебя: перед первой тренировкой проверь подходы и веса.');return L}
+/* новичок, 50+, ограничения, беременность, подросток: вес незнакомого человека им не указ, без своей истории начинаем со стартового */
+function cxlEasy(){const W=pgWhoOf(S,today());return W.lv<2||W.soft||W.off||(+S.profile.age||99)<18}
 function cxlTake(P){const n=P.items.filter(i=>!i.miss).length,mis=P.items.length-n,W=n?cxlWarn(P):[],dup=n&&S.cx.some(c=>cxlSameCx(c,P)),nt=P.items.some(i=>i.note&&!i.miss);
  sheet(`<div id="clTake" data-cxl></div><h2>Комплекс по ссылке</h2><div class="mut sm" style="margin-bottom:10px">Посмотри, что внутри. Без твоего нажатия ничего не добавится.</div>${cxlHtml(P)}
  ${mis?`<div class="tip" id="clMiss" style="margin-top:10px">${n?'Не добавится упражнений: '+mis+'.':'Ни одного из этих упражнений в твоей версии нет.'} Они появились в более новой версии: обнови NookFit и открой ссылку ещё раз.</div>`:''}
  ${W.length?`<div class="tip" id="clWarn" style="margin-top:10px">${W.map(esc).join('<br>')}</div>`:''}${dup?'<div class="tip" id="clDup" style="margin-top:10px">Такой комплекс у тебя уже есть.</div>':''}
- ${n?`<div class="mut xs" style="margin-top:10px">${P.w?'Веса автора подстроятся под твои прошлые тренировки и инвентарь.':'Веса подставятся твои: как в прошлый раз, а если их не было, начальные.'}${nt?' Заметки добавятся там, где своих нет.':''}</div><button class="btn" id="clAdd" style="margin-top:12px">${dup?'Добавить ещё раз':'Добавить себе'}</button>`:''}<button class="btn sec" data-close style="margin-top:10px">${n?'Не добавлять':'Закрыть'}</button>`,el=>{const b=el.querySelector('#clAdd');if(b)b.onclick=()=>{const c=cxlAdd(P);if(!c)return;closeSheet();
+ ${n?`<div class="mut xs" style="margin-top:10px">${P.w?'Веса возьмём из твоих прошлых тренировок. Где их не было, '+(cxlEasy()?'начнёшь со стартового веса.':'останется вес автора: проверь его перед подходом.'):'Веса подставятся твои: как в прошлый раз, а если их не было, начальные.'}${nt?' Заметки добавятся там, где своих нет.':''}</div><button class="btn" id="clAdd" style="margin-top:12px">${dup?'Добавить ещё раз':'Добавить себе'}</button>`:''}<button class="btn sec" data-close style="margin-top:10px">${n?'Не добавлять':'Закрыть'}</button>`,el=>{const b=el.querySelector('#clAdd');if(b)b.onclick=()=>{const c=cxlAdd(P);if(!c)return;closeSheet();
    /* открыто другое окно (тренировка, редактор): остаёмся в нём */if(!document.querySelector('.full.on:not(.emb)')){cxTab='mine';show('cx')}toast('«'+c.name+'» добавлен в «Мои комплексы»')}})}
 
 /* своё упражнение с тем же названием и тем же смыслом: второй раз не создаём. Номер в скобках ставит cxlName, для сравнения он не в счёт */
@@ -150,11 +157,12 @@ const cxlHave=o=>S.custom.find(e=>cxlSig(e)===cxlSig(o));
 /* свободное название: «Имя», «Имя (2)», «Имя (3)»… */
 function cxlName(n,busy,max){const low=t=>String(t||'').toLowerCase().replace(/ё/g,'е'),B=new Set(busy.map(low));let r=n;for(let k=2;B.has(low(r));k++)r=n.slice(0,max-5).trim()+' ('+k+')';return r}
 function cxlSameCx(c,P){const G=P.items.filter(i=>!i.miss),ids=G.map(i=>exLib(i.ex)?i.ex:(cxlHave(cxlEx(P,i))||{}).id);return cxlLow(c.name)===cxlLow(P.name)&&!!c.circ===!!P.circ&&JSON.stringify((c.items||[]).map(i=>[i.ex,kindOf(EX(i.ex))==='cardio'?1:i.sets,i.reps]))===JSON.stringify(G.map((i,k)=>[ids[k],i.sets,i.reps]))}
-function cxlAdd(P){const G=P.items.filter(i=>!i.miss);if(!G.length)return null;const nw=(P.own||[]).filter(o=>G.some(i=>i.ex===o.id)&&!cxlHave(o)),id={};
+function cxlAdd(P){const G=P.items.filter(i=>!i.miss);if(!G.length)return null;const easy=cxlEasy(),nw=(P.own||[]).filter(o=>G.some(i=>i.ex===o.id)&&!cxlHave(o)),id={};
  if(S.custom.length+nw.length>MYX_MAX){toast(`Своих упражнений станет больше ${MYX_MAX}, это предел. Удали ненужные и попробуй ещё раз`);return null}
  (P.own||[]).forEach(o=>{if(!G.some(i=>i.ex===o.id))return;let e=cxlHave(o);if(!e){e=Object.assign({},o,{id:'u'+uid(),custom:true,src:'link',n:cxlName(o.n,allEx().map(x=>x.n),60)});if(e.eq.includes('db'))e.w='db';else if(e.eq.includes('bb'))e.w='bb';S.custom.push(e)}id[o.id]=e.id});
  const items=G.map(i=>{const ex=id[i.ex]||i.ex,E=EX(ex),k=kindOf(E),it=newItem(ex);it.sets=k==='cardio'?1:i.sets;it.reps=i.reps;it.rest=k==='cardio'?0:i.rest;if(i.ss)it.ss=i.ss;
-  if(P.w&&k==='reps'){if(i.w>0&&!isAsst(E))it.w=tplW({ex,w:i.w});else if(i.w<=0&&!(isAsst(E)&&lastFor(ex)))it.w=isAsst(E)?i.w||it.w:0}
+  /* it.w здесь уже свой прошлый вес или стартовый. 0 у автора: без веса, если снаряд необязателен, иначе вес просто не записан */
+  if(P.w&&k==='reps'){const my=lastWeight(ex);if(isAsst(E)){if(i.w<0&&!my)it.w=easy?Math.min(i.w,it.w):i.w}else if(i.w>0)it.w=my>0||!easy?tplW({ex,w:i.w}):invSnap(E,Math.min(i.w,invStart(E,1)));else if(!my&&(E.eq||[]).includes('none'))it.w=0}
   if(i.note&&!S.notes[ex])S.notes[ex]=i.note;return it});
  /* коды связок свои: у двух комплексов из одной ссылки они не должны совпасть */const ss={};items.forEach(i=>{if(i.ss)i.ss=ss[i.ss]=ss[i.ss]||uid()});
  const c={id:uid(),name:cxlName(P.name,S.cx.map(x=>x.name),80),user:true,items:ssNorm(items)};if(P.circ){c.circ=1;c.circR=P.circR}S.cx.push(c);save();if(view==='cx')renderCx();return c}
