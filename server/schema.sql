@@ -22,3 +22,15 @@ CREATE TABLE IF NOT EXISTS pub (id TEXT PRIMARY KEY, json TEXT NOT NULL, updated
 CREATE TABLE IF NOT EXISTS cx_link (code TEXT PRIMARY KEY, sid TEXT NOT NULL, cx TEXT NOT NULL, name TEXT NOT NULL, json TEXT NOT NULL, updated INTEGER NOT NULL, exp INTEGER NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS cx_link_sid ON cx_link (sid, cx);
 CREATE INDEX IF NOT EXISTS cx_link_exp ON cx_link (exp);
+
+/* связи людей по приглашению (src/duel.js). kind: 'duel' — вызов на неделю, другим связям свой вид; info: условия; until: когда связь кончается, мс (0 — бессрочно).
+   Участник виден другим под случайным mid, его sid наружу не уходит. От кода приглашения хранится только отпечаток. Удаление связи или участника стирает и его числа */
+CREATE TABLE IF NOT EXISTS bond (id TEXT PRIMARY KEY, kind TEXT NOT NULL, owner TEXT NOT NULL, info TEXT NOT NULL, created INTEGER NOT NULL, until INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS bond_owner ON bond (owner);
+CREATE INDEX IF NOT EXISTS bond_until ON bond (until);
+CREATE TABLE IF NOT EXISTS bond_who (mid TEXT PRIMARY KEY, bond TEXT NOT NULL REFERENCES bond(id) ON DELETE CASCADE, sid TEXT NOT NULL, name TEXT NOT NULL, joined INTEGER NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS bond_who_sid ON bond_who (sid, bond);
+CREATE INDEX IF NOT EXISTS bond_who_bond ON bond_who (bond);
+CREATE TABLE IF NOT EXISTS bond_code (bond TEXT PRIMARY KEY REFERENCES bond(id) ON DELETE CASCADE, hash TEXT NOT NULL, until INTEGER NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS bond_code_hash ON bond_code (hash);
+CREATE TABLE IF NOT EXISTS bond_day (mid TEXT NOT NULL REFERENCES bond_who(mid) ON DELETE CASCADE, d TEXT NOT NULL, v INTEGER NOT NULL, PRIMARY KEY (mid, d));
