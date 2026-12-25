@@ -78,7 +78,7 @@ function onbDraw(){if(!S.onb)try{localStorage.setItem(ONB_KEY,OB.i)}catch(e){}co
  /* «Назад» ничего не сохраняет: черновик остаётся до «Дальше» */if(q('#obBack'))q('#obBack').onclick=()=>{OB.err=null;go(-1)};
  /* пропуск: выбранное на этом шаге откатывается к сохранённому, в профиль не попадает */if(q('#obSkip'))q('#obSkip').onclick=()=>{OB.err=null;onbFrom(k);go(1)};
  if(q('#obG'))q('#obG').onclick=async()=>{const had=localEmpty(),s0=S;if(!(await googleLogin()))return;/* 6.28: данные заменились данными аккаунта (S теперь другой объект): черновик со старыми ответами затёр бы их кнопкой «Дальше» */if(S!==s0&&(!S.onb||phoneEmpty())){onbStart();return}if(S!==s0||had&&!phoneEmpty()){/* в аккаунте уже были данные: мастер не нужен */onbEnd();return}OB.d.name=OB.d.name||S.profile.name||'';onbDraw()};
- if(q('#obImp'))q('#obImp').onclick=()=>{/* мастер закрывается только после удачной загрузки копии */$('impFile').click()};
+ if(q('#obImp'))q('#obImp').onclick=()=>{/* мастер закрывается только после удачной загрузки копии */impPick()};
  if(q('#obPl'))q('#obPl').onclick=e=>{const c=e.target.closest('[data-v]');if(!c||c.dataset.v===d.place)return;const v=c.dataset.v;/* отмеченное для прежнего места держим в черновике: переключение туда и обратно ничего не стирает */d.eqBy=d.eqBy||{};if(d.place)d.eqBy[d.place]=new Set(d.equip);d.place=v;/* у каждого места свой набор: черновик, сохранённый или обычный для этого места */d.equip=d.eqBy[v]?new Set(d.eqBy[v]):new Set(v===placeNow()?S.profile.equip:((S.inv.sets||{})[v]||placeDef(v)).eq);onbDraw()};
  if(q('#obInv'))q('#obInv').onclick=()=>{onbSave('inv');editInv()};
  if(q('#obHc'))q('#obHc').onclick=daSrc;

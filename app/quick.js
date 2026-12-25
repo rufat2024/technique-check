@@ -4,6 +4,10 @@
 /* ===== кнопка «+» ===== */
 const QA_WATER=250;
 function qaFab(){if($('qaFab'))return;const b=document.createElement('button');b.id='qaFab';b.className='qafab';b.setAttribute('aria-label','Быстро добавить');b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';b.onclick=()=>qaOpen();document.body.appendChild(b)}
+/* 6.30: рядом с «+» подписям меню тесно, когда в телефоне включён крупный шрифт: уменьшаем их ровно настолько, чтобы влезли все, но не мельче обычных 10 точек */
+function navFit(){const N=document.querySelector('nav');if(!N)return;N.style.removeProperty('--navf');const B=[...N.querySelectorAll('button')].filter(b=>b.offsetWidth),T=B.map(b=>b.querySelector('span'));if(!T.length||!T.some(s=>s.scrollWidth>s.clientWidth))return;
+ const need=T.reduce((q,s)=>q+s.scrollWidth,0),have=B.reduce((q,b)=>q+b.clientWidth,0),k=Math.max(10/parseFloat(getComputedStyle(B[0]).fontSize),have/need*.96);if(k<1)N.style.setProperty('--navf',10.5*k+'px')}
+{let t=0;const go=()=>{cancelAnimationFrame(t);t=requestAnimationFrame(navFit)};/* поворот экрана, другой шрифт, выключенные разделы: у кнопок меняется ширина */if(window.ResizeObserver){const o=new ResizeObserver(go);document.querySelectorAll('nav,nav button').forEach(b=>o.observe(b))}window.addEventListener('load',go)}
 function qaWaterNow(){return Math.round(foodSum(today()).water||0)}
 /* 6.18: плитки по группам (пятое поле: tr тренировки, eat питание, hl здоровье); «Недавнее» и нижняя полоска воды убраны по просьбе Rufat 24.12 */
 const QA_GRP=[['tr','Тренировки'],['eat','Питание'],['hl','Здоровье']];
@@ -112,11 +116,3 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)nfwPush();e
 window.addEventListener('nfquick',()=>nfwTake());
 window.addEventListener('load',()=>{qaFab();setTimeout(()=>{nfwTake();nfwPush()},1200)});
 if(document.readyState==='complete')qaFab();
-
-/* 5.39: «+» прячется, пока листаешь вниз, и возвращается при прокрутке вверх или остановке (не закрывает кнопки и подписи справа) */
-(function(){let y0=0,tm=0;addEventListener('scroll',()=>{const b=$('qaFab');if(!b)return;const y=scrollY;if(y>y0+6&&y>80)b.classList.add('qahide');else if(y<y0-6)b.classList.remove('qahide');y0=y;clearTimeout(tm);tm=setTimeout(()=>b.classList.remove('qahide'),1200)},{passive:true})})();
-
-/* в «Упражнениях» и справочнике еды справа стоит столбец звёзд: «+» там слева, иначе нажатие на звезду открывало «Добавить» (отчёт 5.44, R8) */
-function qaSide(){const b=$('qaFab');if(b)if(b){b.classList.toggle('qaleft',view==='lib'||(view==='eat'&&FT==='ref'));b.style.display=view==='me'&&typeof meGrp!=='undefined'&&meGrp==='upd'?'none':''}}/* в «Обновлениях» кнопка закрывала переключатели и подписи: там её нет */
-{const s0=show;show=function(){const r=s0.apply(this,arguments);qaSide();return r};const f0=renderFood;renderFood=function(){const r=f0.apply(this,arguments);qaSide();return r}}
-window.addEventListener('load',()=>setTimeout(qaSide,0));

@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(HcPermPlugin.class);
         registerPlugin(NfUpdatePlugin.class);
         registerPlugin(PermPlugin.class);
+        registerPlugin(NfFilePlugin.class);
         super.onCreate(savedInstanceState);
         /* Android восстановил экран или открыл его из недавних: в Intent лежит старое нажатие на виджете, второй раз его не выполняем */
         Intent i = getIntent();

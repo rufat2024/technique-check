@@ -7,7 +7,7 @@ function woPrev(id,j){const l=lastFor(id);const s=l&&l.sets&&l.sets[j];return s?
 function woAnim(E){return EX_ANI.has(E.id)?`<img class="exani" src="img/an/${E.id}.webp" alt="">`:EX_ART.has(E.id)?artAnim(E):`<div class="woth">${thumb(E)}</div>`}
 function woHero(a,nx){const sr=typeof SR==='object'&&SR?SR:null;const di=sr?sr.i:a.cur!=null&&a.ex[a.cur]?a.cur:nx?nx[0]:a.ex.length-1;const e=a.ex[di],E=EX(e.id);
  const cj=sr?sr.j:nx&&nx[0]===di?nx[1]:-1;const hr=typeof hrLive==='function'?hrLive():0,z=hr?hrZone(hr):null;const cid=typeof srCamId==='function'?srCamId(E,e):null;
- const stage=sr&&sr.cam?`<iframe id="srFr" allow="camera; microphone" src="${CHECK_URL}?embed=1&ex=${encodeURIComponent(sr.cid)}&name=${encodeURIComponent(E.n)}&delay=${S.settings.camDelay||0}&auto=1"></iframe>`:woAnim(E);
+ const stage=sr&&sr.cam?'<div class="srbox"></div>'/* место под картинку камеры: сама страница камеры лежит под экраном и сюда только подгоняется (setrun.js) */:woAnim(E);
  const isT=e.kind==='time',isC=e.kind==='cardio';
  const rows=e.sets.map((s,j)=>{const cur=j===cj;return`<div class="wor ${s.done?'done':''} ${cur?'cur':''}">${s.done||isC?`<span class="won">${s.done?'✓':j+1}</span>`:`<button class="won" data-i="${di}" data-j="${j}" aria-label="отметить подход ${j+1}">${j+1}</button>`}<span class="wop0">${woPrev(e.id,j)}</span>
   <button class="wov" data-wed="${di},${j}"><b>${typeof sdRep==='function'?sdRep(s,1):s.reps}</b></button>${isC?`<button class="wov" data-wed="${di},${j}"><b>${e.km?num(e.km):'—'}</b></button>`:isT?'':`<button class="wov" data-wed="${di},${j}"><b>${s.w?num(Math.abs(s.w)):'—'}</b></button>`}

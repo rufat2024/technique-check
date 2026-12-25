@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'sha256-EB7v0iUOF2iIBhQSmplzTpVl0E2I44qDNI5VVA/g34w=' 'sha256-m24du4jvSXLNqFt4CC4paTX3+Wf6c+AHPOMIB5NIcx4=' 'sha256-oO5B4XkpaH+SrpntyCGdzS3QyrZiI+gimUZv/H/j3B8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Проверка техники</title>
 <meta name="description" content="Тренер техники упражнений через камеру или видео: распознаёт позу человека, рисует скелет линиями и красит их зелёным, жёлтым или красным по качеству техники. Есть присед, жимы гантелей, тяга, трицепс, становая и бицепс, счётчик повторов и разбор каждого повтора. Похоже на фитнес-приложение с анализом позы.">
@@ -314,7 +314,7 @@ function renderLog(){
 }
 
 /* 5.90: внутри тренировки (EMBED) говорит приложение своим голосом: он слушается общего выключателя звука, а голос страницы в приложении на телефоне может молчать */
-function say(t){if(!$('oVoice').checked||!t)return;if(EMBED){if(!started)return;try{parent.postMessage({src:'podhod-chk',say:t},'*')}catch(e){}return}
+function say(t){if(!$('oVoice').checked||!t)return;if(EMBED){if(started&&!IDLE)tell({say:t});return}
  /* 6.29: в приложении на Android у страницы нет своего голоса (speechSynthesis), говорим голосом телефона, как само приложение */
  try{const T=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.TextToSpeech;if(T){T.stop&&T.stop().catch(()=>{});T.speak({text:t,lang:'ru-RU',rate:1.05,category:'playback'}).catch(()=>{});return}}catch(e){}try{const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';u.rate=1.1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 
@@ -398,19 +398,38 @@ $('demo').addEventListener('click',e=>{if(e.target.id==='demo')closeDemo()});
 $('dSlow').onclick=()=>{demoSpeed=demoSpeed===1?.5:1;$('dSlow').textContent=demoSpeed===1?'Медленнее':'Обычная скорость'};
 /* режим «подход из тренировки» и пауза перед анализом (настройки приложения) */
 let SETM=null,cdSec=0,cdEnd=0,goodReps=0;try{SETM=JSON.parse(localStorage.getItem('podhod-set'));cdSec=+localStorage.getItem('podhod-chk-delay')||0}catch(e){}
-window.__chk={setReps:v=>{reps=v},warn:(t,ago)=>{started=true;running=true;if(ago!=null)warnSince=Date.now()-ago;showWarn(t)},state:()=>({ex:ex.id,cd:cdSec,view:VW.v,reps}),frame:(L,WL,W,H)=>analyse(L,W||720,H||1280,WL),log:()=>logItems,tempo:(a,b,id)=>{const e0=ex;if(id)ex=EX.find(x=>x.id===id);const r=tempoJudge(a,b);ex=e0;return r}};
+window.__chk={setReps:v=>{reps=v},warn:(t,ago)=>{started=true;running=true;if(ago!=null)warnSince=Date.now()-ago;showWarn(t)},state:()=>({ex:ex.id,cd:cdSec,view:VW.v,reps}),
+ /* всё, что накапливается за подход: у нового подхода должно быть как на только что открытой странице */
+ dump:()=>({ex:ex.id,autoName,cdSec,cdEnd,started,reps,log:logItems.length,side,view:VW.v,sp:VW.sp,TM:String([TM.min,TM.t]),phase,acc,st,hist,okStreak,loFrames,repStart,lastRep,upc,fd,fdT,smooth,wsm,warnFrames,warnLast,warnSince,lostSaid,lostAcc,lostT,lostTxt,lostTo,weakTo,weakN,slowN,errN,tipSince,tipSaid,tipT,lastTip,lastSpoken,endAt,camBack,src,lv:finishRep.lv,facing,voice:$('oVoice').checked,full:$('oFull').checked,dbg:DBG&&DBG.ev.length+DBG.s.length}),frame:(L,WL,W,H)=>analyse(L,W||720,H||1280,WL),log:()=>logItems,tempo:(a,b,id)=>{const e0=ex;if(id)ex=EX.find(x=>x.id===id);const r=tempoJudge(a,b);ex=e0;return r}};
 const QP=new URLSearchParams(location.search),EMBED=QP.get('embed')==='1';
-if(EMBED){SETM=null;document.documentElement.classList.add('embed');ex=EX.find(e=>e.id===QP.get('ex'))||EX.find(e=>e.auto)||ex;autoName=QP.get('name')||'';cdSec=+QP.get('delay')||0;renderChips();$('empty').innerHTML=QP.get('auto')==='1'?'<div>Запускаю камеру…<br>Встань в кадр целиком, боком к телефону.</div>':'<div>Запускаю камеру…<br>Встань в кадр целиком, боком к телефону, и нажми «Старт».</div>';var started=false;
+/* 6.30: в тренировке эта страница одна на все подходы. SN = номер подхода от приложения, он стоит в каждом ответе: опоздавшее из прошлого подхода приложение не засчитает.
+   IDLE = между подходами: камера погашена, кадры не разбираются, таймеров нет, ждёт только загруженная модель */
+let SN=+QP.get('n')||0,IDLE=false,camAsk=0,embOpen=null,embStop=null;
+function tell(o){try{parent.postMessage(Object.assign({src:'podhod-chk',n:SN},o),location.origin==='null'?'*':location.origin)}catch(e){}}
+/* камера погашена, и ни одного запроса к ней не осталось: только тогда приложение считает её выключенной */
+function idleOk(){if(IDLE&&!camAsk&&!stream)tell({t:'idle'})}
+/* страница дальше работать не может: приложение откроет новую */
+function broke(why){dbgEv('сбой: '+why);stop();if(EMBED)tell({t:'broken',why})}
+if(EMBED){SETM=null;document.documentElement.classList.add('embed');const pick=id=>EX.find(e=>e.id===id)||EX.find(e=>e.auto)||ex;ex=pick(QP.get('ex'));autoName=QP.get('name')||'';cdSec=+QP.get('delay')||0;renderChips();var started=false;let auto=QP.get('auto')==='1',tm=[],seenAt=0,saidAt=0,t0e=Date.now();
+ const hello=()=>{$('empty').innerHTML=auto?'<div>Запускаю камеру…<br>Встань в кадр целиком, боком к телефону.</div>':'<div>Запускаю камеру…<br>Встань в кадр целиком, боком к телефону, и нажми «Старт».</div>'};hello();
  const b=document.createElement('button');b.id='eStart';b.textContent='▶ Старт';$('stage').appendChild(b);
- const post=t=>{try{parent.postMessage({src:'podhod-chk',t,reps:started?reps:0,good:started?logItems.filter(x=>x.lvl==='g').length:0,last:started&&logItems.length?(logItems[logItems.length-1].o.filter(x=>x[0]!=='g').map(x=>x[1])[0]||''):'',cam:src==='cam',started,warn:started?noteTxt():''},'*')}catch(e){}};
- b.onclick=()=>{if(started)return;started=true;resetReps();b.style.display='none';if(cdSec>0){cdEnd=performance.now()+cdSec*1000;say('Приготовься')}post('start')};
+ const post=t=>tell({t,reps:started?reps:0,good:started?logItems.filter(x=>x.lvl==='g').length:0,last:started&&logItems.length?(logItems[logItems.length-1].o.filter(x=>x[0]!=='g').map(x=>x[1])[0]||''):'',cam:src==='cam',started,cd:cdEnd?Math.max(0,Math.ceil((cdEnd-performance.now())/1000)):0,warn:started?noteTxt():''});
+ b.onclick=()=>{if(started||IDLE)return;started=true;resetReps();b.style.display='none';if(cdSec>0){cdEnd=performance.now()+cdSec*1000;say('Приготовься')}post('start')};
  const f=document.createElement('button');f.id='eFlip';f.textContent='🔄';f.setAttribute('aria-label','сменить камеру');f.onclick=()=>$('bFlip').click();$('stage').appendChild(f);
- window.addEventListener('message',e=>{if(e.data&&e.data.src==='podhod'&&e.data.cmd==='start')b.click()});setInterval(()=>post('tick'),400);
- /* из тренировки подход уже начат кнопкой «Начать подход»: второй «Старт» не нужен, отсчёт идёт сам, как только камера включилась */
- if(QP.get('auto')==='1'){const au=setInterval(()=>{if(started){clearInterval(au);return}if(src==='cam'){b.click();clearInterval(au)}},200)}
- /* до старта: кнопка показывает, видит ли камера нужные точки; подсказка, куда поставить телефон */
- let seenAt=0,saidAt=0;setInterval(()=>{if(started||src!=='cam')return;const ok=okStreak>4;if(ok)seenAt=Date.now();const lost=Date.now()-seenAt>2500;b.classList.toggle('nosee',lost);b.textContent=lost?'▶ Старт · тебя не видно':'▶ Старт';
-  if(lost){const el=$('warn');const how=String(ex.how||'').split('. ')[0];if(how&&!el._l){el._l=1;dbgEv('до старта не видно человека')}if(Date.now()-saidAt>12000&&Date.now()-t0e>4000){saidAt=Date.now();sayLost('Камера тебя не видит. Отодвинь телефон дальше')}}},500);const t0e=Date.now()}
+ const beat=on=>{tm.forEach(clearInterval);tm=on?[setInterval(()=>post('tick'),400),
+  /* из тренировки подход уже начат кнопкой «Начать подход»: второй «Старт» не нужен, отсчёт идёт сам, как только камера включилась */
+  setInterval(()=>{if(auto&&!started&&src==='cam')b.click()},200),
+  /* до старта: кнопка показывает, видит ли камера нужные точки; подсказка, куда поставить телефон */
+  setInterval(()=>{if(started||src!=='cam')return;const ok=okStreak>4;if(ok)seenAt=Date.now();const lost=Date.now()-seenAt>2500;b.classList.toggle('nosee',lost);b.textContent=lost?'▶ Старт · тебя не видно':'▶ Старт';
+   if(lost){const el=$('warn');const how=String(ex.how||'').split('. ')[0];if(how&&!el._l){el._l=1;dbgEv('до старта не видно человека')}if(Date.now()-saidAt>12000&&Date.now()-t0e>4000){saidAt=Date.now();sayLost('Камера тебя не видит. Отодвинь телефон дальше')}}},500)]:[]};beat(true);
+ /* всё, что накопил прошлый подход: счёт, замечания, ракурс, темп, сторона, отсчёт, журнал. Новый начинает как на только что открытой странице */
+ const zero=()=>{src=null;started=false;cdSec=cdEnd=0;side='L';VW.v='side';upc=UP=smooth=wsm=null;fd=50;fdT=warnFrames=lostSaid=warnSince=tipSince=lostAcc=lostT=lostTo=weakTo=weakN=slowN=errN=lastInf=infT=smT=lastSpoken=tipT=endAt=loFrames=dbgT=0;warnLast=tipSaid=lostTxt=lastTip='';finishRep.lv=undefined;DBG=null;resetReps();
+  vid.srcObject=null;cx.clearRect(0,0,cv.width,cv.height);$('warn')._l=0;$('tip').style.display=$('dbgBox').style.display='none';b.style.display=$('empty').style.display='';b.classList.remove('nosee');b.textContent='▶ Старт';hello()};
+ embStop=()=>{stop();IDLE=true;beat(false);zero();idleOk()};
+ embOpen=d=>{stop();SN=d.n;IDLE=false;auto=true;zero();ex=pick(d.ex);autoName=String(d.name||'');cdSec=+d.delay||0;facing=d.facing==='user'?'user':'environment';flipLabel();$('oVoice').checked=d.voice!==false;renderChips();dbgNew();seenAt=saidAt=0;t0e=Date.now();beat(true);post('tick');prep()};
+ /* слушаем только приложение, в котором открыты */
+ window.addEventListener('message',e=>{const d=e.data;if(e.source!==parent||e.origin!==location.origin||!d||d.src!=='podhod')return;
+  if(d.cmd==='start'){if(!d.n||d.n===SN)b.click()}else if(d.cmd==='open'){if(d.n>SN)embOpen(d)}else if(d.cmd==='stop'&&d.n===SN)embStop()})}
 if(SETM){cdSec=SETM.delay||0;const b=document.createElement('button');b.id='bDone';b.className='main';b.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:50;padding:16px;font-size:17px;border-radius:14px;background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700';
  const upd=()=>{b.textContent=`✓ Подход ${SETM.n} сделан · ${reps} из ${SETM.target} повт.`};setInterval(upd,300);document.body.appendChild(b);document.body.style.paddingBottom='84px';
  b.onclick=()=>{try{localStorage.setItem('podhod-set-result',JSON.stringify({i:SETM.i,j:SETM.j,reps,good:logItems.filter(x=>x.lvl==='g').length,ts:Date.now()}));localStorage.removeItem('podhod-set')}catch(e){}stop();if(history.length>1)history.back();else location.href=location.pathname.includes('/check/')?'../index.html':'app/index.html'}}
@@ -424,32 +443,38 @@ $('bFlip').onclick=()=>{facing=facing==='user'?'environment':'user';try{localSto
 $('bMore').onclick=()=>{const on=$('moreA').style.display==='none';$('moreA').style.display=$('moreB').style.display=on?'flex':'none';$('bMore').setAttribute('aria-expanded',on)};
 $('oVoice').onchange=()=>{try{localStorage.setItem('podhod-chk-voice',$('oVoice').checked?'1':'0')}catch(e){}};
 /* режим отладки: копим замеры камеры, чтобы потом разобрать, почему не считались повторы */
-let DBG=null,dbgT=0;try{if(localStorage.getItem('podhod-debug')==='1')DBG={ts:Date.now(),ex:'',name:'',ua:navigator.userAgent.slice(0,160),s:[],ev:[]}}catch(e){}
+let DBG=null,dbgT=0;function dbgNew(){try{if(localStorage.getItem('podhod-debug')==='1')DBG={ts:Date.now(),ex:'',name:'',ua:navigator.userAgent.slice(0,160),s:[],ev:[]}}catch(e){}}dbgNew();
 function dbgEv(t){if(DBG&&DBG.ev.length<80)DBG.ev.push([Math.round((Date.now()-DBG.ts)/100)/10,t])}
 window.__dbgSave=()=>dbgSave();window.__dbgEv=t=>dbgEv(t);
 function dbgSave(){if(!DBG||!DBG.s.length)return;try{let L=JSON.parse(localStorage.getItem('podhod-dbg')||'[]').filter(x=>x.ts!==DBG.ts);L.push(DBG);L=L.slice(-2);localStorage.setItem('podhod-dbg',JSON.stringify(L))}catch(e){}}
 function dbgS(o){if(!DBG)return;const t=performance.now();if(t-dbgT<240)return;dbgT=t;DBG.ex=ex.id;DBG.name=autoName;const row=[Math.round((Date.now()-DBG.ts)/100)/10,o.v==null?-1:Math.round(o.v),o.ph||'-',okStreak>99?99:okStreak,Math.round(o.vis*100),reps,o.w||'',VW.v||'',side];if(DBG.s.length<700){DBG.s.push(row);if(DBG.s.length%20===0)dbgSave()}else if(!DBG.full){DBG.full=1;dbgEv('журнал полон')}
  $('dbgBox').style.display='block';$('dbgBox').textContent=`ОТЛАДКА ${ex.id} · угол ${row[1]} (верх >${ex.rep.hi}, низ <${ex.rep.lo}) · фаза ${row[2]} · ок ${row[3]}/8\nвидимость ${row[4]}% · повторы ${reps} · вид ${row[7]||'?'} · сторона ${side}${o.w?'\n'+o.w:''}`;if(DBG.s.length%20===0)dbgSave()}
 
-let vision,landmarker,modelFull=false,busy=true;
+let vision,landmarker,modelFull=false,busy=true,glC=null;
 const base=new URL('./',location.href).href;
-async function loadModel(full){
+/* загрузки идут по очереди: новый подход мог начаться, пока модель прошлого ещё грузится. need = нужна такая модель: уже стоит, значит грузить нечего */
+let mdlQ=Promise.resolve();
+function loadModel(full,need){const n=SN;return mdlQ=mdlQ.then(()=>need&&(n!==SN||landmarker&&modelFull===full)?0:loadNow(full))}
+async function loadNow(full){
  busy=true;$('status').textContent='Загружаю модель распознавания позы…';
  try{
   const mp=await import(base+'vision_bundle.js');
   if(!vision)vision={wasmLoaderPath:base+'wasm/vision_wasm_internal.js',wasmBinaryPath:base+'wasm/vision_wasm_internal.wasm'};
-  if(landmarker){landmarker.close();landmarker=null}
-  
-  const opts=d=>({baseOptions:{modelAssetPath:base+(full?'pose_full.task':'pose_lite.task'),delegate:d},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minTrackingConfidence:.5});
+  if(landmarker){const l=landmarker;landmarker=glC=null;l.close()}
+  /* видеокарта может отобрать холст у страницы, которая живёт всю тренировку: распознавание после этого молчит. Холст даём свой, чтобы узнать об этом */
+  let gc;const opts=d=>{gc=EMBED&&typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(1,1):undefined;const g=gc;if(g)g.addEventListener('webglcontextlost',()=>{if(g===glC){landmarker=glC=null;broke('видеокарта отключилась')}});
+   return{baseOptions:{modelAssetPath:base+(full?'pose_full.task':'pose_lite.task'),delegate:d},canvas:gc,runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minTrackingConfidence:.5}};
   try{landmarker=await mp.PoseLandmarker.createFromOptions(vision,opts('GPU'))}catch(e){landmarker=await mp.PoseLandmarker.createFromOptions(vision,opts('CPU'))}
-  modelFull=full;$('status').textContent=LOCK?'Модель готова. Нажми «Камера».':'Модель готова. Выбери упражнение и начни.';
+  glC=gc;modelFull=full;$('status').textContent=LOCK?'Модель готова. Нажми «Камера».':'Модель готова. Выбери упражнение и начни.';
  }catch(e){$('status').textContent='Не удалось загрузить модель: '+(e&&e.message||e)}
  busy=false;
 }
 /* 5.90: лёжа быстрая модель часто теряет человека (журнал Rufat 23.12: «Человек не найден» 11 раз за подход), для таких упражнений берём точную.
    Если телефон не успевает, сторож ниже вернёт быструю и запомнит это. */
-const FULL0=!!ex.fullModel&&(()=>{try{return localStorage.getItem('podhod-chk-slow')!=='1'}catch(e){return true}})();if(FULL0)$('oFull').checked=true;
-loadModel(FULL0).then(()=>{if((SETM||EMBED)&&landmarker)startCam()});
+const wantFull=()=>!!ex.fullModel&&(()=>{try{return localStorage.getItem('podhod-chk-slow')!=='1'}catch(e){return true}})();
+/* модель под выбранное упражнение, за ней камера */
+function prep(){const n=SN,f=wantFull();$('oFull').checked=f;loadModel(f,true).then(()=>{if(n!==SN||IDLE)return;if(landmarker)startCam();else broke('модель не загрузилась')})}
+if(SETM||EMBED)prep();else{if(wantFull())$('oFull').checked=true;loadModel(wantFull())}
 $('oFull').onchange=e=>loadModel(e.target.checked);
 
 /* sources */
@@ -465,15 +490,15 @@ let scr=null,scrOn=false,scrAsk=false;async function screenOn(on){if(EMBED)retur
  if(scr||scrAsk||!navigator.wakeLock)return;scrAsk=true;try{const w=await navigator.wakeLock.request('screen');if(scrOn){scr=w;w.addEventListener('release',()=>{if(scr===w)scr=null})}else w.release()}catch(e){}scrAsk=false}
 /* камеру забрали: звонок, другое приложение, свёрнутый экран. Возвращаем сами, счёт и упражнение остаются; again = такой повторный запуск, tryN = которая попытка */
 let camBack=false,endAt=0;
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(running&&src==='cam'){stop();camBack=true}}else if(camBack)startCam(true);else if(running)screenOn(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(running&&src==='cam'){stop();camBack=true}}else if(camBack)startCam(camBack);else if(running)screenOn(true)});
 function camEnded(op){if(op!==camOp)return;dbgEv('камера остановилась сама');if(document.hidden){stop();camBack=true;return}
  if(Date.now()-endAt<5000){stop();camFail('Камера остановилась: её заняло другое приложение. Нажми «Камера» ещё раз.');return}endAt=Date.now();startCam(true)}
-function camFail(t){$('status').textContent=t;if(EMBED){$('empty').style.display='';$('empty').innerHTML='<div>Камера недоступна.<br>Делай подход без неё: сам посчитай повторы и нажми «Записать подход».</div>';const b=$('eStart');if(b)b.style.display='none';try{parent.postMessage({podhod:'nocam'},'*')}catch(x){}}}
-async function startCam(again,tryN){again=again===true;/* кнопка передаёт сюда событие */
- stop();const op=++camOp,sz=camSize();let s0;
- try{s0=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:sz[0]},height:{ideal:sz[1]}},audio:false});if(op!==camOp){s0.getTracks().forEach(t=>t.stop());dbgEv('камера: запуск отменён');return}stream=s0}
- catch(e){if(op!==camOp)return;dbgEv('камера не запустилась: '+(e&&e.name||e));/* после звонка камеру отдают не сразу */if(again&&(tryN||0)<3){setTimeout(()=>{if(op===camOp)startCam(true,(tryN||0)+1)},1000);return}camFail('Нет доступа к камере. Разреши приложению камеру в настройках телефона и нажми «Камера» снова.');return}
- vid.removeAttribute('src');vid.srcObject=stream;vid.loop=false;try{await vid.play()}catch(e){}if(op!==camOp)return;src='cam';{const tk=stream.getVideoTracks()[0];if(tk)tk.addEventListener('ended',()=>camEnded(op))}try{const tr=stream.getVideoTracks()[0].getSettings();dbgEv('cam '+facing+' '+tr.width+'x'+tr.height+' model '+(modelFull?'full':'lite'))}catch(e){}if(cdSec>0&&!EMBED&&!again){cdEnd=performance.now()+cdSec*1000;say('Приготовься')}go();
+function camFail(t){$('status').textContent=t;if(EMBED){$('empty').style.display='';$('empty').innerHTML='<div>Камера недоступна.<br>Делай подход без неё: сам посчитай повторы и нажми «Записать подход».</div>';const b=$('eStart');if(b)b.style.display='none';tell({podhod:'nocam'})}}
+async function startCam(again,tryN){/* кнопка передаёт сюда событие. 'first': самый первый запуск, отложенный из-за свёрнутого приложения. Повторяем как возврат, но отсчёт нужен */const mode=again===true||again==='first'?again:false,wait=mode||'first';again=!!mode;
+ stop();/* 6.30: приложение свернули, пока камера запускалась: в фоне её не включаем, продолжим по возвращении */if(document.hidden){camBack=wait;return}const op=++camOp,sz=camSize();let s0;
+ try{camAsk++;try{s0=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:sz[0]},height:{ideal:sz[1]}},audio:false})}finally{camAsk--;if(op!==camOp)setTimeout(idleOk,0)}if(op!==camOp){s0.getTracks().forEach(t=>t.stop());dbgEv('камера: запуск отменён');return}if(document.hidden){s0.getTracks().forEach(t=>t.stop());camBack=wait;return}stream=s0}
+ catch(e){if(op!==camOp)return;dbgEv('камера не запустилась: '+(e&&e.name||e));/* свернули или позвонили во время запуска: это не отказ, попросим ещё раз по возвращении */if(document.hidden){camBack=wait;return}/* после звонка камеру отдают не сразу */if(again&&(tryN||0)<3){setTimeout(()=>{if(op===camOp)startCam(mode,(tryN||0)+1)},1000);return}camFail('Нет доступа к камере. Разреши приложению камеру в настройках телефона и нажми «Камера» снова.');return}
+ vid.removeAttribute('src');vid.srcObject=stream;vid.loop=false;try{await vid.play()}catch(e){}if(op!==camOp)return;if(document.hidden){stop();camBack=wait;return}src='cam';{const tk=stream.getVideoTracks()[0];if(tk)tk.addEventListener('ended',()=>camEnded(op))}try{const tr=stream.getVideoTracks()[0].getSettings();dbgEv('cam '+facing+' '+tr.width+'x'+tr.height+' model '+(modelFull?'full':'lite'))}catch(e){}if(cdSec>0&&!EMBED&&mode!==true){cdEnd=performance.now()+cdSec*1000;say('Приготовься')}go();
 }
 function startFile(f){
  if(!f)return;stop();const op=++camOp;resetReps();vid.srcObject=null;fileURL=URL.createObjectURL(f);vid.src=fileURL;vid.loop=false;
@@ -491,7 +516,7 @@ function stop(){dbgEv('stop reps='+reps);dbgSave();camOp++;running=false;camBack
 function go(){$('empty').style.display='none';running=true;smooth=null;wsm=null;hist=[];repT0();phase=null;acc=null;okStreak=0;loFrames=0;upc=null;fdT=0;smT=0;infT=0;st={cnt:st.cnt,roms:st.roms,main:st.main,mn:st.mn,mx:st.mx,lo:st.lo,hi:st.hi};screenOn(true);$('status').textContent=src==='cam'?'Камера работает. Отойди так, чтобы всё тело было в кадре.':'Разбираю видео…';cancelAnimationFrame(rafId);rafId=requestAnimationFrame(loop)}
 
 /* бережём телефон: с живой камеры не чаще ~20 кадров в секунду; если точная модель не успевает, переходим на быструю */
-let lastInf=0,slowN=0,infT=0,weakN=0,smT=0;
+let lastInf=0,slowN=0,infT=0,weakN=0,smT=0,errN=0;
 window.addEventListener('pagehide',()=>stop());
 function loop(){
  if(!running)return;
@@ -502,7 +527,7 @@ function loop(){
   const W=vid.videoWidth,H=vid.videoHeight;
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
   let ts=performance.now();if(ts<=lastTs)ts=lastTs+1;lastTs=ts;
-  let res;try{res=landmarker.detectForVideo(vid,ts)}catch(e){res=null}
+  let res;try{res=landmarker.detectForVideo(vid,ts);errN=0}catch(e){res=null;if(EMBED&&++errN>20){broke('распознавание не отвечает');return}}
   if(src==='cam'&&modelFull){const dt=performance.now()-lastInf;slowN=dt>83?slowN+1:Math.max(0,slowN-1);if(slowN>30){slowN=0;$('oFull').checked=false;try{localStorage.setItem('podhod-chk-slow','1')}catch(e){}dbgEv('точная модель медленная, включена быстрая');loadModel(false).then(()=>{$('status').textContent='Телефон не успевает за точной моделью: включил быструю.'})}}
   cx.drawImage(vid,0,0,W,H);cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(0,0,W,H);
   let cd=false;if(cdEnd){const left=(cdEnd-performance.now())/1000;if(left>0){cd=true;showWarn('');cx.fillStyle='rgba(0,0,0,.45)';cx.fillRect(0,0,W,H);cx.fillStyle='#c8f04a';cx.textAlign='center';cx.font=`700 ${Math.round(H*.4)}px sans-serif`;cx.fillText(Math.ceil(left),W/2,H*.6);cx.font=`600 ${Math.round(H*.05)}px sans-serif`;cx.fillStyle='#fff';cx.fillText('Встань на место',W/2,H*.75);cx.textAlign='start';/* человек встаёт на место: снимаем вертикаль, сидя её уже не взять */const L=res&&res.landmarks&&res.landmarks[0],w=res&&res.worldLandmarks&&res.worldLandmarks[0];if(L)upCal(L,w,W,H)}else{cdEnd=0;resetReps();say('Начали')}}
@@ -709,8 +734,9 @@ async function hrxStart(){const B=window.Capacitor&&Capacitor.Plugins&&Capacitor
 try{HRX.log=JSON.parse(localStorage.getItem('podhod-chk-hr')||'[]').filter(x=>Date.now()-x[0]<3*3600e3)}catch(e){}
 window.addEventListener('pagehide',()=>window.__dbgSave&&__dbgSave());
 window.__hrx={val:hrxVal,st:()=>HRX,fake:()=>{HRX.id='t';hrxPaint()}};
-setInterval(hrxPaint,5000);if(!location.search.includes('embed=1'))hrxStart();
-window.addEventListener('pagehide',()=>{try{localStorage.setItem('podhod-chk-hr',JSON.stringify(HRX.log.slice(-3000)))}catch(e){}});
+/* в тренировке пульс ведёт само приложение: страница его не рисует и журнал не трогает, иначе вернула бы туда старый */
+if(!location.search.includes('embed=1')){setInterval(hrxPaint,5000);hrxStart();
+window.addEventListener('pagehide',()=>{try{localStorage.setItem('podhod-chk-hr',JSON.stringify(HRX.log.slice(-3000)))}catch(e){}})}
 </script>
 </body>
 </html>

@@ -75,7 +75,7 @@ export default async({test,ok,ev,mode,BASE})=>{
  await test('6.28: страница прокручена до конца: кнопка «+» ничего не закрывает',async pg=>{
   await size(pg,360,640);await ev(pg,()=>{window.PT_ALL=false});const bad=[];
   for(const [v,t] of [['sum'],['hl','ov'],['hl','body'],['home'],['cx'],['lib'],['eat','today'],['eat','cal'],['me']]){await ev(pg,([v,t])=>{if(v==='hl')HLT=t;if(v==='eat')FT=t;show(v)},[v,t]);await pg.waitForTimeout(120);await ev(pg,()=>scrollTo(0,1e6));await pg.waitForTimeout(80);
-   const x=await ev(pg,()=>{const f=innerHeight-130+6;return[...document.querySelectorAll('section.wrap:not(.hidden) .card,section.wrap:not(.hidden) .btn,section.wrap:not(.hidden) .metile')].filter(e=>e.offsetParent&&!e.closest('.tabOff')&&e.getBoundingClientRect().bottom>f).length});if(x)bad.push(v+(t||''))}
+   const x=await ev(pg,()=>{const f=Math.min(document.querySelector('nav').getBoundingClientRect().top,$('qaFab').getBoundingClientRect().top)-6;return[...document.querySelectorAll('section.wrap:not(.hidden) .card,section.wrap:not(.hidden) .btn,section.wrap:not(.hidden) .metile')].filter(e=>e.offsetParent&&!e.closest('.tabOff')&&e.getBoundingClientRect().bottom>f).length});if(x)bad.push(v+(t||''))}
   ok(!bad.length,'под «+»: '+bad);const l=await ev(pg,()=>{FT='today';show('eat');scrollTo(0,1e6);const b=document.querySelector('#v-eat .layBtn').getBoundingClientRect(),f=document.querySelector('.qafab').getBoundingClientRect(),n=document.querySelector('nav').getBoundingClientRect();return[b.right<=f.left,b.bottom<=n.top]});ok(l[0]&&l[1],'«Настроить страницу»: '+l)});
 
  await test('6.28: старый движок: плитки питания и дни календаря с оттенком, и при смене темы тоже',async pg=>{
