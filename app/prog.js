@@ -7,7 +7,8 @@
 /* ---------- состояние ---------- */
 function pgS(){const p=S.settings.prog;return p&&typeof p==='object'?p:{}}
 function pgSet(p){S.settings.prog=p;save()}
-const pgDays=from=>S.hist.filter(h=>h.date>=from&&woCounts(h)).map(h=>h.date);
+/* перенесённое из другого приложения (h.imp, imp.js) видно в перерывах, но недели уже идущей программы не двигает: их человек прошёл не по ней */
+const pgDays=from=>{const c=pgS().cur;return S.hist.filter(h=>h.date>=from&&woCounts(h)&&!(h.imp&&c&&h.date>=c.s)).map(h=>h.date)};
 const pgPz=()=>typeof carePzList==='function'?carePzList():[];
 const pgWho=()=>pgWhoOf(S,today());
 /* где мы сейчас: ответ pgWalk, схема недель и st — буква этапа; null: программы нет. all: все тренировки, по ним виден долгий перерыв */

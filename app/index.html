@@ -572,6 +572,7 @@ button.pill:not([style*=absolute]){position:relative}button.pill::after{content:
   <button class="btn sec" id="snapBtn" style="margin-top:10px">Вернуть данные из авто-копии</button>
   <div class="grid2" style="margin-top:10px"><button class="btn sec" id="trashBtn">Корзина</button><button class="btn sec" id="cvBtn">Копии в облаке</button></div>
   <input type="file" id="impFile" accept=".json,application/json" class="hidden"></div>
+ <div class="card" data-grp="data"><h2>Из другого приложения</h2><div class="mut sm" style="margin-top:4px">Тренировки из Strong и Hevy, дневник питания из FatSecret. Перенос можно отменить целиком.</div><button class="btn sec" data-imx style="margin-top:12px">Перенести записи</button></div>
  <div class="card" id="dataBox" data-grp="data"></div>
  
 </section>
@@ -677,7 +678,7 @@ satFix();[400,1500,4000].forEach(function(t){setTimeout(satFix,t)});addEventList
 <script src="quick.js"></script>
 <script src="ana.js"></script><script src="stat.js"></script><script src="planx.js"></script><script src="super.js"></script><script src="share.js"></script>
 <script src="goal.js"></script>
-<script src="care.js"></script><script src="help.js"></script><script src="qlog.js"></script><script src="upd.js"></script><script src="perm.js"></script><script src="myex.js"></script><script src="circ.js"></script><script src="skill.js"></script><script src="prog.js"></script><script src="side.js"></script><script src="look.js"></script>
+<script src="care.js"></script><script src="help.js"></script><script src="qlog.js"></script><script src="upd.js"></script><script src="perm.js"></script><script src="myex.js"></script><script src="circ.js"></script><script src="skill.js"></script><script src="prog.js"></script><script src="side.js"></script><script src="look.js"></script><script src="imp.js"></script>
 <!-- первый показ был до загрузки поздних модулей («Главное», «Анализ» и др.): рисуем ещё раз, когда всё на месте -->
 <script>try{render();nfUp=view!=='sum'||!!document.getElementById('sumPage').innerHTML}catch(e){nfErr=nfErr||String(e&&e.message||e)}if(!nfUp)nfFail();syncStart()</script>
 
