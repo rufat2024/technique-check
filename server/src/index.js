@@ -784,13 +784,13 @@ function catAnswer(have, get) {
 
 export default {
   /* любая ошибка уходит ответом JSON с CORS: иначе Cloudflare отдаёт свою страницу, а телефон видит «Нет связи с сервером» */
-  async fetch(req, env) {
-    try { return await route(req, env); } catch (e) { return json({ error: 'server', message: e.message }, 500); }
+  async fetch(req, env, ctx) {
+    try { return await route(req, env, ctx); } catch (e) { return json({ error: 'server', message: e.message }, 500); }
   },
   /* раз в сутки (wrangler.toml, triggers): старые копии, журнал и просроченные входы у всех, в том числе у тех, кто давно не заходил */
   async scheduled(ev, env) { console.log('чистка', JSON.stringify({ ...await nightly(env, Date.now(), SESSION_TTL), links: await linkNightly(env, Date.now()) })); },
 };
-async function route(req, env) {
+async function route(req, env, ctx) {
   const url = new URL(req.url);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (+req.headers.get('Content-Length') > 2e7) return json({ error: 'too_big', max: STATE_MAX, message: 'Слишком большой запрос.' }, 413);
@@ -859,6 +859,8 @@ async function route(req, env) {
       try { await saveTh(env, th); const kept = keys.filter(k => th[k]); return json({ ok: true, saved: kept.length, keys: kept, count: Object.keys(th).length }); } catch (e) { if (!e.conflict || i >= 5) throw e; } } }
   if (url.pathname === '/api/ai' && req.method === 'POST') return ai(req, env);
   /* 6.33: встроенный ИИ (aichat.js) */
-  if (url.pathname === '/api/chat' && (req.method === 'POST' || req.method === 'GET')) return chat(req, env, who.sid, { json, CORS, EXMAP, loadState, ymdIn, exOf, recovery, lifeOpen, moodOut, restOut, progView, cleanItems });
+  if (url.pathname === '/api/chat' && (req.method === 'POST' || req.method === 'GET')) { const r = chat(req, env, who.sid, { json, CORS, EXMAP, loadState, ymdIn, exOf, recovery, lifeOpen, moodOut, restOut, progView, cleanItems });
+    /* человек нажал «Отменить»: Cloudflare бросил бы запрос на полпути, и в счёте осталась бы верхняя оценка вместо настоящего расхода */
+    if (ctx && ctx.waitUntil) ctx.waitUntil(r.catch(() => {})); return r; }
   return json({ error: 'not_found' }, 404);
 }

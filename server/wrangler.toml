@@ -12,6 +12,8 @@ GOOGLE_CLIENT_ID = "888518041363-r29idjfqropbvfkrnbl9torfhg91o8h1.apps.googleuse
 AI_CHAT = "on"
 AI_USER = "15"
 AI_DAY = "9000"
+# снимков еды на человека в сутки (src/aifood.js), off выключает только их
+AI_PHOTO = "8"
 
 [[d1_databases]]
 binding = "DB"
