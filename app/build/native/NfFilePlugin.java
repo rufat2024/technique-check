@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
+import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSArray;
@@ -42,6 +43,8 @@ public class NfFilePlugin extends Plugin {
         i.setType("*/*");
         i.putExtra(Intent.EXTRA_MIME_TYPES, NfDoc.mimes(call.getString("kind", "json")));
         i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, Boolean.TRUE.equals(call.getBoolean("multiple", false)));
+        /* копии лежат в «Документы» → NookFit: открываем сразу там. Папки нет: окно откроется как обычно */
+        if ("json".equals(call.getString("kind", "json"))) i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents/NookFit"));
         getActivity().runOnUiThread(() -> {
             if (open) { call.reject("busy"); return; }
             open = true;

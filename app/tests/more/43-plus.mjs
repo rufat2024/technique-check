@@ -34,8 +34,10 @@ export default async({test,ok,ev})=>{
   await seed(pg);const L=[[360,640],[412,915],[844,390]];
   for(const [w,h] of L){await size(pg,w,h);await ev(pg,()=>{const s=document.documentElement.style;s.setProperty('--safe-area-inset-right','30px');s.setProperty('--safe-area-inset-bottom','24px');show('sum')});const x=await under(pg),r=await ev(pg,()=>{const b=$('qaFab').getBoundingClientRect();return[innerWidth-b.right,innerHeight-b.bottom]});ok(!x.length&&r[0]>=30&&r[1]>=24,w+', вырезы: '+J([x,r]))}
   await ev(pg,()=>{const s=document.documentElement.style;s.removeProperty('--safe-area-inset-right');s.removeProperty('--safe-area-inset-bottom')});
-  /* шрифт телефона крупнее: 1,3 читается целиком, при 2 меню остаётся на экране и «+» его не закрывает */
-  for(const k of [1.3,2]){await size(pg,360,640);await ev(pg,k=>document.querySelectorAll('nav button').forEach(b=>b.style.fontSize=10.5*k+'px'),k);const x=await under(pg),c=await cut(pg);ok(!x.length&&(k>1.5||!c.length),'шрифт ×'+k+': '+J([x,c]))}
+  /* крупный шрифт телефона умножает любой размер, поэтому множитель стоит снаружи. Подписи ужимаются, пока влезают (navFit), мельче 10 точек не бывают */
+  const nc=()=>ev(pg,()=>{const L=[...document.querySelectorAll('nav button')].filter(b=>b.offsetWidth);return{n:L.filter(b=>{const s=b.querySelector('span');return s.scrollWidth>s.clientWidth}).length,f:parseFloat(getComputedStyle(L[0]).fontSize)}});
+  await ev(pg,()=>{const s=document.createElement('style');s.id='zoomT';document.head.appendChild(s)});
+  for(const [w,k,font] of [[360,1.3,''],[360,1.5,''],[360,2,''],[320,1.3,''],[360,1.3,'Montserrat'],[412,2,'Montserrat'],[360,1,'']]){await size(pg,w,640);await ev(pg,([k,f])=>{S.settings.font=f;applyTheme();document.getElementById('zoomT').textContent=`nav button{font-size:calc(var(--navf,10.5px)*${k})!important}`},[k,font]);await pg.waitForTimeout(350);const x=await under(pg),c=await nc();ok(!x.length&&(!c.n||c.f<=10.1)&&c.f>=9.9&&(k>1||c.f===10.5),w+' шрифт ×'+k+' '+font+': '+J([x,c]))}
   await ev(pg,()=>{document.querySelectorAll('nav button').forEach(b=>b.style.fontSize='');S.settings.mode='dark';applyTheme();document.body.classList.add('no-eat','no-hl');show('home')});const x=await under(pg);ok(!x.length,'без двух разделов: '+x);
   ok(await ev(pg,()=>{const b=getComputedStyle($('qaFab'));return b.color!==b.backgroundColor&&b.backgroundColor!==getComputedStyle(document.querySelector('nav')).backgroundColor}),'«+» сливается с меню')});
 };

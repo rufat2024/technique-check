@@ -67,7 +67,7 @@ h1{font-size:28px;margin:0;font-weight:800;letter-spacing:-.02em}h2{font-size:19
 .tabs button{flex:1;padding:12px 0;color:var(--mut);font-weight:600;border-bottom:2.5px solid transparent}
 .tabs button.on{color:var(--acc);border-color:var(--acc)}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--nav);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px var(--sar) calc(6px + var(--sab)) var(--sal);z-index:5}
-/* 6.30: справа место под «+» (.qafab); ширина вкладок по подписи, иначе «Тренировки» не влезали бы на узком экране */nav::after{content:'';flex:0 0 60px}nav button{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--mut);padding:4px 0}/* крупный шрифт телефона: подпись обрывается многоточием, а не с двух сторон */nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* 6.30: справа место под «+» (.qafab); ширина вкладок по подписи, иначе «Тренировки» не влезали бы на узком экране */nav::after{content:'';flex:0 0 60px}nav button{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:var(--navf,10.5px);color:var(--mut);padding:4px 0}/* крупный шрифт телефона: подписи уменьшает navFit (quick.js), а что всё равно не влезло, обрывается многоточием */nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 nav button svg{width:24px;height:24px}
 nav button.on{color:var(--acc)}
 .days{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px}

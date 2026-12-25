@@ -4,6 +4,10 @@
 /* ===== кнопка «+» ===== */
 const QA_WATER=250;
 function qaFab(){if($('qaFab'))return;const b=document.createElement('button');b.id='qaFab';b.className='qafab';b.setAttribute('aria-label','Быстро добавить');b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';b.onclick=()=>qaOpen();document.body.appendChild(b)}
+/* 6.30: рядом с «+» подписям меню тесно, когда в телефоне включён крупный шрифт: уменьшаем их ровно настолько, чтобы влезли все, но не мельче обычных 10 точек */
+function navFit(){const N=document.querySelector('nav');if(!N)return;N.style.removeProperty('--navf');const B=[...N.querySelectorAll('button')].filter(b=>b.offsetWidth),T=B.map(b=>b.querySelector('span'));if(!T.length||!T.some(s=>s.scrollWidth>s.clientWidth))return;
+ const need=T.reduce((q,s)=>q+s.scrollWidth,0),have=B.reduce((q,b)=>q+b.clientWidth,0),k=Math.max(10/parseFloat(getComputedStyle(B[0]).fontSize),have/need*.96);if(k<1)N.style.setProperty('--navf',10.5*k+'px')}
+{let t=0;const go=()=>{cancelAnimationFrame(t);t=requestAnimationFrame(navFit)};/* поворот экрана, другой шрифт, выключенные разделы: у кнопок меняется ширина */if(window.ResizeObserver){const o=new ResizeObserver(go);document.querySelectorAll('nav,nav button').forEach(b=>o.observe(b))}window.addEventListener('load',go)}
 function qaWaterNow(){return Math.round(foodSum(today()).water||0)}
 /* 6.18: плитки по группам (пятое поле: tr тренировки, eat питание, hl здоровье); «Недавнее» и нижняя полоска воды убраны по просьбе Rufat 24.12 */
 const QA_GRP=[['tr','Тренировки'],['eat','Питание'],['hl','Здоровье']];
