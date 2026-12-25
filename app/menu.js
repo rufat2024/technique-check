@@ -375,7 +375,7 @@ function mnUnshop(L){const s=new Set(L);fxShopL().forEach(x=>{if(!x||x.del||x.do
 const mnStale=()=>mnDays().filter(d=>{const x=mnDayOf(d);return x.sh&&x.sh!==mnDaySig(d)});
 /* удалить меню; «Вернуть» ставит на место и дни, и покупки */
 function mnDrop(){const L=mnDays();if(!L.length)return null;const M=mnW(),D=clone(L.map(d=>[d,M.d[d]])),B=clone(fxShopL()),t=Date.now();mnUnshop(L);L.forEach(d=>M.d[d]={ts:t,del:1});save();
- return()=>{const now=Date.now(),W=mnW(),A=fxShopL();D.forEach(q=>W.d[q[0]]=Object.assign(q[1],{ts:now}));B.forEach(b=>{const i=A.findIndex(x=>x.id===b.id);if(i>=0&&A[i].ts!==b.ts&&A[i].ts<=t+2000)A[i]=Object.assign(b,{ts:now})});save()}}
+ return()=>{const now=Date.now(),W=mnW(),A=fxShopL();D.forEach(q=>W.d[q[0]]=Object.assign(q[1],{ts:now}));B.forEach(b=>{const i=A.findIndex(x=>x.id===b.id);if(i>=0&&A[i].ts<=t+2000&&JSON.stringify(A[i])!==JSON.stringify(b))A[i]=Object.assign(b,{ts:now})});save()}}
 
 /* ---------- экран ---------- */
 document.body.insertAdjacentHTML('beforeend','<div class="full" id="menuW"></div>');
