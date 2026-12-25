@@ -216,7 +216,7 @@ await test('Инвентарь: веса из блинов, шаг прибав�
  await pg.click('#invEdit');await pg.click('#ivE [data-e=bar]');await pg.fill('#ivK','16 24');await pg.click('#ivOk');
  ok(await ev(pg,()=>S.profile.equip.includes('bar')&&S.inv.kb.join()==='16,24'),'инвентарь не сохранился');
  await ev(pg,()=>{S.profile.equip=['none'];openPicker(()=>{})});const eqs=await pg.locator('#pick .libl [data-ex]').evaluateAll(a=>a.map(x=>x.dataset.ex));
- ok(eqs.length>5&&await ev(pg,ids=>ids.every(i=>EX(i).eq.every(x=>x==='none')||i==='calf'/* гантели там по желанию */),eqs),'в выборе есть упражнения не под инвентарь');
+ ok(eqs.length>5&&await ev(pg,ids=>ids.every(i=>EX(i).eq.includes('none')/* гантели могут быть по желанию */),eqs),'в выборе есть упражнения не под инвентарь');
  await pg.click('#pick [data-mineq]');ok(await pg.locator('#pick .libl [data-ex]').count()>eqs.length,'фильтр «Мой инвентарь» не снимается')});
 
 await test('Травмы: пометка упражнений, предупреждение в карточке, не попадают в план',async pg=>{
@@ -317,7 +317,7 @@ await test('Калории и кардиобаллы: по пульсу, без 
  await ev(pg,()=>{closeSheet();show('me');meOpen('all')});ok((await pg.innerText('#doneBox')).includes('ккал'),'в истории нет калорий')});
 
 await test('Аккаунт: в меню только свои разделы, дубли открываются с других вкладок и возвращают туда же',async pg=>{
- await pg.click('nav [data-v=me]');ok(await pg.isVisible('#profBox')&&await pg.locator('#meTiles [data-meg]').count()===7,'плиток не семь (шесть разделов и «Обновления»)');
+ await pg.click('nav [data-v=me]');ok(await pg.isVisible('#profBox')&&await pg.locator('#meTiles [data-meg]').count()===8,'плиток не восемь (семь разделов и «Обновления»)');
  for(const g of ['body','photo','hist','stg'])ok(!(await pg.locator(`#meTiles [data-meg=${g}]`).count()),'в меню остался дубль: '+g);
  for(const id of ['measBox','doneBox','cloudBox','invBox','photoBox'])ok(!(await pg.isVisible('#'+id)),'в меню виден раздел '+id);
  const h=await ev(pg,()=>document.getElementById('v-me').scrollHeight);ok(h<1500,'вкладка всё ещё длинная: '+h);
@@ -1397,7 +1397,7 @@ await test('Цикл: прогноз самочувствия по прошлы�
 });
 await test('Цикл: режимы беременность и после родов', async pg=>{
   const r=await ev(pg,()=>{S.profile.sex='f';S.profile.age=28;S.med=S.med||{};S.med.limits=[];const m=lifeMods();m.cycle=true;m.partner=false;const c=lifeState().cycle;c.manual=true;c.len=28;c.periods=[{s:dAgo(10),e:dAgo(6)}];foodState().goals.kcal=0;
-    const k0=foodGoals().kcal,cr0=careful();const st=cycSet();st.mode='preg';st.due=dAgo(-140);const M=cycMode();
+    const gl=S.profile.goal;S.profile.goal='keep';const k0=foodGoals().kcal;S.profile.goal=gl;/* дефицит в этих режимах сам не ставится: отсчёт от обычного расхода */const cr0=careful();const st=cycSet();st.mode='preg';st.due=dAgo(-140);const M=cycMode();
     const lim=n=>invLimit(EX(allEx().find(e=>e.n===n).id)).join();const L={jb:lim('Жим гантелей лёжа'),sq:lim('Гоблет-присед с гантелью')};const k1=foodGoals().kcal,ph=cycPhase(),cr=careful(),tip=coachTips()[0];
     openLife('cycle');const card=document.querySelector('#cymCard h3').textContent;document.querySelector('#cymBtn').click();const sh=!!document.querySelector('#sheetIn #cymDue');closeSheet();
     st.mode='post';st.birth=dAgo(21);st.bf=true;const P=cycMode(),k2=foodGoals().kcal,t2=coachTips()[0];st.mode='';const back=cycMode()===null&&!!cycPhase();
@@ -1482,7 +1482,7 @@ await test('Питание: поиск по названию, расчёт по 
 
 await test('Еда по фото: без своего ИИ подсказка, с ним фото ждёт расчёта, ответ ИИ попадает в дневник',async pg=>{
  await ev(pg,()=>{S.food={};S.sync={};FD=today();show('eat')});await pg.click('#fdSnap');ok((await pg.innerText('#sheetIn')).includes('Подключить свой ИИ'),'нет подсказки про ИИ');await pg.click('#sheetIn [data-close]');
- await ev(pg,()=>{S.sync={url:'https://x.invalid',token:'t'};window.schedulePush=()=>{};window.__st=500;window.api=async()=>({status:window.__st,body:window.__st===200?{updated:Date.now()}:{message:'сбой'}})});
+ await ev(pg,()=>{S.sync={url:'https://x.invalid',token:'t'};FSN.own='main';FSN.on=false;/* встроенный ИИ выключен: прежний путь через своего */window.schedulePush=()=>{};window.__st=500;window.api=async()=>({status:window.__st,body:window.__st===200?{updated:Date.now()}:{message:'сбой'}})});
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGP8z8Dwn4GBgYGJAQoAHxcCAk+Uzr4AAAAASUVORK5CYII=','base64');
  await pg.setInputFiles('#fdSnapFile',{name:'eda.png',mimeType:'image/png',buffer:png});await pg.waitForSelector('#fsRe');ok((await pg.innerText('#sheetIn')).includes('не отправилось')&&(await pg.innerText('#sheetIn')).includes('500'),'нет сообщения об ошибке отправки');await pg.click('#sheetIn [data-close]');ok(!(await pg.locator('#food [data-blk=snap]').count()),'карточка фото осталась на странице');await pg.click('#fdSnap');ok(await pg.isVisible('#fsCam')&&await pg.isVisible('#fsGal')&&(await pg.innerText('#fsList')).includes('Не отправлено'),'окно не показало сбой');
  await ev(pg,()=>{window.__st=200});await pg.click('#fsList [data-fsr]');await pg.waitForSelector('#fsCopy');ok((await pg.innerText('#sheetIn')).includes('Посчитай еду по фото'),'нет просьбы для ИИ');await pg.click('#sheetIn [data-close]');
@@ -1504,13 +1504,13 @@ await test('Сводка: важное наверху, блоки страниц
  await pg.click('nav [data-v=hl]');await pg.click('#v-hl [data-layedit]');const first=await ev(pg,()=>document.querySelector('#healthBox .hgrid .hcd').dataset.blk);await pg.click(`#sheetIn [data-lt=${first}]`);await pg.click('#sheetIn [data-lt=rings]');await pg.click('#sheetIn [data-close]');
  ok(!(await pg.isVisible(`#healthBox [data-blk=${first}]`))&&!(await pg.isVisible('#healthBox .hlr')),'карточка здоровья не скрылась');await ev(pg,()=>renderHealth());ok(!(await pg.isVisible('#healthBox .hlr')),'после перерисовки блок вернулся');
  await pg.click('nav [data-v=home]');await pg.click('#v-home [data-layedit]');await pg.click('#sheetIn [data-lm=quick][data-dir="-1"]');await pg.click('#sheetIn [data-close]');
- ok((await ev(pg,()=>layBlocks('home').map(e=>e.dataset.blk).join())).startsWith('now,days,next,quick,prog'),'блоки тренировок не переставились');
+ ok((await ev(pg,()=>layBlocks('home').map(e=>e.dataset.blk).join())).startsWith('now,days,next,prog,quick'),'блоки тренировок не переставились: '+await ev(pg,()=>layBlocks('home').map(e=>e.dataset.blk).join()));
  await pg.click('nav [data-v=eat]');ok(await pg.isVisible('#v-eat [data-layedit]')&&!(await pg.isVisible('#v-me [data-layedit]')),'кнопка правки не там');
  await ev(pg,()=>{const h=hcState();h.on=true;h.hr=[{d:today(),avg:124,min:110,max:140,n:30,rest:null}];show('sum')});ok((await pg.innerText('#sumPage .snm')).includes('нет данных')&&!(await pg.innerText('#sumPage .snm')).includes('124'),'средний пульс показан как пульс покоя');await pg.waitForTimeout(120);ok(await ev(pg,()=>{const b=document.querySelector('#sumPage .sban');return /img\/bn\/(morning|day|evening|night|workout|rest|goal|attn)\.webp/.test(b.style.backgroundImage)&&document.querySelectorAll('#sumPage .icx img').length>3}),'нет картинки в шапке');
  await ev(pg,()=>{const h=hcState();h.on=true;h.sleep=[{d:today(),min:440,deep:90,light:300,rem:50,awake:5,start:new Date(Date.now()-9*36e5).toISOString(),end:new Date(Date.now()-1.5*36e5).toISOString()}];delete S.layout;show('sum')});
  await pg.click('#sumPage [data-blk=tips] [data-tip="met:sleep"]');ok(await pg.isVisible('#met.on #mtBig'),'подсказка про сон не открыла экран сна');await pg.click('#mtBack');
  await pg.click('#sumPage .sban [data-sm="me:hist"]');ok(await pg.isVisible('#v-me #achBox'),'чип серии не открыл достижения');await pg.click('nav [data-v=sum]');await pg.click('#sumPage .sban [data-sm="go:home"]');ok(await pg.isVisible('#v-home'),'чип недели не открыл тренировки');
- await ev(pg,()=>{S.sync={url:'https://x.invalid',token:'t'};window.schedulePush=()=>{};window.__cp='';navigator.clipboard.writeText=async t=>{window.__cp=t};show('sum')});ok(await pg.locator('#sumPage [data-blk=ai] [data-aiq]').count()===4&&!(await pg.locator('#sumPage [data-blk=ai] [data-sm="go:cloud"]').count()),'в блоке ИИ нет готовых просьб');
+ await ev(pg,()=>{S.sync={url:'https://x.invalid',token:'t'};window.schedulePush=()=>{};window.__cp='';navigator.clipboard.writeText=async t=>{window.__cp=t};show('sum')});ok(await pg.locator('#sumPage [data-blk=ai] [data-ain]').count()===4&&await pg.locator('#sumPage [data-blk=ai] [data-aiq]').count()===0,'главный не ИИ NookFit');await pg.click('#sumPage [data-aiby=own]');ok(await pg.locator('#sumPage [data-blk=ai] [data-aiq]').count()===4&&!(await pg.locator('#sumPage [data-blk=ai] [data-sm="go:cloud"]').count()),'в блоке ИИ нет готовых просьб');
  await ev(pg,()=>{window.open=()=>null});await pg.click('#sumPage [data-aiq="0"]');ok(await pg.locator('#sheetIn [data-aik]').count()===4,'нет выбора ИИ');await pg.click('#sheetIn [data-aik=claude]');await pg.waitForTimeout(150);ok((await ev(pg,()=>window.__cp)).includes('за последние 7 дней')&&(await ev(pg,()=>window.__aiUrl)).startsWith('https://claude.ai/new?q=')&&(await ev(pg,()=>S.settings.aiApp))==='claude','просьба не открыла новый чат');
  await ev(pg,()=>{S.settings.aiApp='chatgpt';render()});await pg.click('#sumPage [data-aiq="1"]');await pg.waitForTimeout(100);ok((await ev(pg,()=>window.__aiUrl)).startsWith('https://chatgpt.com/?q='),'ссылка для другого ИИ неверная');
  await pg.click('#sumPage .nowAll');ok(await pg.locator('#sheetIn [data-aiq]').count()===4&&!(await pg.locator('#coGo').count()),'в шторке советов осталась кнопка настроек');await pg.click('#sheetIn [data-tip="met:sleep"]');ok(await pg.isVisible('#met.on'),'совет в шторке не кликается');await pg.click('#mtBack');await ev(pg,()=>{S.sync={}});
@@ -1914,7 +1914,7 @@ await test('Удобство 5.35: кнопка «+», вода одним на�
  await ev(pg,()=>{show('sum');const f=foodState();refState().push({id:'ov1',n:'Овсянка тест',k:120,p:4,g:100});f.days[dAgo(1)]={items:[{id:'a1',t:'08:00',n:'Овсянка тест',kcal:300,p:10,u:'g',a:250,g:250}],water:0};save()});
  ok(await pg.isVisible('#qaFab'),'нет кнопки «+»');{const top=await ev(pg,()=>{const r=$('qaFab').getBoundingClientRect(),e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return e&&(e.closest('#qaFab')?'':e.outerHTML.slice(0,120))});ok(!top,'кнопку «+» закрывает: '+top)}await tap('#qaFab');ok(await pg.isVisible('#sheet [data-qa=water]'),'окно не открылось');
  ok(await pg.locator('#sheet .qarc,#sheet #qaWl').count()===0,'в окне «+» остались «Недавнее» или полоска воды');
- {const g=await ev(pg,()=>[...document.querySelectorAll('#sheet [data-qg]')].map(x=>x.dataset.qg+':'+[...x.querySelectorAll('[data-qa]')].map(b=>b.dataset.qa).join('.')).join(' '));ok(g.startsWith('tr:wo.cx.log.cardio eat:food.water.scan.snap hl:weight.meas.mood.habit'),'плитки не по группам: '+g)}
+ {const g=await ev(pg,()=>[...document.querySelectorAll('#sheet [data-qg]')].map(x=>x.dataset.qg+':'+[...x.querySelectorAll('[data-qa]')].map(b=>b.dataset.qa).join('.')).join(' '));ok(g.startsWith('tr:wo.cx.log.cardio.act eat:food.water.scan.snap hl:weight.meas.mood.habit'),'плитки не по группам: '+g)}
  await tap('[data-qa=water]');await tap('[data-qa=water]');ok(await ev(pg,()=>qaWaterNow())===500,'вода не 500');ok(await pg.isVisible('#sheet [data-qa=water]'),'окно закрылось после воды');
  await tap('#tsAct');ok(await ev(pg,()=>qaWaterNow())===250,'отмена воды не сработала');
  await tap('[data-qa=mood]');await tap('#sheet [data-mood=happy]');ok(await ev(pg,()=>lifeState().mood.some(x=>x.m==='happy'&&x.d===today())),'самочувствие не записалось');
@@ -2786,19 +2786,19 @@ await test('зал 6.05: место тренировок, тренажёры п�
  ok(r.p0==='home'&&r.home===0,'дома в плане тренажёры: '+r.home);ok(r.optH&&r.optG===null,'в зале веса ограничены домашними блинами');
  ok(r.gymG/r.gymN>=.7,'в зале мало тренажёров в плане: '+r.gymG+' из '+r.gymN);ok(!r.bw.length,'в зале в плане упражнения со своим весом: '+r.bw);ok(r.g2>=.6,'средний уровень, 4 дня: тренажёров '+r.g2);
  ok(r.eqG.includes('mach')&&r.eqG.includes('cable')&&r.eqG.includes('none'),'набор зала: '+r.eqG);ok(r.one.every(m=>m==='legpress'),'в план попал тренажёр, которого нет: '+r.one);ok(!r.okH&&r.okL,'eqOk не смотрит на тренажёр');
- ok(r.miss.includes('Гакк'),'«Не хватает» не называет тренажёр: '+r.miss);ok(/Зал/.test(r.sum)&&/4 из 21/.test(r.sum),'сводка: '+r.sum);ok(r.back,'домашний набор не вернулся');ok(r.again==='["legpress"]','набор зала не запомнился: '+r.again);
+ ok(r.miss.includes('Гакк'),'«Не хватает» не называет тренажёр: '+r.miss);ok(/Зал/.test(r.sum)&&/4 из 28/.test(r.sum),'сводка: '+r.sum);ok(r.back,'домашний набор не вернулся');ok(r.again==='["legpress"]','набор зала не запомнился: '+r.again);
  ok(!r.nomc.length,'упражнения без тренажёра: '+r.nomc);for(const [k,f] of Object.entries(await ev(pg,()=>EQ_PH))){ok(fs.existsSync(path.join(ROOT,'app',f))&&!f.startsWith('img/an/'),'нет фото оборудования '+k+': '+f)}ok((await ev(pg,()=>MACH_REF.concat(EQ_SIMPLE.map(id=>({id})),EQ_CARDIO.map(id=>({id}))).filter(m=>!EQ_PH[m.id]).map(m=>m.id))).length===0,'оборудование без фото');ok(r.names[0]==='Жим ногами','название оборудования: '+r.names);ok(r.flt.length===3&&r.flt.every(i=>/leg_?curl/.test(i)),'отбор по тренажёру: '+r.flt);ok(r.q.includes('x_m_hack'),'поиск «гакк»');
  /* окно инвентаря: переключатель места, снять один тренажёр */
  await ev(pg,()=>{S.inv.sets={};editInv()});await pg.waitForTimeout(200);ok(await pg.isVisible('#sheetIn #ivW')&&!(await pg.isVisible('#sheetIn #ivGymT')),'дома нет блока блинов');
- await pg.click('#sheetIn #ivP [data-v=gym]');ok(!(await pg.isVisible('#sheetIn #ivW'))&&await pg.locator('#ivE .eqt.on[data-m]').count()===18&&await pg.locator('#ivE .eqt.on img').count()===38,'в зале не отмечены все тренажёры');
- await pg.click('#ivMD summary');await pg.click('#ivE [data-m=hack]');await pg.click('#ivE [data-e=smith]');ok((await pg.textContent('#ivMc')).includes('19 из 21'),'счётчик тренажёров: '+await pg.textContent('#ivMc'));await pg.click('#ivOk');await pg.waitForTimeout(300);
+ await pg.click('#sheetIn #ivP [data-v=gym]');ok(!(await pg.isVisible('#sheetIn #ivW'))&&await pg.locator('#ivE .eqt.on[data-m]').count()===25&&await pg.locator('#ivE .eqt.on img').count()===45,'в зале не отмечены все тренажёры');
+ await pg.click('#ivMD summary');await pg.click('#ivE [data-m=hack]');await pg.click('#ivE [data-e=smith]');ok((await pg.textContent('#ivMc')).includes('26 из 28'),'счётчик тренажёров: '+await pg.textContent('#ivMc'));await pg.click('#ivOk');await pg.waitForTimeout(300);
  const m=await ev(pg,()=>({pl:S.profile.place,mach:S.inv.mach,eq:S.profile.equip,home:S.inv.sets.home,mine:libFilter(allEx(),{q:'',fav:false,mine:true,t:[],m:[],eq:[]}).map(e=>e.id)}));
- ok(m.pl==='gym'&&m.mach.length===17&&!m.mach.includes('hack')&&!m.eq.includes('smith'),'зал не сохранился: '+JSON.stringify(m));ok(m.home&&m.home.eq.includes('bike')&&!m.home.eq.includes('mach'),'домашний набор не запомнен');
+ ok(m.pl==='gym'&&m.mach.length===24&&!m.mach.includes('hack')&&!m.eq.includes('smith'),'зал не сохранился: '+JSON.stringify(m));ok(m.home&&m.home.eq.includes('bike')&&!m.home.eq.includes('mach'),'домашний набор не запомнен');
  ok(!m.mine.includes('x_m_hack')&&!m.mine.includes('x_m_smsquat')&&m.mine.includes('x_m_legpress'),'«Мой зал» показывает лишнее');
  /* упражнения: чип «Мой зал», тренажёр в строке и карточке, отбор по тренажёру */
  await pg.click('nav [data-v=home]');await pg.click('#v-home .trTabs [data-v=lib]');ok((await pg.textContent('#libBox [data-mineq]')).includes('Мой зал'),'чип не «Мой зал»');
  await pg.click('#libBox [data-flt=eq]');ok(!(await pg.isVisible('#sheetIn [data-om=legpress]')),'тренажёры в отборе не свёрнуты');await pg.click('#sheetIn #fltM summary');await pg.click('#sheetIn [data-om=legpress]');await pg.click('#sheetIn [data-close]');await pg.waitForTimeout(200);
- ok(await pg.locator('#libBox .libl [data-ex]').count()===3&&(await pg.textContent('#libBox .libl [data-ex=x_m_legpress]')).includes('Жим ногами'),'отбор по тренажёру в списке');ok((await pg.textContent('#libBox [data-flt=eq]')).includes('Жим ногами'),'чип отбора не назвал тренажёр');
+ ok(await pg.locator('#libBox .libl [data-ex]').count()===6&&(await pg.textContent('#libBox .libl [data-ex=x_m_legpress]')).includes('Жим ногами'),'отбор по тренажёру в списке');ok((await pg.textContent('#libBox [data-flt=eq]')).includes('Жим ногами'),'чип отбора не назвал тренажёр');
  await pg.click('#libBox [data-fx=eq]');await pg.waitForTimeout(150);ok(await pg.locator('#libBox .libl [data-ex]').count()>100,'крестик не снял отбор');
  /* готовые программы: в зале первыми идут программы зала; мастер плана меняет место */
  await pg.click('.trTabs:visible [data-v=cx]');const t=await ev(pg,()=>{cxTab='tpl';renderCx();return[...document.querySelectorAll('#cxTpl h3')].map(x=>x.textContent)});ok(/^Зал/.test(t[0])&&t.filter(x=>/^Зал/.test(x)).length===3,'программы зала не первые: '+t.slice(0,4));
@@ -2881,7 +2881,7 @@ await test('Справочники 5.99: скачиваются с сервер�
 
 await test('Справочники 5.99: справочник, собранный для сервера, совпадает с зашитым (ничего не теряется и не меняется)',async pg=>{
  await import('../../server/gen-data.mjs');const {CAT}=await import('../../server/src/cat.js?'+Date.now());
- const r=await pg.evaluate(C=>{const n={ex:ALLX.length,food:FOOD_DB.length,cx:TEMPLATES.length,eq:catCount('eq')};const bad={eq:C.items.eq.filter(x=>!catCleanEq(x)).map(x=>x.id),ex:C.items.ex.filter(x=>!catCleanEx(x)).map(x=>x.id),food:C.items.food.filter(x=>!catCleanFood(x)).map(x=>x.n),cx:C.items.cx.filter(x=>!catCleanCx(x,id=>ALLX.some(e=>e.id===id))).map(x=>x.name)};
+ const r=await pg.evaluate(C=>{const n={ex:ALLX.filter(e=>!(/^n_/.test(e.id)&&NO_PLAN.has(e.id)))/* 6.33: «только по желанию» телефону не отдаются */.length,food:FOOD_DB.length,cx:TEMPLATES.length,eq:catCount('eq')};const bad={eq:C.items.eq.filter(x=>!catCleanEq(x)).map(x=>x.id),ex:C.items.ex.filter(x=>!catCleanEx(x)).map(x=>x.id),food:C.items.food.filter(x=>!catCleanFood(x)).map(x=>x.n),cx:C.items.cx.filter(x=>!catCleanCx(x,id=>ALLX.some(e=>e.id===id))).map(x=>x.name)};
   const all=()=>JSON.stringify([ALLX,FOOD_DB,TEMPLATES.map(t=>({...t,id:undefined})),EQUIP,MACH_GRP,MACH_REF,MACH,EQ_MACH,EQ_SIMPLE,EQ_CARDIO,EQ_GYM,EQ_PH]);const snap=all();const res={eq:catApply('eq',C.items.eq),ex:catApply('ex',C.items.ex),food:catApply('food',C.items.food),cx:catApply('cx',C.items.cx)};
   return{n,bad,res,same:snap===all(),cn:C.n}},CAT);
  ok(!r.bad.ex.length&&!r.bad.food.length&&!r.bad.cx.length&&!r.bad.eq.length,'приложение отвергает записи своего же справочника: '+JSON.stringify(r.bad));

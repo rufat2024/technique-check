@@ -7,7 +7,7 @@ const app=path.join(path.dirname(fileURLToPath(import.meta.url)),'..'),rd=f=>fs.
 const take=(re,n)=>{const m=re.exec(src);if(!m)throw new Error('photos.mjs: в app.js не найдено: '+n);return m[1]};
 const line=n=>take(new RegExp('^(.*\\bconst '+n+'=.*)$','m'),n);/* строка целиком: в ней может быть несколько объявлений */
 const ex=new Function(rd('data.js')+'\n'+rd('lib.js')+`
-const svgFig=()=>'';${[...new Set(['hasAnim','EX_ANI','EX_ART','artAnim','exPh','thumb','photoAnim'].map(line))].join('\n')}
+const svgFig=()=>'',esc=x=>x;${[...new Set(['hasAnim','EX_ANI','EX_ART','artAnim','exPh','actIc','thumb','photoAnim'].map(line))].join('\n')}
 LIB.forEach(e=>{if(IMG[e.id])e.img=IMG[e.id]});/* как libFix */
 /* что карточка показывает первым: v — анимация (пока её нет, кадр img/at), g — рисунок, p — фото */
 const card=E=>{const fb=${take(/const fb=([^;]+);const demo=/,'вид показа в карточке (fb)')};return ${take(/\bdemo\((EX_ANI\.has\(E\.id\)\?'v':fb)\);/,'первый показ в карточке')}};

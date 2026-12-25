@@ -5,7 +5,7 @@ const ST_BIG=['chest','lats','shoulders','quads','glutes','hams'];
 const ST_HI=20,ST_MAX=24;
 const stLo=m=>ST_BIG.includes(m)?10:6;
 /* подходы на мышцу за отрезок дат: основная мышца 1, вспомогательная 0,5; кардио и несделанные подходы не считаются */
-function stSets(from,to){const r={};let n=0,wo=0;S.hist.forEach(h=>{if(!h.date||h.date<from||h.date>to)return;let any=0;(h.ex||[]).forEach(e=>{const E=EX(e.id);if(!E||!E.m)return;if((e.kind||kindOf(E))==='cardio')return;
+function stSets(from,to){const r={};let n=0,wo=0;S.hist.forEach(h=>{if(!h.date||h.date<from||h.date>to)return;let any=0;(h.ex||[]).forEach(e=>{const E=EX(e.id);if(!E||!E.m)return;if((e.kind||kindOf(E))==='cardio'||E.t==='stretch')return;
   const dn=(e.sets||[]).filter(s=>s.done!==false).length;if(!dn)return;any=1;n+=dn;E.m.forEach(m=>{if(MUS[m])r[m]=(r[m]||0)+dn});(E.m2||[]).forEach(m=>{if(MUS[m])r[m]=(r[m]||0)+dn*.5})});wo+=any});return{r,n,wo}}
 function stMus(days){const t=today(),A=stSets(dShift(t,-(days-1)),t),B=stSets(dShift(t,-(2*days-1)),dShift(t,-days)),k=7/days;
  const L=Object.keys(MUS).map(m=>{const v=A.r[m]||0,p=B.r[m]||0,w=v*k,lo=stLo(m);return{m,v,p,w,lo,st:!v?'no':w<lo?'low':w>ST_HI?'hi':'ok'}}).sort((a,b)=>b.v-a.v||MUS[a.m].n.localeCompare(MUS[b.m].n,'ru'));

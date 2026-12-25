@@ -34,8 +34,8 @@ function newExercise(id){const X=id?S.custom.find(x=>x.id===id):null;if(id&&!X)r
   sync();
   q('#nxOk').onclick=()=>{const n=q('#nxN').value.replace(/[<>]/g,'').trim().slice(0,60);if(!n){toast('Введи название');return}if(!sel.m.length){toast('Выбери хотя бы одну основную мышцу');return}
    const low=t=>String(t).toLowerCase().replace(/ё/g,'е'),dup=allEx().find(e=>e.id!==id&&low(e.n)===low(n));if(dup){toast(dup.custom?'Своё упражнение с таким названием уже есть':'Такое упражнение уже есть в списке');return}
-   const eq=sel.eq.length?sel.eq:['none'],reps=sel.k==='reps';
-   const e=Object.assign(X||{id:'u'+uid(),custom:true,src:'me'},{n,t:sel.t,k:sel.k,eq,m:sel.m,m2:sel.m2,lv:sel.lv,p:q('#nxP').value,w:eq.includes('db')?'db':eq.includes('bb')?'bb':undefined,tips:myxLines(q('#nxT').value),bad:myxLines(q('#nxB').value)});
+   const eq=sel.eq.length?sel.eq:['none'],reps=sel.k==='reps'&&sel.t!=='act'&&sel.t!=='stretch';
+   const e=Object.assign(X||{id:'u'+uid(),custom:true,src:'me'},{n,t:sel.t,k:sel.t==='act'?'cardio':sel.t==='stretch'?'time':sel.k,eq,m:sel.m,m2:sel.m2,lv:sel.lv,p:q('#nxP').value,w:eq.includes('db')?'db':eq.includes('bb')?'bb':undefined,tips:myxLines(q('#nxT').value),bad:myxLines(q('#nxB').value)});
    if(reps&&sel.wm!=='two')e.one=true;else delete e.one;if(reps&&sel.wm==='alt')e.alt=true;else delete e.alt;
    if(!X)S.custom.push(e);save();closeSheet();renderLib();openEx(e.id);toast(X?'Сохранено':'Упражнение создано')}})}
 /* карточка своего упражнения: «Изменить» и подпись, кто добавил */

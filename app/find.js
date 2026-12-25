@@ -73,7 +73,7 @@ const ffEar=w=>w.replace(/[ьъ]/g,'').replace(/[оа]/g,'а').replace(/[еиы�
 /* слово: w форма, s основа или замена, g замена угадана по производному слову («сырни» — может, и не сыр), e и z на слух. Одинаковые слова — один объект, строки помним разобранными:
    одни и те же названия сравниваются на каждой букве запроса. Зависит только от текста, не устаревает */
 const FF_M=new Map(),FF_W=new Map();
-function ffWord(w,ex){const k=(ex?'1':'0')+w;let t=FF_W.get(k);if(t)return t;const st=ffStem(w);let s=st,g=0;if(!ex){if(FF_SY.has(w))s=FF_SY.get(w);else if(/^варень/.test(w))s='варень';/* не «варёный» */else if(FF_ST.has(st)){s=FF_ST.get(st);g=ffStem(s.slice(1))===st?0:1}}
+function ffWord(w,ex){const k=(ex?'1':'0')+w;let t=FF_W.get(k);if(t)return t;const st=ffStem(w);let s=st,g=0;if(!ex){if(FF_SY.has(w))s=FF_SY.get(w);else if(/^(чуду|коже|пити)$/.test(w))s='='+w;/* блюда: не «чудо», «кожа» и «пита» */else if(/^варень/.test(w))s='варень';/* не «варёный» */else if(FF_ST.has(st)){s=FF_ST.get(st);g=ffStem(s.slice(1))===st?0:1}}
  t={w,s,g,st,e:ffEar(w),z:ffEar(st)};if(FF_W.size>9000)FF_W.clear();FF_W.set(k,t);return t}
 function ffTok(t,ex){const k=(ex?'1':'0')+t;let v=FF_M.get(k);if(!v){v=ffWords(t).map(w=>ffWord(w,ex));if(FF_M.size>9000)FF_M.clear();FF_M.set(k,v)}return v}
 /* расстояние между словами с перестановкой соседних букв, больше m не считаем */
@@ -90,7 +90,7 @@ function ffMatch(q,t,typo){const m=q.m[typo||0];let v=m.get(t);if(v===undefined)
 /* одна строка (название или другое имя) против запроса: 0, если хоть одно слово не нашлось. Главное слово названия и точная длина ценнее */
 function ffLine(Q,T,typo,al,ex){let sum=0,head=0,hit=0;for(const q of Q){let b=0,bi=0;for(let i=0;i<T.length;i++){const v=ffMatch(q,T[i],typo);if(v>b){b=v;bi=i}}if(!b)return 0;sum+=b;if(!bi)head=1}
  const more=T.length>Q.length;if(al&&!head&&more)return 0;/* в еде лишнее прилагательное («варёный») уводит меньше, чем лишний продукт («с овощами») */
- if(more)for(const t of T)if(!Q.some(q=>ffMatch(q,t,typo)))hit+=!ex&&FF_ADJ.test(t.w)?.3:1;
+ if(more)for(const t of T)if(!Q.some(q=>ffMatch(q,t,typo)))hit+=!ex&&(FF_ADJ.test(t.w)||/(яжь|ажь|ячь)я$/.test(t.w))?.3:1;
  return sum/Q.length*4+(head?.6:0)+(!more&&sum>=Q.length*.93?.5:0)-Math.min(hit,5)*.03-(al?.3:0)}
 /* часть слов из названия, часть из другого имени: «сыр российский», «докторская колбаса» */
 function ffBoth(Q,N,A){let n=0,a=0;if(!N[0]||!Q.some(q=>ffMatch(q,N[0])>=.65))return 0;for(const q of Q){const x=N.some(t=>ffMatch(q,t)>=.65),y=A.some(t=>ffMatch(q,t)>=.65);if(!x&&!y)return 0;if(x)n=1;if(y&&!x)a=1}return n&&a?3.4:0}
@@ -114,7 +114,7 @@ function ffNoQty(q){const L=ffNorm(q).split(/[\s.]+/).filter(Boolean),R=L.filter
 /* поиск: L — позиции {n, al}, o.add(x) — прибавка своим и избранным, o.al(x) — откуда брать другие названия, o.ex — упражнения (без слов-замен еды),
    o.typo:false и o.soft:false — без опечаток и без «похожего». Ответ — массив позиций по убыванию точности; у него soft: 0 точный, 1 только похожее,
    2 нашлось с поправкой на опечатку */
-function ffFind(q,L,o){o=o||{};q=String(q==null?'':q).slice(0,80);const n=ffNorm(q).trim(),done=(R,soft)=>{if(o.add)R.forEach(e=>{e.r+=o.add(e.x)||0});const a=R.sort((a,b)=>b.r-a.r||a.i-b.i).map(e=>e.x);a.soft=soft||0;return a};
+function ffFind(q,L,o){o=o||{};q=String(q==null?'':q).slice(0,80);const n=ffNorm(q).trim(),tl=(/\S\s+([а-яa-z])$/.exec(n)||[])[1],done=(R,soft)=>{/* начали второе слово, «печень к»: сначала то, где есть слово на эту букву */if(tl)R.forEach(e=>{if(ffNorm(e.x.n).split(/[^а-яa-z0-9]+/).slice(1).some(w=>w.length>1&&w[0]===tl))e.r+=.35});if(o.add)R.forEach(e=>{e.r+=o.add(e.x)||0});const a=R.sort((a,b)=>b.r-a.r||a.i-b.i).map(e=>e.x);a.soft=soft||0;return a};
  if(!n)return done([]);if(q.trim().length===1)return done(L.map((x,i)=>({x,i,r:ffNorm(x.n).startsWith(n)?1:0})).filter(e=>e.r));
  const open=!/\s$/.test(q);/* после пробела слово закончено */
  const mk=t=>{const W=ffWords(t).slice(0,8);return W.map((w,i)=>{const z=ffWord(w,o.ex),c={w,s:z.s,g:z.g,e:z.e,z:z.z,m:[new Map(),new Map(),new Map()],last:open&&i===W.length-1};if(!o.ex&&w.length>=4&&(z.s[0]!=='#'||z.g)){const pre=new Set();FF_SY.forEach((v,k)=>{if(k.startsWith(w))pre.add(v)});if(pre.size)c.pre=pre}return c})};/* слово не дописали: «картош» */

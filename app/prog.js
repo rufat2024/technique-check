@@ -7,7 +7,8 @@
 /* ---------- состояние ---------- */
 function pgS(){const p=S.settings.prog;return p&&typeof p==='object'?p:{}}
 function pgSet(p){S.settings.prog=p;save()}
-const pgDays=from=>S.hist.filter(h=>h.date>=from&&woCounts(h)).map(h=>h.date);
+/* перенесённое из другого приложения (h.imp, imp.js) видно в перерывах, но недели уже идущей программы не двигает: их человек прошёл не по ней */
+const pgDays=from=>{const c=pgS().cur;return S.hist.filter(h=>h.date>=from&&woCounts(h)&&!(h.imp&&c&&h.date>=c.s)).map(h=>h.date)};
 const pgPz=()=>typeof carePzList==='function'?carePzList():[];
 const pgWho=()=>pgWhoOf(S,today());
 /* где мы сейчас: ответ pgWalk, схема недель и st — буква этапа; null: программы нет. all: все тренировки, по ним виден долгий перерыв */
@@ -25,7 +26,7 @@ const pgMain=E=>E.t==='strength'&&((E.m||[]).length>1||(E.m2||[]).length>0);
 function pgSec(c,L,pair){const car=i=>kindOf(EX(i.ex))==='cardio';let s=0;const G={};L.forEach(i=>{s+=60;if(car(i)){s+=(i.reps||0)*60;return}const n=i.sets||0,g=pair&&(c.circ?'*':i.ss);s+=n*40;if(!g){s+=n*(i.rest||0);return}const q=G[g]=G[g]||{n:0,r:0};q.n=Math.max(q.n,n);q.r=Math.max(q.r,c.circ?c.circR||90:i.rest||0)});for(const g in G)s+=G[g].n*G[g].r;return s}
 const pgFits=(c,A,B)=>pgSec(c,B)<=pgSec(c,A)*1.2&&pgSec(c,B,1)<=pgSec(c,A,1)*1.2;
 /* упражнения комплекса c под этап k: новый список, сам комплекс не трогаем. who: {goal,lv,soft, s2: «Сила» вторую неделю подряд} */
-function pgAdapt(c,k,who){const A=c.items,B=A.map(i=>Object.assign({},i)),KD=A.map(i=>kindOf(EX(i.ex)));if(who.soft&&k==='s')k='r';
+function pgAdapt(c,k,who){const A=c.items,B=A.map(i=>Object.assign({},i)),KD=A.map(i=>wkKind(i.ex));/* растяжку программа не меняет, как и кардио */if(who.soft&&k==='s')k='r';
  if(k==='L')lightItems(A,39).forEach((o,q)=>{if(KD[q]!=='cardio')B[q]=Object.assign({},A[q],o)});
  /* больше повторов при том же весе (на время — секунд): этап «Больше повторов» и запасной ход там, где веса или подхода прибавить нельзя */
  const more=q=>{const i=A[q],o=B[q];if(KD[q]==='reps'){if(i.reps<(i.w>0?20:30))o.reps=i.reps+(i.reps>8?2:1)}else if(KD[q]==='time'&&!who.soft&&i.reps<120)o.reps=i.reps+Math.max(5,Math.round(i.reps*.02)*5)};

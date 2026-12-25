@@ -8,6 +8,13 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 GOOGLE_CLIENT_ID = "888518041363-r29idjfqropbvfkrnbl9torfhg91o8h1.apps.googleusercontent.com"
 
+# встроенный ИИ (src/aichat.js): off выключает; вопросов на человека в сутки; нейронов в сутки на всех (бесплатно даётся 10000)
+AI_CHAT = "on"
+AI_USER = "15"
+AI_DAY = "9000"
+# снимков еды на человека в сутки (src/aifood.js), off выключает только их
+AI_PHOTO = "8"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "podhod"
@@ -16,3 +23,7 @@ database_id = "local-dev"
 # ночная чистка: старые копии, журнал правок ИИ, просроченные входы (scheduled в src/index.js)
 [triggers]
 crons = ["17 1 * * *"]
+
+# Workers AI. Раздел стоит последним: если у токена выкладки нет на него прав, deploy-server.yml убирает всё от этой строки до конца и выкладывает сервер без ИИ
+[ai]
+binding = "AI"
