@@ -4,7 +4,7 @@
    ai_edits — что изменила каждая правка ИИ через MCP: было → стало по записям; ai_info — готовые строки списка и снимок еды к ней. */
 import { pack, unpack } from './pack.js';
 import { dtNightly } from './delta.js';
-import { bondNightly } from './duel.js';
+import { bondNightly } from './bond.js';
 const DAY = 864e5, KEEP_DAYS = 30, KEEP_LAST = 15, PIC_DAYS = 3;
 const low = t => String(t || '').toLowerCase().replace(/ё/g, 'е').trim();
 const keyH = h => h.id || (h.ts ? String(h.ts) : h.date + '|' + h.title);

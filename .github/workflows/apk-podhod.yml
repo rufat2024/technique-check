@@ -65,9 +65,10 @@ jobs:
           grep -n "barcode_ui" android/app/src/main/AndroidManifest.xml
           sed -i -E 's#(android:name="[^"]*MainActivity")#\1 android:supportsPictureInPicture="true"#' android/app/src/main/AndroidManifest.xml
           grep -n "supportsPictureInPicture" android/app/src/main/AndroidManifest.xml
-          # приглашение в «Вызов с другом»: nookfit://d/<код>
+          # приглашение в «Вызов с другом»: nookfit://d/<код>, тренеру или ученику: nookfit://t/<код>
           node ../app/build/duel-link.mjs android/app/src/main/AndroidManifest.xml
           grep -n 'android:scheme="nookfit" android:host="d"' android/app/src/main/AndroidManifest.xml
+          grep -n 'android:scheme="nookfit" android:host="t"' android/app/src/main/AndroidManifest.xml
           # обновление из приложения (5.96): скачанный APK отдаётся установщику через FileProvider из шаблона Capacitor
           grep -n "fileprovider" android/app/src/main/AndroidManifest.xml
           grep -n "cache-path" android/app/src/main/res/xml/file_paths.xml

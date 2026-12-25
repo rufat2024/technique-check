@@ -1,6 +1,6 @@
-/* Приглашение в «Вызов с другом» открывает приложение: node duel-link.mjs <AndroidManifest.xml>
+/* Приглашения открывают приложение: node duel-link.mjs <AndroidManifest.xml>
    nookfit://d/<код> — кнопка «Открыть в NookFit» на странице приглашения (server/src/duel.js, duelPage). Что делать с кодом, решает app/duel.js:
-   без согласия человека вызов не принимается */
+   без согласия человека вызов не принимается. nookfit://t/<код> — то же для тренера и ученика (server/src/trainer.js, app/trainer.js) */
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 export function withDuel(s) {
@@ -12,6 +12,7 @@ export function withDuel(s) {
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="nookfit" android:host="d" />
+                <data android:scheme="nookfit" android:host="t" />
             </intent-filter>
         ` + s.slice(end);
 }

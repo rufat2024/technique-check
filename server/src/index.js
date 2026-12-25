@@ -10,7 +10,9 @@ import { okDay, safeParse, PROTO, recordVersion, keepBefore, listVersions, getVe
 import { pack, packed, unpack, unpackBytes, isTooBig, TooBigError, STATE_MAX, ROW_MAX } from './pack.js';
 import { dtDiff, dtApply, dtSum, dtLog, dtChain } from './delta.js';
 import { allow } from './rate.js';
-import { bondApi, bondWipe, duelPage } from './duel.js';
+import { bondWipe } from './bond.js';
+import { bondApi, duelPage } from './duel.js';
+import { trainerApi, trainerWipe, trainerNightly, trainerPage } from './trainer.js';
 import { recoveryPct } from './recov.js';
 import { PG_ST, pgDay, pgMon, pgFix, pgCounts, pgWalk, pgWhoOf, pgSch, pgClose, pgSchNow, pgBack } from './progc.js';
 import { ffFind } from './find.js';
@@ -788,7 +790,7 @@ export default {
     try { return await route(req, env, ctx); } catch (e) { return json({ error: 'server', message: e.message }, 500); }
   },
   /* раз в сутки (wrangler.toml, triggers): старые копии, журнал и просроченные входы у всех, в том числе у тех, кто давно не заходил */
-  async scheduled(ev, env) { console.log('чистка', JSON.stringify({ ...await nightly(env, Date.now(), SESSION_TTL), links: await linkNightly(env, Date.now()) })); },
+  async scheduled(ev, env) { console.log('чистка', JSON.stringify({ ...await nightly(env, Date.now(), SESSION_TTL), links: await linkNightly(env, Date.now()), trainer: await trainerNightly(env, Date.now()) })); },
 };
 async function route(req, env, ctx) {
   const url = new URL(req.url);
@@ -804,6 +806,7 @@ async function route(req, env, ctx) {
   if (url.pathname === '/api/cat' && req.method === 'GET') return json(catAnswer(url.searchParams.get('have'), url.searchParams.get('get') === '1'));
   const LK = { json, tooMany, rel: relGet }; { const r = await linkOpen(url, req, env, ip, LK); if (r) return r; } /* комплекс по ссылке */
   if (/^\/d\/?$/.test(url.pathname) && req.method === 'GET') { if (!allow('open', ip)) return tooMany(); return duelPage(await relGet(env).catch(() => null)); } /* приглашение в вызов */
+  if (/^\/t\/?$/.test(url.pathname) && req.method === 'GET') { if (!allow('open', ip)) return tooMany(); return trainerPage(await relGet(env).catch(() => null)); } /* приглашение тренера или ученика */
   const tok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   const who = await whoByToken(env, tok, req);
   if (!who) return json({ error: 'unauthorized' }, 401);
@@ -819,10 +822,11 @@ async function route(req, env, ctx) {
   if (url.pathname === '/api/mcp/rotate' && req.method === 'POST' && who.sid === 'main') return json({ mcp: await ownerMcp(top, true) });
   if (url.pathname === '/api/mcp/rotate' && req.method === 'POST' && who.sub) { const mcpTok = rnd(40); await top.DB.prepare('UPDATE users SET mcp = ? WHERE sub = ?').bind(mcpTok, who.sub).run(); return json({ mcp: mcpTok }); }
   if (/^\/api\/bond(\/|$)/.test(url.pathname)) { const r = await bondApi(url, req, top, who.sid, { json, tooMany }); if (r) return r; } /* вызов с другом (duel.js) */
+  if (/^\/api\/trainer(\/|$)/.test(url.pathname)) { const r = await trainerApi(url, req, top, who.sid, { json, tooMany, exOf, ymdIn }); if (r) return r; } /* живой тренер (trainer.js) */
   /* удаление аккаунта со всеми данными: обязательное право пользователя */
   if (url.pathname === '/api/account' && req.method === 'DELETE' && who.sub) {
     /* одной транзакцией: сбой посередине раньше стирал вход, а копии оставлял, и повторить было нельзя */
-    await top.DB.batch(wipeHist(top, who.sid).concat(linkWipe(top, who.sid), bondWipe(top, who.sid), chatWipe(top, who.sid), top.DB.prepare('DELETE FROM state WHERE id IN (?, ?)').bind(who.sid, who.sid + ':th'), ['session_info', 'sessions', 'users'].map(t => top.DB.prepare(`DELETE FROM ${t} WHERE sub = ?`).bind(who.sub)))); return json({ ok: true });
+    await top.DB.batch(wipeHist(top, who.sid).concat(linkWipe(top, who.sid), trainerWipe(top, who.sid), bondWipe(top, who.sid), chatWipe(top, who.sid), top.DB.prepare('DELETE FROM state WHERE id IN (?, ?)').bind(who.sid, who.sid + ':th'), ['session_info', 'sessions', 'users'].map(t => top.DB.prepare(`DELETE FROM ${t} WHERE sub = ?`).bind(who.sub)))); return json({ ok: true });
   }
   if (url.pathname.startsWith('/api/cxlink')) { const r = await linkMine(url, req, top, who.sid, LK); if (r) return r; }
   const dt = url.searchParams.get('dt') === '1'; /* телефон умеет обмен частями (6.29); прежние версии получают прежние ответы */
