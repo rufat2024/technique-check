@@ -60,7 +60,7 @@ async function duSync(force){const s=duS();if(!s||S.sync.out||duBusy||storeLost)
  if(!force&&wait>0&&wait<=gap){/* новое число появилось раньше срока: одна отправка, когда он выйдет */if(live.some(b=>Object.keys(duPend(b)).length))duT=setTimeout(()=>{if(!document.hidden)duSync()},wait+500);return false}
  duBusy=true;s.try=Date.now();try{/* сначала дневник: число со второго телефона должно учесть тренировку с первого */for(let i=0;i<100&&syncBusy;i++)await new Promise(r=>setTimeout(r,100));
   const set={};live.forEach(b=>{const p=duPend(b);if(Object.keys(p).length)set[b.id]=p});const r=await duApi(...(Object.keys(set).length?['/days',{method:'PUT',body:{tz:duTz(),set}}]:['',{}]));
-  if(r.gone)return false;if(!r.ok){s.fail=1;s.err=r.err}return!!r.ok}finally{duBusy=false;duDraw();duRedraw()}}
+  if(r.gone)return false;if(!r.ok){s.fail=1;s.err=r.err}else s.clk=(Array.isArray(r.b.skip)?r.b.skip:[]).some(x=>x&&x.why==='day');return!!r.ok}finally{duBusy=false;duDraw();duRedraw()}}
 storeReady.then(()=>setTimeout(()=>duSync(),3500));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>duSync(),4000)});
 window.addEventListener('online',()=>{if(DU&&DU.fail)duSync(true)});
@@ -87,10 +87,13 @@ function duLogin(why,then){sheet(`<h2>Нужен аккаунт</h2><div class="
 const duGate=(why,then)=>!syncOn()||S.sync.out?(duLogin(why,then),true):false;
 /* одно и то же перед созданием и перед согласием: что уйдёт друзьям, а что никогда */
 const duSees=m=>`<div class="duS"><b>Друзья увидят</b><div>✓ имя, которое ты укажешь ниже</div><div>✓ ${DU_M[m].sees}</div><b style="margin-top:8px">Не увидят никогда</b><div>✕ вес, еду, цикл, здоровье, фото и заметки</div><div>✕ какие упражнения ты делаешь, когда и по какому плану</div><div>✕ почту и другие данные аккаунта</div></div>`;
-const duNameDef=()=>{const s=duS(),n=(s&&s.name)||String((S.profile||{}).name||'').trim().split(/\s+/)[0]||'';return/@/.test(n)?'':n.slice(0,DU_NAME)};
-const duNameIn=v=>`<label class="f" for="duN">Имя для друзей</label><input id="duN" maxlength="${DU_NAME}" value="${esc(v)}" placeholder="Имя или прозвище" autocomplete="off" data-own><div class="duE sm" role="alert"></div>`;
+const duNameDef=()=>{const s=duS(),n=(s&&s.name)||String((S.profile||{}).name||'').trim().split(/\s+/)[0]||'';return/[@\uff20\ufe6b]/.test(n)?'':n.slice(0,DU_NAME)};
+/* поле длиннее имени намеренно: вставленную почту поле обрезало бы до знака @, и начало адреса сошло бы за имя */
+const duNameIn=v=>`<label class="f" for="duN">Имя для друзей</label><input id="duN" maxlength="254" value="${esc(v)}" placeholder="Имя или прозвище" autocomplete="off" data-own><div class="duE sm" role="alert"></div>`;
 const duErr=(el,t)=>{const e=el.querySelector('.duE');if(e){e.textContent=t||'';if(t)e.scrollIntoView({block:'center'})}else if(t)toast(t)};
-function duNameOk(el){const v=el.querySelector('#duN').value.replace(/\s+/g,' ').trim();if(!v){duErr(el,'Напиши имя: по нему друзья тебя узнают.');return''}if(/@/.test(v)){duErr(el,'Почту лучше не показывать: напиши имя или прозвище.');return''}return v}
+function duNameOk(el){const v=el.querySelector('#duN').value.replace(/\s+/g,' ').trim();if(!v){duErr(el,'Напиши имя: по нему друзья тебя узнают.');return''}if(/[@\uff20\ufe6b]/.test(v)){duErr(el,'Почту лучше не показывать: напиши имя или прозвище.');return''}if(v.length>DU_NAME){duErr(el,'Имя длинновато: нужно до '+DU_NAME+' знаков.');return''}return v}
+/* сервер берёт только сегодня и вчера: об этом честнее сказать до начала */
+const DU_SEND='Числа уходят, когда открываешь приложение: за сегодня и за вчера.';
 const duSrcTip=m=>(m==='st'||m==='mv')&&!stepsLast(7).some(x=>x.v)?`<div class="tip" style="margin-top:10px">${m==='st'?'Шагов за последние дни нет. Подключи браслет, часы или сторонние данные, иначе считать будет нечего.':'Шагов за последние дни нет, поэтому в счёт пойдут только тренировки и активность.'}</div>`:'';
 const duSoftTip=()=>{const k=duSoft();return k?`<div class="tip" id="duSoft" style="margin-top:10px">${DU_SOFT[k]}${k==='teen'?'':` <button class="lnk" data-du="pause">${k==='pause'?'Управлять паузой':'Поставить паузу'}</button>`}</div>`:''};
 
@@ -101,14 +104,14 @@ function duMenu(keep){const s=duS(),L=s?s.L:[],row=b=>`<button class="duR" data-
  ${P.length?`<h3 style="margin-top:16px">Прошлые</h3>${P.map(row).join('')}`:''}<button class="btn sec" data-close style="margin-top:10px">Закрыть</button>`);if(!keep)duSync()}
 
 /* новый вызов */
-function duNew(){if(duGate('Чтобы позвать друга, войди в аккаунт.',duNew))return;const st={m:'wo',at:0},mon=dShift(weekStart(today()),7);let nm=duNameDef(),busy=false,box;
+function duNew(){if(duGate('Чтобы позвать друга, войди в аккаунт.',duNew))return;const st={m:'wo',at:0},mon=dShift(weekStart(today()),7);let nm=duNameDef(),busy=false,box;/* метка этого окна: повтор после потерянного ответа не создаст второй вызов */const key=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>'0123456789abcdefghjkmnpqrstvwxyz'[x&31]).join('');
  const chip=(on,a,t)=>`<button class="chip ${on?'on':''}" ${a} aria-pressed="${on}">${t}</button>`;
- const draw=()=>{const M=DU_M[st.m];box.innerHTML=`<h2>Новый вызов</h2>${duSoftTip()}<label class="f">Что считаем</label><div class="row wrapf" style="gap:8px">${Object.keys(DU_M).map(k=>chip(k===st.m,`data-dm="${k}"`,DU_M[k].ic+' '+DU_M[k].n)).join('')}</div><div class="mut sm" style="margin-top:6px">В счёт идёт: ${M.d}.</div>${duSrcTip(st.m)}
+ const draw=()=>{const M=DU_M[st.m];box.innerHTML=`<h2>Новый вызов</h2>${duSoftTip()}<label class="f">Что считаем</label><div class="row wrapf" style="gap:8px">${Object.keys(DU_M).map(k=>chip(k===st.m,`data-dm="${k}"`,DU_M[k].ic+' '+DU_M[k].n)).join('')}</div><div class="mut sm" style="margin-top:6px">В счёт идёт: ${M.d}. ${DU_SEND}</div>${duSrcTip(st.m)}
   <label class="f">Когда начать</label><div class="row wrapf" style="gap:8px">${chip(!st.at,'data-da="0"','Сегодня')}${chip(!!st.at,'data-da="1"','С понедельника, '+careDay(mon))}</div><div class="mut sm" style="margin-top:6px">7 дней, по ${careDay(dShift(st.at?mon:today(),6))} включительно.</div>
   ${duSees(st.m)}${duNameIn(nm)}<button class="btn" id="duGo" style="margin-top:14px" ${busy?'disabled':''}>${busy?'Создаю…':'Создать и позвать друга'}</button><button class="btn sec" data-close style="margin-top:10px">Отмена</button>`};
  sheet('<div id="duMk"></div>',el=>{box=el.querySelector('#duMk');draw();el.addEventListener('input',e=>{if(e.target.id==='duN'){nm=e.target.value;duErr(el,'')}});
   el.addEventListener('click',async e=>{const m=e.target.closest('[data-dm]'),a=e.target.closest('[data-da]');if(m&&DU_M[m.dataset.dm]){st.m=m.dataset.dm;return draw()}if(a){st.at=+a.dataset.da;return draw()}
-   if(!e.target.closest('#duGo')||busy)return;const name=duNameOk(el);if(!name)return;busy=true;draw();const r=await duApi('',{method:'POST',body:{metric:st.m,start:st.at?mon:today(),tz:duTz(),name}});busy=false;if(!duHere('duMk')){duDraw();return}
+   if(!e.target.closest('#duGo')||busy)return;const name=duNameOk(el);if(!name)return;busy=true;draw();const r=await duApi('',{method:'POST',body:{metric:st.m,start:st.at?mon:today(),tz:duTz(),name,key}});busy=false;if(!duHere('duMk')){duDraw();return}
    if(r.login)return duLogin('Вход устарел.',duNew);if(!r.ok){draw();duErr(el,r.err);return}const s=duS();s.name=name;duKeep();duDraw();duSync(true);duInvite(r.b.id)})})}
 
 /* приглашение: код, ссылка, «Поделиться» */
@@ -118,12 +121,12 @@ async function duCopy(t,say){try{await navigator.clipboard.writeText(t);toast(sa
 async function duShare(b,c){const P=window.Capacitor&&Capacitor.Plugins,o={title:'Вызов с другом в NookFit',text:duText(b,c),url:duUrl(c)};
  try{if(P&&P.Share&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()){await P.Share.share(Object.assign({dialogTitle:'Позвать друга'},o));return}if(navigator.share){await navigator.share(o);return}}catch(e){if(/cancel|abort/i.test(String(e&&(e.name+' '+e.message))))return}
  return duCopy(o.text+'\n'+o.url,'Приглашение скопировано')}
-async function duInvite(id){const s=duS(),b=s&&s.L.find(x=>x.id===id);if(!b)return duMenu();let c=b.invite>Date.now()?s.code[id]:'';
+async function duInvite(id){const s=duS(),b=s&&s.L.find(x=>x.id===id);if(!b)return duMenu();let c=b.invite>Date.now()?s.code[id]:'';const was=!c&&b.invite>Date.now();
  /* кода на этом телефоне нет (создали на другом) или срок вышел: выдаём новый, прежний перестаёт работать */
  if(!c){const r=await duApi('/'+id+'/code',{method:'POST',body:{}});if(!r.ok){if(r.err)toast(r.err);return}c=r.b.code;if(!DU_ID.test(c||''))return}
  const x=duS().L.find(q=>q.id===id)||b;
  sheet(`<div id="duInv"></div><h2>Позвать друга</h2><div class="mut sm">Отправь ссылку. Друг увидит условия и сам решит, принимать ли вызов.</div><div class="duK" data-own><span class="mut xs">Код приглашения</span><b>${duShow(c)}</b></div>
- <button class="btn" data-dk="send" style="margin-top:12px">📤 Поделиться</button><button class="btn sec" data-dk="copy" style="margin-top:10px">Скопировать ссылку</button><div class="mut xs" style="margin-top:10px">Работает до ${careDay(ds(new Date(x.invite||Date.now()+6048e5)))}. По ссылке войдёт любой, у кого она есть, но всего в вызове не больше ${DU_MAXP} человек. Отозвать можно в самом вызове.</div>
+ ${was?'<div class="tip" id="duNewC" style="margin-top:10px">Это новый код. Прежний, выданный на другом телефоне, больше не работает.</div>':''}<button class="btn" data-dk="send" style="margin-top:12px">📤 Поделиться</button><button class="btn sec" data-dk="copy" style="margin-top:10px">Скопировать ссылку</button><div class="mut xs" style="margin-top:10px">Работает до ${careDay(ds(new Date(x.invite||Date.now()+6048e5)))}. По ссылке войдёт любой, у кого она есть, но всего в вызове не больше ${DU_MAXP} человек. Отозвать можно в самом вызове.</div>
  <button class="btn sec" data-dk="ok" style="margin-top:12px">Готово</button>`,el=>{el.addEventListener('click',e=>{const k=(e.target.closest('[data-dk]')||{dataset:{}}).dataset.dk;if(k==='send')duShare(x,c);else if(k==='copy')duCopy(duUrl(c),'Ссылка скопирована');else if(k==='ok')duView(id)})})}
 
 /* один вызов: числа всех, действия */
@@ -143,7 +146,7 @@ function duView(id,keep){const s=duS(),b=s&&s.L.find(x=>x.id===id);if(!b)return 
  sheet(`<div id="duV" data-id="${b.id}"></div><h2>${M.ic} ${M.n}</h2><div class="mut sm">${careDay(b.start)} – ${careDay(duEnd(b))}, ${duWhen(b)}. ${over?'':'В счёт идёт: '+M.d+'.'}</div>
  ${over?`<div class="tip" id="duFin" style="margin-top:10px">${duFinal(b)}</div>`:''}${over?'':duSoftTip()}
  ${P(me)}${oth.map(P).join('')}${b.metric==='st'&&!wait?'<div class="mut xs">По дням: тысячи шагов.</div>':''}${!oth.length&&!over?`<div class="mut sm" style="margin-top:8px">${b.mine&&b.invite?'Друг появится здесь, когда примет вызов.':'Кроме тебя, в вызове никого.'}</div>`:''}
- <div class="row" style="margin-top:8px"><span class="mut xs sp" id="duAt">${duAsOf()}${pend?' Твои последние числа уйдут, когда обновится.':''}</span>${over&&today()>dShift(duEnd(b),2)?'':'<button class="lnk" data-du="sync" style="min-height:44px">Обновить</button>'}</div>
+ <div class="row" style="margin-top:8px"><span class="mut xs sp" id="duAt">${duAsOf()}${pend?s.clk?' Твои числа сервер не принял: проверь дату и часовой пояс на телефоне.':' Твои последние числа уйдут, когда обновится.':''}</span>${over&&today()>dShift(duEnd(b),2)?'':'<button class="lnk" data-du="sync" style="min-height:44px">Обновить</button>'}</div>
  ${b.mine&&!over&&b.people.length<DU_MAXP?`<button class="btn" data-du="inv" data-id="${b.id}" style="margin-top:8px">Позвать ${oth.length?'ещё':'друга'}</button>`:''}${over?'<button class="btn" data-du="new" style="margin-top:8px">Новый вызов</button>':''}
  <div class="list" style="margin-top:10px">${over?'':`<button class="srow duA" data-du="name" data-id="${b.id}"><span class="sp">Изменить имя для друзей</span><span class="mut" aria-hidden="true">›</span></button>`}${b.mine&&b.invite&&!over?`<button class="srow duA" data-du="revoke" data-id="${b.id}"><span class="sp">Отозвать приглашение<span class="mut xs" style="display:block">кто уже принял, останется</span></span><span class="mut" aria-hidden="true">›</span></button>`:''}${over||soft==='pause'||soft==='cyc'?'':`<button class="srow duA" data-du="pause"><span class="sp">Болею или нужен отдых<span class="mut xs" style="display:block">поставить паузу, друзья её не увидят</span></span><span class="mut" aria-hidden="true">›</span></button>`}<button class="srow duA" data-du="leave" data-id="${b.id}"><span class="sp">${over?'Убрать этот вызов':'Выйти из вызова'}<span class="mut xs" style="display:block">твоё имя и числа сотрутся у всех</span></span><span class="mut" aria-hidden="true">›</span></button></div>
  <button class="btn sec" data-close style="margin-top:12px">Закрыть</button>`);if(!keep)duSync()}
@@ -176,7 +179,7 @@ async function duLook(c){if(duGate('Чтобы принять вызов, вой
 function duAsk(c,x){const M=DU_M[x.metric],end=dShift(x.start,Math.max(1,Math.min(31,Math.round(+x.days)||7))-1),k=anDiff(x.start,today())+1,n=Math.max(1,Math.min(20,Math.round(+x.n)||1));
  if(today()>end)return duCode(duShow(c),'Этот вызов уже закончился.');
  sheet(`<div id="duJn"></div><h2>${x.from?duNm(String(x.from).slice(0,DU_NAME))+' зовёт провести неделю вместе':'Тебя зовут провести неделю вместе'}</h2><div class="row" style="gap:10px;margin-top:6px"><span class="duI" style="background:${mixA(M.c,18)}" aria-hidden="true">${M.ic}</span><span class="sp"><b>${M.n}</b><span class="mut sm" style="display:block">${careDay(x.start)} – ${careDay(end)}${n>1?', в вызове уже '+n+' '+plur(n,'человек','человека','человек'):''}</span></span></div>
- <div class="mut sm" style="margin-top:6px">В счёт идёт: ${M.d}.</div>${k>2?`<div class="tip" id="duLate" style="margin-top:10px">Идёт ${k}-й день. Тебе зачтутся вчерашний, сегодняшний и следующие дни, более ранние уже нет.</div>`:''}${duSrcTip(x.metric)}${duSoftTip()}
+ <div class="mut sm" style="margin-top:6px">В счёт идёт: ${M.d}. ${DU_SEND}</div>${k>2?`<div class="tip" id="duLate" style="margin-top:10px">Идёт ${k}-й день. Тебе зачтутся вчерашний, сегодняшний и следующие дни, более ранние уже нет.</div>`:''}${duSrcTip(x.metric)}${duSoftTip()}
  ${duSees(x.metric)}${duNameIn(duNameDef())}<button class="btn" id="duYes" style="margin-top:14px">Принять вызов</button><button class="btn sec" data-close style="margin-top:10px">Не сейчас</button><div class="mut xs" style="margin-top:10px">Выйти можно в любой момент: имя и числа сотрутся.</div>`,
  el=>{el.addEventListener('input',()=>duErr(el,''));el.querySelector('#duYes').onclick=async e=>{const name=duNameOk(el),t=e.currentTarget;if(!name)return;t.disabled=true;const r=await duApi('/join',{method:'POST',body:{code:c,name}});if(!duHere('duJn')){duDraw();return}t.disabled=false;
   if(r.login)return duLogin('Вход устарел.',()=>duLook(c));if(!r.ok)return duErr(el,r.err);const s=duS();s.name=name;duKeep();duDraw();toast('Вызов принят');duSync(true);duView(r.b.id)}})}

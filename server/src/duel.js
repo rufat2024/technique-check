@@ -34,10 +34,12 @@ const ERR = { bad: [400, 'Запрос не принят. Обнови прил�
   code: [404, 'Приглашение не найдено: в коде опечатка, его отозвали или прошло 7 дней.'], ended: [410, 'Этот вызов уже закончился.'], full: [409, `Мест больше нет: в вызове до ${DUEL.people} человек.`], act: [409, `Идёт уже ${DUEL.act} вызовов, это предел. Дождись конца или выйди из лишнего.`],
   gone: [404, 'Этого вызова у тебя уже нет.'], own: [403, 'Это может сделать только тот, кто создал вызов.'] };
 const isO = o => !!o && typeof o === 'object' && !Array.isArray(o);
-/* имя для друзей: одна строка без разметки и невидимых знаков. Почту не берём: её вписывают по привычке, а видно будет всем */
+/* имя для друзей: одна строка без разметки, невидимых знаков и башен из ударений. Почту не берём: её вписывают по привычке, а видно будет всем.
+   Ищем её до обрезки: у длинной почты отрезался хвост со знаком @, и начало адреса уходило друзьям */
 function cleanName(v) {
-  if (typeof v !== 'string' || v.length > 400) return ''; const s = v.replace(/[\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, '').replace(/[\u0000-\u001f\u007f-\u009f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, DUEL.name).replace(/[\ud800-\udbff]$/, '').trim();
-  return /@/.test(s) || !/[\p{L}\p{N}]/u.test(s) ? '' : s;
+  if (typeof v !== 'string' || v.length > 400) return ''; if (/[@\uff20\ufe6b]/.test(v)) return '';
+  const s = v.replace(/[\p{Cf}\u034f\u115f\u1160\u17b4\u17b5\u2800\u3164\uffa0]/gu, '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029<>]/g, ' ').replace(/(\p{M}{2})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim().slice(0, DUEL.name).replace(/[\ud800-\udbff]$/, '').trim();
+  return /[\p{L}\p{N}]/u.test(s) ? s : '';
 }
 
 /* ---------- чтение: только вызовы, где человек сам участвует ---------- */
@@ -88,7 +90,9 @@ async function putDays(env, sid, b, now) {
       else Q.push(env.DB.prepare('INSERT INTO bond_day (mid, d, v) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM bond_who WHERE mid = ?) ON CONFLICT(mid, d) DO UPDATE SET v = excluded.v WHERE v <> excluded.v').bind(r.mid, d, v, r.mid)); } }
   if (Q.length) await env.DB.batch(Q); return skip;
 }
-const codePut = (env, id, hash, now) => env.DB.prepare('INSERT INTO bond_code (bond, hash, until) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM bond WHERE id = ?) ON CONFLICT(bond) DO UPDATE SET hash = excluded.hash, until = excluded.until').bind(id, hash, now + DUEL.code * DAY, id);
+const codePut = (env, id, sid, hash, now) => env.DB.prepare('INSERT INTO bond_code (bond, hash, until) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM bond WHERE id = ? AND owner = ?) ON CONFLICT(bond) DO UPDATE SET hash = excluded.hash, until = excluded.until').bind(id, hash, now + DUEL.code * DAY, id, sid);
+/* номер вызова из метки, которую прислал телефон (key): ответ потерялся, человек нажал ещё раз — это тот же вызов, а не второй такой же */
+const idOf = async (...a) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('bond-id:' + a.join('|'))))].slice(0, 12).map(x => AB[x & 31]).join('');
 
 /* h: {json, tooMany} из index.js. sid: кто вошёл */
 export async function bondApi(url, req, env, sid, h) {
@@ -101,13 +105,13 @@ export async function bondApi(url, req, env, sid, h) {
 
   if (p === '/api/bond' && M === 'POST') {
     if (!allow('bondNew', sid)) return h.tooMany();
-    if (!Object.prototype.hasOwnProperty.call(DUEL_MAX, b.metric) || !okTz(b.tz)) return fail('bad'); const name = cleanName(b.name); if (!name) return fail('name');
+    if (typeof b.metric !== 'string' || !Object.prototype.hasOwnProperty.call(DUEL_MAX, b.metric) || !okTz(b.tz)) return fail('bad'); const name = cleanName(b.name); if (!name) return fail('name');
     const td = ymd(now + b.tz * 6e4); if (!okDate(b.start) || !(b.start === td || (b.start > td && b.start <= shift(td, 7) && new Date(b.start + 'T00:00:00Z').getUTCDay() === 1))) return fail('start');
-    const id = rnd(12), code = rnd(12), info = { m: b.metric, s: b.start, n: DUEL.days };
+    const key = typeof b.key === 'string' && /^[0-9a-z]{12}$/.test(b.key) ? b.key : '', id = key ? await idOf(sid, key, b.metric, b.start) : rnd(12), code = rnd(12), info = { m: b.metric, s: b.start, n: DUEL.days };
     /* предел считает сама база в том же запросе: два телефона разом его не обойдут */
-    const r = await env.DB.batch([env.DB.prepare(`INSERT INTO bond (id, kind, owner, info, created, until) SELECT ?, 'duel', ?, ?, ?, ? WHERE ${ACTIVE} < ?`).bind(id, sid, JSON.stringify(info), now, untilOf(info), sid, now + LATE, DUEL.act),
-      env.DB.prepare('INSERT INTO bond_who (mid, bond, sid, name, joined) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bond WHERE id = ?)').bind(rnd(12), id, sid, name, now, id), codePut(env, id, await hashOf(code), now)]);
-    return r[0].meta.changes ? all({ id, code }) : fail('act');
+    const r = await env.DB.batch([env.DB.prepare(`INSERT INTO bond (id, kind, owner, info, created, until) SELECT ?, 'duel', ?, ?, ?, ? WHERE ${ACTIVE} < ? ON CONFLICT(id) DO NOTHING`).bind(id, sid, JSON.stringify(info), now, untilOf(info), sid, now + LATE, DUEL.act),
+      env.DB.prepare('INSERT INTO bond_who (mid, bond, sid, name, joined) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bond WHERE id = ? AND owner = ?) ON CONFLICT(sid, bond) DO UPDATE SET name = excluded.name').bind(rnd(12), id, sid, name, now, id, sid), codePut(env, id, sid, await hashOf(code), now)]);
+    return r[1].meta.changes ? all({ id, code }) : fail('act');
   }
   /* код приходит в теле запроса, а не в адресе: адреса попадают в журналы */
   if ((p === '/api/bond/look' || p === '/api/bond/join') && M === 'POST') {
@@ -126,7 +130,7 @@ export async function bondApi(url, req, env, sid, h) {
   if (what === 'name' && M === 'PUT') { const name = cleanName(b.name); if (!name) return fail('name'); await env.DB.prepare('UPDATE bond_who SET name = ? WHERE sid = ? AND bond = ?').bind(name, sid, id).run(); return all(); }
   if (what === 'code') { if (!owner) return fail('own');
     if (M === 'DELETE') { await env.DB.prepare('DELETE FROM bond_code WHERE bond = ?').bind(id).run(); return all(); }
-    if (M === 'POST') { if (!allow('bondNew', sid)) return h.tooMany(); if (over(JSON.parse(me.info), now)) return fail('ended'); const code = rnd(12); await codePut(env, id, await hashOf(code), now).run(); return all({ id, code }); } }
+    if (M === 'POST') { if (!allow('bondNew', sid)) return h.tooMany(); if (over(JSON.parse(me.info), now)) return fail('ended'); const code = rnd(12); await codePut(env, id, sid, await hashOf(code), now).run(); return all({ id, code }); } }
   /* убрать участника: вместе с ним гаснет приглашение, иначе он вернулся бы по тому же коду */
   if (what === 'who' && mid && M === 'DELETE') { if (!owner) return fail('own'); await env.DB.batch([env.DB.prepare('DELETE FROM bond_code WHERE bond = ?').bind(id), env.DB.prepare('DELETE FROM bond_who WHERE mid = ? AND bond = ? AND sid <> ?').bind(mid, id, sid)]); return all(); }
   return null;
