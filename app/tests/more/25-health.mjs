@@ -141,6 +141,12 @@ export default async({test,ok,ev,fs,path,ROOT})=>{
    return{left:file.length,own:own.length,first:Math.round((now-own[0][0])/86400),recent:own.filter(x=>x[0]>now-86400).length,days:D.length,max:D.every(x=>x.max===150),arc:!!h.arc.hx[dAgo(15)],same:typeof hrOwnTrim==='function'&&JSON.stringify(hrOwnTrim(own))===JSON.stringify(own)}});
   ok(r.left===0&&r.own<=6000&&r.first>=13&&r.recent>=1430&&r.same,'хранение: '+J(r));ok(r.days===12&&r.max&&r.arc,'дни потеряны: '+J(r))});
 
+ await test('6.32: пульс пачками: день на стыке пачек не теряет максимум, во сколько бы ни открыли приложение',async pg=>{
+  for(const hh of [3,9,15,21]){const r=await ev(pg,async hh=>{const n=9*1440,now=Math.floor(Date.now()/1000),t0=Date.parse(today()+'T00:00')/1000;let file=[];for(let i=n;i>0;i--){const t=Math.floor((now-i*60)/60)*60,m=((t-t0)/60%1440+1440)%1440;file.push([t,m===hh*60+2?150:60+i%9])}
+   /* границы пачек идут каждые 700 замеров и попадают в разные часы */window.Capacitor=window.Capacitor||{};Capacitor.Plugins=Capacitor.Plugins||{};Capacitor.Plugins.HrBg={start:async()=>{},stop:async()=>{},status:async()=>({running:true,connected:true}),take:async()=>({samples:file.slice(0,700),upto:Math.min(700,file.length),more:file.length>700}),ack:async o=>{file=file.slice(o.upto)}};
+   S.settings.hrDevice='AA';S.settings.hrBg=true;S.health={steps:[],hr:[],sleep:[],own:[]};await hbgSync();const h=S.health,own=h.own;return{left:file.length,bad:h.hr.filter(x=>x.d<today()&&x.d>dAgo(8)&&x.max!==150).map(x=>x.d+':'+x.max),n:own.length,same:JSON.stringify(hrOwnTrim(own))===JSON.stringify(own)}},hh);
+   ok(!r.left&&!r.bad.length&&r.n<=6000&&r.same,hh+' ч: '+J(r))}});
+
  await test('6.28: отключили или сменили браслет: фоновая служба останавливается сразу и берёт новый адрес',async pg=>{
   await ble(pg);await ev(pg,()=>{window.SV={running:false,mac:'',log:[]};Capacitor.Plugins.HrBg={start:async o=>{SV.running=true;SV.mac=o.deviceId;SV.log.push('+'+o.deviceId)},stop:async()=>{SV.running=false;SV.log.push('-')},status:async()=>({running:SV.running,connected:true}),take:async()=>({samples:[]})};
    S.devices=[{id:'a',type:'band',brand:'',model:'Band',bid:'AA'}];S.settings.hrDevice='AA';S.settings.hrName='Band';S.settings.hrBg=true;save();return hbgSync()});
