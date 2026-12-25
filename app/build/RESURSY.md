@@ -30,7 +30,7 @@
 
 <!-- таблица: начало (строит resursy.mjs) -->
 
-Папки и группы (всего анимаций 437, у каждой неподвижный кадр в img/at/; фото упражнений 430):
+Папки и группы (всего анимаций 503, у каждой неподвижный кадр в img/at/; фото упражнений 430):
 
 | Что | Описание | Источник | В проекте с | Дата создания | Подтверждение |
 |---|---|---|---|---|---|
@@ -42,7 +42,7 @@
 | img/sp/ (файлов 16) | картинки раздела | Gemini (Nano Banana) | 2026-12-16 | заполнить | нет |
 | img/bn/ (файлов 8) | баннеры | Gemini (Nano Banana) | 2026-12-16 | заполнить | нет |
 | img/ex/ (файлов 28) | кадры упражнений | источник уточнить (вероятно Gemini) | 2026-12-16 | заполнить | нет |
-| img/eq/ (файлов 1) | фото инвентаря | источник уточнить | 2026-12-23 | заполнить | нет |
+| img/eq/ (файлов 8) | фото инвентаря | источник уточнить | 2026-12-23 | заполнить | нет |
 
 Анимации: Gemini (Nano Banana), промпт из проекта, собраны из кадров; автор Rufat. Кадр img/at/ того же имени сделан из анимации (an_thumbs.py).
 
@@ -75,6 +75,58 @@
 | img/an/lateral.webp | 2026-12-21 | заполнить | нет |
 | img/an/legraise.webp | 2026-12-21 | заполнить | нет |
 | img/an/lunge.webp | 2026-12-21 | заполнить | нет |
+| img/an/n_airbike.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_balance.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_ball_plank.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_band_curl.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_band_pulldown.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_band_row.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_bear.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_bird_dog.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_clam.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_curl_behind.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_curtsy.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_dips_weight.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_gripper.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_hack_reverse.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_hang.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_high_plank.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_hyper_glute.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_hyper_weight.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_kb_goblet.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_kb_swing2.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_knee_raise_hang.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_landmine.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_lunge_back.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_lunge_bw.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_lunge_side.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_mach_bridge.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_mach_lateral.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_pendulum.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_pike_push.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_pistol.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_plank_tap.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_plate_raise.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_plie_bw.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_press_neck.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_press_wide.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_pull_negative.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_pulldown_neck.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_push_weight.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_rev_plank.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_row_wide.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_shrug_mach.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_shrug_smith.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_side_leg.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_sled.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_smith_bridge.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_thruster_bb.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_torso_mach.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_trapbar.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_trx_curl.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_trx_squat.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_wall_angel.webp | 2026-12-26 | заполнить | нет |
+| img/an/n_wall_push.webp | 2026-12-26 | заполнить | нет |
 | img/an/plank.webp | 2026-12-21 | заполнить | нет |
 | img/an/press.webp | 2026-12-16 | заполнить | нет |
 | img/an/pullover.webp | 2026-12-21 | заполнить | нет |
@@ -82,6 +134,20 @@
 | img/an/pushup.webp | 2026-12-21 | заполнить | нет |
 | img/an/rdl.webp | 2026-12-16 | заполнить | нет |
 | img/an/row.webp | 2026-12-16 | заполнить | нет |
+| img/an/s_arm_circles.webp | 2026-12-26 | заполнить | нет |
+| img/an/s_bridge_gym.webp | 2026-12-26 | заполнить | нет |
+| img/an/s_calves.webp | 2026-12-26 | заполнить | нет |
+| img/an/s_cat_cow.webp | 2026-12-26 | заполнить | нет |
+| img/an/s_chest.webp | 2026-12-26 | заполнить | нет |
+| img/an/s_cobra.webp | 2026-12-26 | заполнить | нет |
+| img/an/s_down_dog.webp | 2026-12-26 | заполнить | нет |
+| img/an/s_hams.webp | 2026-12-26 | заполнить | нет |
+| img/an/s_hipflex.webp | 2026-12-26 | заполнить | нет |
+| img/an/s_leg_swing.webp | 2026-12-26 | заполнить | нет |
+| img/an/s_neck.webp | 2026-12-26 | заполнить | нет |
+| img/an/s_quads.webp | 2026-12-26 | заполнить | нет |
+| img/an/s_torso_twist.webp | 2026-12-26 | заполнить | нет |
+| img/an/s_vacuum.webp | 2026-12-26 | заполнить | нет |
 | img/an/shrug.webp | 2026-12-21 | заполнить | нет |
 | img/an/skull.webp | 2026-12-21 | заполнить | нет |
 | img/an/squat.webp | 2026-12-21 | заполнить | нет |

@@ -10,9 +10,11 @@ function foodSum(d){const f=foodState();const x=f.days[d||today()];if(!x)return{
 const foodIsAlc=n=>/^(пиво(?! *безалк)|вино|водка|крепкий алкоголь)/i.test(String(n||'').trim());
 function foodDrinkMl(x){return Math.round(((x&&x.items)||[]).reduce((s,i)=>s+(typeof foodIsDrink==='function'&&foodIsDrink(i.n)&&!foodIsAlc(i.n)?(+i.g||0):0),0))}
 /* цели по умолчанию считаются из профиля; свои значения задаются в «Целях» */
+/* 6.33: до 18 лет, в беременность, первые 12 недель после родов и при кормлении дефицит сам собой не ставится */
+function foodNoCut(){if((S.profile.age||99)<18)return true;try{const m=cycMode();return!!m&&(m.k==='preg'||m.w<12||!!m.bf)}catch(e){return false}}
 function foodAuto(){const p=S.profile,w=curWeight()||80;const f=lastM('fat');const c=f!=null&&typeof bodyComp==='function'?bodyComp(w,f,p):null;
  const bmr0=Math.round(10*w+6.25*(p.height||175)-5*(p.age||35)+(p.sex==='f'?-161:5));const bmr=c?(p.goal==='muscle'?Math.max(c.bmr,bmr0):c.bmr):bmr0;const base=bmr*1.4;
- const kcal=p.goal==='lose'?Math.max(bmr,base-450):p.goal==='muscle'?base+250:base;const tw=S.settings.goalWeight&&p.goal==='lose'?Math.max(S.settings.goalWeight,w*.85):w;
+ const kcal=p.goal==='lose'?foodNoCut()?base:Math.max(bmr,base-450):p.goal==='muscle'?base+250:base;const tw=S.settings.goalWeight&&p.goal==='lose'?Math.max(S.settings.goalWeight,w*.85):w;
  let K=Math.round(kcal/50)*50;if(p.goal==='lose'&&K<bmr)K+=50;const P=Math.round(tw*(p.goal==='keep'?1.2:1.6)/5)*5,F=Math.round(K*.3/9/5)*5;return{kcal:K,p:P,f:F,c:Math.max(50,Math.round((K-P*4-F*9)/4/5)*5),water:Math.round(w*30/100)*100}}
 /* своя цель калорий без своих БЖУ: жиры и углеводы пересчитываются под неё */
 function foodMac(K,P,F){const f=F||Math.round(K*.3/9/5)*5;return{f,c:Math.max(0,Math.round((K-P*4-f*9)/4/5)*5)}}

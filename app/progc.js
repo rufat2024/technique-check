@@ -36,7 +36,7 @@ function pgWalk(c,days,pz,td){const by={},all={},rp=c.rp||[],off=d=>(pz||[]).som
  return R}
 /* для кого программа: goal, lv (не указан — как новичок), soft (50+, ограничения), off (беременность и 12 недель после родов: без прибавок) */
 function pgWhoOf(s,td){const p=s.profile||{},c=(s.settings||{}).cyc||{},g=['lose','muscle','strength','keep'].includes(p.goal)?p.goal:'keep',pd=pgOkD(c.birth)?pgDiff(c.birth,td):-1;
- const off=p.sex==='f'&&(c.mode==='preg'&&!!c.due||c.mode==='post'&&pd>=0&&pd<84);return{goal:g,lv:+p.lv||1,soft:(+p.age||0)>=50||((s.med||{}).limits||[]).length>0||off,off}}
+ const off=p.sex==='f'&&(c.mode==='preg'||c.mode==='post'&&pd<84)/* дату не указали — считаем, что период ещё идёт */;return{goal:g,lv:+p.lv||1,soft:(+p.age||0)>=50||((s.med||{}).limits||[]).length>0||off,off}}
 function pgSch(n,who){const T=who.soft?PG_SCH.soft:who.lv<2?who.goal==='strength'?PG_SCH.new1:PG_SCH.soft:PG_SCH[who.goal]||PG_SCH.keep,s=T[n]||T[8];return who.off?s.replace(/[^L]/g,'b'):s}
 /* первая неделя после перерыва от 28 дней. days: все засчитанные тренировки, не только из программы. Вернулся с пятницы по воскресенье — такой
    огрызок за неделю не считаем, и следующая тоже. Считается из истории, поэтому на двух телефонах ответ один. Раньше чем за 90 дней до недели не смотрим, кроме последней тренировки до них */

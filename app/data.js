@@ -18,7 +18,8 @@ const EQ_GYM=['bb','ez','db','kb','bench','bar','grav','cable','mach','smith','d
 const MACH_GRP={multi:'Блоки и рамы',legs:'Ноги',chest:'Грудь',back:'Спина',shoulders:'Плечи',arms:'Руки',core:'Пресс и поясница'};
 const MACH_REF=[{id:'cable',n:'Блоки',g:'multi',eq:1},{id:'smith',n:'Смит',g:'multi',eq:1},{id:'grav',n:'Гравитрон',g:'multi',eq:1},
  {id:'legpress',n:'Жим ногами',g:'legs'},{id:'hack',n:'Гакк',g:'legs'},{id:'legext',n:'Разгибание ног',g:'legs'},{id:'legcurl',n:'Сгибание ног',g:'legs'},{id:'calfm',n:'Икры',g:'legs'},{id:'abd',n:'Разведение ног',g:'legs'},{id:'add',n:'Сведение ног',g:'legs'},{id:'ghr',n:'GHR',g:'legs'},
- {id:'chestp',n:'Жим от груди',g:'chest'},{id:'pec',n:'Бабочка',g:'chest'},{id:'dipm',n:'Отжимания',g:'chest'},{id:'rowm',n:'Рычажная тяга',g:'back'},{id:'tbar',n:'Т-тяга',g:'back'},{id:'shp',n:'Жим вверх',g:'shoulders'},{id:'bicm',n:'Бицепс',g:'arms'},{id:'tricm',n:'Трицепс',g:'arms'},{id:'hyper',n:'Гиперэкстензия',g:'core'},{id:'abm',n:'Пресс',g:'core'}];
+ {id:'chestp',n:'Жим от груди',g:'chest'},{id:'pec',n:'Бабочка',g:'chest'},{id:'dipm',n:'Отжимания',g:'chest'},{id:'rowm',n:'Рычажная тяга',g:'back'},{id:'tbar',n:'Т-тяга',g:'back'},{id:'shp',n:'Жим вверх',g:'shoulders'},{id:'bicm',n:'Бицепс',g:'arms'},{id:'tricm',n:'Трицепс',g:'arms'},{id:'hyper',n:'Гиперэкстензия',g:'core'},{id:'abm',n:'Пресс',g:'core'},
+ {id:'gbrm',n:'Ягодичный мост',g:'legs'},{id:'kbm',n:'Отведение ноги назад',g:'legs'},{id:'pend',n:'Маятник',g:'legs'},{id:'sled',n:'Сани',g:'legs'},{id:'shrm',n:'Шраги',g:'back'},{id:'latm',n:'Махи в стороны',g:'shoulders'},{id:'torm',n:'Повороты корпуса',g:'core'}];
 /* тренажёры, которые записаны в упражнении полем mc: id → название */
 const MACH=Object.fromEntries(MACH_REF.filter(m=>!m.eq).map(m=>[m.id,m.n]));
 const EQ_MACH=MACH_REF.filter(m=>m.eq).map(m=>m.id);
@@ -30,7 +31,8 @@ const EQ_PH={db:'img/Dumbbell_Alternate_Bicep_Curl/0.jpg',bb:'img/Barbell_Deadli
  chestp:'img/Machine_Bench_Press/0.jpg',pec:'img/Butterfly/0.jpg',rowm:'img/Leverage_Iso_Row/0.jpg',shp:'img/Machine_Shoulder_Military_Press/0.jpg',hyper:'img/Hyperextensions_Back_Extensions/0.jpg',abm:'img/Ab_Crunch_Machine/0.jpg',
  bike:'img/Bicycling_Stationary/0.jpg',tread:'img/Running_Treadmill/0.jpg',ellip:'img/Elliptical_Trainer/0.jpg',rower:'img/Rowing_Stationary/0.jpg',mach:'img/Leg_Press/0.jpg',
  ghr:'img/Glute_Ham_Raise/0.jpg',dipm:'img/Dip_Machine/0.jpg',tbar:'img/Lying_T-Bar_Row/0.jpg',bicm:'img/Machine_Bicep_Curl/0.jpg',tricm:'img/Machine_Triceps_Extension/0.jpg',
- stair:'img/Stairmaster/0.jpg',band:'img/Band_Pull_Apart/0.jpg',ball:'img/Exercise_Ball_Crunch/0.jpg',trx:'img/Suspended_Row/0.jpg',rope:'img/Rope_Jumping/0.jpg',roller:'img/Ab_Roller/0.jpg'};
+ stair:'img/Stairmaster/0.jpg',band:'img/Band_Pull_Apart/0.jpg',ball:'img/Exercise_Ball_Crunch/0.jpg',trx:'img/Suspended_Row/0.jpg',rope:'img/Rope_Jumping/0.jpg',roller:'img/Ab_Roller/0.jpg',
+ gbrm:'img/eq/gbrm.jpg',kbm:'img/eq/kbm.jpg',pend:'img/eq/pend.jpg',sled:'img/eq/sled.jpg',shrm:'img/eq/shrm.jpg',latm:'img/eq/latm.jpg',torm:'img/eq/torm.jpg'};
 const TYPES={strength:'Силовое',cardio:'Кардио',core:'Пресс и кор',stretch:'Растяжка',act:'Спорт и занятия'};
 const LEVELS=['','Новичок','Средний','Опытный'];
 

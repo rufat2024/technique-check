@@ -66,4 +66,9 @@ await test('6.33: поиск: «чудо», «кожа», «печень», «с
 
 await test('6.33: советы «Как исправить» к растяжке и висам не говорят про вес и блины под пятками',async pg=>{
  const r=await ev(pg,()=>allEx().filter(e=>e.t==='stretch'||['n_hang','n_lsit','n_high_plank','n_handstand'].includes(e.id)).flatMap(e=>e.bad.map(b=>e.id+': '+hintFix(b,e))).filter(t=>/ вес|блин|снаряд/i.test(t)));ok(!r.length,J(r))});
+
+await test('6.33: дефицит калорий сам не ставится до 18 лет, в беременность и после родов; выпады в ходьбе после родов помечены',async pg=>{
+ const r=await ev(pg,()=>{S.meas=[{date:today(),weight:70}];Object.assign(S.profile,{goal:'lose',age:30,height:170,sex:'f'});const k=()=>foodAuto().kcal,o={a:k()};S.profile.age=16;o.t=k();S.profile.goal='keep';o.tk=k();S.profile.goal='lose';S.profile.age=30;const c=cycSet();c.mode='preg';c.due=dAgo(-100);o.p=k();c.mode='post';c.birth=dAgo(20);o.b=k();o.l=invLimit(EX('x_bodyweight_walking_lunge')).join();o.w=invLimit(EX('walk')).join();c.birth=dAgo(200);o.z=k();S.profile.goal='keep';o.keep=k();
+  o.pg=[pgWhoOf({profile:{sex:'f'},settings:{cyc:{mode:'preg'}}},today()).off,pgWhoOf({profile:{sex:'f'},settings:{cyc:{mode:'post'}}},today()).off,pgWhoOf({profile:{sex:'f'},settings:{cyc:{}}},today()).off];return o});
+ ok(r.t===r.tk&&r.p===r.keep&&r.b===r.keep&&r.a<r.keep-300&&r.z===r.a,J(r));ok(r.l==='После родов'&&!r.w,J(r));ok(J(r.pg)==='[true,true,false]',J(r.pg))});
 };
