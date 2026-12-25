@@ -4,6 +4,7 @@
    ai_edits — что изменила каждая правка ИИ через MCP: было → стало по записям; ai_info — готовые строки списка и снимок еды к ней. */
 import { pack, unpack } from './pack.js';
 import { dtNightly } from './delta.js';
+import { bondNightly } from './duel.js';
 const DAY = 864e5, KEEP_DAYS = 30, KEEP_LAST = 15, PIC_DAYS = 3;
 const low = t => String(t || '').toLowerCase().replace(/ё/g, 'е').trim();
 const keyH = h => h.id || (h.ts ? String(h.ts) : h.date + '|' + h.title);
@@ -329,6 +330,7 @@ export async function nightly(env, now, sessionTtl) {
   await step('edits', () => lots(6, () => env.DB.prepare('DELETE FROM ai_edits WHERE id IN (SELECT id FROM ai_edits WHERE ts < ? LIMIT 200)').bind(old).run()));
   await step('info', async () => { await env.DB.prepare('UPDATE ai_info SET pics = NULL WHERE ts < ? AND pics IS NOT NULL').bind(now - PIC_DAYS * DAY).run(); return (await env.DB.prepare('DELETE FROM ai_info WHERE ts < ?').bind(old).run()).meta.changes; });
   await step('log', async () => (await dtNightly(env, now)).meta.changes);
+  await step('bonds', () => bondNightly(env, now));
   await step('sessions', async () => { const n = (await env.DB.prepare('DELETE FROM sessions WHERE created < ?').bind(now - sessionTtl).run()).meta.changes; await env.DB.prepare("DELETE FROM session_info WHERE hash NOT LIKE 'mcp:%' AND hash NOT IN (SELECT hash FROM sessions)").run(); return n; });
   /* копии, записанные до 6.28, хранили и фото прогресса: убираем их оттуда. Через месяц таких копий не останется */
   await step('photos', () => lots(20, () => env.DB.prepare(`UPDATE state_hist SET json = CASE WHEN json_valid(json) THEN json_remove(json, '$.photos') ELSE json END, info = json_set(COALESCE(info, '{}'), '$.z', 1) WHERE rowid IN (SELECT rowid FROM state_hist WHERE info IS NULL OR info NOT LIKE '%"z":%' LIMIT 5)`).run()));

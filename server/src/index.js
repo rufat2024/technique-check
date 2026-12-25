@@ -10,6 +10,7 @@ import { okDay, safeParse, PROTO, recordVersion, keepBefore, listVersions, getVe
 import { pack, packed, unpack, unpackBytes, isTooBig, TooBigError, STATE_MAX, ROW_MAX } from './pack.js';
 import { dtDiff, dtApply, dtSum, dtLog, dtChain } from './delta.js';
 import { allow } from './rate.js';
+import { bondApi, bondWipe, duelPage } from './duel.js';
 import { recoveryPct } from './recov.js';
 import { PG_ST, pgDay, pgMon, pgFix, pgCounts, pgWalk, pgWhoOf, pgSch, pgClose, pgSchNow, pgBack } from './progc.js';
 import { ffFind } from './find.js';
@@ -784,6 +785,7 @@ async function route(req, env) {
   if (/^\/api\/(app\/latest|cat)$/.test(url.pathname) && !allow('open', ip)) return tooMany();
   if (url.pathname === '/api/app/latest' && req.method === 'GET') return json({ rel: await relGet(env), hist: await relHist(env) });
   if (url.pathname === '/api/cat' && req.method === 'GET') return json(catAnswer(url.searchParams.get('have'), url.searchParams.get('get') === '1'));
+  if (/^\/d\/?$/.test(url.pathname) && req.method === 'GET') { if (!allow('open', ip)) return tooMany(); return duelPage(await relGet(env).catch(() => null)); } /* приглашение в вызов */
   const tok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   const who = await whoByToken(env, tok, req);
   if (!who) return json({ error: 'unauthorized' }, 401);
@@ -798,10 +800,11 @@ async function route(req, env) {
   { const ms = url.pathname.match(/^\/api\/sessions\/([0-9a-f]{16})$/); if (ms && req.method === 'DELETE' && who.sub) return json({ ok: true, closed: await sessClose(top, who, ms[1]) }); }
   if (url.pathname === '/api/mcp/rotate' && req.method === 'POST' && who.sid === 'main') return json({ mcp: await ownerMcp(top, true) });
   if (url.pathname === '/api/mcp/rotate' && req.method === 'POST' && who.sub) { const mcpTok = rnd(40); await top.DB.prepare('UPDATE users SET mcp = ? WHERE sub = ?').bind(mcpTok, who.sub).run(); return json({ mcp: mcpTok }); }
+  if (/^\/api\/bond(\/|$)/.test(url.pathname)) { const r = await bondApi(url, req, top, who.sid, { json, tooMany }); if (r) return r; } /* вызов с другом (duel.js) */
   /* удаление аккаунта со всеми данными: обязательное право пользователя */
   if (url.pathname === '/api/account' && req.method === 'DELETE' && who.sub) {
     /* одной транзакцией: сбой посередине раньше стирал вход, а копии оставлял, и повторить было нельзя */
-    await top.DB.batch(wipeHist(top, who.sid).concat(top.DB.prepare('DELETE FROM state WHERE id IN (?, ?)').bind(who.sid, who.sid + ':th'), ['session_info', 'sessions', 'users'].map(t => top.DB.prepare(`DELETE FROM ${t} WHERE sub = ?`).bind(who.sub)))); return json({ ok: true });
+    await top.DB.batch(wipeHist(top, who.sid).concat(bondWipe(top, who.sid), top.DB.prepare('DELETE FROM state WHERE id IN (?, ?)').bind(who.sid, who.sid + ':th'), ['session_info', 'sessions', 'users'].map(t => top.DB.prepare(`DELETE FROM ${t} WHERE sub = ?`).bind(who.sub)))); return json({ ok: true });
   }
   const dt = url.searchParams.get('dt') === '1'; /* телефон умеет обмен частями (6.29); прежние версии получают прежние ответы */
   if (url.pathname === '/api/state' && req.method === 'GET') return dt ? sendParts(env, +url.searchParams.get('have') || 0, url.searchParams.get('parts') === '1', 200, {}) : sendState(env);
