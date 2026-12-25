@@ -5,6 +5,7 @@
 import { LIB, MUS, EQUIP } from './data.js';
 import { clean, text } from './check.js';
 import { pgWhoOf } from './progc.js';
+import { food, shots, fsid, BODY_MAX } from './aifood.js';
 
 /* цена в нейронах за миллион токенов: [вход, ответ] (developers.cloudflare.com/workers-ai/platform/pricing, декабрь 2026).
    Первая модель основная, вторая запасная: на неё переходим, если первая занята или снята с работы */
@@ -23,16 +24,18 @@ const NO = { off: [503, 'Встроенный ИИ сейчас выключен
 /* токенов по длине текста: в русском тексте на токен приходится около трёх знаков, считаем с запасом */
 const tok = n => Math.ceil(n / 2.2), neurons = (m, i, o) => (i * m[1] + o * m[2]) / 1e6;
 /* место занимаем до запроса, по верхней оценке: одновременные вопросы предел не проскочат, а оборванный ответ не останется неучтённым. Строка '*' общая на всех */
-async function take(env, sid, day, neu) {
-  const L = lim(env), put = 'INSERT INTO ai_use (day, sid, n, neu) VALUES (?, ?, 1, ?) ON CONFLICT(day, sid) DO UPDATE SET n = ai_use.n + 1, neu = ai_use.neu + excluded.neu WHERE ';
-  if ((await env.DB.prepare(put + 'ai_use.n < ? AND ai_use.neu + excluded.neu <= ?').bind(day, sid, neu, L.user, cap(L)).run()).meta.changes !== 1) return 'limit';
+async function take(env, sid, day, neu, L = lim(env)) {
+  const put = 'INSERT INTO ai_use (day, sid, n, neu) VALUES (?, ?, 1, ?) ON CONFLICT(day, sid) DO UPDATE SET n = ai_use.n + 1, neu = ai_use.neu + excluded.neu WHERE ';
+  if ((await env.DB.prepare(put + 'ai_use.n < ? AND ai_use.neu + excluded.neu <= ?').bind(day, sid, neu, L.user, L.cap || cap(L)).run()).meta.changes !== 1) return 'limit';
   if (neu <= L.day && (await env.DB.prepare(put + 'ai_use.neu + excluded.neu <= ?').bind(day, '*', neu, L.day).run()).meta.changes === 1) return '';
   await env.DB.prepare('UPDATE ai_use SET n = MAX(0, n - 1), neu = MAX(0, neu - ?) WHERE day = ? AND sid = ?').bind(neu, day, sid).run(); return 'day';
 }
 /* поправка на настоящий расход; back: ответа не было, вопрос человеку возвращаем */
 const settle = (env, sid, day, diff, back) => env.DB.prepare('UPDATE ai_use SET neu = MAX(0, neu + ?), n = MAX(0, n - ?) WHERE day = ? AND sid IN (?, ?)').bind(diff, back ? 1 : 0, day, sid, '*').run();
-async function left(env, sid, day) { const r = await env.DB.prepare('SELECT n FROM ai_use WHERE day = ? AND sid = ?').bind(day, sid).first(); return Math.max(0, lim(env).user - (r ? r.n : 0)); }
-export const chatWipe = (env, sid) => env.DB.prepare('DELETE FROM ai_use WHERE sid = ?').bind(sid);
+async function left(env, sid, day, max = lim(env).user) { const r = await env.DB.prepare('SELECT n FROM ai_use WHERE day = ? AND sid = ?').bind(day, sid).first(); return Math.max(0, max - (r ? r.n : 0)); }
+/* модель не ответила: место возвращаем. Объём аккаунта выбран до нашего предела — до полуночи UTC больше не спрашиваем */
+async function back(env, sid, day, est, err) { await settle(env, sid, day, -est, true); if (err === 'day') await env.DB.prepare("UPDATE ai_use SET neu = MAX(neu, ?) WHERE day = ? AND sid = '*'").bind(lim(env).day, day).run(); }
+export const chatWipe = (env, sid) => env.DB.prepare('DELETE FROM ai_use WHERE sid IN (?, ?)').bind(sid, fsid(sid));
 
 /* ---------- что видит модель ---------- */
 const LIMN = { knee: 'колени', back: 'поясница', hernia: 'грыжа позвоночника', shoulder: 'плечи', elbow: 'локти', wrist: 'запястья', neck: 'шея', bp: 'высокое давление', heart: 'сердце', joints: 'суставы' };
@@ -166,12 +169,19 @@ function checkCx(j, P, s, H, c) {
 }
 function checkSwap(j, P, old) { const e = P.get(j.ex); return e && e.id !== old ? { from: old, ex: e.id, why: word(j.why, 300) } : null; }
 
+/* тело запроса читаем с пределом: длину могли и не назвать */
+async function body(req) {
+  if (+req.headers.get('content-length') > BODY_MAX) return 'big'; if (!req.body) return null; const rd = req.body.getReader(), dec = new TextDecoder(); let t = '', n = 0;
+  try { for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.length; if (n > BODY_MAX) { rd.cancel().catch(() => {}); return 'big'; } t += dec.decode(value, { stream: true }); } return JSON.parse(t); } catch (e) { return null; }
+}
+
 /* H: помощники из index.js (состояние, время человека, упражнения, галочки личных разделов) */
 export async function chat(req, env, sid, H) {
   const now = Date.now(), day = utc(now), no = (k, more) => H.json({ error: k, message: NO[k][1], reset: NO[k][0] === 429 ? nextDay(now) : undefined, ...more }, NO[k][0]);
   if (!chatOn(env)) return req.method === 'GET' ? H.json({ on: false }) : no('off');
-  if (req.method === 'GET') return H.json({ on: true, left: await left(env, sid, day), max: lim(env).user, reset: nextDay(now) });
-  const b = await req.json().catch(() => null); if (!b || typeof b !== 'object') return no('empty');
+  if (req.method === 'GET') return H.json({ on: true, left: await left(env, sid, day), max: lim(env).user, reset: nextDay(now), food: shots(env) ? { left: await left(env, fsid(sid), day, shots(env)), max: shots(env) } : undefined });
+  const b = await body(req); if (b === 'big') return H.json({ error: 'big', message: 'Снимок слишком большой.' }, 413); if (!b || typeof b !== 'object') return no('empty');
+  if (b.kind === 'food') return food(b, { env, sid, day, reset: nextDay(now), lim: lim(env), H, X: { take, back, settle, left, tok, neurons, spent, piece, readJson, word, why } });
   if (b.ok !== 1) return no('consent');
   const mode = b.kind === 'cx' || b.kind === 'swap' ? b.kind : 'ask', q = typeof b.q === 'string' ? b.q.replace(MARK, ' ').trim().slice(0, Q_MAX) : ''; if (!q && mode === 'ask') return no('empty');
   const say = L => new Response(new ReadableStream({ start(c) { L.forEach(o => c.enqueue(ev(o))); c.close(); } }), { headers: { ...SSE, ...H.CORS } });
@@ -187,9 +197,9 @@ export async function chat(req, env, sid, H) {
   /* верхняя оценка по самой дорогой из двух моделей */
   const inT = tok(messages.reduce((n, m) => n + m.content.length, 0)), est = Math.max(...MODELS.map(m => neurons(m, inT, OUT[mode]))), deny = await take(env, sid, day, est);
   if (deny) return no(deny, { left: deny === 'limit' ? 0 : undefined });
-  const body = { messages, max_completion_tokens: OUT[mode], temperature: mode === 'ask' ? .4 : .2, ...(mode === 'ask' ? { stream: true, stream_options: { include_usage: true } } : { response_format: { type: 'json_schema', json_schema: { name: mode, schema: SCHEMA[mode], strict: true } } }) };
-  const { m, r, err } = await run(env, body);
-  if (err) { await settle(env, sid, day, -est, true); /* объём аккаунта выбран до нашего предела: до полуночи UTC больше не спрашиваем */ if (err === 'day') await env.DB.prepare("UPDATE ai_use SET neu = MAX(neu, ?) WHERE day = ? AND sid = '*'").bind(lim(env).day, day).run(); return no(err); }
+  const ask = { messages, max_completion_tokens: OUT[mode], temperature: mode === 'ask' ? .4 : .2, ...(mode === 'ask' ? { stream: true, stream_options: { include_usage: true } } : { response_format: { type: 'json_schema', json_schema: { name: mode, schema: SCHEMA[mode], strict: true } } }) };
+  const { m, r, err } = await run(env, ask);
+  if (err) { await back(env, sid, day, est, err); return no(err); }
   /* сбой счётчика не должен портить готовый ответ: останется верхняя оценка */
   const close = async (u, len) => { try { await settle(env, sid, day, spent(m, u, neurons(m, inT, tok(len))) - est, !len); } catch (e) { console.log('ai_use', e.message); } return left(env, sid, day); };
   if (mode === 'ask') return r.getReader ? new Response(relay(r, close), { headers: { ...SSE, ...H.CORS } }) : say([{ t: String(piece(r)) }, { end: 1, left: await close(r.usage, String(piece(r)).length) }]);
