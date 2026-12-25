@@ -163,8 +163,8 @@ const EX_ANI=new Set(['bench','press','triceps','rdl','curl','bike','row','goble
 const artAnim=e=>`<div class="xf" style="aspect-ratio:1/1;max-height:340px;margin:0 auto"><img src="img/ex/${e.id}-0.webp" alt=""><img src="img/ex/${e.id}-1.webp" alt="" class="b"></div>`;
 /* фото своего упражнения: только картинка, сделанная приложением */
 const exPh=e=>e&&e.custom&&/^data:image\/jpeg;base64,[\w+/=]+$/.test(e.ph||'')?e.ph:'';
-const thumb=e=>exPh(e)?`<img src="${exPh(e)}" alt="">`:EX_ANI.has(e.id)?`<img class="exart" src="img/at/${e.id}.webp" loading="lazy" alt="">`/* в списках неподвижный кадр анимации: он лежит в приложении (app/build/an_thumbs.py) */:EX_ART.has(e.id)?`<img class="exart" src="img/ex/${e.id}-1.webp" loading="lazy" alt="">`:e.img&&!hasAnim(e)?`<img src="img/${e.img}/0.jpg" loading="lazy" alt="">`:svgFig(e);
-const photoAnim=e=>`<div class="xf"><img src="img/${e.img}/0.jpg" alt=""><img src="img/${e.img}/1.jpg" alt="" class="b"></div>`;
+const thumb=e=>exPh(e)?`<img src="${exPh(e)}" alt="">`:EX_ANI.has(e.id)?`<img class="exart" src="img/at/${e.id}.webp" loading="lazy" alt="">`/* в списках неподвижный кадр анимации: он лежит в приложении (app/build/an_thumbs.py) */:EX_ART.has(e.id)?`<img class="exart" src="img/ex/${e.id}-1.webp" loading="lazy" alt="">`:e.img&&!hasAnim(e)?`<img src="img/${e.img}/0.jpg" data-mph="${e.id}" loading="lazy" alt="">`:svgFig(e);
+const photoAnim=e=>`<div class="xf"><img src="img/${e.img}/0.jpg" data-mph="${e.id}" alt=""><img src="img/${e.img}/1.jpg" data-mph="${e.id}" alt="" class="b"></div>`;/* data-mph: чья это фотография; её может не быть в APK (cat.js, mediaIsPh) */
 let animRaf=null;
 function animate(el,e){cancelAnimationFrame(animRaf);const t0=performance.now();const per=e.p==='bike'?900:e.p==='jack'?1000:2600;
  const f=now=>{if(!document.body.contains(el))return;const ph=((now-t0)%per)/per;const t=e.p==='bike'?ph:(1-Math.cos(ph*2*Math.PI))/2;el.innerHTML=figure(e,t);animRaf=requestAnimationFrame(f)};animRaf=requestAnimationFrame(f)}
