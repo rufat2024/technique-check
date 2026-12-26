@@ -236,7 +236,7 @@ document.querySelectorAll('.full,.sheet').forEach(WIN.watch);
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='6.37';
+const APP_VER='6.38';
 function sheet(html,onReady){ASK_R=null;sheetGone();{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -1357,8 +1357,14 @@ window.addEventListener('pageshow',()=>{let r=null;try{r=JSON.parse(sessionStora
 
 /* ================= ОБЛАКО: синхронизация и ИИ ================= */
 const md=t=>esc(t).replace(/^#{1,4}\s*(.+)$/gm,"<b>$1</b>").replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
-const SERVER_NEXT='https://api.nookfit.app';/* сюда сервер переедет, ссылки оттуда понимаем уже сейчас */
-const SERVER='https://podhod.rufat2005.workers.dev';/* адрес сервера аккаунтов; при переезде на свой сервер меняется только эта строка */
+const SERVER='https://api.nookfit.app';/* адрес сервера аккаунтов */
+/* 6.38: прежний адрес того же сервера. Он работает и дальше: на нём версии до 6.38 и адреса MCP, которые люди уже вставили в свой ИИ.
+   Записанный в телефоне старый адрес читаем как новый. Новый не открылся (сеть его не пускает) — до перезапуска ходим через старый */
+const SERVER_WAS='https://podhod.rufat2005.workers.dev';let srvOld=false;
+const srvOrg=u=>u===SERVER_WAS?SERVER:u,srvAt=u=>srvOld&&String(u).startsWith(SERVER+'/')?SERVER_WAS+String(u).slice(SERVER.length):u;
+async function srvFetch(url,opt){const p=fetch(srvAt(url),opt);try{return await p}catch(e){const sg=opt&&opt.signal;/* return p: отдаём исходный отказ */if(srvOld||!String(url).startsWith(SERVER+'/')||sg&&sg.aborted||navigator.onLine===false)return p;
+ let up=false;const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{up=(await fetch(SERVER_WAS+'/api/app/latest',{cache:'no-store',signal:c.signal})).ok}catch(x){}clearTimeout(t);if(!up)return p;
+ srvOld=true;/* запись сама не повторяется: первая могла дойти. Повторит её тот, кто отправлял */return opt&&opt.method&&opt.method!=='GET'?p:fetch(srvAt(url),opt)}}
 const GOOGLE_CLIENT_ID='888518041363-r29idjfqropbvfkrnbl9torfhg91o8h1.apps.googleusercontent.com';
 const syncOn=()=>!!(S.sync&&S.sync.url&&S.sync.token);
 const mcpUrl=()=>apiUrl('/mcp/'+(S.sync.mcp||S.sync.token));
@@ -1399,9 +1405,9 @@ async function googleLogout(wipe){if(wipe&&S.dirty&&!S.sync.out){await push();fo
  if(wipe&&S.dirty&&!(await ask('Последние изменения не ушли в облако. Если стереть данные, они пропадут.','Стереть всё равно')))return;
  const last=syncOwner();try{await api('/api/auth/logout',{method:'POST',ms:8000})}catch(e){}clearTimeout(pushT);
  if(wipe)await phoneWipe();S.sync={url:'',token:'',base:0};if(last&&!wipe)S.sync.last=last;syncMsg='';persist();render();toast(wipe?'Ты вышел. Данные с телефона стёрты':'Ты вышел. Данные на телефоне остались');if(wipe&&!S.onb&&typeof onbStart==='function')onbStart()}
-const apiUrl=p=>S.sync.url.replace(/\/+$/,'')+p;
+const apiUrl=p=>srvOrg(S.sync.url.replace(/\/+$/,''))+p;
 /* 6.27: у каждого запроса есть предел ожидания: зависшая связь не держит синхронизацию (ms в opt; состояние до 2 МБ по медленной сети идёт дольше) */
-async function netJson(url,opt,ms){const C=new AbortController(),t=setTimeout(()=>C.abort(),ms||60000);try{const r=await fetch(url,Object.assign({},opt,{signal:C.signal}));let b=null,text='';try{/* raw: нужен и сам текст ответа (delta.js) */if(opt&&opt.raw){text=await r.text();b=JSON.parse(text)}else b=await r.json()}catch(e){if(C.signal.aborted)throw e}return{status:r.status,body:b,text}}finally{clearTimeout(t)}}
+async function netJson(url,opt,ms){const C=new AbortController(),t=setTimeout(()=>C.abort(),ms||60000);try{const r=await srvFetch(url,Object.assign({},opt,{signal:C.signal}));let b=null,text='';try{/* raw: нужен и сам текст ответа (delta.js) */if(opt&&opt.raw){text=await r.text();b=JSON.parse(text)}else b=await r.json()}catch(e){if(C.signal.aborted)throw e}return{status:r.status,body:b,text}}finally{clearTimeout(t)}}
 async function api(path,opt={}){return netJson(apiUrl(path),{...opt,headers:{'Authorization':'Bearer '+S.sync.token,'Content-Type':'application/json',...(opt.headers||{})}},opt.ms||(path==='/api/ai'?240000:/^\/api\/(state|versions)/.test(path)?120000:60000))}
 function forServer(){saveFlush();const o=clone(S);delete o.sync;delete o.active;delete o.dirty;delete o.photos;delete o._rv;delete o.rev;
  if(S.share.photos&&typeof PH!=='undefined'&&PH.list.length)o.photos=PH.list.slice(-12).map(p=>({id:p.id,date:p.date,pose:p.pose,data:p.small||p.data}));return o}
@@ -1580,7 +1586,7 @@ function renderCloud(){const on=syncOn();try{bkStatus()}catch(e){}const box=$('c
   <div class="grid2" style="margin-top:12px"><button class="btn" id="cNow">Синхр. сейчас</button><button class="btn sec" id="gOut">Выйти</button></div>`
  :`${on?'':`<button class="btn" id="gIn" style="margin-top:12px">Войти через Google</button>`}
   <details style="margin-top:12px" ${on?'open':''}><summary class="mut sm" style="cursor:pointer">Дополнительно: свой сервер</summary>
-  <label class="f">Адрес сервера</label><input id="cUrl" placeholder="https://podhod.….workers.dev" value="${esc(S.sync.url)}" autocapitalize="off" autocorrect="off">
+  <label class="f">Адрес сервера</label><input id="cUrl" placeholder="https://api.nookfit.app" value="${esc(S.sync.url?apiUrl(''):'')}" autocapitalize="off" autocorrect="off">
   <label class="f">Секретный токен</label><input id="cTok" type="password" value="${esc(S.sync.token)}" autocapitalize="off" autocorrect="off">
   <div class="grid2" style="margin-top:12px"><button class="btn sec" id="cSave">${on?'Сохранить':'Подключить'}</button><button class="btn sec" id="cNow" ${on?'':'disabled'}>Синхр. сейчас</button></div>${on?'<button class="btn out" id="gIn" style="margin-top:10px">Перейти на вход через Google</button>':''}</details>`}
  ${on?`<button class="btn sec" id="aiEdBtn" style="margin-top:12px">Правки ИИ</button>`:''}${on?`<h3 style="margin-top:16px">Доступ ИИ</h3><div class="mut xs">Выключенное не получит и не поменяет ни твой ИИ по MCP, ни ИИ NookFit. Сами эти доступы ИИ не меняет никогда. Копия в аккаунте при этом остаётся полной: убрать данные с сервера можно только удалением аккаунта.</div>${shareRows()}`:''}

@@ -372,7 +372,7 @@ await test('Новый пользователь: чистый старт и ма
  await pg.reload();await pg.waitForTimeout(400);ok(!(await pg.isVisible('#onb #obNext')),'мастер открылся повторно');await ev(pg,()=>show('home'));ok((await pg.innerText('#hello')).includes('Аня'),'нет приветствия по имени')});
 
 await test('Вход через Google: первый вход переносит данные в аккаунт, MCP-адрес свой, выход и смена адреса',async pg=>{
- const srv={state:null,puts:0,rot:0};await pg.route('https://podhod.rufat2005.workers.dev/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,s=200)=>rt.fulfill({status:s,contentType:'application/json',body:JSON.stringify(o)});
+ const srv={state:null,puts:0,rot:0};await pg.route('https://api.nookfit.app/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,s=200)=>rt.fulfill({status:s,contentType:'application/json',body:JSON.stringify(o)});
   if(u.pathname==='/api/auth/google'){const b=rq.postDataJSON();return b.idToken==='good'?J({token:'sess1',mcp:'M'.repeat(40),user:{email:'user@example.com',name:'Аня Тест'},hasState:!!srv.state,updated:srv.state?5:0}):J({error:'auth_failed',reason:'wrong_audience'},401)}
   if(rq.headers().authorization!=='Bearer sess1')return J({error:'unauthorized'},401);
   if(u.pathname==='/api/state'&&rq.method()==='PUT'){srv.state=rq.postDataJSON().state;srv.puts++;return J({updated:Date.now()})}
@@ -1598,7 +1598,7 @@ await test('Мастер настройки: можно закрыть без п
 /* ===== 5.21: сохранность данных (отчёт по 5.20, пункты 01–06) ===== */
 await test('Синхронизация: правка во время отправки не теряется, «Синхронизировано» только после её подтверждения',async pg=>{
  const srv={state:null,updated:0,puts:[],delay:[1500,0,0,0,0,0]};let k=0;
- await pg.route('https://podhod.rufat2005.workers.dev/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,st=200)=>rt.fulfill({status:st,contentType:'application/json',body:JSON.stringify(o)});
+ await pg.route('https://api.nookfit.app/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,st=200)=>rt.fulfill({status:st,contentType:'application/json',body:JSON.stringify(o)});
   if(u.pathname==='/api/state'&&rq.method()==='PUT'){const b=rq.postDataJSON();const d=srv.delay[k++]||0;if(d)await new Promise(r=>setTimeout(r,d));
    if(!b.force&&(b.base||0)!==srv.updated)return J({error:'conflict',state:srv.state,updated:srv.updated},409);srv.state=b.state;srv.updated++;srv.puts.push(b.state.notes&&b.state.notes.squat);return J({updated:srv.updated})}
   if(u.pathname==='/api/state')return J({state:srv.state,updated:srv.updated});return J({ok:true})});
@@ -1615,7 +1615,7 @@ await test('Синхронизация: правка во время отпра�
 
 await test('Синхронизация: конфликт версий решается слиянием и повтором, без перезаписи',async pg=>{
  const srv={state:{v:2,hist:[],meas:[],notes:{bench:'облако'},nmt:{bench:Date.now()-5000},cx:[]},updated:7,force:0};
- await pg.route('https://podhod.rufat2005.workers.dev/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,st=200)=>rt.fulfill({status:st,contentType:'application/json',body:JSON.stringify(o)});
+ await pg.route('https://api.nookfit.app/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,st=200)=>rt.fulfill({status:st,contentType:'application/json',body:JSON.stringify(o)});
   if(u.pathname==='/api/state'&&rq.method()==='PUT'){const b=rq.postDataJSON();if(b.force)srv.force++;if(!b.force&&(b.base||0)!==srv.updated)return J({error:'conflict',state:srv.state,updated:srv.updated},409);srv.state=b.state;srv.updated++;return J({updated:srv.updated})}
   if(u.pathname==='/api/state')return J({state:srv.state,updated:srv.updated});return J({ok:true})});
  await ev(pg,async()=>{S.sync={url:SERVER,token:'t'.repeat(20),base:3};S.notes.squat='моё';save();await push();for(let i=0;i<40&&(syncBusy||S.dirty);i++)await new Promise(r=>setTimeout(r,100))});
@@ -1696,7 +1696,7 @@ await test('Восстановление мышц: прогноз в часах'
  ok(r.eta>1&&r.eta<=121,'прогноз '+r.eta);ok(/^свежая (через|сегодня|завтра|послезавтра|в|во|не)/.test(r.t||''),'подпись: '+r.t)});
 
 /* ===== 5.29: разбор кода 5.26 ===== */
-const SRVR=async(pg,srv)=>pg.route('https://podhod.rufat2005.workers.dev/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,st=200)=>rt.fulfill({status:st,contentType:'application/json',body:JSON.stringify(o)});
+const SRVR=async(pg,srv)=>pg.route('https://api.nookfit.app/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,st=200)=>rt.fulfill({status:st,contentType:'application/json',body:JSON.stringify(o)});
  if(srv.extra){const x=srv.extra(u,rq);if(x)return J(x.o,x.st||200)}
  if(u.pathname==='/api/state'&&rq.method()==='PUT'){const b=rq.postDataJSON();srv.puts.push(b);if(srv.fail){srv.fail--;return J({error:'server'},500)}if(!b.force&&(b.base||0)!==srv.updated)return J({error:'conflict',state:srv.state,updated:srv.updated},409);srv.state=b.state;srv.updated++;return J({updated:srv.updated})}
  if(u.pathname==='/api/state')return J({state:srv.state,updated:srv.updated});if(u.pathname==='/api/thumbs'&&rq.method()==='PUT'){srv.th=(srv.th||0)+1;if(srv.thHold){const h=srv.thHold;srv.thHold=null;await h()}return J({ok:true,keys:Object.keys(rq.postDataJSON().set||{})})}return J({ok:true})});
@@ -2099,7 +2099,7 @@ await test('Проход 5.44: анкета, частичная трениров
 const CLOUD551=pg=>ev(pg,()=>{const o=clone(defaults());o.onb=true;o.profile=Object.assign(o.profile,{name:'Т',age:36,height:181,sex:'m'});o.hist=[{id:'h1',ts:1,date:'2026-12-01',title:'A',dur:60,ex:[]}];o.cx=[{id:'c1',name:'A',items:[]}];
  Object.assign(o.settings,{mods:{mood:true,cycle:true,intim:true,partner:true},mode:'dark',hgoals:{steps:9000},cyc:{wo:false,food:true,weight:true},rest:45,goalWeight:80,vibro:false,awake:false,duck:'off',vc:true,font:'Rubik',favN:7,rem:{water:{on:true,every:60,from:'10:00',to:'20:00'}},remind:{on:true,time:'07:00'}});
  o.food={days:{},goals:{kcal:2100},fav:[],star:[{id:'s1',t:'p',n:'Творог',k:120}],meals:[{id:'m1',n:'Мой завтрак',items:[]}]};o.fmt={'s:mods':1000};return o});
-const LOGIN551=async(pg,srv)=>{await pg.route('https://podhod.rufat2005.workers.dev/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,s=200)=>rt.fulfill({status:s,contentType:'application/json',body:JSON.stringify(o)});
+const LOGIN551=async(pg,srv)=>{await pg.route('https://api.nookfit.app/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,s=200)=>rt.fulfill({status:s,contentType:'application/json',body:JSON.stringify(o)});
   if(u.pathname==='/api/auth/google')return J({token:'sess1',mcp:'M'.repeat(40),user:{name:'Т',email:'user@example.com'},hasState:true,updated:srv.updated});
   if(srv.down)return rt.abort();
   if(u.pathname==='/api/state'&&rq.method()==='PUT'){const d=rq.postDataJSON();if(!d.force&&d.base!==srv.updated)return J({state:srv.state,updated:srv.updated},409);srv.state=d.state;srv.updated++;return J({updated:srv.updated})}
@@ -2726,7 +2726,7 @@ await test('Дыхание 6.08: вдох и выдох под анимацие�
  await ev(pg,()=>{window.__s=[];S.active.ex[0].sets.forEach(q=>q.done=false);const n=nextSet();setRun(n[0],n[1]);srGo()});await pg.waitForTimeout(700);ok(!(await ev(pg,()=>window.__s)).some(t=>/вдох/.test(t)),'голос говорит про дыхание при выключенной настройке')});
 await test('Обновления 5.96: новая версия видна в «Аккаунте» и на «Сводке», файл ставится только после проверки, чужой адрес не принимается',async pg=>{
  const REL={code:9000,ver:'9.99',url:'https://github.com/rufat2024/technique-check/releases/download/podhod-9000/podhod.apk',sha256:'ab'.repeat(32),size:58e6,notes:['NookFit 9.99: Гравитрон в упражнениях']};let rel=REL;
- await pg.route('https://podhod.rufat2005.workers.dev/**',rt=>new URL(rt.request().url()).pathname==='/api/app/latest'?rt.fulfill({contentType:'application/json',body:JSON.stringify({rel})}):rt.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await pg.route('https://api.nookfit.app/**',rt=>new URL(rt.request().url()).pathname==='/api/app/latest'?rt.fulfill({contentType:'application/json',body:JSON.stringify({rel})}):rt.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await pg.click('nav [data-v=me]');ok((await pg.innerText('[data-meg=upd]')).includes('свежая'),'плитка «Обновления» не показывает свежую версию');
  await pg.click('[data-meg=upd]');ok(await pg.isVisible('#updChk'),'нет кнопки «Проверить»');
  rel={...REL,url:'https://evil.example/podhod.apk'};await pg.click('#updChk');await pg.waitForTimeout(400);ok(await ev(pg,()=>updClean(updSt().rel).url)==='https://nookfit.app/apk/podhod-9000.apk'&&!(await pg.isVisible('#updGo')),'чужой адрес от сервера взят в работу');
@@ -2819,7 +2819,7 @@ await test('зал 6.05: место тренировок, тренажёры п�
  await pg.click('#pwP [data-v=gym]');await pg.waitForTimeout(200);await pg.click('#sheetIn #pwGo');await pg.waitForTimeout(200);const pv=await pg.textContent('#sheetIn');ok(!/Гакк/.test(pv)&&!/Смит/.test(pv)&&/блок|тренажёр|Жим ногами/i.test(pv),'план в мастере не под зал')});
 await test('Обновления: видно, что проверка идёт и чем закончилась; повисший сервер и полная память телефона не мешают',async pg=>{
  const REL={code:9000,ver:'9.99',url:'https://github.com/rufat2024/technique-check/releases/download/podhod-9000/podhod.apk',sha256:'ab'.repeat(32),size:58e6,notes:[]};let mode='hang';
- await pg.route('https://podhod.rufat2005.workers.dev/**',rt=>{const p=new URL(rt.request().url()).pathname;if(p==='/api/app/latest'){if(mode==='hang')return;if(mode==='500')return rt.fulfill({status:500,body:'x'});return rt.fulfill({contentType:'application/json',body:JSON.stringify({rel:mode==='new'?REL:null})})}
+ await pg.route('https://api.nookfit.app/**',rt=>{const p=new URL(rt.request().url()).pathname;if(p==='/api/app/latest'){if(mode==='hang')return;if(mode==='500')return rt.fulfill({status:500,body:'x'});return rt.fulfill({contentType:'application/json',body:JSON.stringify({rel:mode==='new'?REL:null})})}
   if(p==='/api/cat')return rt.fulfill({contentType:'application/json',body:JSON.stringify({fmt:1,v:{},items:{}})});return rt.fulfill({status:401,body:'{}'})});
  await ev(pg,()=>{window.UPD_TMO=1200});await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');
  /* сервер молчит: кнопка показывает ход, потом понятный итог, и её снова можно нажать */
@@ -2833,7 +2833,7 @@ await test('Обновления: видно, что проверка идёт �
 await test('Обновления 6.20: карточка версии открывает описание; у свежей «Проверить обновления», у новой описание пропущенных версий и «Обновить»',async pg=>{
  const url=n=>'https://github.com/rufat2024/technique-check/releases/download/podhod-'+n+'/podhod.apk',mk=(code,ver,notes)=>({code,ver,url:url(code),sha256:'ab'.repeat(32),size:58e6,notes});
  let rel=mk(300,'7.00',['NookFit 7.00: описание версии в обновлениях']),hist=[{code:300,ver:'7.00',notes:rel.notes},{code:299,ver:'7.00',notes:['NookFit 7.00: кадры в списке']},{code:298,ver:'6.99',notes:['NookFit 6.99: старое']},{code:'x',ver:'<b>',notes:['плохая запись']}],off=false;
- await pg.route('https://podhod.rufat2005.workers.dev/**',rt=>{const p=new URL(rt.request().url()).pathname;if(off)return rt.abort();if(p==='/api/app/latest')return rt.fulfill({contentType:'application/json',body:JSON.stringify({rel,hist})});
+ await pg.route('https://api.nookfit.app/**',rt=>{const p=new URL(rt.request().url()).pathname;if(off)return rt.abort();if(p==='/api/app/latest')return rt.fulfill({contentType:'application/json',body:JSON.stringify({rel,hist})});
   if(p==='/api/cat')return rt.fulfill({contentType:'application/json',body:JSON.stringify({fmt:1,v:{},items:{}})});return rt.fulfill({status:401,body:'{}'})});
  await ev(pg,()=>{UPD_ME={code:300,ver:'7.00',canInstall:true,store:false,native:true};updDraw()});await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');
  /* до первой проверки описания нет, окно честно говорит об этом; кнопка в окне проверяет */
@@ -2856,7 +2856,7 @@ await test('Справочники 5.99: скачиваются с сервер�
    {id:'zz_grav',n:'Незнакомый снаряд',t:'strength',eq:['gravitron9'],m:['lats'],m2:[],lv:1},{id:'uabc123',n:'Чужое на u',t:'strength',eq:['db'],m:['lats'],m2:[],lv:1},{id:'zz_mus',n:'Незнакомая мышца',t:'strength',eq:['db'],m:['хвост'],m2:[],lv:1}],
   cx:[{id:'tpl_test',name:'Тестовый комплекс',emoji:'🧪',lv:1,desc:'с сервера',items:[{ex:'zz_test',sets:3,reps:10,w:10,rest:60}]},{id:'tpl_bad',name:'Плохой комплекс',items:[{ex:'нет_такого',sets:3,reps:10}]}]}};
  let off=false,hits=[];
- await pg.route('https://podhod.rufat2005.workers.dev/**',rt=>{const u=new URL(rt.request().url());if(off)return rt.abort();
+ await pg.route('https://api.nookfit.app/**',rt=>{const u=new URL(rt.request().url());if(off)return rt.abort();
   if(u.pathname==='/api/app/latest')return rt.fulfill({contentType:'application/json',body:'{"rel":null}'});
   if(u.pathname==='/api/cat'){hits.push(u.search);const have={};(u.searchParams.get('have')||'').split(',').forEach(x=>{const[k,v]=x.split(':');have[k]=v});const o={fmt:cat.fmt,v:cat.v};
    if(u.searchParams.get('get')==='1'){o.items={};for(const k in cat.v)if(have[k]!==cat.v[k])o.items[k]=cat.items[k]}return rt.fulfill({contentType:'application/json',body:JSON.stringify(o)})}
@@ -2904,7 +2904,7 @@ await test('Инвентарь 6.15: справочник инвентаря с 
  const good=[{id:'zzbag',n:'Мешок',k:'inv',gym:1,ph:PH},{id:'zzmach',n:'Тест-тренажёр',k:'mach',g:'zgrp',ph:PH},{id:'zgrp',n:'Тестовая группа',k:'grp'},{id:'db',n:'Гантели',k:'inv'}];
  const evil=[{id:'db',n:'Взлом',k:'mach',g:'legs'},{id:'zzx',n:'Неизвестный вид',k:'ufo'},{id:'constructor',n:'Ловушка',k:'inv'}];
  let cat={fmt:1,v:{food:'aaaaaaaaaaa1',ex:'bbbbbbbbbbb1',cx:'ccccccccccc1',eq:'ddddddddddd1'},items:{food:[],cx:[],ex:[exB,exM],eq:[]}},off=false;
- await pg.route('https://podhod.rufat2005.workers.dev/**',rt=>{const u=new URL(rt.request().url());if(off)return rt.abort();
+ await pg.route('https://api.nookfit.app/**',rt=>{const u=new URL(rt.request().url());if(off)return rt.abort();
   if(u.pathname==='/api/app/latest')return rt.fulfill({contentType:'application/json',body:'{"rel":null}'});
   if(u.pathname==='/api/cat'){const have={};(u.searchParams.get('have')||'').split(',').forEach(x=>{const[k,v]=x.split(':');have[k]=v});const o={fmt:cat.fmt,v:cat.v};
    if(u.searchParams.get('get')==='1'){o.items={};for(const k in cat.v)if(k in have&&have[k]!==cat.v[k])o.items[k]=cat.items[k]}return rt.fulfill({contentType:'application/json',body:JSON.stringify(o)})}
@@ -2962,7 +2962,7 @@ await test('Картинки 6.00: анимация нового упражне�
  const mk=(id,n)=>({id,n,t:'strength',eq:['db'],m:['lats'],m2:[],lv:1,tips:[],bad:[],an:1});
  const cat={fmt:1,v:{food:'aaaaaaaaaaa1',ex:'bbbbbbbbbbb1',cx:'ccccccccccc1'},items:{food:[],cx:[],ex:[mk('zz_one','Первое новое'),mk('zz_two','Второе новое'),{...mk('zz_evil','Без обещания'),an:0}]}};
  let hits=[],off=false;const webp=fs.readFileSync(path.join(ROOT,'app/img/an/squat.webp'));
- await pg.route('https://podhod.rufat2005.workers.dev/**',rt=>{const u=new URL(rt.request().url());if(u.pathname==='/api/cat')return rt.fulfill({contentType:'application/json',body:JSON.stringify(u.searchParams.get('get')==='1'?cat:{fmt:1,v:cat.v})});return rt.fulfill({contentType:'application/json',body:'{"rel":null}'})});
+ await pg.route('https://api.nookfit.app/**',rt=>{const u=new URL(rt.request().url());if(u.pathname==='/api/cat')return rt.fulfill({contentType:'application/json',body:JSON.stringify(u.searchParams.get('get')==='1'?cat:{fmt:1,v:cat.v})});return rt.fulfill({contentType:'application/json',body:'{"rel":null}'})});
  await pg.route('https://raw.githubusercontent.com/**',rt=>rt.abort());await pg.route('https://nookfit.app/**',rt=>{const u=rt.request().url();hits.push(u);if(off)return rt.abort();rt.fulfill({contentType:'image/webp',headers:{'Access-Control-Allow-Origin':'*'},body:webp})});
  const shown=async()=>{await pg.waitForTimeout(700);return ev(pg,()=>{const im=document.querySelector('#exAnim img');return im?{src:im.getAttribute('src').slice(0,5),w:im.naturalWidth,vis:im.style.visibility}:null})};
  await ev(pg,()=>catCheck(true));ok(await ev(pg,()=>EX('zz_one').n==='Первое новое'&&EX_ANI.has('zz_one')&&!EX_ANI.has('zz_evil')),'справочник не отметил анимацию нового упражнения');

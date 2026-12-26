@@ -45,12 +45,12 @@ function cxlClean(x){const bad={err:'bad'};if(!x||typeof x!=='object')return bad
 /* 12 знаков без похожих друг на друга; набранные o, i, l и русские двойники латинских букв читаются как надо */
 const cxlCode=t=>{const R='аекмнорстух',L='aekmhopctyx',c=String(t||'').toLowerCase().replace(/[\s\-\u2010-\u2014]/g,'').replace(/[а-я]/g,q=>R.includes(q)?L[R.indexOf(q)]:q).replace(/o/g,'0').replace(/[il]/g,'1');return/^[0-9a-hjkmnp-tv-z]{12}$/.test(c)?c:''};
 const cxlShow=c=>c.match(/.{4}/g).join('-');
-const cxlOrg=u=>{try{return new URL(u).origin}catch(e){return''}};
+const cxlOrg=u=>{try{return srvOrg(new URL(u).origin)}catch(e){return''}};
 const cxlMine=()=>syncOn()?cxlOrg(S.sync.url):'';
 /* что вставили: {code, at} (at: сервер из ссылки), {data} (снимок в самом тексте) или {err}: none — ничего похожего, host — чужой сайт, code — код не тот */
 function cxlParse(t){t=String(t||'').slice(0,3e5).trim();const d=/NF1\.([A-Za-z0-9_-]+)/.exec(t);if(d)return{data:d[1]};
  const u=/(https?:\/\/[^\s\/]+\/|nookfit:\/\/)k\/([0-9A-Za-z-]+)/i.exec(t);
- if(u){const c=cxlCode(u[2]);if(!c)return{err:'code'};if(/^nookfit/i.test(u[1]))return{code:c};const at=cxlOrg(u[1]);return at&&(at===cxlOrg(SERVER)||at===cxlMine()||at===cxlOrg(SERVER_NEXT))?{code:c,at}:{err:'host'}}
+ if(u){const c=cxlCode(u[2]);if(!c)return{err:'code'};if(/^nookfit/i.test(u[1]))return{code:c};const at=cxlOrg(u[1]);return at&&(at===cxlOrg(SERVER)||at===cxlMine())?{code:c,at}:{err:'host'}}
  const c=cxlCode(t);return c?{code:c}:{err:/https?:\/\//i.test(t)?'host':'none'}}
 /* название общего упражнения едет в коде: у получателя версия может быть старее, тогда он увидит хотя бы имя. У своих оно уже есть в own */
 const cxlEnc=P=>{const Q=Object.assign({},P,{items:P.items.map(i=>{const x=Object.assign({},i);if((P.own||[]).some(e=>e.id===i.ex))delete x.n;return x})});let s='';new TextEncoder().encode(JSON.stringify(Q)).forEach(b=>{s+=String.fromCharCode(b)});return'NF1.'+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};

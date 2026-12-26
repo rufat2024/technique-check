@@ -17,7 +17,7 @@ export default async({test,ok,ev,fresh,fs,path,ROOT})=>{
    if(X.old){/* прежний сервер: частями не умеет, лишнее в адресе не замечает */if(u.pathname==='/api/state/delta')return{st:404,b:'{"error":"not_found"}'};u=new URL(u.origin+u.pathname)}
    const r=await w.worker.fetch(new Request(u,{method:m,headers:h,body:body||undefined}),env),b=await r.text();seen();return{st:r.status,b}};
   X.ai=async(name,args)=>{const r=await send(new URL('https://x/mcp/'+TOK),'POST',J({jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}}),{'Content-Type':'application/json'}),o=JSON.parse(r.b).result;ok(o&&!o.isError,'ИИ '+name+': '+r.b.slice(0,200))};
-  X.join=pg=>pg.route('https://podhod.rufat2005.workers.dev/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),m=rq.method(),body=rq.postData(),st=/^\/api\/state/.test(u.pathname),f=st?X.fault:'';
+  X.join=pg=>pg.route('https://api.nookfit.app/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),m=rq.method(),body=rq.postData(),st=/^\/api\/state/.test(u.pathname),f=st?X.fault:'';
    const h={'Content-Type':'application/json',Authorization:rq.headers().authorization||''};if(f==='before')return rt.abort();if(f==='500')return rt.fulfill({status:500,contentType:'application/json',body:'{"error":"server"}'});
    if(f==='slow')await new Promise(r=>setTimeout(r,120));let r=await send(u,m,body,h);if(f==='twice'&&m==='PUT')r=await send(u,m,body,h);
    if(st)X.log.push([m+' '+u.pathname.slice(5)+u.search,Buffer.byteLength(body||''),Buffer.byteLength(r.b),r.st]);if(f==='lost')return rt.abort();if(X.bend)r=X.bend(u,m,r)||r;

@@ -3,7 +3,7 @@ export default async({test,ok,ev,fresh,SRVR,idle,browser,BASE,fs,path,ROOT})=>{
  const TK='t'.repeat(20);
  const calm=pg=>ev(pg,async()=>{for(let i=0;i<400;i++){await new Promise(r=>setTimeout(r,50));if(!syncBusy&&!saveQ)return}});
  /* облако, где у каждого аккаунта свои данные; снимок входа: {email,name,state} */
- const ACC=async(pg,U)=>{const log={out:[],calls:0};await pg.route('https://podhod.rufat2005.workers.dev/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,s=200)=>rt.fulfill({status:s,contentType:'application/json',body:JSON.stringify(o)});/* только обмен данными: фоновая сверка миниатюр сюда не относится */if(/^\/api\/state/.test(u.pathname))log.calls++;
+ const ACC=async(pg,U)=>{const log={out:[],calls:0};await pg.route('https://api.nookfit.app/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,s=200)=>rt.fulfill({status:s,contentType:'application/json',body:JSON.stringify(o)});/* только обмен данными: фоновая сверка миниатюр сюда не относится */if(/^\/api\/state/.test(u.pathname))log.calls++;
    if(u.pathname==='/api/auth/google'){const id=rq.postDataJSON().idToken,x=U[id];x.updated=x.updated||0;x.tok='tok-'+id+'-'+(x.n=(x.n||0)+1);return J({token:x.tok,mcp:(id+'M'.repeat(40)).slice(0,40),user:{email:x.email,name:x.name},hasState:!!x.state,updated:x.updated})}
    const h=String(rq.headers().authorization||'').slice(7),x=Object.values(U).find(q=>q.tok===h);if(!x)return J({error:'unauthorized'},401);
    if(u.pathname==='/api/auth/logout'){log.out.push(h);x.tok='';return J({ok:true})}
@@ -126,7 +126,7 @@ export default async({test,ok,ev,fresh,SRVR,idle,browser,BASE,fs,path,ROOT})=>{
  await test('6.27: «Взять данные из аккаунта» и «Объединить» под другим аккаунтом делают то, что написано',async pg=>{
   const st={v:2,hist:[{id:'hb',ts:2,date:'2026-12-02',title:'Борина',dur:300,ex:[]}],meas:[],cx:[]};
   {const {U}=await two(pg,st);ok(/1 тренировка/.test((await pg.innerText('#sheetIn')).split('boris@example.com')[1]),'не видно, что в аккаунте');await pg.click('#sheetIn [data-h=server]');if(await pg.isVisible('#askY'))await pg.click('#askY');await ev(pg,()=>LG);await idle(pg);ok(await ev(pg,()=>S.hist.map(h=>h.id).join())==='hb'&&!JSON.stringify(U.boris.state).includes('Анина'),'взять: '+await ev(pg,()=>S.hist.map(h=>h.id).join()))}
-  await pg.unroute('https://podhod.rufat2005.workers.dev/**');await ev(pg,()=>{S.sync={url:'',token:'',base:0}});
+  await pg.unroute('https://api.nookfit.app/**');await ev(pg,()=>{S.sync={url:'',token:'',base:0}});
   st.hist[0].id='hc';{const {U}=await two(pg,st);await pg.click('#sheetIn [data-h=merge]');await ev(pg,()=>LG);await idle(pg);ok(U.boris.state.hist.map(h=>h.id).sort().join()==='ha,hc','объединить: '+U.boris.state.hist.map(h=>h.id))}});
  await test('6.27: тот же человек вошёл после выхода — без вопросов; «Выйти и стереть» оставляет телефон чистым',async pg=>{
   const U={anna:{email:'anna@example.com',name:'Аня'}};await ACC(pg,U);await ev(pg,async()=>{window.__gid=async()=>'anna';S.meas=[{date:today(),weight:60}];save();clearTimeout(pushT);await googleLogin()});await idle(pg);

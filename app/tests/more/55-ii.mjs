@@ -1,6 +1,6 @@
 /* 6.33: встроенный ИИ, экран «Спросить ИИ»: согласие, поток, «Стоп», предложения по кнопке, история только на телефоне. Сам сервер проверяет server/test.mjs */
 export default async({test,ok,ev,real,SRVR,fs,path,ROOT})=>{
-const J=JSON.stringify,HOST='https://podhod.rufat2005.workers.dev';
+const J=JSON.stringify,HOST='https://api.nookfit.app';
 /* вошедший человек; /api/chat отвечает по window.AIX: say — куски ответа, json — готовый JSON [код, тело], hold — поток не кончается, net — нет связи. AIX.log — что ушло на сервер */
 const page=async(o={})=>{const srv={state:null,updated:4,puts:[],extra:u=>u.pathname==='/api/chat'?{o:{on:true,left:12,max:15}}:null,...o.srv},pg=await real({at:'2026-12-23T10:00:00',demo:1,...o.real});await SRVR(pg,srv);pg.srv=srv;
  await ev(pg,a=>{S.profile.lv=2;S.profile.equip=['db','none'];S.hist=[];S.share=Object.assign(S.share,{});

@@ -168,6 +168,12 @@ jobs:
           name: nookfit-aab
           path: nookfit.aab
           retention-days: 3
+      # приложение ходит на этот адрес: не отвечает он — людям такую сборку не отдаём
+      - name: Адрес сервера отвечает
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+        run: |
+          SRV=$(grep -o "^const SERVER='[^']*'" app/app.js | cut -d"'" -f2); test -n "$SRV"
+          curl -sS --fail --retry 5 --retry-delay 10 --retry-all-errors -o /dev/null "$SRV/api/app/latest" || { if [ "$GITHUB_REF" = refs/heads/main ]; then echo "::error::$SRV не отвечает: подключи домен к podhod в панели Cloudflare"; exit 1; else echo "::warning::$SRV не отвечает"; fi; }
       # Выпуски на GitHub: архив сборок, и отсюда обновляются версии до 6.35. Версии с 6.36 качают с сайта (следующий шаг)
       # develop: одна и та же ссылка podhod-develop, файл заменяется при каждой сборке. main: новый выпуск podhod-<номер> для всех
       - name: Выложить APK

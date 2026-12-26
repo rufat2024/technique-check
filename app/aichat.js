@@ -77,7 +77,7 @@ async function chSend(q,body,more){if(CH.run)return;q=String(q||'').trim().slice
  try{/* сводку сервер собирает из облака: сначала отдаём ему свежие записи */if(S.dirty)try{await Promise.race([chWait(push(),8000),new Promise(r=>run.C.signal.addEventListener('abort',r))])}catch(e){}
   /* пока ждали, вошли под другим аккаунтом: чужим ключом этот вопрос не отправляем */if(own!==chOwn())return;
   if(run.stop)throw new DOMException('stop','AbortError');
-  const r=await fetch(apiUrl('/api/chat'),{method:'POST',signal:run.C.signal,headers:{Authorization:'Bearer '+S.sync.token,'Content-Type':'application/json'},body:JSON.stringify(Object.assign(b,{ok:1,cv:CH_V,log:prev}))});
+  const r=await srvFetch(apiUrl('/api/chat'),{method:'POST',signal:run.C.signal,headers:{Authorization:'Bearer '+S.sync.token,'Content-Type':'application/json'},body:JSON.stringify(Object.assign(b,{ok:1,cv:CH_V,log:prev}))});
   if(!/event-stream/.test(r.headers.get('Content-Type')||'')){const j=await r.json().catch(()=>null)||{};if(own!==CH.own)return;if(j.left!=null)CH.left=+j.left||0;if(j.reset)CH.reset=+j.reset||0;
    if(r.status===200&&j.hard)ans={r:'a',t:String(j.hard),hard:1};
    else if(r.status===200){const p=chProp(more?more(j):null);if(p)ans={r:'a',t:p.why||'Вот что получилось.',p};else fail('Предложение не подошло к твоему инвентарю или ограничениям. Попробуй ещё раз.',0,1)}

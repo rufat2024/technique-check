@@ -4,7 +4,7 @@ export default async({test,ok,ev,mode,browser,BASE,ROOT,fs,path})=>{
  const src=f=>fs.readFileSync(path.join(ROOT,f),'utf8').replace(/\r\n/g,'\n');
  const REL={code:9000,ver:'9.99',url:'https://github.com/rufat2024/technique-check/releases/download/podhod-9000/podhod.apk',sha256:'ab'.repeat(32),size:58*1048576,notes:['NookFit 9.99: Проверка']};
  /* телефон с нашим модулем обновления: загрузка идёт, пока тест сам её не закончит */
- const upd=async pg=>{await pg.route('https://podhod.rufat2005.workers.dev/**',rt=>new URL(rt.request().url()).pathname==='/api/app/latest'?rt.fulfill({contentType:'application/json',body:JSON.stringify({rel:REL})}):rt.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ const upd=async pg=>{await pg.route('https://api.nookfit.app/**',rt=>new URL(rt.request().url()).pathname==='/api/app/latest'?rt.fulfill({contentType:'application/json',body:JSON.stringify({rel:REL})}):rt.fulfill({status:401,contentType:'application/json',body:'{}'}));
   await ev(pg,()=>{window.__u={get:0,inst:0};UPD_ME={code:224,ver:APP_VER,canInstall:true,store:false,native:true};
    window.Capacitor={Plugins:{NfUpdate:{ready:async()=>({ok:false}),addListener:async(n,f)=>{window.__u.prog=f;return{remove(){}}},cancel:async()=>{},clean:async()=>{},install:async()=>{window.__u.inst++},
     get:()=>new Promise((res,rej)=>{window.__u.get++;window.__u.ok=()=>res({size:1});window.__u.bad=m=>rej(new Error(m))})}}}});

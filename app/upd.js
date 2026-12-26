@@ -12,7 +12,7 @@ let UPD_ME=null,UPD_BUSY=false,UPD_MEM=null,UPD_RUN=false,UPD_RES=null,UPD_P=nul
 const updLog=(k,t)=>{if(typeof dbgLog==='function')try{dbgLog(k,t)}catch(e){}};
 /* запрос к серверу с предельным временем: без него повисший запрос оставлял экран без ответа */
 async function updFetch(url){const c=typeof AbortController!=='undefined'?new AbortController():null,t=setTimeout(()=>{try{if(c)c.abort()}catch(e){}},window.UPD_TMO||15000);
- try{const r=await fetch(url,c?{cache:'no-store',signal:c.signal}:{cache:'no-store'});if(!r.ok)throw new Error('http '+r.status);return await r.json()}
+ try{const r=await srvFetch(url,c?{cache:'no-store',signal:c.signal}:{cache:'no-store'});if(!r.ok)throw new Error('http '+r.status);return await r.json()}
  catch(e){throw new Error(e&&e.name==='AbortError'?'timeout':String(e&&e.message||'net'))}finally{clearTimeout(t)}}
 function updSt(){if(UPD_MEM)return UPD_MEM;try{const o=JSON.parse(localStorage.getItem(UPD_KEY)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return{}}}
 function updPut(o){UPD_MEM=o;try{localStorage.setItem(UPD_KEY,JSON.stringify(o))}catch(e){updLog('err','Обновления: запись о версии не сохранилась на телефоне: '+(e&&e.name||e))}}
