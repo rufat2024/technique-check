@@ -13,7 +13,8 @@ import { ACT_RULES, intimRules, TAGS, tidyActs, lookUp, talk, pastActs, human, S
    Первая модель основная, вторая запасная: на неё переходим, если первая занята или снята с работы */
 export const MODELS = [['@cf/google/gemma-4-26b-a4b-it', 9091, 27273], ['@cf/zai-org/glm-4.7-flash', 5500, 36400]];
 const OUT = { ask: 700, act: 2400, cx: 1100, swap: 250 }, Q_MAX = 600, MSG_MAX = 900, TURNS = 6, IDS = 60, DATA_MAX = 5000;
-/* бесплатно Cloudflare даёт 10 000 нейронов в сутки на весь аккаунт, счёт обнуляется в 00:00 UTC. Берём с запасом */
+/* бесплатно Cloudflare даёт 10 000 нейронов в сутки на весь аккаунт, счёт обнуляется в 00:00 UTC; сверх них платно (тариф Workers Paid).
+   Сколько разрешено, задаёт AI_DAY в wrangler.toml, а без неё остаёмся в бесплатном объёме с запасом */
 const lim = env => ({ user: Math.max(0, Math.floor(+(env.AI_USER ?? 15)) || 0), day: Math.max(0, +(env.AI_DAY ?? 9000) || 0) });
 const chatOn = env => !!(env.AI && typeof env.AI.run === 'function') && env.AI_CHAT !== 'off' && lim(env).user > 0;
 const utc = t => new Date(t).toISOString().slice(0, 10), nextDay = t => Date.parse(utc(t)) + 864e5;

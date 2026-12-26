@@ -8,10 +8,10 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 GOOGLE_CLIENT_ID = "888518041363-r29idjfqropbvfkrnbl9torfhg91o8h1.apps.googleusercontent.com"
 
-# встроенный ИИ (src/aichat.js): off выключает; вопросов на человека в сутки; нейронов в сутки на всех (бесплатно даётся 10000)
+# встроенный ИИ (src/aichat.js): off выключает; вопросов на человека в сутки; нейронов в сутки на всех (бесплатно 10000, дальше тариф Workers Paid: $0.011 за 1000, при 30000 это до $6.60 в месяц)
 AI_CHAT = "on"
 AI_USER = "15"
-AI_DAY = "9000"
+AI_DAY = "30000"
 # снимков еды на человека в сутки (src/aifood.js), off выключает только их
 AI_PHOTO = "8"
 
