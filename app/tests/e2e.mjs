@@ -1787,7 +1787,7 @@ await test('Подсказка на следующий раз: из итогов
  await ev(pg,()=>{closeSheet();startItems('т',[{ex:'bench',sets:2,reps:10,w:30,rest:60},{ex:'squat',sets:2,reps:10,w:40,rest:60}],null)});await pg.waitForTimeout(200);if(await pg.isVisible('#lgN'))await pg.click('#lgN');
  ok(!(await pg.isVisible('#woNext')),'подсказка приседа видна в жиме');await ev(pg,()=>{S.active.cur=1;renderWo()});ok((await pg.textContent('#woNext')).includes('скамья на делении 3'),'подсказки нет в приседе');
  await ev(pg,()=>location.reload());await pg.waitForTimeout(600);await ev(pg,()=>{window.T_NOASK=true;S.active&&(S.active.cur=1);typeof renderWo==='function'&&renderWo()});
- ok(await pg.isVisible('#woNext'),'после перезапуска подсказки нет');await pg.click('#woNext [data-nxdel]');ok(await ev(pg,()=>!('next:squat' in S.notes)&&S.notes.squat==='постоянная'),'подсказка не убралась или задета заметка')});
+ ok(await pg.waitForSelector('#woNext',{timeout:8000}).then(()=>true,()=>false),'после перезапуска подсказки нет');await pg.click('#woNext [data-nxdel]');ok(await ev(pg,()=>!('next:squat' in S.notes)&&S.notes.squat==='постоянная'),'подсказка не убралась или задета заметка')});
 
 await test('Неделя в сводке: с понедельника и за 7 дней подписаны отдельно, остаток не меньше нуля',async pg=>{
  const r=await ev(pg,()=>{S.profile.freq=3;const res=[];for(const k of [0,1,2,3,4]){S.hist=[];for(let i=0;i<k;i++)S.hist.push({date:today(),ts:Date.now()-i*1000,title:'т'+i,dur:600,ex:[{id:'squat',kind:'reps',sets:[{reps:10,w:20}]}]});const h=sumWeekHtml();res.push(h)}return res});

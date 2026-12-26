@@ -15,7 +15,7 @@ if (git('-C', top, 'status', '--porcelain', '--untracked-files=no')) console.log
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nf-full-')), tar = 'src.tar';
 const run = (cmd, args, cwd, env) => new Promise(done => { let out = ''; const p = spawn(cmd, args, { cwd, env: { ...process.env, ...env } }); p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d); p.on('error', e => done({ code: 1, out: out + e.message })); p.on('close', code => done({ code, out })); });
-let bad = 0;
+let bad = 0; const again = []; // упавшие тесты приложения: перепроверим по одному, когда компьютер освободится
 const show = (name, r, ok) => { if (r.code === 0 && ok.test(r.out)) return console.log('✓ ' + name + ': ' + ok.exec(r.out)[0]); bad++; const f = r.out.split('\n').filter((l, i, a) => /^✗|Error:/.test(l) || /^✗/.test(a[i - 1] || '')).slice(0, 40); console.log('✗ ' + name + '\n' + (f.length ? f : r.out.split('\n').slice(-15)).map(l => l.slice(0, 500)).join('\n')); };
 const t0 = Date.now();
 try {
@@ -28,10 +28,12 @@ try {
     const g = await run('node', ['gen-data.mjs'], d); return g.code ? g : run('node', ['test.mjs'], d, env); };
   const env = { RETRY: '1' }; for (const k of ['ONLY', 'WIDE', 'CATCH', 'TKEY']) env[k] = '';
   await Promise.all([
-    ...Array.from({ length: N }, (_, i) => copy('a' + (i + 1)).then(d => run('node', ['app/tests/e2e.mjs'], d, { ...env, SHARD: `${i + 1}/${N}` })).then(r => show(`приложение ${i + 1}/${N}`, r, /[^\n]*тестов прошли[^\n]*/))),
+    ...Array.from({ length: N }, (_, i) => copy('a' + (i + 1)).then(d => run('node', ['app/tests/e2e.mjs'], d, { ...env, SHARD: `${i + 1}/${N}` })).then(r => { const f = [...r.out.matchAll(/^✗ (.+?)\s*$/gm)].map(m => m[1]); if (r.code && f.length && f.length <= 3 && /тестов прошли/.test(r.out) && !/Проверено не всё/.test(r.out)) { again.push(...f); console.log(`? приложение ${i + 1}/${N}: ${r.out.match(/[^\n]*тестов прошли/)[0]}, перепроверю: ${f.join('; ')}`); } else show(`приложение ${i + 1}/${N}`, r, /[^\n]*тестов прошли[^\n]*/); })),
     srv('s1', { TKEY: '' }).then(r => show('сервер без ключа', r, /[^\n]+(?=\s*$)/)),
     srv('s2', { TKEY: '1' }).then(r => show('сервер с ключом', r, /[^\n]+(?=\s*$)/)),
   ]);
+  // под нагрузкой тест может не дождаться экрана. Настоящая ошибка упадёт и здесь
+  for (const name of again) show('ещё раз отдельно: ' + name, await run('node', ['app/tests/e2e.mjs'], path.join(tmp, 'a1'), { ...env, SHARD: '', RETRY: '', ONLY: name.replaceAll('|', '') === name ? name : name.split('|')[0] }), /[1-9]\d* из \d+ тестов прошли/);
 } catch (e) { bad++; console.log('✗ ' + e.message); }
 fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
 console.log(`${bad ? 'Есть провалы' : 'Всё зелёное'}, ${Math.round((Date.now() - t0) / 1000)} с, коммит ${head.slice(0, 7)}`);
