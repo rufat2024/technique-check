@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS bond_code (bond TEXT PRIMARY KEY REFERENCES bond(id) 
 CREATE UNIQUE INDEX IF NOT EXISTS bond_code_hash ON bond_code (hash);
 CREATE TABLE IF NOT EXISTS bond_day (mid TEXT NOT NULL REFERENCES bond_who(mid) ON DELETE CASCADE, d TEXT NOT NULL, v INTEGER NOT NULL, PRIMARY KEY (mid, d));
 /* 6.33: сколько вопросов человек задал встроенному ИИ за сутки (UTC) и сколько нейронов это стоило; sid '*' — все вместе (src/aichat.js). Самих вопросов здесь нет */
+/* согласия на предложения встроенного ИИ: номер занимают до записи, поэтому повтор той же просьбы второй раз не запишется. ids: правки в ai_edits, NULL — ещё пишется */
+CREATE TABLE IF NOT EXISTS ai_do (sid TEXT NOT NULL, key TEXT NOT NULL, ts INTEGER NOT NULL, ids TEXT, PRIMARY KEY (sid, key));
 CREATE TABLE IF NOT EXISTS ai_use (day TEXT NOT NULL, sid TEXT NOT NULL, n INTEGER NOT NULL, neu REAL NOT NULL, PRIMARY KEY (day, sid));
 /* живой тренер и ученик (src/trainer.js): вид связи bond.kind = 'coach', здесь кто есть кто (coach, stud: аккаунты; NULL — приглашение ещё не принято) и что ученик открыл (share: JSON-массив разделов).
    trainer_msg: сообщения и комплексы, stud 1 — от ученика, cx: снимок комплекса, st: ответ ученика на него; живут 90 дней. trainer_look: когда тренер смотрел (k: l — список, c — карточка).

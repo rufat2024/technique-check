@@ -34,15 +34,16 @@ function recPic(R,sz){const ph=refPh(R.n),K=FR_KIND[R.kind||'d']||FR_KIND.d;retu
 /* шаг 1: выбор позиции из справочника. at — что уже известно о записи: приём ml, время t, черновик keep; идёт параметром до самой записи,
    поэтому закрытое окно ничего не оставляет следующей */
 let RECQ='';
-function recPick(at){const f=foodState();
+function recPick(at){at=at||{};const f=foodState();
  const list=()=>{let L;if(RECQ.trim())L=ffFind(RECQ,refAll(),{add:foodMyAdd});
   else{const seen=new Set(),out=[];const put=x=>{if(x&&!seen.has(fnorm(x.n))){seen.add(fnorm(x.n));out.push(x)}};f.star.forEach(s=>put(refGet(s.n)));{const hide=f.favHide||[];f.fav.filter(q=>!hide.includes(q.n)).slice(0,S.settings.favN||10).forEach(q=>put(refGet(q.n)||recRefOf({n:q.n,kcal:q.kcal,p:q.p,f:q.f,c:q.cb,g:q.g})))}refState().slice(0,20).forEach(x=>put(refGet(x.n)));L=out}
   const o=L.slice(0,40);o.soft=L.soft;return o};
  const tile=x=>`<button class="tl" data-rcp="${esc(x.n)}" style="--c:${(FR_KIND[x.kind]||FR_KIND.d)[2]};text-align:left;position:relative;display:flex;flex-direction:column;align-items:flex-start">${recPic(x,40)}<b style="display:block;font-size:15px;margin-top:6px;line-height:1.2">${refStarred(x.n)?'<span style="color:#f5a623">★</span> ':''}${esc(x.n)}</b><span class="mut xs" style="margin-top:auto;padding-top:4px">${num(x.k)} ккал ${x.auto?'на порцию':'на 100 '+(x.kind==='n'?'мл':'г')+foodPer(x.n)}</span></button>`;
  const draw=el=>{const L=list();el._L=L;el.querySelector('#rcpL').innerHTML=L.length?`${ffSoft(L)}<div class="tlg">${L.map(tile).join('')}</div>`:!RECQ.trim()?'':`<div class="mut sm" style="margin:12px 0">В справочнике такого нет. Добавь позицию, и она сразу попадёт в запись.</div>`;if(typeof artPass==='function')artPass()};
  sheet(`<h2>Что съел</h2><input id="rcpQ" placeholder="Поиск по справочнику" value="${esc(RECQ)}" autocomplete="off"><div class="mut xs" style="margin-top:6px">${RECQ?'':'Избранное, частое и твои позиции. Начни писать, чтобы искать по всему справочнику.'}</div><div id="rcpL"></div>
-  <button class="btn sec" id="rcpNew" style="margin-top:12px">＋ Новая позиция в справочник</button><button class="btn sec" data-close style="margin-top:10px">Отмена</button>`,el=>{draw(el);const q=el.querySelector('#rcpQ');
+  ${at.draft?'':'<button class="btn sec" id="rcpAi" style="margin-top:12px">💬 Описать словами</button>'}<button class="btn sec" id="rcpNew" style="margin-top:12px">＋ Новая позиция в справочник</button><button class="btn sec" data-close style="margin-top:10px">Отмена</button>`,el=>{draw(el);const q=el.querySelector('#rcpQ');
   q.oninput=()=>{RECQ=q.value;draw(el)};
+  /* еда словами (aifood.js): набранное в поиске идёт в поле, приём и время те же */const ai=el.querySelector('#rcpAi');if(ai)ai.onclick=()=>{const t=RECQ;RECQ='';afText('',FD,{ml:at.ml,t:at.t,draft:t})};
   el.querySelector('#rcpL').onclick=e=>{const b=e.target.closest('[data-rcp]');if(!b)return;const x=(el._L||[]).find(q=>q.n===b.dataset.rcp)||{n:b.dataset.rcp};RECQ='';foodEdit(-1,refGet(x.n)?{n:x.n}:Object.assign({},x),at)};
   el.querySelector('#rcpNew').onclick=()=>{FR.q=RECQ;const nx=n=>{RECQ='';foodEdit(-1,{n},at)};nx.back=()=>recPick(at);refEdit(null,nx)}})}
 /* шаг 2: запись (новая или правка). at.own — позиция из окна «Скопировать», at.draft — куда её вернуть, at.nm — новое имя после правки справочника */

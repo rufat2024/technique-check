@@ -284,12 +284,12 @@ export async function getVersion(env, sid, updated) {
 const EDITS_MAX = 1000, EDITS_SIZE = 10e6;
 export async function logAiEdit(env, sid, tool, ch) {
   try {
-    if (!ch || !ch.length) return;
+    if (!ch || !ch.length) return [];
     /* картинки в журнал не идут. Снимок еды, который ИИ посчитал, лежит рядом три дня: с ним отмена вернёт фото «на расчёт» */
     const pics = {}, cut = (x, k) => { if (!x || !x.data) return x; if (k) pics[k] = x.data; const o = { ...x, pic: 1 }; delete o.data; return o; };
     const L = ch.map(c => (c.t === 'sn' ? { ...c, b: cut(c.b, c.k), a: cut(c.a) } : c.t === 'ap' ? { ...c, b: cut(c.b), a: cut(c.a) } : c)), text = JSON.stringify(L);
     /* правка больше строки базы делится пополам: раньше она молча не записывалась, и отменить её было нельзя */
-    if (text.length > 6e5 && ch.length > 1) { const h = ch.length >> 1; await logAiEdit(env, sid, tool, ch.slice(0, h)); return logAiEdit(env, sid, tool, ch.slice(h)); }
+    if (text.length > 6e5 && ch.length > 1) { const h = ch.length >> 1; const A = await logAiEdit(env, sid, tool, ch.slice(0, h)); return A.concat(await logAiEdit(env, sid, tool, ch.slice(h))); }
     const now = Date.now(), r = await env.DB.prepare('INSERT INTO ai_edits (sid, ts, tool, changes, undone) VALUES (?, ?, ?, ?, 0)').bind(sid, now, tool, text).run(), id = r.meta.last_row_id;
     await env.DB.batch([
       env.DB.prepare('INSERT INTO ai_info (eid, sid, ts, n, size, lines, pics) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, sid, now, L.length, text.length, JSON.stringify(describe(L)), Object.keys(pics).length ? JSON.stringify(pics) : null),
@@ -298,14 +298,15 @@ export async function logAiEdit(env, sid, tool, ch) {
       env.DB.prepare(`DELETE FROM ai_edits WHERE sid = ? AND id IN (SELECT eid FROM (SELECT eid, SUM(size) OVER (ORDER BY eid DESC) AS s, ROW_NUMBER() OVER (ORDER BY eid DESC) AS k FROM ai_info WHERE sid = ?) WHERE s > ${EDITS_SIZE} OR k > ${EDITS_MAX})`).bind(sid, sid),
       env.DB.prepare('DELETE FROM ai_info WHERE sid = ? AND eid NOT IN (SELECT id FROM ai_edits WHERE sid = ?)').bind(sid, sid),
     ]);
-  } catch (e) { /* журнал не должен мешать записи */ }
+    return [id];
+  } catch (e) { return []; /* журнал не должен мешать записи */ }
 }
 /* список берёт готовые строки. У правок, записанных до 6.28, их нет: небольшие описываем на месте, тяжёлые (с фото внутри) не читаем */
 export async function listAiEdits(env, sid) {
   const r = await env.DB.prepare(`SELECT e.id AS id, e.ts AS ts, e.tool AS tool, e.undone AS undone, i.n AS n, i.lines AS lines, CASE WHEN i.eid IS NULL AND length(e.changes) < 100000 THEN e.changes END AS changes
     FROM ai_edits e LEFT JOIN ai_info i ON i.eid = e.id WHERE e.sid = ? ORDER BY e.ts DESC, e.id DESC LIMIT 100`).bind(sid).all();
   return ((r && r.results) || []).map(x => {
-    const o = { id: x.id, ts: x.ts, tool: x.tool, undone: !!x.undone }; if (x.lines) return { ...o, count: x.n, lines: JSON.parse(x.lines) };
+    const o = { id: x.id, ts: x.ts, tool: String(x.tool).replace(/^chat:.*/, 'chat'), undone: !!x.undone }; if (x.lines) return { ...o, count: x.n, lines: JSON.parse(x.lines) };
     const ch = x.changes ? JSON.parse(x.changes) : null; return { ...o, count: ch ? ch.length : 1, lines: ch ? describe(ch) : ['большая правка, подробности не показаны'] };
   });
 }
@@ -329,7 +330,7 @@ export async function nightly(env, now, sessionTtl) {
   await step('versions', () => lots(12, () => env.DB.prepare('DELETE FROM state_hist WHERE rowid IN (SELECT rowid FROM state_hist WHERE updated <= ? LIMIT 50)').bind(old).run()));
   await step('edits', () => lots(6, () => env.DB.prepare('DELETE FROM ai_edits WHERE id IN (SELECT id FROM ai_edits WHERE ts < ? LIMIT 200)').bind(old).run()));
   await step('info', async () => { await env.DB.prepare('UPDATE ai_info SET pics = NULL WHERE ts < ? AND pics IS NOT NULL').bind(now - PIC_DAYS * DAY).run(); return (await env.DB.prepare('DELETE FROM ai_info WHERE ts < ?').bind(old).run()).meta.changes; });
-  await step('chat', async () => (await env.DB.prepare('DELETE FROM ai_use WHERE day < ?').bind(new Date(now - 7 * DAY).toISOString().slice(0, 10)).run()).meta.changes); /* счётчики вопросов встроенному ИИ */
+  await step('chat', async () => (await env.DB.prepare('DELETE FROM ai_do WHERE ts < ?').bind(now - 7 * DAY).run(), await env.DB.prepare('DELETE FROM ai_use WHERE day < ?').bind(new Date(now - 7 * DAY).toISOString().slice(0, 10)).run()).meta.changes); /* счётчики вопросов встроенному ИИ */
   await step('log', async () => (await dtNightly(env, now)).meta.changes);
   await step('bonds', () => bondNightly(env, now));
   await step('sessions', async () => { const n = (await env.DB.prepare('DELETE FROM sessions WHERE created < ?').bind(now - sessionTtl).run()).meta.changes; await env.DB.prepare("DELETE FROM session_info WHERE hash NOT LIKE 'mcp:%' AND hash NOT IN (SELECT hash FROM sessions)").run(); return n; });

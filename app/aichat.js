@@ -3,15 +3,16 @@
    Экран «Спросить ИИ». Отвечает открытая модель на нашем же сервере (server/src/aichat.js, Cloudflare Workers AI), сводку данных собирает сервер по галочкам «Доступ ИИ».
    Комплекс и замена упражнения приходят предложением: меняется что-то, только когда человек нажал кнопку.
    История и согласие лежат в localStorage этого телефона: в S, а значит, и в аккаунт они не попадают. */
-const CH_KEY='nf-aichat',CH_KEEP=40,CH_Q=600;WIPE_LS.push(CH_KEY);
+/* CH_V: версия согласия. 6.34: ИИ может сам дочитать подробности открытых разделов и предлагать изменения, поэтому спрашиваем заново */
+const CH_V=2,CH_KEY='nf-aichat',CH_KEEP=40,CH_Q=600;WIPE_LS.push(CH_KEY);
 /* on: null — ещё не спрашивали, false — сервер ответил, что ИИ выключен; run: идущий запрос */
 const CH={own:null,ok:0,log:[],on:null,left:null,max:null,reset:0,run:null,err:null,draft:''};
 const chOwn=()=>!syncOn()?'':((S.sync.user&&S.sync.user.email)||'main').toLowerCase();
 /* переписка принадлежит аккаунту: под другим входом её не видно, новая запись её заменит */
-function chLoad(){const own=chOwn();if(CH.run&&CH.own===own)return;if(CH.run)chStop();let d=null;try{d=JSON.parse(localStorage.getItem(CH_KEY)||'null')}catch(e){}
- if(!d||d.own!==own||!own)d={};if(CH.own!==own){CH.on=CH.left=CH.max=CH.err=null;CH.draft=''}CH.own=own;CH.ok=+d.ok||0;
- CH.log=(Array.isArray(d.log)?d.log:[]).filter(m=>m&&(m.r==='u'||m.r==='a')&&typeof m.t==='string').slice(-CH_KEEP).map(m=>({r:m.r,t:m.t.slice(0,6000),cut:m.cut?1:0,hard:m.hard?1:0,p:chProp(m.p)}))}
-function chSave(){if(!CH.own||CH.own!==chOwn())return;try{localStorage.setItem(CH_KEY,JSON.stringify({own:CH.own,ok:CH.ok,log:CH.log.slice(-CH_KEEP)}))}catch(e){}}
+function chLoad(){const own=chOwn();/* ответ ещё идёт или предложение записывается: их итог придёт в эту же переписку */if(CH.own===own&&(CH.run||CH.log.some(m=>m.p&&m.p.busy)))return;if(CH.run)chStop();let d=null;try{d=JSON.parse(localStorage.getItem(CH_KEY)||'null')}catch(e){}
+ if(!d||d.own!==own||!own)d={};if(CH.own!==own){CH.on=CH.left=CH.max=CH.err=null;CH.draft=''}CH.own=own;CH.ok=d.v===CH_V?+d.ok||0:0;
+ CH.log=(Array.isArray(d.log)?d.log:[]).filter(m=>m&&(m.r==='u'||m.r==='a')&&typeof m.t==='string').slice(-CH_KEEP).map(m=>({r:m.r,t:m.t.slice(0,6000),cut:m.cut?1:0,hard:m.hard?1:0,no:typeof m.no==='string'?m.no.slice(0,300):'',p:chProp(m.p)}))}
+function chSave(){if(!CH.own||CH.own!==chOwn())return;try{localStorage.setItem(CH_KEY,JSON.stringify({own:CH.own,v:CH_V,ok:CH.ok,log:CH.log.slice(-CH_KEEP)}))}catch(e){}}
 
 /* ---------- текст модели: сначала esc, потом только жирный и списки ---------- */
 const chIn=s=>esc(s).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\*\*/g,'');
@@ -24,8 +25,8 @@ function chAsks(){const L=[],add=(i,t,k)=>L.push([i,t,k||'']),td=today(),done=wo
  if(pause)add('🌿','Как вернуться к тренировкам после паузы?');else if(soft)add('🌿','Какая нагрузка мне сейчас подходит?');else add('🏋',done?'Как лучше восстановиться после тренировки?':'Что сегодня тренировать?');
  if(eat){let low=false;try{const s=foodSum(),g=foodGoals();low=s.p<g.p*.8}catch(e){}add('🥗',low?'Чем добрать белок?':'Что съесть на ужин?')}
  try{const n=nightDay(td)||nightDay(dAgo(1));if(n&&n.min<SLEEP_LOW)add('🌙','Как лучше высыпаться?')}catch(e){}
- if(!pause&&!chRest()){add('📋','Собрать комплекс','cx');if(S.cx.some(c=>(c.items||[]).length))add('🔁','Заменить упражнение','swap')}
- add('📊','Разбери мою неделю');if(L.length<4)add('😴','Сколько отдыхать между тренировками?');return L.slice(0,6)}
+ if(!pause&&!chRest()){add('📋','Собрать комплекс','cx');if(S.cx.some(c=>(c.items||[]).length))add('🔁','Заменить упражнение','swap');add('🗓','План на неделю','week')}
+ add('📊','Разбери мою неделю');if(L.length<4)add('😴','Сколько отдыхать между тренировками?');return L.slice(0,7)}
 
 /* ---------- экран ---------- */
 function openChat(){if(!$('aich')){const d=document.createElement('div');d.className='full';d.id='aich';document.body.appendChild(d);d.addEventListener('click',chClick);
@@ -36,21 +37,22 @@ async function chState(){if(!syncOn())return;const own=CH.own;let r;try{r=await 
  if(!CH.run)chDraw()}
 const chDot=(ok,t)=>`<div class="chd"><span aria-hidden="true">${ok?'✓':'✕'}</span><span>${t}</span></div>`;
 /* что попадёт в сводку при нынешних галочках: тот же список разделов, что digest() на сервере */
-function chSees(){const nm=k=>/* ограничения уходят только с «Травмами и болезнями» */k==='inv'?'Инвентарь':SHARE[k]?SHARE[k][0]:shX(k)?shX(k)[1]:k,K=['profile','meas','plan','ex','hist','food','steps','sleep','hr','inv','med'].concat(['mood','cycle'].filter(shVis)),y=K.filter(shR).map(nm),n=K.filter(k=>!shR(k)).map(nm),low=L=>esc(L.join(', ').toLowerCase());
+function chSees(){const nm=k=>/* ограничения уходят только с «Травмами и болезнями» */k==='inv'?'Инвентарь':SHARE[k]?SHARE[k][0]:shX(k)?shX(k)[1]:k,K=['profile','meas','plan','ex','hist','food','steps','sleep','hr','spo2','inv','med','habits'].concat(['mood','cycle'].filter(shVis)),y=K.filter(shR).map(nm).concat(SET_W.some(q=>shR(q[0]))?['Настройки приложения']:[]),n=K.filter(k=>!shR(k)).map(nm),low=L=>esc(L.join(', ').toLowerCase());
  return(y.length?chDot(1,'<b>Уходит кратко:</b> '+low(y)):'')+(n.length?chDot(0,'<b>Закрыто для ИИ:</b> '+low(n)):'')+(n.length?'<p class="mut xs">Из закрытого ИИ получает только запрет без причины, например «не предлагать дефицит калорий».</p>':'')+chDot(0,'<b>Фото еды:</b> на снимки из «По фото» согласие отдельное, в чат они не попадают')+chDot(0,'<b>Не уходит никогда:</b> имя, почта, фото прогресса, раздел «Близость»')}
-const CH_ABOUT='<p>Отвечает программа, а не врач и не тренер. <b>Она ошибается</b>: важное проверяй, при боли и плохом самочувствии иди к врачу.</p><p>Вопрос, последние сообщения и краткая сводка твоих данных уходят на сервер NookFit и в Cloudflare Workers AI, где работает открытая модель. Cloudflare не обучает на них модели и не хранит их после ответа. Мы их тоже не храним.</p>';
-function chAgree(){return`<div class="card chc"><h2>Прежде чем спросить</h2>${CH_ABOUT}${chSees()}<p class="mut sm">История чата лежит только на этом телефоне. Сам ИИ ничего в приложении не меняет.</p><button class="btn" data-ch="ok">Понятно, начать</button><button class="btn sec" data-ch="share" style="margin-top:8px">Выбрать, что видно ИИ</button></div>`}
+const CH_ABOUT='<p>Отвечает программа, а не врач и не тренер. <b>Она ошибается</b>: важное проверяй, при боли и плохом самочувствии иди к врачу.</p><p>Вопрос, последние сообщения и краткая сводка твоих данных уходят на сервер NookFit и в Cloudflare Workers AI, где работает открытая модель. Cloudflare не обучает на них модели и не хранит их после ответа. Мы их тоже не храним. Если для ответа сводки мало, ИИ сам дочитает подробности, но только из открытых ему разделов.</p>';
+function chAgree(){return`<div class="card chc"><h2>Прежде чем спросить</h2>${CH_ABOUT}${chSees()}<p class="mut sm">История чата лежит только на этом телефоне. Сам ИИ ничего не меняет: он предлагает, а записывается только то, на что ты согласишься.</p><button class="btn" data-ch="ok">Понятно, начать</button><button class="btn sec" data-ch="share" style="margin-top:8px">Выбрать, что видно ИИ</button></div>`}
 const chOwnBtn='<button class="btn sec" data-ch="own" style="margin-top:10px">Спросить своего ИИ</button>';
-function chCard(m,i){const p=m.p;if(!p)return'';
- if(p.k==='cx'){const L=p.items.filter(x=>chOkEx(x.ex));return`<div class="card chc"><div class="mut xs">Предложение: новый комплекс</div><b class="cht">${esc(p.name)}</b><ol>${L.map(x=>`<li>${esc(EX(x.ex).n)} <span class="mut">${itemLine(chItem(x))}</span></li>`).join('')}</ol>${p.drop?`<div class="mut xs">Убрано неподходящих: ${num(p.drop)}</div>`:''}${p.st==='y'?'<div class="chd"><span>✓</span><span>Добавлено в «Комплексы»</span></div>'+(S.cx.some(c=>c.id===p.id)?`<button class="btn sec" data-ch="cx" data-i="${i}">Открыть комплекс</button>`:''):p.st==='n'?'<div class="mut sm">Не добавлено</div>':`<div class="mut xs">Вес подставлен по твоей истории. В расписание комплекс сам не встанет.</div><div class="grid2" style="margin-top:10px"><button class="btn sec" data-ch="no" data-i="${i}">Не надо</button><button class="btn" data-ch="yes" data-i="${i}">Добавить</button></div>`}</div>`}
+function chCard(m,i){const p=m.p;if(!p)return'';if(p.k==='act')return aaCard(m,i);
+ if(p.k==='cx'){const L=p.items.filter(x=>chOkEx(x.ex));return`<div class="card chc"><div class="mut xs">Предложение: новый комплекс</div><b class="cht">${esc(p.name)}</b><ol>${L.map(x=>`<li>${esc(EX(x.ex).n)} <span class="mut">${itemLine(chItem(x))}</span></li>`).join('')}</ol>${p.drop?`<div class="mut xs">Убрано неподходящих: ${num(p.drop)}</div>`:''}${p.st==='y'?'<div class="chd"><span>✓</span><span>Добавлено в «Комплексы»</span></div>'+(S.cx.some(c=>c.id===p.id)?`<button class="btn sec" data-ch="cx" data-i="${i}">Открыть комплекс</button>`:''):p.st==='n'?'<div class="mut sm">Не добавлено</div>':p.st==='r'?'<div class="mut sm">Прежний вариант</div>':`<div class="mut xs">Вес подставлен по твоей истории. В расписание комплекс сам не встанет.</div><div class="grid2" style="margin-top:10px"><button class="btn sec" data-ch="fix" data-i="${i}">Поправить</button><button class="btn sec" data-ch="no" data-i="${i}">Не надо</button></div><button class="btn" data-ch="yes" data-i="${i}" style="margin-top:8px">Добавить</button>`}</div>`}
  const c=S.cx.find(x=>x.id===p.cx),old=c&&c.items.find(x=>x.ex===p.from);
  return`<div class="card chc"><div class="mut xs">Предложение: замена${c?' в «'+esc(c.name)+'»':''}</div><div class="chd"><span class="mut">Было</span><span>${esc(EX(p.from).n)}${old?` <span class="mut">${itemLine(old)}</span>`:''}</span></div><div class="chd"><span class="mut">Станет</span><b>${esc(EX(p.ex).n)}${old?` <span class="mut">${itemLine(chSwapItem(old,p.ex))}</span>`:''}</b></div>${p.st==='y'?'<div class="chd"><span>✓</span><span>Заменено</span></div>':p.st==='n'?'<div class="mut sm">Оставлено как было</div>':old?`<div class="grid2" style="margin-top:10px"><button class="btn sec" data-ch="no" data-i="${i}">Не надо</button><button class="btn" data-ch="yes" data-i="${i}">Заменить</button></div>`:'<div class="mut sm">Этого упражнения в комплексе уже нет</div>'}</div>`}
-const chMsg=(m,i)=>m.r==='u'?`<div class="chu">${esc(m.t)}</div>`:`<div class="cha">${m.t?chMd(m.t):''}${m.cut?'<p class="mut xs">Ответ оборван</p>':''}${chCard(m,i)}</div>`;
+const chNow=r=>(r.t?chMd(r.t):'')+(r.step||!r.t?`<span class="mut">${esc(r.step||'Думаю')}…</span>`:'');
+const chMsg=(m,i)=>m.r==='u'?`<div class="chu">${esc(m.t)}</div>`:`<div class="cha">${m.t?chMd(m.t):''}${m.cut?'<p class="mut xs">Ответ оборван</p>':''}${m.no?`<div class="tip">${esc(m.no)}</div>`:''}${chCard(m,i)}</div>`;
 function chDraw(){const E=$('aich');if(!E||!E.classList.contains('on'))return;if(CH.own!==chOwn())chLoad();const on=syncOn(),need=on&&!CH.ok,open=on&&CH.ok&&CH.on!==false,foc=document.activeElement&&document.activeElement.id==='chQ',last=CH.log[CH.log.length-1];let b='';
  if(!on)b=`<div class="card chc"><h2>Нужен вход</h2><p>Встроенный ИИ отвечает по данным твоего аккаунта, поэтому сначала войди через Google.</p><button class="btn" data-ch="login">Войти</button></div>`;
  else if(CH.on===false)b=`<div class="card chc"><h2>Встроенный ИИ выключен</h2><p>Сервер сейчас на вопросы не отвечает. Можно спросить своего ИИ.</p>${chOwnBtn}</div>`+CH.log.map(chMsg).join('');
  else if(need)b=chAgree();
- else{b=(CH.log.length?CH.log.map(chMsg).join(''):`<div class="mut chh">Спроси про тренировки, питание или восстановление. Ответ учтёт твои записи.</div>`)+(CH.run?`<div class="cha" id="chNow">${CH.run.t?chMd(CH.run.t):'<span class="mut">Думаю…</span>'}</div>`:'')
+ else{b=(CH.log.length?CH.log.map(chMsg).join(''):`<div class="mut chh">Спроси про тренировки, питание или восстановление. Ещё могу собрать комплекс или план на неделю, поправить их, записать еду, замеры и покупки: сначала покажу, добавлю только с твоего согласия.</div>`)+(CH.run?`<div class="cha" id="chNow">${chNow(CH.run)}</div>`:'')
   +(CH.err?`<div class="card chc" role="alert"><p>${esc(CH.err.t)}</p>${CH.err.q?'<button class="btn sec" data-ch="again">Повторить</button>':''}${CH.err.own?chOwnBtn:''}</div>`:'');
   if(!CH.run)b+=`<div class="chq${CH.log.length?' chqr':''}">${chAsks().map((a,i)=>`<button class="chip" data-chq="${i}">${a[0]} ${a[1]}</button>`).join('')}</div>`}
  E.innerHTML=`<div class="topbar"><button class="ib" id="chBack" aria-label="Назад">←</button><h2 style="text-align:center">Спросить ИИ</h2>${on&&(CH.ok||CH.log.length)?'<button class="ib" data-ch="info" aria-label="О встроенном ИИ и данных">ⓘ</button>':'<span style="width:44px"></span>'}</div>
@@ -67,7 +69,7 @@ function chStop(){const r=CH.run;if(!r)return;r.stop=1;r.C.abort()}
 /* body: kind и его поля; q: что показать как сообщение человека */
 async function chSend(q,body,more){if(CH.run)return;q=String(q||'').trim().slice(0,CH_Q);if(!q)return;const b=Object.assign({kind:'ask',q},body);
  if(navigator.onLine===false){CH.draft=CH.draft||(b.kind==='ask'?q:'');CH.err={t:'Нет интернета. ИИ отвечает только со связью, вопрос не отправлен.'};chDraw();return}
- const run=CH.run={C:new AbortController(),t:'',stop:0},own=CH.own,prev=CH.log.filter(m=>m.t).slice(-6).map(m=>({r:m.r,t:m.t.slice(0,900)}));
+ const run=CH.run={C:new AbortController(),t:'',stop:0},own=CH.own,prev=CH.log.filter(m=>m.t).slice(-6).map(m=>Object.assign({r:m.r,t:m.t.slice(0,900)},aaPast(m)));if(b.kind==='ask'){b.acts=1;if(!b.ids&&!chRest()&&aaTopic(q))b.ids=chPool()}
  CH.err=null;CH.draft='';CH.log.push({r:'u',t:q});chSave();chDraw();
  const fail=(t,ownAi,again)=>{CH.err={t,own:!!ownAi,q:again?{q,body,more}:null}};let ans=null,dead=setTimeout(()=>run.C.abort(),90000);
  try{/* сводку сервер собирает из облака: сначала отдаём ему свежие записи */if(S.dirty)try{await Promise.race([chWait(push(),8000),new Promise(r=>run.C.signal.addEventListener('abort',r))])}catch(e){}
@@ -81,18 +83,18 @@ async function chSend(q,body,more){if(CH.run)return;q=String(q||'').trim().slice
    else fail(String(j.message||'Сервер ответил ошибкой '+r.status+'.').slice(0,300)+(r.status===429&&+j.reset>Date.now()?' Счёт обновится в '+hm(+j.reset)+'.':''),r.status===429||r.status===503,r.status!==429)}
   else{const D=new TextDecoder(),rd=r.body.getReader();let buf='',end=null,tick=0;
    for(;;){const{done,value}=await rd.read();if(done)break;clearTimeout(dead);dead=setTimeout(()=>run.C.abort(),45000);buf+=D.decode(value,{stream:true});const L=buf.split('\n');buf=L.pop();
-    for(const l of L){if(!l.startsWith('data:'))continue;let j;try{j=JSON.parse(l.slice(5))}catch(e){continue}if(typeof j.t==='string')run.t=(run.t+j.t).slice(0,6000);else if(j.end||j.err)end=j}
+    for(const l of L){if(!l.startsWith('data:'))continue;let j;try{j=JSON.parse(l.slice(5))}catch(e){continue}if(typeof j.t==='string'){run.step='';run.t=(run.t+j.t).slice(0,6000)}else if(typeof j.step==='string')run.step=j.step.slice(0,60);else if(Array.isArray(j.acts))run.acts=j.acts;else if(typeof j.no==='string')run.no=j.no.slice(0,300);else if(j.end||j.err)end=j}
     if(!tick)tick=setTimeout(()=>{tick=0;chLive(run)},60)}
    clearTimeout(tick);if(own!==CH.own)return;if(end&&end.left!=null)CH.left=+end.left||0;
-   if(run.t)ans={r:'a',t:run.t,cut:!end||end.err||end.cut?1:0,hard:end&&end.hard?1:0};else fail(String((end&&end.message)||'ИИ не ответил. Попробуй ещё раз.').slice(0,300),1,1)}
+   const p=run.acts&&chProp({k:'act',acts:run.acts,fresh:1,q});if(run.acts&&!p)run.no=AA_BAD;/* отказ хранится отдельно от ответа: модели в следующем вопросе он не уходит */if(run.t||p||run.no)ans={r:'a',t:run.t||(p?'Вот что предлагаю.':''),no:run.no||'',cut:!end||end.err||end.cut?1:0,hard:end&&end.hard?1:0,p};else fail(String((end&&end.message)||'ИИ не ответил. Попробуй ещё раз.').slice(0,300),1,1)}
  }catch(e){if(own!==CH.own)return;if(run.t)ans={r:'a',t:run.t,cut:1};else if(run.stop){/* остановлено до ответа */CH.log.pop();if(b.kind==='ask')CH.draft=q}else fail(run.C.signal.aborted?'ИИ слишком долго молчит. Попробуй позже.':'Нет связи с сервером. Проверь интернет и повтори.',0,1);if(run.stop)chState()}
- finally{clearTimeout(dead);if(CH.run===run){CH.run=null;if(own===CH.own){if(ans)CH.log.push(ans);chSave()}chDraw()}}}
+ finally{clearTimeout(dead);if(CH.run===run){CH.run=null;if(own===CH.own){if(ans){if(ans.p&&ans.p.k!=='swap')aaStale();CH.log.push(ans)}chSave()}chDraw()}}}
 /* пока идёт поток, меняем только сам ответ; список едет вниз, если человек не отлистал его вверх */
-function chLive(run){const n=$('chNow'),l=$('chL');if(!n||CH.run!==run||!run.t)return;const low=l.scrollHeight-l.scrollTop-l.clientHeight<80;n.innerHTML=chMd(run.t);if(low)l.scrollTop=l.scrollHeight}
+function chLive(run){const n=$('chNow'),l=$('chL');if(!n||CH.run!==run||!(run.t||run.step))return;const low=l.scrollHeight-l.scrollTop-l.clientHeight<80;n.innerHTML=chNow(run);if(low)l.scrollTop=l.scrollHeight}
 
 /* ---------- комплекс и замена ---------- */
 /* предложение из ответа сервера или из истории: только известные поля, числа в границах */
-function chProp(p){if(!p||typeof p!=='object')return null;const n=(v,a,b,d)=>{v=Math.round(+v);return v>=a&&v<=b?v:d},s=(v,m)=>typeof v==='string'?v.slice(0,m):'',st=p.st==='y'||p.st==='n'?p.st:'';
+function chProp(p){if(!p||typeof p!=='object')return null;if(p.k==='act')return aaProp(p,p.fresh,p.q);const n=(v,a,b,d)=>{v=Math.round(+v);return v>=a&&v<=b?v:d},s=(v,m)=>typeof v==='string'?v.slice(0,m):'',st=p.st==='y'||p.st==='n'||p.st==='r'?p.st:'';
  if(p.k==='cx'){const had=new Set(),A=Array.isArray(p.items)?p.items:[],items=A.filter(x=>x&&chOkEx(x.ex)&&!had.has(x.ex)&&had.add(x.ex)).slice(0,10).map(x=>({ex:x.ex,sets:n(x.sets,1,10,3),reps:n(x.reps,1,600,12),rest:n(x.rest,0,600,60)}));if(items.length<(st?1:2))return null;
   return{k:'cx',name:s(p.name,40)||'Комплекс от ИИ',why:s(p.why,300),items,drop:n(p.drop,0,99,0)+(st?0:A.length-items.length),st,id:s(p.id,20)}}
  if(p.k==='swap'&&typeof p.cx==='string'&&typeof p.from==='string'&&chOkEx(p.ex))return{k:'swap',cx:p.cx,from:p.from,ex:p.ex,why:s(p.why,300),st};return null}
@@ -112,7 +114,7 @@ function chSwap(cid,ex){const c=S.cx.find(x=>x.id===cid),E=EX(ex);if(!c)return;c
 function chSwapPick(){const td=S.week[dow()],L=S.cx.filter(c=>(c.items||[]).length).sort((a,b)=>(b.id===td)-(a.id===td));
  sheet(`<h2>Что заменить?</h2>${L.map(c=>`<h3 style="margin:14px 0 4px">${esc(c.name)}${c.id===td?' <span class="mut xs">сегодня</span>':''}</h3>${c.items.map(i=>`<button class="srow" data-sw="${esc(i.ex)}" data-c="${esc(c.id)}" style="width:100%;text-align:left;min-height:44px"><span class="sp">${esc(EX(i.ex).n)}</span><span class="mut">›</span></button>`).join('')}`).join('')}<button class="btn sec" data-close style="margin-top:12px">Отмена</button>`,el=>{el.onclick=e=>{const b=e.target.closest('[data-sw]');if(!b)return;closeSheet();chSwap(b.dataset.c,b.dataset.sw)}})}
 /* применяем только по кнопке и по тому, что есть сейчас: комплекс могли удалить или поменять */
-function chApply(i){const m=CH.log[i],p=m&&m.p;if(!p||p.st)return;
+function chApply(i){const m=CH.log[i],p=m&&m.p;if(!p||p.st)return;if(p.k==='act')return aaApply(i);
  if(p.k==='cx'){const items=p.items.filter(x=>chOkEx(x.ex)).map(chItem);if(!items.length){toast('Этих упражнений больше нет');return}p.id=uid();S.cx.push({id:p.id,name:p.name,user:true,ai:true,items});toast('Комплекс добавлен')}
  else{const c=S.cx.find(x=>x.id===p.cx),k=c?c.items.findIndex(x=>x.ex===p.from):-1;if(k<0||!chOkEx(p.ex)||c.items.some(x=>x.ex===p.ex)){toast('Комплекс уже изменился, замену нужно спросить заново');chDraw();return}c.items[k]=chSwapItem(c.items[k],p.ex);toast('Упражнение заменено')}
  p.st='y';save();chSave();chDraw()}
@@ -126,14 +128,15 @@ function chShare(){closeSheet();closeFull('aich');meGrp='cloud';show('me');setTi
 /* прежний способ: Claude, ChatGPT и другие приложения с готовыми просьбами */
 function chOther(){sheet(`<h2>Свой ИИ</h2><div class="mut sm">Просьба откроется в твоём приложении. Чтобы оно видело записи, подключи его в «Облако и ИИ».</div>${chAsks0()}<button class="btn sec" data-close style="margin-top:14px">Закрыть</button>`)}
 function chClick(e){let b;if(e.target.closest('#chBack')){closeFull('aich');return}
- if((b=e.target.closest('[data-chq]'))){const a=chAsks()[+b.dataset.chq];if(!a)return;if(a[2]==='cx')chMake();else if(a[2]==='swap')chSwapPick();else chSend(a[1]);return}
+ if((b=e.target.closest('[data-chq]'))){const a=chAsks()[+b.dataset.chq];if(!a)return;if(a[2]==='cx')chMake();else if(a[2]==='swap')chSwapPick();else if(a[2]==='week')aaWish('week');else chSend(a[1]);return}
  if(!(b=e.target.closest('[data-ch]')))return;const k=b.dataset.ch,i=+b.dataset.i;
  if(k==='ok'){CH.ok=Date.now();chSave();chDraw()}else if(k==='share')chShare();else if(k==='own')chOther();else if(k==='info')chInfo();else if(k==='stop')chStop();
  else if(k==='login'){(async()=>{if(await googleLogin()){chLoad();chDraw();chState()}})()}
  else if(k==='again'){const x=CH.err&&CH.err.q;if(!x)return;const l=CH.log[CH.log.length-1];if(l&&l.r==='u')CH.log.pop();chSend(x.q,x.body,x.more)}
  else if(k==='yes')chApply(i);else if(k==='no'){const m=CH.log[i];if(m&&m.p&&!m.p.st){m.p.st='n';chSave();chDraw()}}
- else if(k==='cx'){const m=CH.log[i];if(m&&m.p)editCx(m.p.id)}
- else if(k==='send'){const q=CH.draft.trim();if(!q){toast('Напиши вопрос');return}/* «собери комплекс» словами — то же, что кнопка */if(/^(собери|составь|сделай|придумай)[а-яё]*\s.{0,40}(комплекс|тренировк)/i.test(q))chMake(q);else chSend(q)}}
+ else if(k==='cx'){const m=CH.log[i];if(m&&m.p)editCx(m.p.k==='act'?m.p.made:m.p.id)}else if(k==='undo')aaUndo(i);
+ else if(k==='fix'){const n=$('chQ');if(n){n.placeholder='Например: без жима';n.focus();const c=b.closest('.chc');setTimeout(()=>{if(c&&c.isConnected)c.scrollIntoView({block:'start'})},250)}}
+ else if(k==='send'){const q=CH.draft.trim();if(!q){toast('Напиши вопрос');return}/* «собери комплекс» словами — то же, что кнопка */if(aaWord(q))return;if(/^(собери|составь)[а-яё]*\s.{0,40}(комплекс|тренировк)/i.test(q)&&!/недел|план|распис|дн(я|ей|ям)|четыр|пять|\d|короч|легч|сложн|длинн|назван|замен|вместо/i.test(q)&&!aaNamed(q)&&aaWait()<0)chMake(q);else chSend(q)}}
 
 /* стёрли телефон или удалили аккаунт: переписки не остаётся и в памяти, идущий ответ её не вернёт */
 function chForget(){chStop();CH.own=null;CH.ok=0;CH.log=[];CH.err=null;CH.draft='';try{localStorage.removeItem(CH_KEY)}catch(e){}}

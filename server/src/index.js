@@ -60,6 +60,7 @@ class ConflictError extends Error { constructor() { super('conflict'); this.conf
 /* сжатие и пределы размера в pack.js */
 const BASE = new WeakMap(), ORIG = new WeakMap(); /* ORIG: текст состояния, каким его прочитали (для журнала правок ИИ) */
 async function loadState(env) {
+  if (env.HOLD) return { state: env.HOLD, updated: BASE.get(env.HOLD) || 0 }; /* несколько действий подряд идут по одному состоянию (runActs) */
   const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind(env.SID || 'main').first();
   if (!row) return { state: null, updated: 0 };
   const text = unpack(row.json), state = safeParse(text); if (state && typeof state === 'object') { state.updated = row.updated; BASE.set(state, row.updated); ORIG.set(state, text); }
@@ -99,6 +100,7 @@ async function writeState(env, state, base, src, text, part = {}) {
 /* запись из MCP: поверх той версии, которую инструмент прочитал; каждая правка ИИ попадает в журнал с отменой (5.32) */
 async function saveState(env, state) {
   if (!(env.TOOL in ARGS)) throw new Error('У инструмента ' + env.TOOL + ' нет проверки полей: добавь его в check.js.');
+  if (env.HOLD) return;
   let before = null; try { before = ORIG.has(state) ? safeParse(ORIG.get(state)) : null; } catch (e) {}
   const ch = before ? stampChanges(state, before, Date.now()) : [];
   await writeState(env, state, BASE.has(state) ? BASE.get(state) : 0, 'ai:' + (env.TOOL || ''));
@@ -345,7 +347,7 @@ async function callTool(env, name, a = {}) {
     case 'save_complex': {
       const items = cleanItems(s, a.items); s.cx = s.cx || []; const nm = a.name || ''; let c = a.id && s.cx.find(x => x.id === a.id);
       if (!nm && !c) throw new Error('name: нужно название комплекса (1–60 символов)');
-      if (c) { c.name = nm || c.name; c.items = items; } else { c = { id: uid(), name: nm, user: true, items }; s.cx.push(c); }
+      if (c) { c.name = nm || c.name; c.items = items; /* комплекс из плана поправлен по просьбе человека: он теперь свой, следующий план его не удалит */if (c.gen) { delete c.gen; c.user = true; } } else { c = { id: uid(), name: nm, user: true, items }; s.cx.push(c); }
       /* круговая: все упражнения по кругу, отдых после круга; без поля circuit пометка комплекса не меняется */
       if (a.circuit === true) { c.circ = 1; c.circR = a.round_rest != null ? a.round_rest : c.circR || 90; } else if (a.circuit === false) { delete c.circ; }
       await saveState(env, s); return { ok: true, id: c.id, name: c.name };
@@ -395,7 +397,7 @@ async function callTool(env, name, a = {}) {
       s.week[d] = a.complex_id || null; await saveState(env, s); return { ok: true, schedule: complexesView(s).schedule };
     }
     case 'get_food_reference': { need('food'); const f = s.food || {}; const KN = { p: 'product', d: 'dish', n: 'drink' };
-      return { my_items: (f.ref || []).map(x => (x.auto ? { name: x.n, kind: KN[x.kind] || undefined, kcal_per_serving: x.k, protein_g: x.p, fat_g: x.f, carbs_g: x.c, fiber_g: x.fb ?? undefined, sugar_g: x.sg ?? undefined, salt_g: x.sl ?? undefined, note: 'вес порции неизвестен, значения на одну порцию' } : { name: x.n, kind: KN[x.kind] || undefined, kcal_100: x.k, protein_100: x.p, fat_100: x.f, carbs_100: x.c, fiber_100: x.fb ?? undefined, sugar_100: x.sg ?? undefined, salt_100: x.sl ?? undefined, portion_g: x.g, barcode: x.bc || undefined, recipe: Array.isArray(x.rc) && x.rc.length ? { ingredients: x.rc.map(q => ({ name: q.n, grams: q.g })), cooked_weight_g: x.out, portions: x.por } : undefined })), shopping_list: (f.shop || []).filter(x => x && !x.del).map(x => ({ name: x.n, amount: x.g ? x.g + (x.dr ? ' мл' : ' г') : (x.q || undefined), bought: !!x.done })), calorie_norm_by_weight: f.adapt && f.adapt.calc && f.adapt.calc.tdee ? { real_expenditure_kcal: f.adapt.calc.tdee, avg_intake_kcal: f.adapt.calc.avg, weight_change_kg_per_week: f.adapt.calc.wk, accepted_norm_kcal: f.adapt.kcal || undefined, suggested_norm_kcal: f.adapt.sug || undefined, computed: f.adapt.d } : undefined, favorites: (f.star || []).map(x => x.t === 'p' && (f.ref || []).some(r => r.auto && lowRu(r.n) === lowRu(x.n)) ? { name: x.n, kcal_per_serving: x.k, protein_g: x.p, fat_g: x.f, carbs_g: x.c } : x.t === 'p' ? { name: x.n, kcal_100: x.k, protein_100: x.p, fat_100: x.f, carbs_100: x.c, portion_g: x.g } : { name: x.n, kcal_per_serving: x.kcal, protein_g: x.p, fat_g: x.f, carbs_g: x.c, grams: x.g }), frequent: (f.fav || []).slice(0, 30).map(x => ({ name: x.n, kcal_per_serving: x.kcal, protein_g: x.p, fat_g: x.f, carbs_g: x.cb, times: x.c })) }; }
+      return { my_items: (f.ref || []).map(x => (x.auto ? { name: x.n, kind: KN[x.kind] || undefined, kcal_per_serving: x.k, protein_g: x.p, fat_g: x.f, carbs_g: x.c, fiber_g: x.fb ?? undefined, sugar_g: x.sg ?? undefined, salt_g: x.sl ?? undefined, note: 'вес порции неизвестен, значения на одну порцию' } : { name: x.n, kind: KN[x.kind] || undefined, kcal_100: x.k, protein_100: x.p, fat_100: x.f, carbs_100: x.c, fiber_100: x.fb ?? undefined, sugar_100: x.sg ?? undefined, salt_100: x.sl ?? undefined, portion_g: x.g, barcode: x.bc || undefined, recipe: Array.isArray(x.rc) && x.rc.length ? { ingredients: x.rc.map(q => ({ name: q.n, grams: q.g })), cooked_weight_g: x.out, portions: x.por } : undefined })), shopping_list: (f.shop || []).filter(x => x && !x.del).map(x => ({ name: x.n, amount: x.g ? x.g + (x.dr ? ' мл' : ' г') : (x.q || undefined), bought: !!x.done })), calorie_norm_by_weight: /* расчёт по весу: закрыты замеры — закрыт и он */sh.meas && f.adapt && f.adapt.calc && f.adapt.calc.tdee ? { real_expenditure_kcal: f.adapt.calc.tdee, avg_intake_kcal: f.adapt.calc.avg, weight_change_kg_per_week: f.adapt.calc.wk, accepted_norm_kcal: f.adapt.kcal || undefined, suggested_norm_kcal: f.adapt.sug || undefined, computed: f.adapt.d } : undefined, favorites: (f.star || []).map(x => x.t === 'p' && (f.ref || []).some(r => r.auto && lowRu(r.n) === lowRu(x.n)) ? { name: x.n, kcal_per_serving: x.k, protein_g: x.p, fat_g: x.f, carbs_g: x.c } : x.t === 'p' ? { name: x.n, kcal_100: x.k, protein_100: x.p, fat_100: x.f, carbs_100: x.c, portion_g: x.g } : { name: x.n, kcal_per_serving: x.kcal, protein_g: x.p, fat_g: x.f, carbs_g: x.c, grams: x.g }), frequent: (f.fav || []).slice(0, 30).map(x => ({ name: x.n, kcal_per_serving: x.kcal, protein_g: x.p, fat_g: x.f, carbs_g: x.cb, times: x.c })) }; }
     case 'update_shopping_list': { need('food'); const f = s.food = s.food || {}; f.shop = Array.isArray(f.shop) ? f.shop : []; const nrm = (t) => String(t).toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim(); const now = Date.now(); const live = () => f.shop.filter(x => x && !x.del);
       let added = 0, marked = 0, removed = 0;
       for (const it of a.add || []) { const n = it.name; if (n.length < 2) continue; let x = live().find(z => !z.done && nrm(z.n) === nrm(n)); if (!x) { x = { id: 'ai' + now.toString(36) + Math.floor(Math.random() * 1e6), n }; f.shop.unshift(x); added++; } if (it.amount) { x.q = it.amount; delete x.g; } x.ts = now; x.ai = 1; }
@@ -564,6 +566,27 @@ async function callTool(env, name, a = {}) {
     }
   }
   throw new Error('Неизвестный инструмент ' + name);
+}
+/* 6.34: предложение встроенного ИИ целиком: все действия по одному состоянию, одна запись и одна строка в «Правках ИИ», поэтому и отмена одна.
+   Ошибка в любом действии — не записано ничего. dry: только проверить */
+/* номер предложения: claim занимает его до записи. Ответ: 'new' — пишем мы; список правок — уже записано; 'wait' — пишет другой запрос. Запрос оборвался на полпути (номер старше минуты) — смотрим в журнал правок */
+const DO = { async look(env, key) { const r = await env.DB.prepare('SELECT ids, ts FROM ai_do WHERE sid = ? AND key = ?').bind(env.SID || 'main', key).first(); if (!r) return null; if (r.ids) return JSON.parse(r.ids); if (r.ts > Date.now() - 6e4) return 'wait';
+  const e = await env.DB.prepare('SELECT id FROM ai_edits WHERE sid = ? AND tool = ? ORDER BY id').bind(env.SID || 'main', 'chat:' + key).all(), L = ((e && e.results) || []).map(x => x.id); if (L.length) { await DO.done(env, key, L); return L; } await DO.free(env, key); return null; },
+async claim(env, key) { for (let n = 0; n < 12; n++) { const was = await DO.look(env, key); if (Array.isArray(was)) return was; if (!was && (await env.DB.prepare('INSERT INTO ai_do (sid, key, ts) VALUES (?, ?, ?) ON CONFLICT(sid, key) DO NOTHING').bind(env.SID || 'main', key, Date.now()).run()).meta.changes === 1) return 'new'; await new Promise(q => setTimeout(q, 250)); } return 'wait'; },
+done: (env, key, ids) => env.DB.prepare('UPDATE ai_do SET ids = ? WHERE sid = ? AND key = ?').bind(JSON.stringify(ids), env.SID || 'main', key).run(),
+free: (env, key) => env.DB.prepare('DELETE FROM ai_do WHERE sid = ? AND key = ? AND ids IS NULL').bind(env.SID || 'main', key).run() };
+async function runActs(env, acts, { dry, key } = {}) {
+  for (let n = 0; ; n++) {
+    const { state } = await loadState(env); if (!state) throw new Error('В аккаунте пока нет данных.'); const before = safeParse(ORIG.get(state)), e = Object.create(env), out = []; e.HOLD = state;
+    for (const a of acts) { e.TOOL = a.tool; const r = await callTool(e, a.tool, a.args); 
+      /* часть отклонена или пропущена: на карточке обещано всё, поэтому не пишем ничего */
+      const why = r && [].concat(r.rejected || [], r.skipped_why || []); if (r && (r.ok === false || why.length || r.skipped)) throw new Error(why.length ? why.join(' ') : 'часть записей повторяет то, что уже есть, или с неверными датами.'); out.push(r);
+      /* дни правленого комплекса это полный список: с остальных он уходит */
+      if (a.days && a.args.id) for (let d = 0; d < 7; d++) if ((state.week || {})[d] === r.id && !a.days.includes(d)) { e.TOOL = 'set_schedule'; await callTool(e, 'set_schedule', { day: d, complex_id: null }); }
+      for (const d of a.days || []) { e.TOOL = 'set_schedule'; await callTool(e, 'set_schedule', { day: d, complex_id: r.id }); } }
+    if (dry) return { out }; const ch = stampChanges(state, before, Date.now()); if (!ch.length) return { out, ids: [] };
+    try { const { updated } = await writeState(env, state, BASE.get(state), 'ai:chat'); return { out, updated, ids: await logAiEdit(env, env.SID || 'main', key ? 'chat:' + key : 'chat', ch) }; } catch (x) { if (!x.conflict || n >= 4) throw x; }
+  }
 }
 async function mcp(req, env) {
   if (req.method === 'GET') return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'POST', ...CORS } });
@@ -826,7 +849,7 @@ async function route(req, env, ctx) {
   /* удаление аккаунта со всеми данными: обязательное право пользователя */
   if (url.pathname === '/api/account' && req.method === 'DELETE' && who.sub) {
     /* одной транзакцией: сбой посередине раньше стирал вход, а копии оставлял, и повторить было нельзя */
-    await top.DB.batch(wipeHist(top, who.sid).concat(linkWipe(top, who.sid), trainerWipe(top, who.sid), bondWipe(top, who.sid), chatWipe(top, who.sid), top.DB.prepare('DELETE FROM state WHERE id IN (?, ?)').bind(who.sid, who.sid + ':th'), ['session_info', 'sessions', 'users'].map(t => top.DB.prepare(`DELETE FROM ${t} WHERE sub = ?`).bind(who.sub)))); return json({ ok: true });
+    await top.DB.batch(wipeHist(top, who.sid).concat(linkWipe(top, who.sid), trainerWipe(top, who.sid), bondWipe(top, who.sid), ...chatWipe(top, who.sid), top.DB.prepare('DELETE FROM state WHERE id IN (?, ?)').bind(who.sid, who.sid + ':th'), ['session_info', 'sessions', 'users'].map(t => top.DB.prepare(`DELETE FROM ${t} WHERE sub = ?`).bind(who.sub)))); return json({ ok: true });
   }
   if (url.pathname.startsWith('/api/cxlink')) { const r = await linkMine(url, req, top, who.sid, LK); if (r) return r; }
   const dt = url.searchParams.get('dt') === '1'; /* телефон умеет обмен частями (6.29); прежние версии получают прежние ответы */
@@ -863,7 +886,7 @@ async function route(req, env, ctx) {
       try { await saveTh(env, th); const kept = keys.filter(k => th[k]); return json({ ok: true, saved: kept.length, keys: kept, count: Object.keys(th).length }); } catch (e) { if (!e.conflict || i >= 5) throw e; } } }
   if (url.pathname === '/api/ai' && req.method === 'POST') return ai(req, env);
   /* 6.33: встроенный ИИ (aichat.js) */
-  if (url.pathname === '/api/chat' && (req.method === 'POST' || req.method === 'GET')) { const r = chat(req, env, who.sid, { json, CORS, EXMAP, loadState, ymdIn, exOf, recovery, lifeOpen, moodOut, restOut, progView, cleanItems });
+  if (url.pathname === '/api/chat' && (req.method === 'POST' || req.method === 'GET')) { const r = chat(req, env, who.sid, { json, CORS, EXMAP, loadState, ymdIn, exOf, recovery, lifeOpen, moodOut, restOut, progView, cleanItems, callTool, runActs, DO, allow, hold: p => { if (ctx && ctx.waitUntil) ctx.waitUntil(p.catch(() => {})); } });
     /* человек нажал «Отменить»: Cloudflare бросил бы запрос на полпути, и в счёте осталась бы верхняя оценка вместо настоящего расхода */
     if (ctx && ctx.waitUntil) ctx.waitUntil(r.catch(() => {})); return r; }
   return json({ error: 'not_found' }, 404);

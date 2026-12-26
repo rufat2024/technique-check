@@ -926,9 +926,9 @@ await test('Источник: выбор приложения, что брать
  ok(/Не подключено/.test(await pg.textContent('#srcCard')),'список приложений');
  await pg.click('#srcCard [data-srcset=hc]');ok(await pg.textContent('#stg .topbar h2')==='Health Connect','нет экрана источника');await pg.click('#stBack');ok(await pg.isVisible('#srcCard [data-srcset=hc]')&&await pg.textContent('#stg .topbar h2')==='Сторонние данные','«Назад» не к списку');
  /* то же в шторке: мастер и устройства */
- await ev(pg,()=>{window.AF=0;srcPick(()=>AF++)});await pg.click('#sheetIn [data-srcp=hc]');await pg.click('#sheetIn [data-srck=weight]');await pg.click('#sheetIn [data-srca=go]');await pg.waitForFunction(()=>S.health.on&&S.health.read>0&&!hcBusy);
+ await ev(pg,()=>{window.SRC_DONE=0;srcPick(()=>SRC_DONE++)});await pg.click('#sheetIn [data-srcp=hc]');await pg.click('#sheetIn [data-srck=weight]');await pg.click('#sheetIn [data-srca=go]');await pg.waitForFunction(()=>S.health.on&&S.health.read>0&&!hcBusy);
  let r=await ev(pg,()=>({rq:RQ,rd:RD,m:S.meas.length,st:hlToday().steps}));ok(!r.rq.includes('weight')&&!r.rq.includes('bodyFat')&&r.rq.includes('steps'),'запрошено лишнее: '+r.rq);ok(!r.rd.includes('weight')&&!r.m&&r.st===2919,'вес прочитан: '+JSON.stringify(r));
- await pg.waitForFunction(()=>AF===1);await pg.click('#srcCard [data-srcset=hc]');
+ await pg.waitForFunction(()=>SRC_DONE===1);await pg.click('#srcCard [data-srcset=hc]');
  /* выключили шаги: прежние остаются */
  await pg.click('#srcPage [data-srck=steps]');await ev(pg,async()=>{RD=[];await hcSync(false,true)});r=await ev(pg,()=>({rd:RD,st:hlToday().steps}));ok(!r.rd.includes('steps')&&r.st===2919,'шаги: '+JSON.stringify(r));
  /* включили вес: пришёл сразу */
