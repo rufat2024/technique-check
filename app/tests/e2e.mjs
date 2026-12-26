@@ -2963,7 +2963,7 @@ await test('Картинки 6.00: анимация нового упражне�
  const cat={fmt:1,v:{food:'aaaaaaaaaaa1',ex:'bbbbbbbbbbb1',cx:'ccccccccccc1'},items:{food:[],cx:[],ex:[mk('zz_one','Первое новое'),mk('zz_two','Второе новое'),{...mk('zz_evil','Без обещания'),an:0}]}};
  let hits=[],off=false;const webp=fs.readFileSync(path.join(ROOT,'app/img/an/squat.webp'));
  await pg.route('https://podhod.rufat2005.workers.dev/**',rt=>{const u=new URL(rt.request().url());if(u.pathname==='/api/cat')return rt.fulfill({contentType:'application/json',body:JSON.stringify(u.searchParams.get('get')==='1'?cat:{fmt:1,v:cat.v})});return rt.fulfill({contentType:'application/json',body:'{"rel":null}'})});
- await pg.route('https://nookfit.app/**',rt=>{const u=rt.request().url();hits.push(u);if(off)return rt.abort();rt.fulfill({contentType:'image/webp',headers:{'Access-Control-Allow-Origin':'*'},body:webp})});
+ await pg.route('https://raw.githubusercontent.com/**',rt=>rt.abort());await pg.route('https://nookfit.app/**',rt=>{const u=rt.request().url();hits.push(u);if(off)return rt.abort();rt.fulfill({contentType:'image/webp',headers:{'Access-Control-Allow-Origin':'*'},body:webp})});
  const shown=async()=>{await pg.waitForTimeout(700);return ev(pg,()=>{const im=document.querySelector('#exAnim img');return im?{src:im.getAttribute('src').slice(0,5),w:im.naturalWidth,vis:im.style.visibility}:null})};
  await ev(pg,()=>catCheck(true));ok(await ev(pg,()=>EX('zz_one').n==='Первое новое'&&EX_ANI.has('zz_one')&&!EX_ANI.has('zz_evil')),'справочник не отметил анимацию нового упражнения');
  await ev(pg,()=>openEx('zz_one'));let a=await shown();ok(a&&a.src==='blob:'&&a.w>0&&a.vis!=='hidden','анимация не подгрузилась: '+JSON.stringify(a));
@@ -2994,7 +2994,7 @@ await test('Кадры 6.16: в списках у упражнения с ани
 await test('Анимации 6.04: в приложении их нет — свои качаются заранее, чужие при открытии, в списках неподвижный кадр',async pg=>{
  let hits=[];const webp=fs.readFileSync(path.join(ROOT,'app/img/an/squat.webp'));const idOf=u=>u.split('/img/an/')[1].replace('.webp','');
  await pg.route('**/app/img/an/**',rt=>rt.fulfill({status:404,body:''}));
- await pg.route('https://nookfit.app/**',rt=>{hits.push(rt.request().url());rt.fulfill({contentType:'image/webp',headers:{'Access-Control-Allow-Origin':'*'},body:webp})});
+ await pg.route('https://raw.githubusercontent.com/**',rt=>rt.abort());await pg.route('https://nookfit.app/**',rt=>{hits.push(rt.request().url());rt.fulfill({contentType:'image/webp',headers:{'Access-Control-Allow-Origin':'*'},body:webp})});
  await pg.reload();await pg.waitForTimeout(900);await ev(pg,()=>mediaPrefetch(0));await pg.waitForTimeout(2500);
  const mine=await ev(pg,()=>[...mediaMine()].filter(id=>EX_ANI.has(id)));ok(mine.length>2,'в демо нет своих комплексов с анимациями');
  const got=new Set(hits.map(idOf));ok(mine.every(id=>got.has(id)),'не все анимации своих комплексов скачаны заранее: '+mine.filter(id=>!got.has(id)));ok([...got].every(id=>mine.includes(id)),'заранее скачано лишнее: '+[...got].filter(id=>!mine.includes(id)));

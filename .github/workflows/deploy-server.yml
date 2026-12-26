@@ -15,7 +15,7 @@ jobs:
     uses: ./.github/workflows/tests.yml
   deploy:
     needs: tests # сервер, справочники и картинки уходят людям только после тестов приложения и сервера
-    if: always() && needs.tests.result == 'success' && github.ref == 'refs/heads/main' # always(): см. apk-podhod.yml
+    if: ${{ !cancelled() && needs.tests.result == 'success' && github.ref == 'refs/heads/main' }} # см. apk-podhod.yml
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

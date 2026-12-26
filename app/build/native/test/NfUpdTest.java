@@ -18,7 +18,9 @@ public class NfUpdTest {
         assertFalse(NfUpd.urlOk("https://nookfit.app/apk/podhod-develop.apk"));
         assertFalse(NfUpd.urlOk("https://nookfit.app/apk/podhod-230.apk?x=1"));
         assertFalse(NfUpd.urlOk("https://nookfit.app/apk/podhod-230/../x.apk"));
-        assertFalse(NfUpd.urlOk("https://github.com/rufat2024/technique-check/releases/download/podhod-230/podhod.apk"));
+        assertTrue(NfUpd.urlOk("https://github.com/rufat2024/technique-check/releases/download/podhod-230/podhod.apk"));
+        assertFalse(NfUpd.urlOk("https://github.com/other/technique-check/releases/download/podhod-230/podhod.apk"));
+        assertFalse(NfUpd.urlOk("https://github.com/rufat2024/technique-check/releases/download/podhod-230/../x/podhod.apk"));
         assertFalse(NfUpd.urlOk("https://evil.example/podhod.apk"));
     }
 

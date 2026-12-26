@@ -110,6 +110,8 @@ public class NfUpdatePlugin extends Plugin {
         job = new Thread(() -> {
             File f = file();
             HttpURLConnection c = null;
+            JSObject r = null;
+            String err = null;
             try {
                 f.delete();
                 c = (HttpURLConnection) new URL(url).openConnection();
@@ -142,16 +144,19 @@ public class NfUpdatePlugin extends Plugin {
                 if (!NfUpd.hex(md.digest()).equals(sha)) throw new Exception("hash");
                 String bad = check(f);
                 if (bad != null) throw new Exception(bad);
-                JSObject r = new JSObject();
+                r = new JSObject();
                 r.put("size", done);
-                call.resolve(r);
             } catch (Exception e) {
                 f.delete();
-                call.reject(NfUpd.errCode(e.getMessage()));
+                r = null;
+                /* отменили, пока сервер молчал: это отмена, а не «нет связи» */
+                err = stop ? "cancel" : NfUpd.errCode(e.getMessage());
             } finally {
                 if (c != null) c.disconnect();
                 job = null;
             }
+            /* отвечаем последним: приложение сразу просит запасной адрес, и к этому времени место уже свободно */
+            if (r != null) call.resolve(r); else call.reject(err == null ? "net" : err);
         });
         job.start();
     }

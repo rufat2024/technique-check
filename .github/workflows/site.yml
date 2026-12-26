@@ -1,16 +1,17 @@
 name: Site
 # Страницы сайта nookfit.app без новой сборки APK. Лежащие на сайте сборки site/build.mjs скачивает с него же и кладёт обратно.
-# Картинки и политика меняются вместе с приложением и уходят с его сборкой (apk-podhod.yml)
+# Картинки уходят сразу: справочник сервера может назвать их раньше, чем соберётся APK. Политика меняется вместе с приложением (apk-podhod.yml)
 on:
   push:
     branches: [main]
-    paths: ['site/pages/**', '.github/workflows/site.yml']
+    paths: ['site/pages/**', 'app/img/**', '.github/workflows/site.yml']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency: # та же очередь, что у сборки APK
   group: site
   cancel-in-progress: false
+  queue: max
 jobs:
   site:
     if: github.ref == 'refs/heads/main'
