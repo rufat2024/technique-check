@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 const K = { bug: 'ошибка', idea: 'предложение', ask: 'вопрос', other: 'другое' }, LAB = { bug: 'bug', idea: 'enhancement', ask: 'question' }, RX = /^Обращение №(\d+):/;
 export const issueOf = x => { const n = Math.floor(+x.n), ver = /^\d{1,3}(\.\d{1,3}){1,2}$/.test(x.ver) ? x.ver : 'не указана', k = Object.hasOwn(K, x.kind) ? K[x.kind] : K.other;
-  return { label: Object.hasOwn(LAB, x.kind) ? LAB[x.kind] : '', title: `Обращение №${n}: ${k}`, body: `Вид: ${k}\nВерсия приложения: ${ver}\nОтладка: ${x.log ? 'приложена' : 'нет'}\n\nТекст и отладку видит только владелец в приложении: Аккаунт → Написать в поддержку → Обращения людей, №${n}. Здесь их нет намеренно.` }; };
+  return { label: Object.hasOwn(LAB, x.kind) ? LAB[x.kind] : '', title: `Обращение №${n}: ${k}`, body: `Вид: ${k}\nВерсия приложения: ${ver}\nОтладка: ${x.log ? 'приложена' : 'нет'}\n\nТекст и отладку видит только владелец в приложении: Аккаунт → Помощь → Написать в поддержку → Обращения людей, №${n}. Здесь их нет намеренно.` }; };
 /* api(path, body?) → ответ сервера; gh: { list() → [{number,title,state}], create({title,body,label}) → номер, close(номер) } */
 export async function run(api, gh) {
   const items = (await api('/api/support/feed')).items || [], done = { made: 0, closed: 0, solved: 0, failed: 0 }; if (!items.length) return done;

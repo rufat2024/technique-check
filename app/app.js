@@ -706,7 +706,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='hist')return S.hist.length?woTotal()+' '+plur(woTotal(),'тренировка','тренировки','тренировок')+' · серия '+streaks().cur+' нед':'пока пусто';
  if(g==='inv')return invSummary()+(S.med.limits.length?' · беречь: '+S.med.limits.map(k=>LIMITS[k][0].toLowerCase()).join(', '):'');
  if(g==='cloud')return syncOn()?'подключено':'вход, синхронизация, свой ИИ';
- if(g==='data')return'копии, таблица, корзина';if(g==='help')return'справка, сообщить о проблеме';
+ if(g==='data')return'копии, таблица, корзина';if(g==='help')return typeof supNews==='function'&&supNews()||'справка, написать в поддержку';
  if(g==='dev'){const L=devList();return L.length?L.slice(0,2).map(x=>[x.brand,x.model].filter(Boolean).join(' ')||'устройство').join(', ')+(L.length>2?' и ещё '+(L.length-2):''):'браслет, часы, весы, датчик'}
  if(g==='src'){const a=typeof SRC!=='undefined'?SRC.filter(s=>s.on()):[];return a.length?a.map(s=>s.n).join(', '):'сон, шаги, пульс из других приложений'}}catch(e){}return''}
 function meOpen(g){meGrp=g;/* снимки рисуются только в открытом разделе */if(g==='photo'||g==='all')renderPhotos();const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
