@@ -5,7 +5,7 @@ const I=(n,g,o)=>({n,base:'',g,raw:false,k:130,p:3,f:.3,c:28,sure:3,oil:false,..
 /* /api/chat отвечает по window.FX: st — GET, r — [код, тело], hold — ответ не приходит, net — нет связи, slow — ждёт GO(); FX.log — что ушло. ok: 1 — согласие на текст, 'chat' — только на чат */
 const page=async(o={})=>{const srv={state:null,updated:4,puts:[]},pg=await real({at:NOW,demo:1});await SRVR(pg,srv);
  await ev(pg,a=>{S.food={};S.sync=a.login===false?{}:{url:SERVER,token:'t'.repeat(48),base:4,at:Date.now(),google:true,user:{email:'a@example.com',name:'Аня'}};S.dirty=false;clearTimeout(pushT);persist();
-  if(a.ok==='chat')localStorage.setItem('nf-aichat',JSON.stringify({own:'a@example.com',v:2,ok:5,log:[]}));else if(a.ok)localStorage.setItem('nf-aifood',JSON.stringify({own:'a@example.com',ok:0,okt:5}));
+  if(a.ok==='chat')localStorage.setItem('nf-aichat',JSON.stringify({own:'a@example.com',v:3,ok:5,log:[]}));else if(a.ok)localStorage.setItem('nf-aifood',JSON.stringify({own:'a@example.com',ok:0,okt:5}));
   const X=window.FX={log:[],st:[200,{on:true,left:12,max:15,reset:Date.now()+36e5,food:{left:7,max:8}}],r:[200,{left:11,food:{kind:'none',items:[]}}]},f0=window.fetch;
   window.fetch=async(u,q)=>{if(!String(u).endsWith('/api/chat'))return f0(u,q);const js=(c,b)=>new Response(JSON.stringify(b),{status:c,headers:{'Content-Type':'application/json'}});if(X.net)throw new Error('нет связи');if(!q||q.method!=='POST')return js(...X.st);
    X.log.push(JSON.parse(q.body));if(X.hold)await new Promise((_,no)=>q.signal.addEventListener('abort',()=>{X.aborted=1;no(new DOMException('x','AbortError'))}));if(X.slow)await new Promise(r=>{window.GO=r});return js(...X.r)};FD=today();show('eat')},{login:o.login,ok:o.ok});return pg};

@@ -43,7 +43,7 @@ function demoDefaults(){
       c('c3','Становая и бицепс',[{ex:'deadlift',sets:3,reps:10,w:30,rest:120,step:2.5},{ex:'curl',sets:3,reps:12,w:12,rest:75,step:1}]),
       c('c4','Велотренажёр',[{ex:'bike',sets:1,reps:35,w:0,rest:0}])],
   week:{0:'c1',1:'c4',2:'c2',3:'c4',4:'c3',5:'c4',6:null},
-  hist:[],meas:[],fav:[],recent:[],custom:[],exg:[],notes:{},flags:{ach:[]},active:null,recOv:{},sync:{url:'',token:'',base:0},updated:0,
+  hist:[],meas:[],fav:[],recent:[],custom:[],exg:[],habG:[],notes:{},flags:{ach:[]},active:null,recOv:{},sync:{url:'',token:'',base:0},updated:0,
   settings:{sound:true,vibro:true,voice:false,rest:90,theme:'light',accent:'#bf8068',skin:'sandS',awake:true,duck:'duck',camSet:false,camDelay:5,rate:true,quickSet:true,warm:true,cool:true,remind:{on:false,time:'18:00'},goalWeight:null}}}
 let S=load();
 const BOOT_EMPTY=!localStorage.getItem(KEY);
@@ -236,7 +236,7 @@ document.querySelectorAll('.full,.sheet').forEach(WIN.watch);
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='6.34';
+const APP_VER='6.35';
 function sheet(html,onReady){ASK_R=null;sheetGone();{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -519,7 +519,7 @@ function renderCxe(){const c=cxEdit;
  $('cxe').innerHTML=`<div class="topbar"><button class="ib" id="cxeBack">←</button><h2>Комплекс</h2><button class="ib" id="cxeDel" title="Удалить">🗑</button></div><div class="wrap" style="padding-top:0">
  <input id="cxeName" value="${esc(c.name)}" style="font-size:20px;font-weight:700">
  ${c.items.length?cxCard(c,{noTh:1}):''}
- <div class="card">${c.items.length?c.items.map((i,k)=>{const E=EX(i.ex);return`<div class="exr"><div class="th">${thumb(E)}</div><div class="sp" data-it="${k}" style="cursor:pointer"><h3>${esc(E.n)}${invLimMark(E)}</h3><div class="mut sm">${itemLine(i)}${kindOf(E)==='reps'?' · отдых '+i.rest+' с':''}</div></div><button class="ib" data-sw="${k}" title="Заменить на аналог">⇄</button><div class="ord"><button data-up="${k}">▲</button><button data-dn="${k}">▼</button></div><button class="ib" data-rm="${k}">✕</button></div>`}).join(''):'<div class="mut" style="text-align:center;padding:20px 0">Добавь упражнения</div>'}</div>
+ <div class="card">${c.items.length?c.items.map((i,k)=>{const E=EX(i.ex);return`<div class="exr">${exTh(E)}<div class="sp" data-it="${k}" style="cursor:pointer"><h3>${esc(E.n)}${invLimMark(E)}</h3><div class="mut sm">${itemLine(i)}${kindOf(E)==='reps'?' · отдых '+i.rest+' с':''}</div></div><button class="ib" data-sw="${k}" title="Заменить на аналог">⇄</button><div class="ord"><button data-up="${k}">▲</button><button data-dn="${k}">▼</button></div><button class="ib" data-rm="${k}">✕</button></div>`}).join(''):'<div class="mut" style="text-align:center;padding:20px 0">Добавь упражнения</div>'}</div>
  <button class="btn out" id="cxeAdd">+ Добавить упражнение</button>
  <button class="btn" id="cxeStart" style="margin-top:10px" ${c.items.length?'':'disabled'}>▶ Начать</button></div>`;
  $('cxeBack').onclick=()=>{c.name=$('cxeName').value.trim()||'Без названия';/* пустой комплекс не оставляем */if(!c.items.length){S.cx=S.cx.filter(x=>x!==c);for(const d in S.week)if(S.week[d]===c.id)S.week[d]=null;toast('Пустой комплекс не сохранён')}save();closeFull('cxe')};
@@ -534,6 +534,14 @@ function renderCxe(){const c=cxEdit;
   else if(t.dataset.up!=null){const k=+t.dataset.up;if(k>0){[c.items[k-1],c.items[k]]=[c.items[k],c.items[k-1]];save();renderCxe()}}
   else if(t.dataset.dn!=null){const k=+t.dataset.dn;if(k<c.items.length-1){[c.items[k+1],c.items[k]]=[c.items[k],c.items[k+1]];save();renderCxe()}}
   else if(t.dataset.it!=null)editItem(c.items[+t.dataset.it],renderCxe)})}
+/* 6.35: в редакторе комплекса, при добавлении и замене нажатие на картинку показывает анимацию: понятно, что за упражнение. Остальная строка работает как раньше */
+const exTh=e=>`<div class="th thp" data-exi="${esc(e.id)}" role="button" tabindex="0" aria-label="${esc(e.n)}: показать анимацию">${thumb(e)}</div>`;
+function exPeek(id){const E=EX(id),K=new Set(E.m||[]);if(E.gone){toast('Этого упражнения больше нет');return}const ani=EX_ANI.has(E.id),ph=exPh(E);
+ sheet(`<h2>${esc(E.n)}</h2><div class="demo" id="exPk">${ph?`<img src="${ph}" alt="" style="width:100%">`:E.t==='act'?`<div class="acbig">${actIc(E)}</div>`:ani?`<img class="exani" src="img/an/${E.id}.webp" style="background-image:url(img/at/${E.id}.webp)" alt="">`:EX_ART.has(E.id)?artAnim(E):''}</div>
+ ${K.size?`<div class="mut sm">${esc([...K].map(m=>MUS[m]?MUS[m].n:'').filter(Boolean).join(', '))}</div>`:''}${E.tips&&E.tips[0]?`<div class="sm" style="margin-top:6px">${esc(E.tips[0])}</div>`:''}
+ <div class="grid2" style="margin-top:14px"><button class="btn sec" id="exMore">Подробнее</button><button class="btn" data-close>Закрыть</button></div>`,el=>{el.querySelector('#exMore').onclick=()=>{closeSheet();openEx(id)};const b=el.querySelector('#exPk');if(!b.firstElementChild){const sv=b.appendChild(document.createElementNS('http://www.w3.org/2000/svg','svg'));sv.setAttribute('viewBox','0 -12 200 200');cancelAnimationFrame(animRaf);animate(sv,E)}})}
+/* ловим раньше списка: там нажатие на строку отмечает упражнение */
+{const f=e=>{const b=e.target.closest&&e.target.closest('[data-exi]');if(!b||e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();e.stopPropagation();exPeek(b.dataset.exi)};document.addEventListener('click',f,true);document.addEventListener('keydown',f,true)}
 function lastWeight(id){const e=lastFor(id);return e?e.pg?e.pg.w:topW(e.sets.map(s=>s.w||0)):0}
 function newItem(id){const E=EX(id);const k=kindOf(E);if(k==='cardio')return{ex:id,sets:1,reps:30,w:0,rest:0};if(E.t==='stretch')return{ex:id,sets:id==='s_vacuum'?3:2,reps:id==='s_vacuum'?15:30,w:0,rest:id==='s_vacuum'?30:10};if(k==='time')return{ex:id,sets:3,reps:{n_handstand:20,n_lsit:15,n_hang:20}[id]||40,w:0,rest:45};
  if(isAsst(E))return{ex:id,sets:3,reps:8,w:lastFor(id)?lastWeight(id):asstStart(),rest:S.settings.rest||90,step:5};
@@ -553,7 +561,7 @@ function editItem(i,done){const E=EX(i.ex);const k=kindOf(E);
 /* ================= УПРАЖНЕНИЯ ================= */
 const LF={q:'',fav:false,t:[],eq:[],m:[]};
 function libFilter(list,f){const L=list.filter(e=>(!f.fav||S.fav.includes(e.id))&&(!f.own||e.custom)&&(!f.mine||eqOk(e))&&(!f.t.length||f.t.includes(e.t))&&(!(f.eq.length||(f.mc||[]).length)||e.eq.some(x=>f.eq.includes(x))||(f.mc||[]).includes(e.mc))&&(!f.m.length||e.m.concat(e.m2||[]).some(x=>f.m.includes(x))));return libQt(f.q).length?libRank(L,f.q):L}
-function libRow(e,pickSel){return`<div class="exr" data-ex="${e.id}" ${pickSel?'data-pk="'+e.id+'"':''} style="cursor:pointer"><div class="th">${thumb(e)}</div><div class="sp"><h3>${esc(e.n)}</h3><div class="mut sm">${esc(mnames(e))}</div><div style="margin-top:3px">${lvl(e.lv)} <span class="mut xs">${esc(eqNames(e).join(', '))}</span>${e.custom?' <span class="xs myxt">своё</span>':''}${invLimit(e).length?' <span class="xs" style="color:var(--warn)">⚠ '+invLimit(e).join(', ').toLowerCase()+'</span>':''}</div></div>${pickSel?`<span class="chk ${pickSel.has(e.id)?'on':''}">${pickSel.has(e.id)?'✓':''}</span>`:''}<button class="star ${S.fav.includes(e.id)?'on':''}" data-fav="${e.id}">★</button></div>`}
+function libRow(e,pickSel){return`<div class="exr" data-ex="${e.id}" ${pickSel?'data-pk="'+e.id+'"':''} style="cursor:pointer">${pickSel?exTh(e):`<div class="th">${thumb(e)}</div>`}<div class="sp"><h3>${esc(e.n)}</h3><div class="mut sm">${esc(mnames(e))}</div><div style="margin-top:3px">${lvl(e.lv)} <span class="mut xs">${esc(eqNames(e).join(', '))}</span>${e.custom?' <span class="xs myxt">своё</span>':''}${invLimit(e).length?' <span class="xs" style="color:var(--warn)">⚠ '+invLimit(e).join(', ').toLowerCase()+'</span>':''}</div></div>${pickSel?`<span class="chk ${pickSel.has(e.id)?'on':''}">${pickSel.has(e.id)?'✓':''}</span>`:''}<button class="star ${S.fav.includes(e.id)?'on':''}" data-fav="${e.id}">★</button></div>`}
 /* выбранный фильтр называет себя («Грудь +2»), крестик снимает только его */
 function libControls(f){const nm=(k,v)=>k==='t'?TYPES[v]:k==='eq'?EQUIP[v]||MACH[v]:(MUS[v]||{}).n;const lb=(k,d)=>{const L=k==='eq'?f.eq.concat(f.mc||[]):f[k];return L.length?`${esc(String(nm(k,L[0])||d))}${L.length>1?' +'+(L.length-1):''} <span data-fx="${k}" style="margin-left:2px;opacity:.75">×</span>`:d};
  return`<div class="row" style="margin:10px 0"><input class="lq" placeholder="Найти: «попа дома», «спина гантели»" value="${esc(f.q)}"><button class="star ${f.fav?'on':''}" data-ff>★</button></div>
@@ -698,7 +706,7 @@ function meSub(g){try{if(g==='health'){const R=healthReport();return R.ready?'г
  if(g==='hist')return S.hist.length?woTotal()+' '+plur(woTotal(),'тренировка','тренировки','тренировок')+' · серия '+streaks().cur+' нед':'пока пусто';
  if(g==='inv')return invSummary()+(S.med.limits.length?' · беречь: '+S.med.limits.map(k=>LIMITS[k][0].toLowerCase()).join(', '):'');
  if(g==='cloud')return syncOn()?'подключено':'вход, синхронизация, свой ИИ';
- if(g==='data')return'копии, таблица, корзина';if(g==='help')return'справка, сообщить о проблеме';
+ if(g==='data')return'копии, таблица, корзина';if(g==='help')return typeof supNews==='function'&&supNews()||'справка, написать в поддержку';
  if(g==='dev'){const L=devList();return L.length?L.slice(0,2).map(x=>[x.brand,x.model].filter(Boolean).join(' ')||'устройство').join(', ')+(L.length>2?' и ещё '+(L.length-2):''):'браслет, часы, весы, датчик'}
  if(g==='src'){const a=typeof SRC!=='undefined'?SRC.filter(s=>s.on()):[];return a.length?a.map(s=>s.n).join(', '):'сон, шаги, пульс из других приложений'}}catch(e){}return''}
 function meOpen(g){meGrp=g;/* снимки рисуются только в открытом разделе */if(g==='photo'||g==='all')renderPhotos();const v=$('v-me');v.querySelectorAll('[data-grp]').forEach(e=>e.classList.toggle('hidden',g==='all'?false:e.dataset.grp!==(g||'menu')));
@@ -1397,21 +1405,21 @@ async function api(path,opt={}){return netJson(apiUrl(path),{...opt,headers:{'Au
 function forServer(){saveFlush();const o=clone(S);delete o.sync;delete o.active;delete o.dirty;delete o.photos;delete o._rv;delete o.rev;
  if(S.share.photos&&typeof PH!=='undefined'&&PH.list.length)o.photos=PH.list.slice(-12).map(p=>({id:p.id,date:p.date,pose:p.pose,data:p.small||p.data}));return o}
 /* личные разделы и отладка: ИИ получает их только по этим галочкам; [ключ, название, пояснение, раздел должен быть включён, включено по умолчанию] */
-const SHARE_X=[['ex','Свои упражнения','упражнения, которые добавил ты или ИИ','',1],['habits','Привычки','полезные и вредные привычки по дням за 30 дней','',1],['mood','Самочувствие','записи настроения и заметки; ИИ может добавлять','mood',0],['cycle','Цикл','периоды, симптомы, отметки по дням; ИИ может дописать историю месячных','cycle',0],['intimW','Близость','записи раздела; ИИ может добавлять по твоей просьбе','intim',0],['dbg','Журнал отладки','события и ошибки приложения, если ты отправил журнал в облако','',1]];
+const SHARE_X=[['ex','Свои упражнения','упражнения, которые добавил ты или ИИ','',1],['habits','Привычки','полезные и вредные привычки по дням за 30 дней','',1],['mood','Самочувствие','записи настроения и заметки; ИИ может добавлять','mood',0],['cycle','Цикл','периоды, симптомы, отметки по дням; ИИ может дописать историю месячных','cycle',0],['intimN','Близость: ИИ NookFit','дата, время, вид, счёт, оценка и длительность, без заметок; добавляет только с твоего согласия','intim',0],['intimW','Близость: свой ИИ по MCP','все записи раздела вместе с заметками; может добавлять по твоей просьбе','intim',0],['dbg','Журнал отладки','события и ошибки приложения, если ты отправил журнал в облако','',1]];
 /* доступ ИИ по группам: у каждого пункта и у группы два тумблера, «Читать» и «Менять» (w_<ключ>); тумблер группы ставит или снимает всё в группе */
 const SET_W=[['set_wo','тренировки'],['set_cam','камеры'],['set_voice','голоса'],['set_rem','напоминаний'],['set_look','внешнего вида'],['set_prof','профиля и целей'],['set_food','питания'],['set_life','личных разделов'],['set_dev','устройств']];
 const SHARE_RO=['spo2','med','photos','dbg'];
-const SHARE_G=[['Тренировки',['hist','plan','ex','inv','set_wo','set_cam','set_voice']],['Здоровье и тело',['meas','steps','sleep','hr','spo2','med','photos','set_dev']],['Питание',['food','set_food']],['Профиль',['profile','set_prof']],['Личное',['habits','mood','cycle','intimW','set_life']],['Приложение',['set_rem','set_look','dbg']]];
+const SHARE_G=[['Тренировки',['hist','plan','ex','inv','set_wo','set_cam','set_voice']],['Здоровье и тело',['meas','steps','sleep','hr','spo2','med','photos','set_dev']],['Питание',['food','set_food']],['Профиль',['profile','set_prof']],['Личное',['habits','mood','cycle','intimN','intimW','set_life']],['Приложение',['set_rem','set_look','dbg']]];
 const shX=k=>SHARE_X.find(q=>q[0]===k);
 /* строка личного раздела видна, пока раздел включён, и всегда, если доступ к нему почему-то остался: иначе его не снять */
-const shVis=k=>{const x=shX(k);return!x||!x[3]||!!(S.settings.mods&&S.settings.mods[x[3]])||!!S.share[k]||!!S.share['w_'+k]};
+const shVis=k=>{const x=shX(k);if(k==='intimN'&&+S.profile.age>0&&+S.profile.age<18)return false;/* до 18 лет закрыто всегда, norm.js снимает и галочку */return!x||!x[3]||!!(S.settings.mods&&S.settings.mods[x[3]])||!!S.share[k]||!!S.share['w_'+k]};
 const shR=k=>{const x=shX(k);return x&&x[4]?S.share[k]!==false:!!S.share[k]};
 const shCanW=k=>!SHARE_RO.includes(k);
 const shW=k=>!!S.share['w_'+k];
 function shSetR(k,v){const x=shX(k);S.share[k]=x&&x[4]?(v?true:false):!!v;if(!v&&shCanW(k))S.share['w_'+k]=false}
 function shSetW(k,v){if(!shCanW(k))return;S.share['w_'+k]=!!v;if(v)shSetR(k,true)}
 /* один раз: запись по пунктам берёт старое общее «Разрешить ИИ менять данные» (у личных разделов — их галочку) */
-const shWd=k=>k.startsWith('set_')||k==='ex'?false:/* свои упражнения: «Менять» включает сам пользователь (Rufat, 23.12) */['mood','cycle','intimW'].includes(k)?shR(k):S.share.edit!==false;
+const shWd=k=>k.startsWith('set_')||k==='ex'?false:/* свои упражнения: «Менять» включает сам пользователь (Rufat, 23.12) */['mood','cycle','intimN','intimW'].includes(k)?shR(k):S.share.edit!==false;
 function shMig(){let ch=0;SHARE_G.forEach(g=>g[1].forEach(k=>{if(shCanW(k)&&S.share['w_'+k]===undefined){S.share['w_'+k]=shWd(k);ch=1}}));if(ch)save()}
 /* возврат копии: доступ, который сейчас снят, копия обратно не открывает; снятое в копии тоже остаётся снятым */
 function shKeep(from){const o=Object.assign({},from);SHARE_G.forEach(g=>g[1].forEach(k=>{const w='w_'+k,r=shR(k);if(!r)o[k]=false;if(shCanW(k)&&!(r&&(S.share[w]===undefined?shWd(k):S.share[w])))o[w]=false}));if(S.share.edit===false)o.edit=false;return o}

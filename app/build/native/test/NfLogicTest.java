@@ -1,5 +1,6 @@
 package com.rufat.podhod;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -32,6 +33,18 @@ public class NfLogicTest {
         assertEquals(1851, NfLogic.num(Double.valueOf(1850.5), 0));
         assertEquals(250, NfLogic.num(null, 250));
         assertEquals(Integer.MAX_VALUE, NfLogic.num(Long.valueOf(1790000000000L), 0));
+    }
+
+    @Test public void floatWindowCountsByItself() {
+        long t = 1790000000000L; long[] e = { t + 300000, t + 360000, t + 480000 }; String[] n = { "Разминка", "Быстро 1/1", "Спокойно" };
+        assertArrayEquals(new String[] { "Разминка", "8:00", "Этап 1 из 3 · ещё 5:00" }, NfLogic.plan(t, e, n, "", "Сверх плана", t));
+        assertArrayEquals(new String[] { "Быстро 1/1", "3:00", "Этап 2 из 3 · ещё 1:00" }, NfLogic.plan(t + 300000, e, n, "", "Сверх плана", t));
+        assertArrayEquals(new String[] { "Спокойно", "0:01", "Этап 3 из 3 · ещё 0:01" }, NfLogic.plan(t + 479500, e, n, "", "Сверх плана", t));
+        assertArrayEquals(new String[] { "Сверх плана", "+1:05", "всего 9:05" }, NfLogic.plan(t + 545000, e, n, "", "Сверх плана", t));
+        assertArrayEquals(new String[] { "Отдых", "0:45", "дальше: Присед" }, NfLogic.plan(t, new long[] { t + 45000 }, new String[] { "Отдых" }, "дальше: Присед", "Пора дальше", 0));
+        assertArrayEquals(new String[] { "Пора дальше", "+0:03", "дальше: Присед" }, NfLogic.plan(t + 48000, new long[] { t + 45000 }, new String[] { "Отдых" }, "дальше: Присед", "Пора дальше", 0));
+        assertEquals("60:00", NfLogic.clock(3600));
+        assertEquals("0:00", NfLogic.clock(-5));
     }
 
     @Test public void widgetActionOnce() {

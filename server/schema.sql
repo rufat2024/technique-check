@@ -52,3 +52,7 @@ CREATE INDEX IF NOT EXISTS trainer_look_ts ON trainer_look (ts);
 CREATE TABLE IF NOT EXISTS trainer_ban (id TEXT PRIMARY KEY, sid TEXT NOT NULL, who TEXT NOT NULL, name TEXT NOT NULL, ts INTEGER NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS trainer_ban_pair ON trainer_ban (sid, who);
 CREATE INDEX IF NOT EXISTS trainer_ban_who ON trainer_ban (who);
+/* 6.35: сообщения в техподдержку (src/support.js). text, log и ans в шифре. cid — номер от телефона: повтор отправки не создаёт второе сообщение */
+CREATE TABLE IF NOT EXISTS support (n INTEGER PRIMARY KEY AUTOINCREMENT, sid TEXT NOT NULL, cid TEXT NOT NULL, ts INTEGER NOT NULL, kind TEXT NOT NULL, ver TEXT NOT NULL, text TEXT NOT NULL, log TEXT, ans TEXT, st TEXT NOT NULL, seen INTEGER NOT NULL, issue INTEGER, gh INTEGER NOT NULL, dt INTEGER);
+CREATE UNIQUE INDEX IF NOT EXISTS support_cid ON support (sid, cid);
+CREATE INDEX IF NOT EXISTS support_ts ON support (ts);

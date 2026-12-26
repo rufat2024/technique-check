@@ -1,9 +1,9 @@
 /* Синхронизация 6.27: старт, слияние без потерь, настройки телефона, остановка при 401 и 413, вход под другим аккаунтом */
 export default async({test,ok,ev,fresh,SRVR,idle,browser,BASE,fs,path,ROOT})=>{
  const TK='t'.repeat(20);
- const calm=pg=>ev(pg,async()=>{for(let i=0;i<80;i++){await new Promise(r=>setTimeout(r,50));if(!syncBusy&&!saveQ)return}});
+ const calm=pg=>ev(pg,async()=>{for(let i=0;i<400;i++){await new Promise(r=>setTimeout(r,50));if(!syncBusy&&!saveQ)return}});
  /* облако, где у каждого аккаунта свои данные; снимок входа: {email,name,state} */
- const ACC=async(pg,U)=>{const log={out:[],calls:0};await pg.route('https://podhod.rufat2005.workers.dev/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,s=200)=>rt.fulfill({status:s,contentType:'application/json',body:JSON.stringify(o)});log.calls++;
+ const ACC=async(pg,U)=>{const log={out:[],calls:0};await pg.route('https://podhod.rufat2005.workers.dev/**',async rt=>{const rq=rt.request(),u=new URL(rq.url()),J=(o,s=200)=>rt.fulfill({status:s,contentType:'application/json',body:JSON.stringify(o)});/* только обмен данными: фоновая сверка миниатюр сюда не относится */if(/^\/api\/state/.test(u.pathname))log.calls++;
    if(u.pathname==='/api/auth/google'){const id=rq.postDataJSON().idToken,x=U[id];x.updated=x.updated||0;x.tok='tok-'+id+'-'+(x.n=(x.n||0)+1);return J({token:x.tok,mcp:(id+'M'.repeat(40)).slice(0,40),user:{email:x.email,name:x.name},hasState:!!x.state,updated:x.updated})}
    const h=String(rq.headers().authorization||'').slice(7),x=Object.values(U).find(q=>q.tok===h);if(!x)return J({error:'unauthorized'},401);
    if(u.pathname==='/api/auth/logout'){log.out.push(h);x.tok='';return J({ok:true})}

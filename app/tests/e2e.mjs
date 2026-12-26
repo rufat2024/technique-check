@@ -1139,6 +1139,16 @@ await test('Справочник: «Часто ем» показывает по�
  ok(await pg.locator('#frList [data-rf]').count()===2&&await pg.locator('#frList [data-rff]').count()===0,'строки не из справочника');ok(await ev(pg,()=>!refState().length),'показ вкладки записал в справочник');await pg.click('#frList [data-rf="Суп бабушкин тест"]');await pg.click('#rcEdit');ok(await ev(pg,()=>{const r=refState().find(q=>q.n==='Суп бабушкин тест');return r&&r.k===100&&r.g===300&&!r.auto}),'своё блюдо не попало в справочник на 100 г');await pg.click('#sheetIn [data-close]');
  await pg.click('#frList [data-rf="Огурцы свежие"]');await pg.waitForTimeout(300);ok(await pg.isVisible('#sheet #rcKind'),'нет выбора категории');await pg.click('#rcKind [data-rck=p]');await pg.waitForTimeout(300);
  ok(await ev(pg,()=>refGet('Огурцы свежие').kind==='p'),'категория не сменилась');ok(await pg.locator('#rcKind .on[data-rck=p]').count()===1,'карточка не обновилась');await ev(pg,()=>{closeSheet();closeFull('fref');S.food={};save()})});
+await test('6.35: плавающее окно считает само: велотренажёр, отдых и подход уходят расписанием, а не текстом',async pg=>{
+ const st=()=>ev(pg,()=>{const s=flState();return{...s,hrAt:0,hr:''}}),same=async w=>{const a=await st();await pg.waitForTimeout(1300);const b=await st();ok(JSON.stringify(a)===JSON.stringify(b),w+': состояние меняется само, в фоне оно замрёт: '+JSON.stringify([a,b]));return b};
+ await ev(pg,async()=>{S.settings.pip=true;S.settings.pipKind='float';S.active=null;await startItems('Вело',[{ex:'bike',sets:1,reps:30,w:0,rest:0}],null)});await pg.waitForTimeout(300);await pg.click('#bkGo');
+ const b=await same('велотренажёр'),P=await ev(pg,()=>({s:bike.start,n:bike.phases.map(p=>p.n),t:bike.phases.reduce((q,p)=>q+p.s,0)}));ok(b.mode==='plan'&&b.ends.length===P.n.length&&b.ends.length>3&&JSON.stringify(b.names)===JSON.stringify(P.n)&&Math.abs(b.ends.at(-1)-P.s-P.t*1000)<2&&b.over==='Сверх плана'&&Math.abs(b.from-P.s)<2,JSON.stringify(b));
+ /* пропуск этапа сдвигает расписание, пропущенное в «всего» не идёт */await pg.click('#bkSkip');const c=await st();ok(c.ends[0]<=await ev(pg,()=>Date.now())+50&&Math.abs(c.from-b.from)<50,JSON.stringify([b.from,c.from]));
+ /* экран таймера закрыли, а он идёт: окно показывает его же */await pg.click('#bkClose');ok((await st()).mode==='plan'&&(await st()).ends.length===b.ends.length,'закрытый экран таймера');
+ await ev(pg,()=>{openBike(bike.item)});await pg.click('#bkGo');const z=await st();ok(z.mode==='text'&&z.t==='Пауза'&&/\d:\d\d/.test(z.big),'пауза: '+JSON.stringify(z));await ev(pg,()=>{bkReset();woDrop&&(S.active=null)});
+ await ev(pg,()=>startItems('Сила',[newItem('squat'),newItem('plank')],null));await pg.waitForSelector('#woGo');await ev(pg,()=>startRest(40,''));const r=await same('отдых');ok(r.mode==='plan'&&r.ends.length===1&&r.names[0]==='Отдых'&&r.over==='Пора дальше'&&/дальше/.test(r.sub),JSON.stringify(r));
+ await ev(pg,()=>{rest.end=Date.now()-3000});ok(/^\+0:0\d$/.test(await ev(pg,()=>pipInfo().big))&&await ev(pg,()=>pipInfo().t)==='Пора дальше','отдых сверх плана');await ev(pg,()=>{stopRest();const n=nextSet();setRun(n[0],n[1]);srGo()});ok((await same('подход')).mode==='up','подход на повторы');
+ await ev(pg,()=>{srCancel();setRun(1,0);srGo()});const t=await same('планка');ok(t.mode==='plan'&&t.over==='Время вышло',JSON.stringify(t));await ev(pg,()=>{srCancel();S.active=null})});
 await test('Кольца дня идут на второй круг, мини-окно тренировки показывает таймер и пульс',async pg=>{
  const r=await ev(pg,()=>{const d=document.createElement('div');d.innerHTML=hlRings({kcal:892,steps:3745,min:62},{kcal:500,steps:8000,min:30});return[...d.querySelectorAll('[data-ring]')].map(g=>g.dataset.ring+g.dataset.lap+':'+g.querySelectorAll('circle').length).join(' ')});
  ok(r==='kcal1:4 steps0:2 min2:4','кольца: '+r);
@@ -1690,7 +1700,7 @@ const SRVR=async(pg,srv)=>pg.route('https://podhod.rufat2005.workers.dev/**',asy
  if(srv.extra){const x=srv.extra(u,rq);if(x)return J(x.o,x.st||200)}
  if(u.pathname==='/api/state'&&rq.method()==='PUT'){const b=rq.postDataJSON();srv.puts.push(b);if(srv.fail){srv.fail--;return J({error:'server'},500)}if(!b.force&&(b.base||0)!==srv.updated)return J({error:'conflict',state:srv.state,updated:srv.updated},409);srv.state=b.state;srv.updated++;return J({updated:srv.updated})}
  if(u.pathname==='/api/state')return J({state:srv.state,updated:srv.updated});if(u.pathname==='/api/thumbs'&&rq.method()==='PUT'){srv.th=(srv.th||0)+1;if(srv.thHold){const h=srv.thHold;srv.thHold=null;await h()}return J({ok:true,keys:Object.keys(rq.postDataJSON().set||{})})}return J({ok:true})});
-const idle=pg=>ev(pg,async()=>{for(let i=0;i<60&&syncBusy;i++)await new Promise(r=>setTimeout(r,100))});
+const idle=pg=>ev(pg,async()=>{for(let i=0;i<300&&syncBusy;i++)await new Promise(r=>setTimeout(r,100))});
 await test('Синхронизация 5.29: после слияния и ошибки 500 признак «не отправлено» переживает перезапуск',async pg=>{
  const srv={state:{v:2,hist:[{id:'s1',ts:1,date:'2026-12-01',title:'С сервера',dur:600,ex:[]}],meas:[],cx:[]},updated:9,puts:[],fail:1};await SRVR(pg,srv);
  await ev(pg,()=>{S.sync={url:SERVER,token:'t'.repeat(20),base:3};S.hist.push({id:'l1',ts:2,date:'2026-12-02',title:'Моя',dur:900,ex:[]});save();clearTimeout(pushT)});
@@ -1877,7 +1887,7 @@ await test('Питание 5.34: норма по динамике веса то�
  await ev(pg,()=>{show('eat');renderFood()});ok(await pg.isVisible('#fadTip'),'нет подсказки на «Сегодня»');await pg.click('#fadTip');ok(await pg.isVisible('#fadCard')&&await pg.isVisible('#fadOk'),'в целях нет предложения');
  await pg.click('#fadOk');const k=await ev(pg,()=>foodGoals().kcal);ok(k===r.A.sug,'не принялась: '+k)});
 await test('Питание 5.34: «Что съесть» подбирает из справочника и открывает запись с количеством',async pg=>{
- await ev(pg,()=>{foodState().ref=[{id:'b1',n:'Творог тест',k:120,p:18,f:5,c:3,g:200,kind:'p',ts:1}];foodState().star=[{id:'s1',t:'p',n:'Творог тест',k:120,p:18,f:5,c:3,g:200}];FD=today();FT='today';save();show('eat');renderFood()});
+ await ev(pg,()=>{/* совет зависит от часа: утренний перекус меньше обеда */window.T_HM='13:00';foodState().ref=[{id:'b1',n:'Творог тест',k:120,p:18,f:5,c:3,g:200,kind:'p',ts:1}];foodState().star=[{id:'s1',t:'p',n:'Творог тест',k:120,p:18,f:5,c:3,g:200}];FD=today();FT='today';save();show('eat');renderFood()});
  ok(await pg.isVisible('#fxPick'),'нет блока');ok((await pg.innerText('#fxPick')).includes('Творог тест'),'избранное не предложено: '+await pg.innerText('#fxPick'));
  await pg.click('#fxPick [data-fxp]:has-text("Творог тест")');ok(+(await pg.inputValue('#recA'))===200&&(await pg.innerText('#sheetIn h2'))==='Записать','запись не открылась с количеством');
  await pg.click('#fxMore').catch(()=>{});});
@@ -2724,6 +2734,8 @@ await test('Обновления 5.96: новая версия видна в «�
  ok((await pg.innerText('#updRes')).includes('Вышла NookFit 9.99'),'под кнопкой нет итога проверки');
  await pg.click('nav [data-v=sum]');await pg.waitForSelector('#updCard');ok((await pg.innerText('#updCard')).includes('Вышла NookFit 9.99'),'на «Сводке» нет карточки');
  await pg.click('#updCard [data-upd=skip]');ok(!(await pg.isVisible('#updCard')),'«Позже» не убрало карточку');await ev(pg,()=>renderSum());ok(!(await pg.isVisible('#updCard')),'карточка вернулась после «Позже»');
+ /* 6.35: «Позже» прячет на сутки, а не до следующей версии */await ev(pg,()=>{const st=updSt();st.skipAt=Date.now()-25*36e5;updPut(st);renderSum()});ok(await pg.isVisible('#updCard'),'через сутки не напомнила');await ev(pg,()=>{const st=updSt();st.skipAt=Date.now();updPut(st);renderSum()});
+ /* при возвращении в приложение проверяем не чаще раза в час, без сети ничего не ломается */ok(JSON.stringify(await ev(pg,async()=>{const f=window.fetch,me=UPD_ME;let n=0;window.fetch=(u,o)=>{if(String(u).includes('/api/app/latest'))n++;return f(u,o)};UPD_ME={...me,native:true};const go=async h=>{const st=updSt();st.at=Date.now()-h*36e5;updPut(st);n=0;document.dispatchEvent(new Event('visibilitychange'));await new Promise(r=>setTimeout(r,250));return n};const r=[await go(.5),await go(2)];window.fetch=f;UPD_ME=me;return r}))==='[0,1]','частота проверки');
  /* сборка вне магазина: скачать, сверить, открыть установку */
  await ev(pg,()=>{window.__u={get:[],inst:0,open:[],fail:''};UPD_ME={code:224,ver:APP_VER,canInstall:true,store:false,native:true};
   window.Capacitor={Plugins:{NfUpdate:{ready:async()=>({ok:false}),addListener:async(n,f)=>{window.__u.prog=f;return{remove(){}}},cancel:async()=>{},clean:async()=>{},

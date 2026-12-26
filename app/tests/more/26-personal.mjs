@@ -119,7 +119,7 @@ await test('6.28: миниатюры еды не разбираются зано
 
 await test('6.28: обновление с тем же номером версии показывает сборку, сборке из Google Play на «Сводке» не напоминаем',async pg=>{
  await ev(pg,()=>{const st=updSt();st.rel={code:900,ver:APP_VER,url:'https://github.com/rufat2024/technique-check/releases/download/podhod-900/podhod.apk',sha256:'a'.repeat(64),size:5e7,notes:['Проверка']};updPut(st);UPD_ME={code:899,ver:APP_VER,canInstall:true,store:false,native:true};show('sum');updDraw()});
- ok(/сборка 900/.test(await pg.innerText('#updCard')),'карточка: '+await pg.innerText('#updCard'));await pg.click('#updCard [data-upd=open]');await pg.click('#updWhat');const t=await pg.innerText('#updInfo');ok(/сборка 900/.test(t)&&/у тебя .*сборка 899/.test(t),'окно: '+t);
+ ok(/сборка 900/.test(await pg.innerText('#updCard')),'карточка: '+await pg.innerText('#updCard'));await pg.click('#updCard [data-upd=open]');await pg.waitForSelector('#updInfo #updGo');const t=await pg.innerText('#updInfo');ok(/сборка 900/.test(t)&&/у тебя .*сборка 899/.test(t),'окно: '+t);
  await ev(pg,()=>{closeSheet();UPD_ME={code:899,ver:APP_VER,canInstall:false,store:true,native:true};show('sum');updDraw()});ok(!(await pg.locator('#updCard').count()),'карточка у сборки из магазина')});
 
 await test('6.28: политика конфиденциальности называет сервисы и сроки, проверка техники не берёт шрифт у Google',async pg=>{

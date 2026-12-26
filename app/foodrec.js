@@ -52,7 +52,7 @@ foodEdit=function(k,pre,at){at=at||{};const x=foodDay(FD);const it=k>=0?x.items[
  const RR=src?refGet(at.nm||src.n):null,byRef=!!(RR&&KP.ref);
  let R=src?(byRef?RR:recOwn(src,at.nm)):refGet(pre.n);if(!R){if(pre&&pre.k>=0)R={n:pre.n,k:pre.k,p:pre.p||0,f:pre.f||0,c:pre.c||0,g:pre.g||100,auto:pre.auto,kind:foodIsDrink(pre.n)?'n':'d',tmp:1};else{recPick(at);return}}
  const U=recUnits(R),[u0,a0]=src&&!byRef?recAmt(R,src):[U[0],R.auto?1:R.g||100];/* вид сменили на «Напиток» или обратно: г становятся мл, введённое число то же */const ku=U.includes(KP.u)?KP.u:{g:'ml',ml:'g',kg:'l',l:'kg'}[KP.u];let u=u0,a=a0;if(KP.n&&fnorm(KP.n)===fnorm(R.n)&&U.includes(ku)&&KP.a>0){u=ku;a=KP.a}
- let ph=KP.phCh?KP.ph:it&&it.ph&&String(it.ph).startsWith('m')?snapTh(it.ph):'',phCh=!!KP.phCh;
+ let ph=KP.phCh?KP.ph:it&&it.ph&&/^[mf]/.test(it.ph)?snapTh(it.ph):'',phCh=!!KP.phCh;
  const ml0=KP.ml||(it?foodMl(it):at.ml||foodMlAuto(hhmm(new Date())));/* время из карточки «приём не записан» */const t0=KP.t||(it&&foodItT(it))||at.t||hhmm(new Date()),lk0=KP.n?KP.lk:it&&it.like,fl0=KP.n?KP.fl:it&&it.full;
  const hb=hbOf(R),K=FR_KIND[R.kind||'d']||FR_KIND.d,u100=R.kind==='n'?'мл':'г';
  sheet(`<h2>${it?'Изменить запись':'Записать'}</h2>
@@ -106,7 +106,7 @@ foodEdit=function(k,pre,at){at=at||{};const x=foodDay(FD);const it=k>=0?x.items[
    const tm=T.value||hhmm(new Date()),mlb=M.querySelector('.on'),ml=mlb?mlb.dataset.ml:foodMlAuto(tm);
    const z=it||{id:uid()},eq=same();['like','full','note'].forEach(q=>delete z[q]);{const nt=el.querySelector('#recNote').value.trim().slice(0,300);if(lk)z.like=lk;if(fl)z.full=fl;if(nt)z.note=nt}
    recFill(z,R,u,v,src,eq);Object.assign(z,{n:R.n,t:tm,ml});
-   if(phCh){if(ph){const id=z.ph&&String(z.ph).startsWith('m')?z.ph:'m'+uid();snapTh(id,ph);z.ph=id}else{const o=z.ph;delete z.ph;thDrop(o)}}
+   if(phCh){if(ph){/* f…: одно фото на все блюда снимка, у этого блюда теперь своё */const o=z.ph,id=o&&String(o).startsWith('m')?o:'m'+uid();snapTh(id,ph);z.ph=id;if(o&&o!==id)thDrop(o)}else{const o=z.ph;delete z.ph;thDrop(o)}}
    if(at.draft&&!it){closeSheet();at.draft(z);return}
    if(!it){x.items.push(z);try{foodFav(z)}catch(e){}}
    const nd=el.querySelector('#feD').value;let D=x;if(nd&&nd!==FD&&nd<=today()){x.items.splice(x.items.indexOf(z),1);D=foodDay(nd);D.items.push(z);toast('Запись перенесена на '+dshort(nd))}

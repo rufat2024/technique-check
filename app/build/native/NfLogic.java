@@ -62,6 +62,21 @@ public final class NfLogic {
         return s.matches("[0-9\\p{L}](?:[ -]?[0-9\\p{L}]){11}") && s.matches("(?:.*[0-9].*|[^-]{4}-[^-]{4}-[^-]{4})") ? s : "";
     }
 
+    /** Время вида 51:52. */
+    public static String clock(long s) { if (s < 0) s = 0; return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60); }
+
+    /**
+     * Что сейчас показать в плавающем окне: заголовок, большое время, строка снизу. Окно считает само по расписанию этапов:
+     * страница приложения в фоне может спать, и присланный ею текст замирал.
+     * ends: когда кончается каждый этап, мс; over: заголовок после конца; from: от чего считать «всего» после конца (0 — не писать).
+     */
+    public static String[] plan(long now, long[] ends, String[] names, String sub, String over, long from) {
+        int n = ends.length, i = 0; while (i < n && now >= ends[i]) i++;
+        long last = n > 0 ? ends[n - 1] : now;
+        if (i >= n) return new String[] { over, "+" + clock((now - last) / 1000), from > 0 ? "всего " + clock((now - from) / 1000) : sub };
+        return new String[] { i < names.length ? names[i] : "", clock((last - now + 999) / 1000), n > 1 ? "Этап " + (i + 1) + " из " + n + " · ещё " + clock((ends[i] - now + 999) / 1000) : sub };
+    }
+
     /** Положение плавающего окна: целиком на экране, даже если экран повернули. */
     public static int inside(int pos, int size, int screen) {
         return Math.max(0, Math.min(pos, screen - size));

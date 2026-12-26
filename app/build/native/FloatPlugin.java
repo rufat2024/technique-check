@@ -27,6 +27,7 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import org.json.JSONArray;
 
 /** Плавающее окно тренировки с настраиваемой прозрачностью (нужно разрешение «поверх других приложений»).
  *  Показывается, когда приложение ушло с экрана во время тренировки; нажатие возвращает в приложение. */
@@ -34,7 +35,8 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class FloatPlugin extends Plugin {
     private boolean want = false, light = true, shown = false;
     private String ex = "", title = "", big = "", sub = "", hr = "";
-    private String mode = "text"; /* text | down | up */
+    private String mode = "text"; /* text | down | up | plan */
+    private long[] ends = new long[0]; private String[] names = new String[0]; private String over = ""; private long from = 0, hrAt = 0;
     private long ts = 0; private float alpha = 0.85f;
     private LinearLayout box; private TextView vEx, vT, vBig, vSub;
     private WindowManager.LayoutParams lp;
@@ -44,7 +46,6 @@ public class FloatPlugin extends Plugin {
 
     private boolean can() { return Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(getContext()); }
     private int dp(float v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getContext().getResources().getDisplayMetrics()); }
-    private static String fmt(long s) { if (s < 0) s = 0; return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60); }
 
     @PluginMethod
     public void perm(PluginCall call) { JSObject r = new JSObject(); r.put("ok", can()); call.resolve(r); }
@@ -65,6 +66,10 @@ public class FloatPlugin extends Plugin {
         ex = call.getString("ex", ""); title = call.getString("t", ""); big = call.getString("big", ""); sub = call.getString("sub", "");
         hr = call.getString("hr", ""); mode = call.getString("mode", "text");
         ts = NfLogic.num(call.getData().opt("ts"), 0L); /* время в мс приходит как Long, getDouble его не берёт */
+        hrAt = NfLogic.num(call.getData().opt("hrAt"), 0L); from = NfLogic.num(call.getData().opt("from"), 0L); over = call.getString("over", "");
+        JSONArray E = call.getData().optJSONArray("ends"), N = call.getData().optJSONArray("names"); int k = E == null ? 0 : Math.min(E.length(), 500);
+        long[] e2 = new long[k]; String[] n2 = new String[k]; for (int i = 0; i < k; i++) { e2[i] = NfLogic.num(E.opt(i), 0L); n2[i] = N == null ? "" : N.optString(i, ""); }
+        ends = e2; names = n2;
         Double a = call.getDouble("alpha", 0.85); alpha = a == null ? 0.85f : Math.max(0.2f, Math.min(1f, a.floatValue()));
         light = !Boolean.FALSE.equals(call.getBoolean("light", true));
         h.post(() -> { if (!want) hide(); else if (shown) { style(); paint(); } });
@@ -93,10 +98,13 @@ public class FloatPlugin extends Plugin {
 
     private void paint() {
         if (box == null) return;
-        String b = big; long now = System.currentTimeMillis();
-        if ("down".equals(mode) && ts > 0) b = fmt((ts - now + 999) / 1000); else if ("up".equals(mode) && ts > 0) b = fmt((now - ts) / 1000);
+        String b = big, t = title, u = sub; long now = System.currentTimeMillis();
+        if ("down".equals(mode) && ts > 0) b = NfLogic.clock((ts - now + 999) / 1000); else if ("up".equals(mode) && ts > 0) b = NfLogic.clock((now - ts) / 1000);
+        else if ("plan".equals(mode) && ends.length > 0) { String[] r = NfLogic.plan(now, ends, names, sub, over, from); t = r[0]; b = r[1]; u = r[2]; }
+        /* пульс приходит от страницы: уснула она — старое число не показываем */
+        String p = hrAt > 0 && now - hrAt > 40000 ? "" : hr;
         vEx.setText(ex); vEx.setVisibility(ex.isEmpty() ? View.GONE : View.VISIBLE);
-        vT.setText(title); vBig.setText(hr.isEmpty() ? b : b + " ❤ " + hr); vSub.setText(sub); vSub.setVisibility(sub.isEmpty() ? View.GONE : View.VISIBLE);
+        vT.setText(t); vBig.setText(p.isEmpty() ? b : b + " ❤ " + p); vSub.setText(u); vSub.setVisibility(u.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private WindowManager wm() { return (WindowManager) getContext().getSystemService(Context.WINDOW_SERVICE); }

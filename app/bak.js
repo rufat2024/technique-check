@@ -27,7 +27,7 @@ function trashSheet(){const T=S.tomb||{},L=(S.trash||[]).filter(q=>q.at>Date.now
 
 /* копии в облаке: версии за 30 дней, вернуть любую (текущее тоже останется в истории) */
 const AI_TOOL={log_workout:'записал тренировку',log_food:'записал еду',add_measurement:'записал замер',update_profile:'изменил профиль',save_complex:'изменил комплекс',delete_complex:'удалил комплекс',save_exercise:'сохранил своё упражнение',delete_exercise:'удалил своё упражнение',set_schedule:'изменил расписание',
- save_food_item:'изменил справочник еды',update_shopping_list:'изменил список покупок',set_food_photo:'поставил фото блюду',log_habit:'отметил привычку',import_health_history:'загрузил старую историю',log_mood:'записал самочувствие',log_cycle_periods:'записал цикл',log_intimacy:'записал близость',set_app_settings:'изменил настройки',set_coach_note:'оставил сообщение'};
+ save_food_item:'изменил справочник еды',update_shopping_list:'изменил список покупок',set_food_photo:'поставил фото блюду',log_habit:'отметил привычку',set_habit_goal:'изменил цель по привычке',save_habit:'изменил свою привычку',import_health_history:'загрузил старую историю',log_mood:'записал самочувствие',log_cycle_periods:'записал цикл',log_intimacy:'записал близость',set_app_settings:'изменил настройки',set_coach_note:'оставил сообщение'};
 const srcName=s=>s==='app'?'Телефон':s==='undo'?'Отмена правки ИИ':/^ai:/.test(s)?'ИИ: '+(AI_TOOL[s.slice(3)]||s.slice(3)):s||'';
 /* 5.55: из копии только настройки и избранная еда. Записи не трогаются, избранное дополняется тем, чего сейчас нет;
    настройки этого телефона (браслет, камера, окно) остаются своими, программа на недели тоже: это не настройка, а то, где человек сейчас */

@@ -3,11 +3,12 @@
    Договор с моделью текстовый: он не зависит от того, умеет ли модель вызывать инструменты. [ДЕЛО]{…}[/ДЕЛО] — предложение, [УЗНАТЬ]{…}[/УЗНАТЬ] — просьба дочитать данные. */
 import { MUS } from './data.js';
 import { ARGS, SETTINGS, weekday, clean } from './check.js';
+import { hgPlan, hgWrite, habSave } from './habit.js';
 
-/* чего в чате нет: картинки и загрузка архивов сюда не приходят, раздел «Близость» обещан закрытым для встроенного ИИ всегда */
-const SKIP = new Set(['set_food_photo', 'import_health_history', 'log_intimacy']);
+/* чего в чате нет: картинки и загрузка архивов сюда не приходят. «Близость» только с её галочкой для встроенного ИИ (intimN): без неё модель о разделе не знает */
+const SKIP = new Set(['set_food_photo', 'import_health_history']);
 export const WRITE = Object.keys(ARGS).filter(k => !SKIP.has(k));
-const LOOK = { list_exercises: 'Ищу упражнения', get_history: 'Смотрю историю тренировок', get_measurements: 'Смотрю замеры', get_nutrition: 'Смотрю дневник питания', get_habits: 'Смотрю привычки', get_health: 'Смотрю шаги, сон и пульс', get_health_history: 'Смотрю старую историю', get_food_reference: 'Смотрю справочник еды', get_app_settings: 'Смотрю настройки', get_mood: 'Смотрю самочувствие', get_cycle: 'Смотрю цикл' };
+const LOOK = { list_exercises: 'Ищу упражнения', get_history: 'Смотрю историю тренировок', get_measurements: 'Смотрю замеры', get_nutrition: 'Смотрю дневник питания', get_habits: 'Смотрю привычки', get_health: 'Смотрю шаги, сон и пульс', get_health_history: 'Смотрю старую историю', get_food_reference: 'Смотрю справочник еды', get_app_settings: 'Смотрю настройки', get_mood: 'Смотрю самочувствие', get_cycle: 'Смотрю цикл', get_intimacy: 'Смотрю раздел «Близость»' };
 const ACTS = 10, LOOK_MAX = 6000, LOOKS = 2;
 /* отказ, который модель исправить не может: запрет по здоровью или закрытая галочка. Причину видит только человек: модели её знать нельзя, раздел бывает закрыт от ИИ */
 export class Stop extends Error { constructor(t) { super(t); this.stop = true; } }
@@ -30,7 +31,9 @@ log_food {name, grams, kcal, protein_g, fat_g, carbs_g, exact?: true, date?, tim
 save_food_item {name, kcal_100, protein_100?, fat_100?, carbs_100?, portion_g?, kind?: product|dish|drink} — своя позиция справочника.
 update_shopping_list {add?:[{name, amount}], done?:[название], remove?:[название]}
 add_measurement {date?, weight?, fat?, chest?, waist?, hips?, arm?}
-log_habit {habit: alc|energy|smoke|sweet|fast, on: true|false, date?}
+log_habit {habit: alc|energy|smoke|sweet|fast, id своей или goal_id цели, on?: true|false, clean?: true (день без вредной), value?: число, date?}
+save_habit {id?, name, bad?: true у вредной, delete?: true} — своя привычка.
+set_habit_goal {одно из: habit | name и bad | rule; days?: 3–365 (по умолчанию 66), weekdays?, misses_per_week?: 0–6 или null, restart?, manual?, remind?: "ЧЧ:ММ"|null, stop?: true} — цель по привычке, не больше трёх сразу. habit: id цели из справки (изменить или снять), id своей привычки или готовая: steps|water|prot|sleep|diary|skip (полезные), sweet|fast|soda|late|alc|energy|smoke (вредные: засчитываются дни без них). name: новая своя, действие на сегодня, а не результат. rule: по записям, {type:"nutrient", nutrient: sugar|salt|fiber|protein|fat|carbs|kcal|water, op: "max"|"min", value} | {type:"product", product: слово, op, value: г} | {type:"food_type", food_type: sweet|fast|soda|alc|energy, value: г} | {type:"exercise", id, measure: reps|sets|minutes|seconds, value} | {type:"complex", id} | {type:"workout", value: минут} | {type:"steps", value} | {type:"sleep", value: часов} | {type:"wake", time:"ЧЧ:ММ"} (проснуться не позже) | {type:"bedtime", time:"ЧЧ:ММ"} (уснуть не позже) | {type:"distance", value: км} | {type:"active", value: минут активности} | {type:"active_kcal", value} | {type:"count", value} (число отмечает человек, вместе с habit или name). «Меньше сахара» это rule с op "max", а не name. «Вставать в 7:30 по будням» это rule wake и weekdays [0,1,2,3,4], а не name. Подъём и отбой берутся из данных сна с часов или браслета; если их нет, добавь manual: true. Не обещай, что хватит 21 дня: обычно нужно около двух месяцев, у всех по-разному.
 log_mood {mood: 1–5, date?, time?, note?}
 log_cycle_periods {periods:[{start, end?}]}
 update_profile {goal?: lose|muscle|keep|strength, freq?: 1–7, age?, height?, equip?, place?: home|gym}
@@ -38,6 +41,26 @@ set_app_settings {settings?:{ключ: значение}, food_goals?:{kcal, p, 
 set_coach_note {text} — оставить итог на «Сводке».
 Даты в виде ГГГГ-ММ-ДД.
 Если для ответа не хватает данных, напиши вместо ответа одну строку [УЗНАТЬ]{"tool":"имя","args":{…}}[/УЗНАТЬ], и они придут следующим сообщением. Можно: list_exercises {search?, muscle?}, get_history {days}, get_nutrition {days}, get_measurements, get_habits, get_health, get_health_history {from, to}, get_food_reference, get_app_settings, get_mood {days}, get_cycle.`;
+
+/* 6.35: только когда человек открыл раздел встроенному ИИ. Сравнение считает сервер (links), модель его лишь объясняет */
+export const intimRules = (s, H, live) => !H.lifeOpen(s, 'intimN') ? '' : `Человек открыл тебе раздел «Близость». Говори о нём, только если вопрос об этом или человек просит найти связи в своих данных. Спокойно и уважительно, без оценок, без интимных подробностей и без советов делать это чаще или реже. О связи со сном, пульсом, самочувствием и тренировками суди только по полю «связи» из get_intimacy {days}: чего в нём нет, для того пока не набралось дней с данными для сравнения, так и скажи. Совпадение не причина. С болью, тревогой и вопросами о здоровье советуй врача.${live && box(s.share).w_intimN !== false ? '\nПо прямой просьбе можешь предложить запись: log_intimacy {entries:[{date, time?, type: sex|solo, my_count?, partner_count?, feel?: 1–5, duration_min?}]}. Чего человек не назвал, не выдумывай.' : ''}`;
+/* что было после дней с записью и в остальные дни. Разделы, закрытые от ИИ, не участвуют; меньше пяти дней с любой стороны — не сравниваем.
+   Дни до первой записи раздела (а для тренировок и до первой тренировки) не берём: тогда просто ничего не отмечали */
+export function links(s, H, days) {
+  const td = H.ymdIn(s), DAY = 864e5, sh = Object.assign({ hist: true, sleep: true, hr: true }, box(s.share)), n = Math.min(365, Math.max(1, days || 90)), back = H.ymdIn(s, Date.now() - n * DAY), nx = d => new Date(Date.parse(d + 'T00:00Z') + DAY).toISOString().slice(0, 10), h = box(s.health), okD = d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d);
+  const A = arr(box(s.life).intim).filter(x => x && okD(x.d) && x.d <= td), first = A.map(x => x.d).sort()[0], from = first > back ? first : back, E = A.filter(x => x.d >= from); if (E.length < 5) return undefined;
+  /* запись после полуночи относится к той же ночи */
+  const after = new Set(E.map(x => (typeof x.t === 'string' && x.t && x.t < '06:00' ? x.d : nx(x.d)))), o = {};
+  const cmp = (name, M) => { const a = [], b = []; for (const [d, v] of M) if (d >= from && d <= td && Number.isFinite(v)) (after.has(d) ? a : b).push(v); if (a.length < 5 || b.length < 5) return; const m = L => Math.round(L.reduce((q, v) => q + v, 0) / L.length * 10) / 10; o[name] = { после: m(a), в_остальные_дни: m(b), дней_после: a.length, остальных_дней: b.length }; };
+  /* подробные сон и пульс телефон держит две недели, дальше лежит архив по дням (health.arc) и загруженная история (himp) */
+  const long = (k, L) => { const M = new Map(), arc = box(box(h.arc)[k]), old = box(box(s.himp).days), put = (d, v) => { if (okD(d) && +v > 0) M.set(d, +v); }; for (const d in old) put(d, box(old[d])[k]); for (const d in arc) put(d, arc[d]); for (const [d, v] of L) put(d, v); return M; };
+  if (sh.sleep) cmp('сон_ночью_мин', long('sl', arr(h.sleep).filter(x => x).map(x => [x.d, x.min])));
+  if (sh.hr) cmp('пульс_покоя_на_следующий_день', long('rh', arr(h.hr).filter(x => x).map(x => [x.d, H.restOut(x)])));
+  if (H.lifeOpen(s, 'mood')) { const M = new Map(); for (const x of arr(box(s.life).mood)) { const v = x && okD(x.d) && box(H.moodOut(x.m)).mood; if (v) M.set(x.d, (M.get(x.d) || []).concat(+v)); } cmp('самочувствие_на_следующий_день_из_5', new Map([...M].map(([d, L]) => [d, L.reduce((q, v) => q + v, 0) / L.length]))); }
+  /* сегодняшний день ещё не кончился */
+  if (sh.hist) { const D = arr(s.hist).map(x => x && x.date).filter(okD).sort(), W = new Set(D), M = new Map(); if (D.length) for (let d = D[0] > from ? D[0] : from; d < td; d = nx(d)) M.set(d, W.has(d) ? 100 : 0); cmp('дней_с_тренировкой_на_следующий_день_%', M); }
+  return Object.keys(o).length ? o : undefined;
+}
 
 /* ---------- осторожность: то, что MCP разрешил бы, встроенный ИИ при этих состояниях не предлагает ---------- */
 const box = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}), arr = x => (Array.isArray(x) ? x : []);
@@ -71,9 +94,15 @@ export function tidyActs(raw, s, c, H, kind, live) {
   const L = arr(raw); if (!L.length) throw new Error('пустое предложение.'); if (L.length > ACTS) throw new Error(`действий больше ${ACTS}, раздели на части.`);
   /* значения дальше уже чистые (check.js): день числом, «190,5» числом, on: true или false. Карточка и запись говорят об одном и том же. «Сегодня» с запасом в день: точно проверит сам инструмент */
   const cl = (tool, args) => { const q = { today: H.ymdIn(s, Date.now() + 864e5), bad: [] }, o = clean(tool, args, q); if (q.bad.length) throw new Error(q.bad.slice(0, 5).join(' ')); return o; };
-  return L.map(x => { const tool = x && x.tool, a = box(x && x.args); if (!WRITE.includes(tool)) throw new Error(`действия «${String(tool).slice(0, 40)}» нет.`);
+  /* действия с привычками проверяем по очереди на черновике: «сними эту и поставь ту» иначе упёрлось бы в предел трёх целей */
+  const dr = { ...s, habits: JSON.parse(JSON.stringify(s.habits || {})), habG: JSON.parse(JSON.stringify(s.habG || [])) }, td0 = H.ymdIn(s);
+  return L.map(x => { const tool = x && x.tool, a = box(x && x.args); if (!WRITE.includes(tool) || (tool === 'log_intimacy' && !H.lifeOpen(s, 'intimN'))) throw new Error(`действия «${String(tool).slice(0, 40)}» нет.`);
     const no = guard(tool, a, s, c); if (no) throw new Stop(no);
     if (tool === 'set_app_settings') { const bad = Object.keys(box(a.settings)).filter(k => !SETS.has(k)); if (bad.length) throw new Error(`настройку ${bad[0].slice(0, 40)} человек меняет сам.`); }
+    if (tool === 'log_intimacy') return { tool, args: cl(tool, { entries: arr(a.entries).map(e => { const o = { ...box(e) }; delete o.note; return o; }) }) }; /* заметку человек пишет сам */
+    /* разбираем так же, как при записи: карточка назовёт готовую цель и то, что изменится на самом деле. Вредное для здоровья не предлагаем: причину видит человек */
+    if (tool === 'set_habit_goal') { const { title, harmful, hand, warn, ...raw } = a, o = cl(tool, raw), p = hgPlan(dr, o, { td: td0, exOf: H.exOf, who: H.whoOf(s, true) }); if (p.R && p.R.no) throw new Stop(p.R.t); hgWrite(dr, p, td0); if (p.cur) { o.habit = p.cur.id; delete o.name; delete o.bad; } else if (p.own && !p.add) { o.habit = p.own.id; delete o.name; delete o.bad; } else if (p.add) { o.name = p.own.n; o.bad = p.own.bad; } if (p.stop) return { tool, args: { habit: o.habit, stop: true, }, ...(live ? {} : { title: p.name }) }; if (p.g.sk < 0) delete o.restart; return { tool, args: o, ...(live ? {} : { title: p.name, harmful: p.bad, hand: p.hand, ...(p.R ? { warn: p.R.t } : {}) }) }; }
+    if (tool === 'save_habit') { const o = cl(tool, a); let was = dr.habits.custom; try { habSave(dr, o, td0, H.whoOf(s, true)); } catch (e) { dr.habits.custom = was; throw /вред|опасн|врач/.test(e.message) ? new Stop(e.message) : e; } return { tool, args: o }; }
     if (tool === 'log_food') { const o = { ...a }; delete o.exact; return { tool, args: cl(tool, o), ...(a.exact === true && !live ? { exact: 1 } : {}) }; }
     if (tool === 'set_app_settings') { const o = { ...a, ...(a.food_goals ? { food_goals: Object.fromEntries(Object.entries(box(a.food_goals)).map(([k, v]) => [k, nm(v) ?? v])) } : {}) }; if (a.settings && nm(box(a.settings).goalWeight) !== undefined) o.settings = { ...a.settings, goalWeight: nm(a.settings.goalWeight) }; return { tool, args: cl(tool, o) }; }
     if (tool !== 'save_complex') return { tool, args: cl(tool, a) };
@@ -82,10 +111,12 @@ export function tidyActs(raw, s, c, H, kind, live) {
     const D = x.days || a.days, days = [...new Set((Array.isArray(D) ? D : D == null || D === '' ? [] : [D]).slice(0, 7).map(d => weekday()(d, 'days')))].sort(), o = { tool, args: cl(tool, trim(a, s, c, H, kind, old)) }; if (days.length) o.days = days; return o; });
 }
 /* раздел, к которому относится действие: закрыт для чтения — в разговоре с моделью его больше нет */
-const SEC = { save_complex: 'plan', delete_complex: 'plan', set_schedule: 'plan', set_coach_note: 'plan', save_exercise: 'ex', delete_exercise: 'ex', log_workout: 'hist', log_food: 'food', save_food_item: 'food', update_shopping_list: 'food', add_measurement: 'meas', log_habit: 'habits', log_mood: 'mood', log_cycle_periods: 'cycle', update_profile: 'profile' };
-export function pastActs(L, s) {
-  const sh = box(s.share), shut = k => sh[k] === false || (['mood', 'cycle'].includes(k) && !sh[k]), hide = shut('hist') || shut('inv');
-  return arr(L).slice(0, ACTS).filter(x => x && WRITE.includes(x.tool) && x.tool !== 'set_app_settings' && !shut(SEC[x.tool])).map(x => { if (x.tool !== 'save_complex' || !hide) return { tool: x.tool, args: box(x.args), days: x.days };
+const SEC = { save_complex: 'plan', delete_complex: 'plan', set_schedule: 'plan', set_coach_note: 'plan', save_exercise: 'ex', delete_exercise: 'ex', log_workout: 'hist', log_food: 'food', save_food_item: 'food', update_shopping_list: 'food', add_measurement: 'meas', log_habit: 'habits', set_habit_goal: 'habits', save_habit: 'habits', log_mood: 'mood', log_cycle_periods: 'cycle', log_intimacy: 'intimN', update_profile: 'profile' };
+/* название и замечание к цели нужны карточке, а не модели: в них бывает закрытое */
+const bareGoal = a => { const { title, harmful, hand, warn, ...o } = box(a); return o; }, RSEC = { workout: 'hist', exercise: 'hist', complex: 'hist', nutrient: 'food', product: 'food', food_type: 'food', steps: 'steps', distance: 'steps', sleep: 'sleep', wake: 'sleep', bedtime: 'sleep', active: 'hist', active_kcal: 'hist' };
+export function pastActs(L, s, H) {
+  const sh = box(s.share), shut = k => sh[k] === false || (['mood', 'cycle', 'intimN'].includes(k) && !H.lifeOpen(s, k)), hide = shut('hist') || shut('inv');
+  return arr(L).slice(0, ACTS).filter(x => x && WRITE.includes(x.tool) && x.tool !== 'set_app_settings' && !shut(SEC[x.tool]) && !(x.tool === 'set_habit_goal' && (shut(RSEC[box(box(x.args).rule).type]) || box(box(x.args).rule).type === 'active_kcal' && shut('steps')))).map(x => { if (x.tool === 'set_habit_goal') return { tool: x.tool, args: bareGoal(x.args) }; if (x.tool !== 'save_complex' || !hide) return { tool: x.tool, args: box(x.args), days: x.days };
     /* рабочий вес телефон подставил из истории и инвентаря */
     return { tool: x.tool, days: x.days, args: { ...box(x.args), items: arr(box(x.args).items).map(i => { const o = { ...box(i) }; delete o.w; delete o.step; return o; }) } }; });
 }
@@ -96,8 +127,9 @@ function safe(v, n = 0) { if (typeof v === 'string') return v.normalize('NFKC').
 function fit(r, max) { const longest = v => { let best = null; const go = (x, n) => { if (!x || typeof x !== 'object' || n > 5) return; if (Array.isArray(x) && x.length > 1) { const z = JSON.stringify(x).length; if (!best || z > best[1]) best = [x, z]; } if (!Array.isArray(x)) for (const k of Object.keys(x)) go(x[k], n + 1); }; go(v, 0); return best && best[0]; };
   let t = JSON.stringify(r); for (let i = 0; i < 200 && t.length > max; i++) { const L = longest(r); if (!L) break; L.splice(0, Math.max(1, Math.floor(L.length / 5))); t = JSON.stringify(r); } return t.slice(0, max); }
 export async function lookUp(env, j, H, ids, s) {
-  const tool = j && j.tool, sh = box(s && s.share); if (!Object.prototype.hasOwnProperty.call(LOOK, tool)) return 'Такого источника нет.';
+  const tool = j && j.tool, sh = box(s && s.share); if (!Object.prototype.hasOwnProperty.call(LOOK, tool) || (tool === 'get_intimacy' && !H.lifeOpen(s, 'intimN'))) return 'Такого источника нет.';
   try { let r = await H.callTool(env, tool, box(j.args));
+    if (tool === 'get_intimacy') r = { связи: links(s, H, nm(box(j.args).days)), ...r };
     if (tool === 'get_app_settings') { const S = {}; for (const k of Object.keys(box(r.settings))) if (SETS.has(k)) S[k] = r.settings[k]; const { name, ...p } = box(r.profile); r = { settings: S, profile: r.profile ? p : undefined, food_goals: r.food_goals }; }
     if (tool === 'get_history' && sh.ex === false) for (const h of Array.isArray(r) ? r : arr(r.workouts)) for (const e of arr(h.exercises)) if (!H.EXMAP[e.id]) { e.name = 'своё упражнение'; delete e.id; }
     /* из библиотеки сначала то, что подходит человеку: инвентарь и ограничения знает телефон */

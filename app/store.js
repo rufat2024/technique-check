@@ -21,7 +21,7 @@ const DBS={db:null,ok:false,busy:false,next:null,snapT:0,KEEP:7,
  day(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},
  /* авто-копия дня: последнее состояние за день; пустое состояние копию не затирает */
  has(s){const n=x=>Array.isArray(x)?x.length:x&&typeof x==='object'?Object.keys(x).length:0;const L=s.life||{};
-  return!!(n(s.hist)||n(s.meas)||n(s.cx)||n(s.custom)||n(s.exg)||n(s.notes)||Object.values((s.food&&s.food.days)||{}).some(d=>d&&(n(d.items)||d.water>0))||n(s.food&&s.food.my)||n(L.mood)||n(L.intim)||n(L.cycle&&L.cycle.periods)||n(s.habits&&s.habits.days)||n(s.himp&&s.himp.days))},
+  return!!(n(s.hist)||n(s.meas)||n(s.cx)||n(s.custom)||n(s.exg)||n(s.habG)||n(s.notes)||Object.values((s.food&&s.food.days)||{}).some(d=>d&&(n(d.items)||d.water>0))||n(s.food&&s.food.my)||n(L.mood)||n(L.intim)||n(L.cycle&&L.cycle.periods)||n(s.habits&&s.habits.days)||n(s.himp&&s.himp.days))},
  /* авто-копия дня: последнее состояние за день по любым записям пользователя (тренировки, еда, замеры, личное); пустое состояние копию не затирает */
  async snap(json){try{const s=JSON.parse(json);if(!this.has(s))return;const ok=await this.put('snap:'+this.day(),json);if(ok)try{localStorage.setItem('nf-snap-at',String(Date.now()))}catch(e){}
    const ks=(await this.keys()).filter(k=>String(k).startsWith('snap:')&&String(k).length===15).sort();while(ks.length>this.KEEP)await this.del(ks.shift())}catch(e){}},
