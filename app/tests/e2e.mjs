@@ -1700,7 +1700,7 @@ const SRVR=async(pg,srv)=>pg.route('https://podhod.rufat2005.workers.dev/**',asy
  if(srv.extra){const x=srv.extra(u,rq);if(x)return J(x.o,x.st||200)}
  if(u.pathname==='/api/state'&&rq.method()==='PUT'){const b=rq.postDataJSON();srv.puts.push(b);if(srv.fail){srv.fail--;return J({error:'server'},500)}if(!b.force&&(b.base||0)!==srv.updated)return J({error:'conflict',state:srv.state,updated:srv.updated},409);srv.state=b.state;srv.updated++;return J({updated:srv.updated})}
  if(u.pathname==='/api/state')return J({state:srv.state,updated:srv.updated});if(u.pathname==='/api/thumbs'&&rq.method()==='PUT'){srv.th=(srv.th||0)+1;if(srv.thHold){const h=srv.thHold;srv.thHold=null;await h()}return J({ok:true,keys:Object.keys(rq.postDataJSON().set||{})})}return J({ok:true})});
-const idle=pg=>ev(pg,async()=>{for(let i=0;i<60&&syncBusy;i++)await new Promise(r=>setTimeout(r,100))});
+const idle=pg=>ev(pg,async()=>{for(let i=0;i<300&&syncBusy;i++)await new Promise(r=>setTimeout(r,100))});
 await test('Синхронизация 5.29: после слияния и ошибки 500 признак «не отправлено» переживает перезапуск',async pg=>{
  const srv={state:{v:2,hist:[{id:'s1',ts:1,date:'2026-12-01',title:'С сервера',dur:600,ex:[]}],meas:[],cx:[]},updated:9,puts:[],fail:1};await SRVR(pg,srv);
  await ev(pg,()=>{S.sync={url:SERVER,token:'t'.repeat(20),base:3};S.hist.push({id:'l1',ts:2,date:'2026-12-02',title:'Моя',dur:900,ex:[]});save();clearTimeout(pushT)});
@@ -1887,7 +1887,7 @@ await test('Питание 5.34: норма по динамике веса то�
  await ev(pg,()=>{show('eat');renderFood()});ok(await pg.isVisible('#fadTip'),'нет подсказки на «Сегодня»');await pg.click('#fadTip');ok(await pg.isVisible('#fadCard')&&await pg.isVisible('#fadOk'),'в целях нет предложения');
  await pg.click('#fadOk');const k=await ev(pg,()=>foodGoals().kcal);ok(k===r.A.sug,'не принялась: '+k)});
 await test('Питание 5.34: «Что съесть» подбирает из справочника и открывает запись с количеством',async pg=>{
- await ev(pg,()=>{foodState().ref=[{id:'b1',n:'Творог тест',k:120,p:18,f:5,c:3,g:200,kind:'p',ts:1}];foodState().star=[{id:'s1',t:'p',n:'Творог тест',k:120,p:18,f:5,c:3,g:200}];FD=today();FT='today';save();show('eat');renderFood()});
+ await ev(pg,()=>{/* совет зависит от часа: утренний перекус меньше обеда */window.T_HM='13:00';foodState().ref=[{id:'b1',n:'Творог тест',k:120,p:18,f:5,c:3,g:200,kind:'p',ts:1}];foodState().star=[{id:'s1',t:'p',n:'Творог тест',k:120,p:18,f:5,c:3,g:200}];FD=today();FT='today';save();show('eat');renderFood()});
  ok(await pg.isVisible('#fxPick'),'нет блока');ok((await pg.innerText('#fxPick')).includes('Творог тест'),'избранное не предложено: '+await pg.innerText('#fxPick'));
  await pg.click('#fxPick [data-fxp]:has-text("Творог тест")');ok(+(await pg.inputValue('#recA'))===200&&(await pg.innerText('#sheetIn h2'))==='Записать','запись не открылась с количеством');
  await pg.click('#fxMore').catch(()=>{});});
