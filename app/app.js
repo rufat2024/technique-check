@@ -236,7 +236,7 @@ document.querySelectorAll('.full,.sheet').forEach(WIN.watch);
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='6.33';
+const APP_VER='6.34';
 function sheet(html,onReady){ASK_R=null;sheetGone();{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -1574,7 +1574,7 @@ function renderCloud(){const on=syncOn();try{bkStatus()}catch(e){}const box=$('c
   <label class="f">Адрес сервера</label><input id="cUrl" placeholder="https://podhod.….workers.dev" value="${esc(S.sync.url)}" autocapitalize="off" autocorrect="off">
   <label class="f">Секретный токен</label><input id="cTok" type="password" value="${esc(S.sync.token)}" autocapitalize="off" autocorrect="off">
   <div class="grid2" style="margin-top:12px"><button class="btn sec" id="cSave">${on?'Сохранить':'Подключить'}</button><button class="btn sec" id="cNow" ${on?'':'disabled'}>Синхр. сейчас</button></div>${on?'<button class="btn out" id="gIn" style="margin-top:10px">Перейти на вход через Google</button>':''}</details>`}
- ${on?`<button class="btn sec" id="aiEdBtn" style="margin-top:12px">Правки ИИ</button>`:''}${on?`<h3 style="margin-top:16px">Доступ ИИ</h3><div class="mut xs">Выключенное твой ИИ по MCP не получит и не поменяет. Сами эти доступы ИИ не меняет никогда. Копия в аккаунте при этом остаётся полной: убрать данные с сервера можно только удалением аккаунта.</div>${shareRows()}`:''}
+ ${on?`<button class="btn sec" id="aiEdBtn" style="margin-top:12px">Правки ИИ</button>`:''}${on?`<h3 style="margin-top:16px">Доступ ИИ</h3><div class="mut xs">Выключенное не получит и не поменяет ни твой ИИ по MCP, ни ИИ NookFit. Сами эти доступы ИИ не меняет никогда. Копия в аккаунте при этом остаётся полной: убрать данные с сервера можно только удалением аккаунта.</div>${shareRows()}`:''}
  ${on?`<div class="tip" style="word-break:break-all">Адрес MCP для твоего ИИ-ассистента (в его настройках: добавить свой коннектор или MCP-сервер):<br><b>${esc(mcpUrl())}</b></div><button class="btn sec s" id="cCopy" style="margin-top:8px">Скопировать адрес MCP</button>${S.sync.google?`<div class="mut xs" style="margin-top:8px">Адрес MCP работает как пароль к твоим данным: не публикуй его. Если он куда-то утёк, смени.</div><button class="btn sec s" id="cRot" style="margin-top:8px">Сменить адрес MCP</button><div class="mut xs" style="margin-top:8px">Удалить аккаунт можно в «Аккаунт» → «Данные».</div>`:''}`:''}`;
  if($('gIn'))$('gIn').onclick=async()=>{if(await googleLogin())renderCloud()};
  if($('gOut'))$('gOut').onclick=logoutSheet;try{syncCards()}catch(e){}

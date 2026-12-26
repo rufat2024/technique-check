@@ -27,7 +27,7 @@ export default async({test,ok,ev,fresh,SRVR,idle,browser,BASE,fs,path,ROOT})=>{
   const srv={state:null,updated:0,puts:[]};let n=0;srv.extra=()=>{n++;return null};await SRVR(pg,srv);
   await ev(pg,async t=>{S.sync={url:SERVER,token:t,base:0};S.notes.squat='x';save();saveFlush();clearTimeout(pushT);await lastSaved},TK);
   await pg.addInitScript(()=>{const op=IDBFactory.prototype.open;IDBFactory.prototype.open=function(nm){const rq=op.apply(this,arguments);if(nm!=='podhod')return rq;let f=null;Object.defineProperty(rq,'onsuccess',{set(v){f=v}});rq.addEventListener('success',()=>{const t=setInterval(()=>{if(!window.IDB_GO)return;clearInterval(t);if(f)f.call(rq)},30)});return rq}});
-  n=0;await pg.reload();await ev(pg,()=>{window.__gid=async()=>'x';document.dispatchEvent(new Event('visibilitychange'));push();googleLogin()});await pg.waitForTimeout(300);const a=n;ok(a===0,'запросов до чтения хранилища: '+a);await ev(pg,()=>{window.IDB_GO=true});
+  n=0;/* запросы прежней страницы, ушедшие перед самой перезагрузкой, сюда не относятся */pg.once('framenavigated',()=>{n=0});await pg.reload();await ev(pg,()=>{window.__gid=async()=>'x';document.dispatchEvent(new Event('visibilitychange'));push();googleLogin()});await pg.waitForTimeout(300);const a=n;ok(a===0,'запросов до чтения хранилища: '+a);await ev(pg,()=>{window.IDB_GO=true});
   await pg.waitForFunction(()=>typeof syncUp==='undefined'||syncUp);await pg.waitForTimeout(500);ok(n>0,'после чтения синхронизация не пошла')});
 
  /* ---------- замеры пульса ---------- */

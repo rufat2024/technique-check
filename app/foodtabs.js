@@ -25,7 +25,7 @@ function foodTodayHtml(){const f=foodState(),s=foodSum(FD),g=foodGoals(),x=f.day
   <div class="sp" style="margin-left:14px;text-align:left"><b style="font-size:18px">${s.n?(left>=0?`Осталось ${fNf(left)} ккал`:`Перебор на ${fNf(-left)} ккал`):'Калории за день'}</b><div class="mut sm" style="margin-top:2px">${s.n?`Расход за день ${fNf(burn.total)} · баланс ${sgnN(s.kcal-burn.total,fNf)}`:'Записывай всё, что ешь: достаточно названия и калорий с упаковки.'}</div></div><span class="mut">›</span></button>
   <div class="ftg" style="margin-top:8px">${Q.map(q=>foodTile(q,s[q[0]]||0,g[q[0]]||0,false)).join('')}</div></div>
  ${foodStarCard()}
- <div data-blk="add" data-bn="Кнопки записи"><div class="grid2"><button class="btn" id="fdAdd">+ Еда</button><button class="btn" id="fdSnap" style="background:#7552e3;color:#fff">📷 По фото</button></div><input type="file" id="fdSnapFile" accept="image/*" capture="environment" class="hidden"><input type="file" id="fdSnapPick" accept="image/*" class="hidden">
+ <div data-blk="add" data-bn="Кнопки записи"><div class="grid2"><button class="btn" id="fdAdd">+ Еда</button><button class="btn" id="fdSnap" style="background:#7552e3;color:#fff">📷 По фото</button><button class="btn sec" id="fdText" style="grid-column:1/-1">💬 Словами</button></div><input type="file" id="fdSnapFile" accept="image/*" capture="environment" class="hidden"><input type="file" id="fdSnapPick" accept="image/*" class="hidden">
  <div class="row" style="gap:8px;margin-top:10px"><button class="btn sec s sp" id="fdW">💧 +250 мл</button><button class="btn sec s sp" data-fw="500">+500 мл</button><button class="btn sec s sp" data-fw="-250">−250 мл</button></div>${typeof foodMissTip==='function'?foodMissTip():''}</div>
  ${foodEaten(x)}`}
 /* выбранный день прямо на вкладках «Дневник» и «Анализ», без перехода */
@@ -72,7 +72,7 @@ renderFood=function(){if(!FD)FD=today();const E=$('food'),fr=$('fref');
  E.innerHTML=foodTabsBar()+`<div>${FT==='anal'?foodAnalHtml():FT==='cal'?foodCalHtml():foodTodayHtml()}</div>`;
  E.querySelector('#fdGoals').onclick=foodGoalsSheet;if(FT!=='today')return;const isT=FD===today();
  E.querySelector('#fdAdd').onclick=()=>foodEdit(-1);E.querySelector('#fdPrev').onclick=()=>{FD=ds(new Date(new Date(FD+'T12:00').getTime()-864e5));renderFood()};E.querySelector('#fdNext').onclick=()=>{if(isT)return;FD=ds(new Date(new Date(FD+'T12:00').getTime()+864e5));renderFood()};
- E.querySelector('#fdW').onclick=()=>foodWater(250);E.querySelector('#fdSnap').onclick=foodSnapStart;E.querySelector('#fdSnapFile').onchange=E.querySelector('#fdSnapPick').onchange=e=>{const f=e.target.files[0];e.target.value='';foodSnapAdd(f)}};
+ E.querySelector('#fdW').onclick=()=>foodWater(250);E.querySelector('#fdSnap').onclick=foodSnapStart;E.querySelector('#fdText').onclick=()=>afText('',FD);E.querySelector('#fdSnapFile').onchange=E.querySelector('#fdSnapPick').onchange=e=>{const f=e.target.files[0];e.target.value='';foodSnapAdd(f)}};
 {const of=openFood;openFood=function(d){FT='today';return of.apply(this,arguments)}}
 $('food').addEventListener('click',e=>{let b;
  if((b=e.target.closest('[data-ft]'))){FT=b.dataset.ft;if(!FD)FD=today();if(FT==='cal')FC=FD.slice(0,7);/* выбран сегодняшний день: старый период анализа не уводит его назад */if(FT==='anal'&&FD===today())FA.end=null;renderFood();if(typeof layApply==='function')layApply('eat');window.scrollTo(0,0)}
