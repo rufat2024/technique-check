@@ -236,7 +236,7 @@ document.querySelectorAll('.full,.sheet').forEach(WIN.watch);
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='6.34';
+const APP_VER='6.35';
 function sheet(html,onReady){ASK_R=null;sheetGone();{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -1397,21 +1397,21 @@ async function api(path,opt={}){return netJson(apiUrl(path),{...opt,headers:{'Au
 function forServer(){saveFlush();const o=clone(S);delete o.sync;delete o.active;delete o.dirty;delete o.photos;delete o._rv;delete o.rev;
  if(S.share.photos&&typeof PH!=='undefined'&&PH.list.length)o.photos=PH.list.slice(-12).map(p=>({id:p.id,date:p.date,pose:p.pose,data:p.small||p.data}));return o}
 /* личные разделы и отладка: ИИ получает их только по этим галочкам; [ключ, название, пояснение, раздел должен быть включён, включено по умолчанию] */
-const SHARE_X=[['ex','Свои упражнения','упражнения, которые добавил ты или ИИ','',1],['habits','Привычки','полезные и вредные привычки по дням за 30 дней','',1],['mood','Самочувствие','записи настроения и заметки; ИИ может добавлять','mood',0],['cycle','Цикл','периоды, симптомы, отметки по дням; ИИ может дописать историю месячных','cycle',0],['intimW','Близость','записи раздела; ИИ может добавлять по твоей просьбе','intim',0],['dbg','Журнал отладки','события и ошибки приложения, если ты отправил журнал в облако','',1]];
+const SHARE_X=[['ex','Свои упражнения','упражнения, которые добавил ты или ИИ','',1],['habits','Привычки','полезные и вредные привычки по дням за 30 дней','',1],['mood','Самочувствие','записи настроения и заметки; ИИ может добавлять','mood',0],['cycle','Цикл','периоды, симптомы, отметки по дням; ИИ может дописать историю месячных','cycle',0],['intimN','Близость: ИИ NookFit','дата, время, вид, счёт, оценка и длительность, без заметок; добавляет только с твоего согласия','intim',0],['intimW','Близость: свой ИИ по MCP','все записи раздела вместе с заметками; может добавлять по твоей просьбе','intim',0],['dbg','Журнал отладки','события и ошибки приложения, если ты отправил журнал в облако','',1]];
 /* доступ ИИ по группам: у каждого пункта и у группы два тумблера, «Читать» и «Менять» (w_<ключ>); тумблер группы ставит или снимает всё в группе */
 const SET_W=[['set_wo','тренировки'],['set_cam','камеры'],['set_voice','голоса'],['set_rem','напоминаний'],['set_look','внешнего вида'],['set_prof','профиля и целей'],['set_food','питания'],['set_life','личных разделов'],['set_dev','устройств']];
 const SHARE_RO=['spo2','med','photos','dbg'];
-const SHARE_G=[['Тренировки',['hist','plan','ex','inv','set_wo','set_cam','set_voice']],['Здоровье и тело',['meas','steps','sleep','hr','spo2','med','photos','set_dev']],['Питание',['food','set_food']],['Профиль',['profile','set_prof']],['Личное',['habits','mood','cycle','intimW','set_life']],['Приложение',['set_rem','set_look','dbg']]];
+const SHARE_G=[['Тренировки',['hist','plan','ex','inv','set_wo','set_cam','set_voice']],['Здоровье и тело',['meas','steps','sleep','hr','spo2','med','photos','set_dev']],['Питание',['food','set_food']],['Профиль',['profile','set_prof']],['Личное',['habits','mood','cycle','intimN','intimW','set_life']],['Приложение',['set_rem','set_look','dbg']]];
 const shX=k=>SHARE_X.find(q=>q[0]===k);
 /* строка личного раздела видна, пока раздел включён, и всегда, если доступ к нему почему-то остался: иначе его не снять */
-const shVis=k=>{const x=shX(k);return!x||!x[3]||!!(S.settings.mods&&S.settings.mods[x[3]])||!!S.share[k]||!!S.share['w_'+k]};
+const shVis=k=>{const x=shX(k);if(k==='intimN'&&+S.profile.age>0&&+S.profile.age<18)return false;/* до 18 лет закрыто всегда, norm.js снимает и галочку */return!x||!x[3]||!!(S.settings.mods&&S.settings.mods[x[3]])||!!S.share[k]||!!S.share['w_'+k]};
 const shR=k=>{const x=shX(k);return x&&x[4]?S.share[k]!==false:!!S.share[k]};
 const shCanW=k=>!SHARE_RO.includes(k);
 const shW=k=>!!S.share['w_'+k];
 function shSetR(k,v){const x=shX(k);S.share[k]=x&&x[4]?(v?true:false):!!v;if(!v&&shCanW(k))S.share['w_'+k]=false}
 function shSetW(k,v){if(!shCanW(k))return;S.share['w_'+k]=!!v;if(v)shSetR(k,true)}
 /* один раз: запись по пунктам берёт старое общее «Разрешить ИИ менять данные» (у личных разделов — их галочку) */
-const shWd=k=>k.startsWith('set_')||k==='ex'?false:/* свои упражнения: «Менять» включает сам пользователь (Rufat, 23.12) */['mood','cycle','intimW'].includes(k)?shR(k):S.share.edit!==false;
+const shWd=k=>k.startsWith('set_')||k==='ex'?false:/* свои упражнения: «Менять» включает сам пользователь (Rufat, 23.12) */['mood','cycle','intimN','intimW'].includes(k)?shR(k):S.share.edit!==false;
 function shMig(){let ch=0;SHARE_G.forEach(g=>g[1].forEach(k=>{if(shCanW(k)&&S.share['w_'+k]===undefined){S.share['w_'+k]=shWd(k);ch=1}}));if(ch)save()}
 /* возврат копии: доступ, который сейчас снят, копия обратно не открывает; снятое в копии тоже остаётся снятым */
 function shKeep(from){const o=Object.assign({},from);SHARE_G.forEach(g=>g[1].forEach(k=>{const w='w_'+k,r=shR(k);if(!r)o[k]=false;if(shCanW(k)&&!(r&&(S.share[w]===undefined?shWd(k):S.share[w])))o[w]=false}));if(S.share.edit===false)o.edit=false;return o}

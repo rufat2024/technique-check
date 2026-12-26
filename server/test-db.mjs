@@ -16,6 +16,7 @@ export function testDb() {
   const prep = (sql, a = []) => ({ sql, a, bind: (...b) => prep(sql, b), async all() { return go(this); }, async first() { return go(this).results[0] || null; }, async run() { await wait(); return go(this); } });
   o.DB = { prepare: s => prep(s), /* пакет D1 — одна транзакция */
     async batch(L) { await wait(); db.exec('BEGIN'); try { const r = L.map(go); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } } };
-  o.rows = (s, ...a) => db.prepare(s).all(...a).map(r => ({ ...r })); o.one = (s, ...a) => o.rows(s, ...a)[0]; o.run = (s, ...a) => Number(db.prepare(s).run(...a).changes); o.n = (t, w = '1=1', ...a) => o.one(`SELECT COUNT(*) AS n FROM ${t} WHERE ${w}`, ...a).n;
+  /* open: как прочитать зашифрованное значение (test.mjs с ключом), чтобы проверки видели то же, что без него */
+  o.rows = (s, ...a) => db.prepare(s).all(...a).map(r => { const x = { ...r }; if (o.open) for (const k in x) if (typeof x[k] === 'string' && /^(sl1:|h:)/.test(x[k])) x[k] = o.open(x[k], x); return x; }); o.raw = (s, ...a) => db.prepare(s).all(...a).map(r => ({ ...r })); o.one = (s, ...a) => o.rows(s, ...a)[0]; o.run = (s, ...a) => Number(db.prepare(s).run(...a).changes); o.n = (t, w = '1=1', ...a) => o.one(`SELECT COUNT(*) AS n FROM ${t} WHERE ${w}`, ...a).n;
   return o;
 }

@@ -16,8 +16,10 @@ function thWanted(){const f=S.food||{},W=new Set(),D=f.days||{};(f.ref||[]).forE
 /* «Убрать» у фото: миниатюра больше никому не нужна, значит, её нет ни на телефоне, ни на сервере. Одно фото бывает у нескольких записей: пока ссылка есть, оно остаётся */
 function thDel(set){let q=[];try{q=JSON.parse(localStorage.getItem('podhod-thdel')||'[]')}catch(e){}if(set){try{localStorage.setItem('podhod-thdel',JSON.stringify([...new Set(set)].slice(-300)))}catch(e){}return set}return q}
 function thDrop(id){if(!id||thWanted().has(id))return;if(id in thAll()){const M={...thAll()};delete M[id];try{localStorage.setItem('podhod-snapth',JSON.stringify(M))}catch(e){}}thDel(thDel().concat(id));thSoon()}
+/* снимок разобранной тарелки (f…) живёт, пока на него ссылается хоть одна запись дневника или корзины: удалили навсегда — уходит и он, и его копия в аккаунте */
+function thLost(){const K=Object.keys(thAll()).filter(k=>k[0]==='f');if(!K.length)return;const W=thWanted(),L=K.filter(k=>!W.has(k));if(!L.length)return;const T=JSON.stringify(S.trash||[]);L.filter(k=>!T.includes('"'+k+'"')).forEach(thDrop)}
 async function thSync(){if(THS.busy||typeof syncOn!=='function'||!syncOn())return;THS.busy=true;
- try{/* первый раз: всё, что уже есть на телефоне, уходит на сервер */
+ try{try{thLost()}catch(e){}/* первый раз: всё, что уже есть на телефоне, уходит на сервер */
   if(!localStorage.getItem('podhod-thmig')){const W=thWanted();thQ(thQ().concat(Object.keys(thAll()).filter(k=>W.has(k))));localStorage.setItem('podhod-thmig','1')}
   /* 5.29: после ответа очередь перечитывается заново: убираются только отправленные ключи, чьё фото не поменялось за время запроса.
      Новые задания, добавленные во время отправки, остаются */

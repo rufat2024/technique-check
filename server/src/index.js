@@ -7,7 +7,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { LIB, MUS, EQUIP, EQ_GYM, MACH } from './data.js';
 import { CAT } from './cat.js';
 import { okDay, safeParse, PROTO, recordVersion, keepBefore, listVersions, getVersion, logAiEdit, listAiEdits, getAiEdit, markUndone, undoChanges, stampChanges, goneOut, wipeHist, nightly } from './hist.js';
-import { pack, packed, unpack, unpackBytes, isTooBig, TooBigError, STATE_MAX, ROW_MAX } from './pack.js';
+import { isTooBig, TooBigError, STATE_MAX, ROW_MAX } from './pack.js';
+import { packFor, unpackFor, unpackBytesFor, boxed, sealOn, sealText, openText, mcpPut, mcpGet, mcpFind, sealOld } from './seal.js';
 import { dtDiff, dtApply, dtSum, dtLog, dtChain } from './delta.js';
 import { allow } from './rate.js';
 import { bondWipe } from './bond.js';
@@ -63,7 +64,7 @@ async function loadState(env) {
   if (env.HOLD) return { state: env.HOLD, updated: BASE.get(env.HOLD) || 0 }; /* несколько действий подряд идут по одному состоянию (runActs) */
   const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind(env.SID || 'main').first();
   if (!row) return { state: null, updated: 0 };
-  const text = unpack(row.json), state = safeParse(text); if (state && typeof state === 'object') { state.updated = row.updated; BASE.set(state, row.updated); ORIG.set(state, text); }
+  const text = unpackFor(env, env.SID || 'main', row.json), state = safeParse(text); if (state && typeof state === 'object') { state.updated = row.updated; BASE.set(state, row.updated); ORIG.set(state, text); }
   return { state, updated: row.updated };
 }
 /* то же ответом телефону: состояние уходит готовым текстом, без разбора и новой сборки (на 1,7 МБ это двадцать лишних миллисекунд). more: другие поля ответа */
@@ -71,7 +72,7 @@ async function sendState(env, status = 200, more = {}) {
   const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind(env.SID || 'main').first();
   const head = JSON.stringify({ ...more, updated: row ? row.updated : 0 }).slice(0, -1) + ',"state":';
   /* служебное имя __proto__ бывает только в старых несжатых строках: их пропускаем через разбор */
-  const body = !row ? 'null' : packed(row.json) ? unpackBytes(row.json) : PROTO.test(row.json) ? JSON.stringify(safeParse(row.json)) : row.json;
+  const body = !row ? 'null' : boxed(row.json) ? unpackBytesFor(env, env.SID || 'main', row.json) : PROTO.test(row.json) ? JSON.stringify(safeParse(row.json)) : row.json;
   return new Response(Buffer.concat([Buffer.from(head), Buffer.from(body), Buffer.from('}')]), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...CORS } });
 }
 /* 6.29: ответ телефону, который умеет частями (dt). have: версия, что у него есть: та же — отвечаем «без изменений», не читая состояние; parts: у него есть
@@ -85,7 +86,7 @@ async function sendParts(env, have, parts, status, more) {
 /* base: версия, поверх которой пишем (0 = строки ещё нет); null = записать без проверки (только явный выбор пользователя).
    text: состояние уже текстом, как его прислал телефон; part: оно собрано из отличий (само state не разобрано). Ответ: новая версия и насколько занято место в облаке, % */
 async function writeState(env, state, base, src, text, part = {}) {
-  const id = env.SID || 'main', old = ORIG.get(state), was = base == null ? await keepBefore(env, id) : base, updated = Math.max(Date.now(), (was || 0) + 1); state.updated = updated; const j = text || JSON.stringify(state), raw = part.raw || Buffer.from(j), P = pack(j, raw);
+  const id = env.SID || 'main', old = ORIG.get(state), was = base == null ? await keepBefore(env, id) : base, updated = Math.max(Date.now(), (was || 0) + 1); state.updated = updated; const j = text || JSON.stringify(state), raw = part.raw || Buffer.from(j), P = packFor(env, id, j, raw);
   try {
     const r = base == null ? await env.DB.prepare('INSERT INTO state (id, json, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated = excluded.updated').bind(id, P.text, updated).run()
       : base ? await env.DB.prepare('UPDATE state SET json = ?, updated = ? WHERE id = ? AND updated = ?').bind(P.text, updated, id, base).run()
@@ -107,15 +108,15 @@ async function saveState(env, state) {
   await logAiEdit(env, env.SID || 'main', env.TOOL || '', ch);
 }
 /* миниатюры фото еды (150 px): отдельная строка, чтобы не раздувать основное состояние */
-async function loadTh(env) { const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind((env.SID || 'main') + ':th').first(); let th = {}; try { th = row ? safeParse(row.json) || {} : {}; } catch (e) {} BASE.set(th, row ? row.updated : 0); return th; }
+async function loadTh(env) { const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind((env.SID || 'main') + ':th').first(); const t = row ? unpackFor(env, (env.SID || 'main') + ':th', row.json) : ''; /* не открылось: ошибка, а не пустой список, иначе он лёг бы поверх настоящего */ let th = {}; try { th = row ? safeParse(t) || {} : {}; } catch (e) {} BASE.set(th, row ? row.updated : 0); return th; }
 /* миниатюры тоже пишутся условно (по версии строки), иначе два телефона одновременно затирали фото друг друга */
 /* все миниатюры лежат одной строкой: не больше 250 и не больше, чем помещается в базу. Лишние уходят по важности: сначала миниатюры без ссылок, потом старые снимки дневника, фото справочника последними (так же считает телефон, thTrim) */
-async function thTrim(env, th) { const K = Object.keys(th), len = k => k.length + String(th[k].d).length + 40; let size = K.reduce((n, k) => n + len(k), 2), left = K.length; if (left <= 250 && size <= ROW_MAX) return; const f = ((await loadState(env)).state || {}).food || {}, W = new Map(), put = (L, w) => (Array.isArray(L) ? L : []).forEach(x => { if (x && x.ph) W.set(x.ph, w); });
+async function thTrim(env, th) { const ROW = sealOn(env) ? 1700000 : ROW_MAX, K = Object.keys(th), len = k => k.length + String(th[k].d).length + 40; let size = K.reduce((n, k) => n + len(k), 2), left = K.length; if (left <= 250 && size <= ROW) return; const f = ((await loadState(env)).state || {}).food || {}, W = new Map(), put = (L, w) => (Array.isArray(L) ? L : []).forEach(x => { if (x && x.ph) W.set(x.ph, w); });
   Object.values(f.days || {}).forEach(d => put(d && d.items, 1)); (Array.isArray(f.snaps) ? f.snaps : []).forEach(x => { if (x && x.st !== 'del' && !W.has(x.id)) W.set(x.id, 1); }); put(f.star, 1); put(f.fav, 1); put(f.ref, 2);
   /* только что присланная: запись со ссылкой на неё ещё в пути */
-  K.forEach(k => { if (!W.has(k) && th[k].ts > Date.now() - 864e5) W.set(k, 1); }); K.sort((a, b) => (W.get(a) || 0) - (W.get(b) || 0) || (th[a].ts || 0) - (th[b].ts || 0)).forEach(k => { if (left > 250 || size > ROW_MAX) { size -= len(k); left--; delete th[k]; } }); }
+  K.forEach(k => { if (!W.has(k) && th[k].ts > Date.now() - 864e5) W.set(k, 1); }); K.sort((a, b) => (W.get(a) || 0) - (W.get(b) || 0) || (th[a].ts || 0) - (th[b].ts || 0)).forEach(k => { if (left > 250 || size > ROW) { size -= len(k); left--; delete th[k]; } }); }
 async function saveTh(env, th) { await thTrim(env, th);
-  const id = (env.SID || 'main') + ':th', base = BASE.get(th) || 0, updated = Math.max(Date.now(), base + 1), j = JSON.stringify(th);
+  const id = (env.SID || 'main') + ':th', base = BASE.get(th) || 0, updated = Math.max(Date.now(), base + 1), t = JSON.stringify(th), j = sealOn(env) ? packFor(env, id, t).text : t;
   const r = base ? await env.DB.prepare('UPDATE state SET json = ?, updated = ? WHERE id = ? AND updated = ?').bind(j, updated, id, base).run()
     : await env.DB.prepare('INSERT INTO state (id, json, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING').bind(id, j, updated).run();
   if (!(r && r.meta && r.meta.changes === 1)) throw new ConflictError(); BASE.set(th, updated); }
@@ -216,8 +217,9 @@ function cleanItems(s, items) {
 }
 /* личный раздел (самочувствие, цикл, близость): нужна галочка доступа и включённый раздел в приложении. Раздел выключили — доступ закрыт,
    даже если галочка осталась. Старые версии приложения список разделов могли не присылать, тогда решает галочка */
-const LIFE_MOD = { mood: 'mood', cycle: 'cycle', intimW: 'intim' };
-function lifeOpen(s, k) { if (!(s.share && s.share[k])) return false; const m = (s.settings || {}).mods; return !m || typeof m !== 'object' ? true : k === 'mood' ? m.mood !== false : !!m[LIFE_MOD[k]]; }
+/* «Близость»: intimW открывает её своему ИИ по MCP, intimN — встроенному (6.35). Галочки разные: доступ, данный одному, другому не достаётся. До 18 лет встроенному ИИ раздел закрыт всегда */
+const LIFE_MOD = { mood: 'mood', cycle: 'cycle', intimW: 'intim', intimN: 'intim' };
+function lifeOpen(s, k) { if (!(s.share && s.share[k])) return false; if (k === 'intimN') { const a = +(s.profile || {}).age; if (a > 0 && a < 18) return false; } const m = (s.settings || {}).mods; return !m || typeof m !== 'object' ? true : k === 'mood' ? m.mood !== false : !!m[LIFE_MOD[k]]; }
 /* самочувствие: приложение хранит название состояния, ИИ говорит оценками 1–5. В старых записях ИИ лежит само число */
 const MOOD_KEY = { 5: 'great', 4: 'happy', 3: 'ok', 2: 'tired', 1: 'sad' };
 const MOOD_V = { great: [5, 'отлично'], energy: [5, 'полон сил'], love: [5, 'влюблён'], happy: [4, 'хорошо'], calm: [4, 'спокойно'], focus: [4, 'собран'], ok: [3, 'нормально'], hungry: [3, 'голоден'], tired: [2, 'устал'], sleepy: [2, 'сонный'], stress: [2, 'напряжён'], anx: [2, 'тревожно'], sad: [1, 'грустно'], angry: [1, 'злюсь'], sick: [1, 'болею'], pain: [1, 'болит'] };
@@ -311,14 +313,16 @@ async function callTool(env, name, a = {}) {
   const v = { ...s, hist: sh.hist ? s.hist : [], meas: sh.meas ? s.meas : [], cx: sh.plan ? s.cx : [], week: sh.plan ? s.week : {}, profile: {}, coachNote: sh.plan ? s.coachNote : null, inv: sh.inv ? s.inv : undefined, med: sh.med ? s.med : undefined,
     health: { last: hh.last, steps: sh.steps ? hh.steps : [], sleep: sh.sleep ? hh.sleep : [], hr: sh.hr ? hh.hr : [], spo2: sh.spo2 ? hh.spo2 : null, kcal: sh.steps ? hh.kcal : [], wo: sh.hist ? hh.wo : [] } };
   if (!sh.hr) v.hist = v.hist.map(h => ({ ...h, hrAvg: undefined, hrMax: undefined }));
-  const hidden = Object.keys(sh).filter(k => !sh[k] && k !== 'edit' && k !== 'photos');
+  const hidden = Object.keys(sh).filter(k => !sh[k] && k !== 'edit' && k !== 'photos' && !(env.NF && Object.prototype.hasOwnProperty.call(LIFE_MOD, k.replace(/^w_/, '')))); /* встроенный ИИ о закрытых личных разделах не знает */
   const need = (k) => { if (!sh[k]) throw new Error(OFF); };
   /* запись: у каждого пункта своя галочка w_<пункт>; старые версии приложения её не знают, тогда действует общая «edit» (а у личных разделов галочка чтения) */
-  const canW = k => sh[k] === false ? false /* скрытое от ИИ он и не меняет */ : LIFE_MOD[k] && !lifeOpen(s, k) ? false : sh['w_' + k] !== undefined ? !!sh['w_' + k] : k === 'ex' ? false : (['mood', 'cycle', 'intimW'].includes(k) ? !!sh[k] : !!sh.edit);
+  const canW = k => sh[k] === false ? false /* скрытое от ИИ он и не меняет */ : LIFE_MOD[k] && !lifeOpen(s, k) ? false : sh['w_' + k] !== undefined ? !!sh['w_' + k] : k === 'ex' ? false : (LIFE_MOD[k] ? !!sh[k] : !!sh.edit);
   const OFFW = 'Пользователь не разрешил ИИ менять эти данные (приложение → Аккаунт → Облако и ИИ → «Доступ ИИ», тумблер «Менять»).';
   const needW = (...ks) => { if (!ks.some(canW)) throw new Error(OFFW); };
-  { const W = { save_complex: ['plan'], delete_complex: ['plan'], save_exercise: ['ex'], delete_exercise: ['ex'], set_schedule: ['plan'], add_measurement: ['meas'], import_health_history: ['steps', 'sleep', 'hr', 'hist'], log_workout: ['hist'], log_habit: ['habits'], log_food: ['food'], set_coach_note: ['plan'], save_food_item: ['food'], update_shopping_list: ['food'], set_food_photo: ['food'], log_mood: ['mood'], log_cycle_periods: ['cycle'], log_intimacy: ['intimW'] }[name];
-    if (LIFE_MOD[W && W[0]] && !lifeOpen(s, W[0])) throw new Error('Неизвестный инструмент: ' + name); if (W) needW(...W); }
+  /* NF: 1 — встроенный ИИ, согласие новое; 2 — согласие прежней версии приложения, где «Близость» обещана закрытой */
+  const IK = env.NF === 1 ? 'intimN' : env.NF ? '' : 'intimW';
+  { const W = { save_complex: ['plan'], delete_complex: ['plan'], save_exercise: ['ex'], delete_exercise: ['ex'], set_schedule: ['plan'], add_measurement: ['meas'], import_health_history: ['steps', 'sleep', 'hr', 'hist'], log_workout: ['hist'], log_habit: ['habits'], log_food: ['food'], set_coach_note: ['plan'], save_food_item: ['food'], update_shopping_list: ['food'], set_food_photo: ['food'], log_mood: ['mood'], log_cycle_periods: ['cycle'], log_intimacy: [IK] }[name];
+    if (W && (W[0] === '' || (LIFE_MOD[W[0]] && !lifeOpen(s, W[0])))) throw new Error('Неизвестный инструмент: ' + name); if (W) needW(...W); }
   /* параметры: дальше только проверенные значения (check.js). «Сегодня» — у пользователя; если пояс неизвестен, запас в один день */
   const ctx = { today: ymdIn(s, tzOf(s) === 'UTC' ? Date.now() + 864e5 : undefined), bad: [] }; a = clean(name, a, ctx);
   const why = () => (ctx.bad.length ? ctx.bad.slice(0, 10).concat(ctx.bad.length > 10 ? ['и ещё ' + (ctx.bad.length - 10)] : []) : undefined);
@@ -550,7 +554,7 @@ async function callTool(env, name, a = {}) {
       const fe = Object.entries(a.food_goals && typeof a.food_goals === 'object' ? a.food_goals : {}); if (fe.length && !(sh.w_set_food || canW('food'))) bad.push('food_goals: менять питание не разрешено'); else if (fe.length) { const F = s.food = s.food || {}; const G = F.goals = F.goals || {};
         for (const [k, v] of fe) { try { G[k] = Math.round(field(GOALS, k, v, 'food_goals.' + k)); ch.push('food_goals.' + k); } catch (e) { bad.push(e.message); } } }
       if (ch.length) await saveState(env, s); return { ok: !!ch.length, changed: ch, rejected: bad.length ? bad : undefined, note: 'Телефон подхватит изменения при следующей синхронизации.' }; }
-    case 'get_intimacy': { if (!lifeOpen(s, 'intimW')) throw new Error('Неизвестный инструмент: ' + name);
+    case 'get_intimacy': { if (!IK || !lifeOpen(s, IK)) throw new Error('Неизвестный инструмент: ' + name);
       const from = ymdIn(s, Date.now() - (a.days || 90) * 864e5); const L = ((s.life || {}).intim || []).filter(x => x.d >= from);
       return { count: L.length, entries: L.map(x => ({ date: x.d, time: x.t || undefined, type: x.type, my_count: x.n, partner_count: x.pn, feel: x.feel, duration_min: x.dur, note: x.note || undefined })) }; }
     case 'log_intimacy': {
@@ -675,6 +679,8 @@ ${lib}`;
 const rnd = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(b => 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[b % 62]).join(''); };
 async function sha(t) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join(''); }
 const googleIds = env => String(env.GOOGLE_CLIENT_ID || '').split(',').map(x => x.trim()).filter(Boolean);
+/* служебное имя __proto__ бывает только в старых строках: оно уходит при шифровании */
+const SEALH = { parse: t => { try { return safeParse(t); } catch (e) { return null; } }, fix: t => (PROTO.test(t) ? JSON.stringify(safeParse(t)) : t) };
 const withUser = (env, sid) => { const e = Object.create(env); e.SID = sid; return e; };
 /* содержимое токена Google без проверки подписи: чужой и просроченный отклоняем сразу, не тревожа Google */
 function jwtPeek(t) { const p = t.split('.'); if (p.length !== 3) return null; try { return JSON.parse(Buffer.from(p[1], 'base64url').toString('utf8')); } catch (e) { return null; } }
@@ -696,13 +702,13 @@ async function authGoogle(req, env) {
   let u = await env.DB.prepare('SELECT sub, mcp FROM users WHERE sub = ?').bind(g.sub).first();
   if (!u) {
     /* два телефона могут войти первый раз одновременно: второй берёт адрес MCP, который записал первый */
-    await env.DB.prepare('INSERT INTO users (sub, email, name, mcp, created) VALUES (?, ?, ?, ?, ?) ON CONFLICT(sub) DO NOTHING').bind(g.sub, g.email, g.name, rnd(40), Date.now()).run();
+    await env.DB.prepare('INSERT INTO users (sub, email, name, mcp, created) VALUES (?, ?, ?, ?, ?) ON CONFLICT(sub) DO NOTHING').bind(g.sub, sealText(env, 'acc:' + g.sub, g.email), sealText(env, 'acc:' + g.sub, g.name), mcpPut(env, g.sub, rnd(40)), Date.now()).run();
     u = await env.DB.prepare('SELECT sub, mcp FROM users WHERE sub = ?').bind(g.sub).first();
   }
-  else await env.DB.prepare('UPDATE users SET email = ?, name = ? WHERE sub = ?').bind(g.email, g.name, g.sub).run();
+  else await env.DB.prepare('UPDATE users SET email = ?, name = ? WHERE sub = ?').bind(sealText(env, 'acc:' + g.sub, g.email), sealText(env, 'acc:' + g.sub, g.name), g.sub).run();
   const token = rnd(48), h = await sha(token), now = Date.now(); await env.DB.batch([env.DB.prepare('INSERT INTO sessions (hash, sub, created) VALUES (?, ?, ?)').bind(h, g.sub, now), devPut(env, h, g.sub, now, req)]);
   const st = await env.DB.prepare('SELECT updated FROM state WHERE id = ?').bind('u:' + g.sub).first();
-  return json({ token, mcp: u.mcp, user: { email: g.email, name: g.name }, hasState: !!st, updated: st ? st.updated : 0 });
+  return json({ token, mcp: mcpGet(env, g.sub, u.mcp), user: { email: g.email, name: g.name }, hasState: !!st, updated: st ? st.updated : 0 });
 }
 /* ---------- где выполнен вход (6.28) ---------- */
 /* «Android 14, SM-S918B» из подписи браузера; Chrome вместо модели пишет «K» */
@@ -740,7 +746,7 @@ async function whoByToken(env, tok, req) {
 async function whoByMcp(env, tok) {
   if (env.PODHOD_TOKEN && safeEq(tok, env.PODHOD_TOKEN)) return { sid: 'main' };
   if (!/^[A-Za-z0-9]{40}$/.test(tok)) return null;
-  const row = await env.DB.prepare("SELECT u.sub AS sub, i.seen AS seen FROM users u LEFT JOIN session_info i ON i.hash = 'mcp:' || u.sub WHERE u.mcp = ?").bind(tok).first(); if (!row) return null;
+  const row = await env.DB.prepare("SELECT u.sub AS sub, i.seen AS seen FROM users u LEFT JOIN session_info i ON i.hash = 'mcp:' || u.sub WHERE u.mcp = ? OR (u.mcp >= ? AND u.mcp < ?)").bind(...mcpFind(tok)).first(); if (!row) return null;
   /* когда ИИ обращался последний раз, видно в «Где выполнен вход»; пишем не чаще раза в час */
   const now = Date.now(); if (!(now - row.seen < 36e5)) { try { await env.DB.prepare('INSERT INTO session_info (hash, sub, seen) VALUES (?, ?, ?) ON CONFLICT(hash) DO UPDATE SET seen = excluded.seen').bind('mcp:' + row.sub, row.sub, now).run(); } catch (e) {} }
   return row.sub === OWNER ? { sid: 'main' } : { sid: 'u:' + row.sub, sub: row.sub };
@@ -749,8 +755,8 @@ async function whoByMcp(env, tok) {
    сам токен сервера, и вместе с адресом ИИ получал право на всё. Прежний адрес продолжает работать. fresh: выдать новый вместо старого */
 const OWNER = 'main';
 async function ownerMcp(env, fresh) {
-  await env.DB.prepare('INSERT INTO users (sub, email, name, mcp, created) VALUES (?, NULL, ?, ?, ?) ON CONFLICT(sub) DO ' + (fresh ? 'UPDATE SET mcp = excluded.mcp' : 'NOTHING')).bind(OWNER, '', rnd(40), Date.now()).run();
-  return (await env.DB.prepare('SELECT mcp FROM users WHERE sub = ?').bind(OWNER).first()).mcp;
+  await env.DB.prepare('INSERT INTO users (sub, email, name, mcp, created) VALUES (?, NULL, ?, ?, ?) ON CONFLICT(sub) DO ' + (fresh ? 'UPDATE SET mcp = excluded.mcp' : 'NOTHING')).bind(OWNER, '', mcpPut(env, OWNER, rnd(40)), Date.now()).run();
+  return mcpGet(env, OWNER, (await env.DB.prepare('SELECT mcp FROM users WHERE sub = ?').bind(OWNER).first()).mcp);
 }
 
 /* ===== Свежая версия приложения (5.96) =====
@@ -788,7 +794,7 @@ async function putDelta(req, env) {
   const b = safeParse(await req.text()), base = b && +b.base; if (!(base > 0) || !Array.isArray(b.d) || typeof b.sum !== 'string') return json({ error: 'bad_delta' }, 400);
   const clash = () => sendParts(env, base, true, 409, { error: 'conflict' });
   const row = await env.DB.prepare('SELECT json FROM state WHERE id = ? AND updated = ?').bind(env.SID || 'main', base).first(); if (!row) return clash();
-  const text = dtApply(unpack(row.json), b.d, STATE_MAX), raw = text && text.startsWith('{"') && text.endsWith('}') && !PROTO.test(text) ? Buffer.from(text) : null;
+  const text = dtApply(unpackFor(env, env.SID || 'main', row.json), b.d, STATE_MAX), raw = text && text.startsWith('{"') && text.endsWith('}') && !PROTO.test(text) ? Buffer.from(text) : null;
   if (!raw || await dtSum(raw) !== b.sum) return json({ error: 'mismatch' }, 422);
   const n = Array.isArray(b.n) ? b.n : [], part = { raw, ops: b.d, sum: b.sum, info: { hist: cnt(n[0]), meas: cnt(n[1]), food: cnt(n[2]), cx: cnt(n[3]) } };
   /* фото прогресса в копии не кладутся: чтобы их вырезать, состояние всё же разбираем */
@@ -813,7 +819,7 @@ export default {
     try { return await route(req, env, ctx); } catch (e) { return json({ error: 'server', message: e.message }, 500); }
   },
   /* раз в сутки (wrangler.toml, triggers): старые копии, журнал и просроченные входы у всех, в том числе у тех, кто давно не заходил */
-  async scheduled(ev, env) { console.log('чистка', JSON.stringify({ ...await nightly(env, Date.now(), SESSION_TTL), links: await linkNightly(env, Date.now()), trainer: await trainerNightly(env, Date.now()) })); },
+  async scheduled(ev, env) { console.log('чистка', JSON.stringify({ ...await nightly(env, Date.now(), SESSION_TTL, sealOn(env) && (() => sealOld(env, SEALH, {}, 3, 1000000))), links: await linkNightly(env, Date.now()), trainer: await trainerNightly(env, Date.now()) })); },
 };
 async function route(req, env, ctx) {
   const url = new URL(req.url);
@@ -836,14 +842,16 @@ async function route(req, env, ctx) {
   if (!allow('user', who.sid) || (req.method === 'PUT' && !allow('write', who.sid))) return tooMany();
   const top = env; env = withUser(top, who.sid);
   if (url.pathname === '/api/app/release' && req.method === 'POST') return who.sid === 'main' ? relPut(req, top) : json({ error: 'forbidden' }, 403);
-  if (url.pathname === '/api/me' && req.method === 'GET') { const u = who.sub ? await top.DB.prepare('SELECT email, name, mcp FROM users WHERE sub = ?').bind(who.sub).first() : null; return json({ user: u ? { email: u.email, name: u.name } : null, mcp: u ? u.mcp : who.sid === 'main' ? await ownerMcp(top) : null, owner: who.sid === 'main' }); }
+  /* 6.35: зашифровать записанное раньше, порциями (seal.js). Зовёт выкладка сервера */
+  if (url.pathname === '/api/seal' && req.method === 'POST') return who.sid === 'main' ? json(await sealOld(top, SEALH, (await req.json().catch(() => null)) || {})) : json({ error: 'forbidden' }, 403);
+  if (url.pathname === '/api/me' && req.method === 'GET') { const u = who.sub ? await top.DB.prepare('SELECT email, name, mcp FROM users WHERE sub = ?').bind(who.sub).first() : null; return json({ user: u ? { email: openText(env, 'acc:' + who.sub, u.email), name: openText(env, 'acc:' + who.sub, u.name) } : null, mcp: u ? mcpGet(env, who.sub, u.mcp) : who.sid === 'main' ? await ownerMcp(top) : null, owner: who.sid === 'main' }); }
   if (url.pathname === '/api/auth/logout' && req.method === 'POST') { if (who.hash) await top.DB.batch(['sessions', 'session_info'].map(t => top.DB.prepare(`DELETE FROM ${t} WHERE hash = ?`).bind(who.hash))); return json({ ok: true }); }
   /* 6.28: где выполнен вход; закрыть потерянный телефон или все устройства, кроме этого */
   if (url.pathname === '/api/sessions' && req.method === 'GET' && who.sub) return json(await sessList(top, who));
   if (url.pathname === '/api/auth/logout-all' && req.method === 'POST' && who.sub) return json({ ok: true, closed: await sessClose(top, who) });
   { const ms = url.pathname.match(/^\/api\/sessions\/([0-9a-f]{16})$/); if (ms && req.method === 'DELETE' && who.sub) return json({ ok: true, closed: await sessClose(top, who, ms[1]) }); }
   if (url.pathname === '/api/mcp/rotate' && req.method === 'POST' && who.sid === 'main') return json({ mcp: await ownerMcp(top, true) });
-  if (url.pathname === '/api/mcp/rotate' && req.method === 'POST' && who.sub) { const mcpTok = rnd(40); await top.DB.prepare('UPDATE users SET mcp = ? WHERE sub = ?').bind(mcpTok, who.sub).run(); return json({ mcp: mcpTok }); }
+  if (url.pathname === '/api/mcp/rotate' && req.method === 'POST' && who.sub) { const mcpTok = rnd(40); await top.DB.prepare('UPDATE users SET mcp = ? WHERE sub = ?').bind(mcpPut(env, who.sub, mcpTok), who.sub).run(); return json({ mcp: mcpTok }); }
   if (/^\/api\/bond(\/|$)/.test(url.pathname)) { const r = await bondApi(url, req, top, who.sid, { json, tooMany }); if (r) return r; } /* вызов с другом (duel.js) */
   if (/^\/api\/trainer(\/|$)/.test(url.pathname)) { const r = await trainerApi(url, req, top, who.sid, { json, tooMany, exOf, ymdIn }); if (r) return r; } /* живой тренер (trainer.js) */
   /* удаление аккаунта со всеми данными: обязательное право пользователя */
@@ -886,7 +894,7 @@ async function route(req, env, ctx) {
       try { await saveTh(env, th); const kept = keys.filter(k => th[k]); return json({ ok: true, saved: kept.length, keys: kept, count: Object.keys(th).length }); } catch (e) { if (!e.conflict || i >= 5) throw e; } } }
   if (url.pathname === '/api/ai' && req.method === 'POST') return ai(req, env);
   /* 6.33: встроенный ИИ (aichat.js) */
-  if (url.pathname === '/api/chat' && (req.method === 'POST' || req.method === 'GET')) { const r = chat(req, env, who.sid, { json, CORS, EXMAP, loadState, ymdIn, exOf, recovery, lifeOpen, moodOut, restOut, progView, cleanItems, callTool, runActs, DO, allow, hold: p => { if (ctx && ctx.waitUntil) ctx.waitUntil(p.catch(() => {})); } });
+  if (url.pathname === '/api/chat' && (req.method === 'POST' || req.method === 'GET')) { const nf = Object.create(env); nf.NF = 1; /* спрашивает встроенный ИИ: у «Близости» для него своя галочка */ const r = chat(req, nf, who.sid, { json, CORS, EXMAP, loadState, ymdIn, exOf, recovery, lifeOpen, moodOut, restOut, progView, cleanItems, callTool, runActs, DO, allow, hold: p => { if (ctx && ctx.waitUntil) ctx.waitUntil(p.catch(() => {})); } });
     /* человек нажал «Отменить»: Cloudflare бросил бы запрос на полпути, и в счёте осталась бы верхняя оценка вместо настоящего расхода */
     if (ctx && ctx.waitUntil) ctx.waitUntil(r.catch(() => {})); return r; }
   return json({ error: 'not_found' }, 404);

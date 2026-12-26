@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: 24
       - working-directory: server
-        run: npm ci --no-audit --no-fund && node gen-data.mjs && node test.mjs
+        run: npm ci --no-audit --no-fund && node gen-data.mjs && node test.mjs && TKEY=1 node test.mjs
   app:
     runs-on: ubuntu-latest
     strategy:

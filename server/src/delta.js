@@ -4,6 +4,7 @@
    новый текст из своей строки той же версии. Отличия считаются по тексту, а не по разделам: новый раздел не нужно никуда вписывать.
    Это только ускорение прежнего обмена: конфликт, слияние, копии и журнал те же, а при любом сомнении идёт состояние целиком.
    Функции dt* ниже такие же, как в app/delta.js: одинаковость проверяет server/test.mjs. */
+import { sealText, openText } from './seal.js';
 
 /* границы кусков: 0 — после записи («},» и «],»), 1 — перед полем («,"») */
 export function dtCuts(t,i,e,lv){const L=[i];
@@ -43,7 +44,7 @@ export async function dtLog(env, sid, updated, base, sum, ops) {
   try {
     const text = JSON.stringify(ops); if (!base || text.length > ROW || text.includes('data:image') || /[A-Za-z0-9+\/]{500,}/.test(text)) return; /* второе: картинка, у которой начало совпало с прежней */
     await env.DB.batch([
-      env.DB.prepare('INSERT INTO state_log (sid, updated, base, sum, ops) VALUES (?, ?, ?, ?, ?) ON CONFLICT(sid, updated) DO NOTHING').bind(sid, updated, base, sum, text),
+      env.DB.prepare('INSERT INTO state_log (sid, updated, base, sum, ops) VALUES (?, ?, ?, ?, ?) ON CONFLICT(sid, updated) DO NOTHING').bind(sid, updated, base, sum, sealText(env, sid, text)),
       env.DB.prepare('DELETE FROM state_log WHERE sid = ? AND (updated < ? OR updated NOT IN (SELECT updated FROM state_log WHERE sid = ? ORDER BY updated DESC LIMIT ?))').bind(sid, updated - LOG_DAYS * 864e5, sid, LOG_KEEP),
     ]);
   } catch (e) { /* без журнала телефон получит состояние целиком */ }
@@ -52,7 +53,7 @@ export async function dtLog(env, sid, updated, base, sum, ops) {
 export async function dtChain(env, sid, have, cur) {
   try {
     const L = (await env.DB.prepare('SELECT updated, base, sum, ops FROM state_log WHERE sid = ? AND updated > ? AND updated <= ? ORDER BY updated').bind(sid, have, cur).all()).results;
-    let at = have, n = 0; for (const x of L) { if (x.base !== at) return null; at = x.updated; n += x.ops.length; }
+    let at = have, n = 0; for (const x of L) { x.ops = openText(env, sid, x.ops); if (x.base !== at) return null; at = x.updated; n += x.ops.length; }
     return L.length && at === cur && n <= SEND ? { from: have, sum: L.at(-1).sum, d: L.map(x => JSON.parse(x.ops)) } : null;
   } catch (e) { return null; }
 }

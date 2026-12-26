@@ -8,7 +8,7 @@
 import { Buffer } from 'node:buffer';
 import { allow, LIMITS } from './rate.js';
 import { DAY, CODE_DAYS, rnd, codeOf, hashOf, idOf, okKey, cleanName, bodyOf, byCode, codePut, invitePage } from './bond.js';
-import { unpack } from './pack.js';
+import { unpackFor, sealText, openText } from './seal.js';
 import { okDay, safeParse } from './hist.js';
 import { pgDay, pgMon, pgCounts } from './progc.js';
 import { egFix, egSplit } from './exgoalc.js';
@@ -78,7 +78,7 @@ export function trainerCut(s, share, x) {
 /* ---------- база ---------- */
 const COACHES = '(SELECT COUNT(*) FROM trainer_link q WHERE q.stud = ?) < ?', STUDS = '(SELECT COUNT(*) FROM trainer_link q WHERE q.coach = ?) < ?';
 const shareOf = t => { try { const L = JSON.parse(t); return SHARE.filter(k => L.includes(k)); } catch (e) { return []; } };
-const stateOf = async (env, sid) => { const r = await env.DB.prepare('SELECT json FROM state WHERE id = ?').bind(sid).first(); return r ? obj(safeParse(unpack(r.json))) : {}; };
+const stateOf = async (env, sid) => { const r = await env.DB.prepare('SELECT json FROM state WHERE id = ?').bind(sid).first(); return r ? obj(safeParse(unpackFor(env, sid, r.json))) : {}; };
 /* свои связи: роль, имена, для ученика ещё галочки и просмотры. Чужой sid не выбираем вовсе */
 async function list(env, sid, now) {
   const [B, K, X] = (await env.DB.batch([
@@ -101,7 +101,7 @@ export async function trainerNightly(env, now) {
 }
 
 /* ---------- маршруты /api/trainer ---------- */
-const rowOut = m => ({ id: m.id, stud: !!m.stud, ts: m.ts, text: m.text, ...(m.n ? { cx: { name: m.name, n: m.n }, st: m.st } : {}) });
+const rowOut = (env, bond, m) => ({ id: m.id, stud: !!m.stud, ts: m.ts, text: openText(env, bond, m.text), ...(m.n ? { cx: { name: m.name, n: m.n }, st: m.st } : {}) });
 /* h: {json, tooMany, exOf, ymdIn} из index.js. sid: кто вошёл */
 export async function trainerApi(url, req, env, sid, h) {
   const p = url.pathname, M = req.method, now = Date.now(), fail = k => h.json({ error: k, message: ERR[k][1] }, ERR[k][0]), DB = env.DB, q = (s, ...a) => DB.prepare(s).bind(...a);
@@ -162,7 +162,7 @@ export async function trainerApi(url, req, env, sid, h) {
   if (!what && M === 'GET') return stud ? fail('role') : see(env, url, id, sid, now, h, fail);
 
   if (what === 'read' && M === 'PUT') { const t = num(b.ts, 1, 1e14); if (!t) return fail('bad'); await q('UPDATE trainer_msg SET seen = 1 WHERE bond = ? AND stud <> ? AND ts <= ? AND seen = 0', id, I, t).run(); return h.json({ ok: true }); }
-  if (what === 'msg' && !mid && M === 'GET') return h.json({ msgs: (await q('SELECT id, stud, ts, text, name, n, st FROM trainer_msg WHERE bond = ? AND ts > ? ORDER BY ts DESC, rowid DESC LIMIT 100', id, now - TRAINER.keep * DAY).all()).results.reverse().map(rowOut) });
+  if (what === 'msg' && !mid && M === 'GET') return h.json({ msgs: (await q('SELECT id, stud, ts, text, name, n, st FROM trainer_msg WHERE bond = ? AND ts > ? ORDER BY ts DESC, rowid DESC LIMIT 100', id, now - TRAINER.keep * DAY).all()).results.reverse().map(m => rowOut(env, id, m)) });
   if (what === 'msg' && !mid && M === 'POST') {
     if (!allow('trnMsg', sid)) return h.tooMany(); if (b.text != null && (typeof b.text !== 'string' || b.text.length > 4000)) return fail(typeof b.text === 'string' ? 'long' : 'bad');
     const t = b.text ? text(4000, { line: true })(b.text, '').replace(/\n{3,}/g, '\n\n') : ''; if (t.length > TRAINER.text) return fail('long'); let cx = null;
@@ -170,13 +170,13 @@ export async function trainerApi(url, req, env, sid, h) {
     if (b.cx != null) { if (stud) return fail('role'); try { cx = cxlClean(b.cx); } catch (e) { if (!(e instanceof Bad)) throw e; return fail(e.message === 'ex' ? 'ex' : 'bad'); } } if (!t && !cx) return fail('empty');
     const j = cx ? JSON.stringify(cx) : null; if (j && Buffer.byteLength(j) > CXL.size) return fail('big'); const key = okKey(b.key), g = key ? await idOf('msg', id, sid, key) : rnd(12);
     const r = await DB.batch([q(`INSERT INTO trainer_msg (id, bond, stud, ts, text, cx, name, n, st, seen) SELECT ?, ?, ?, ?, ?, ?, ?, ?, '', 0 WHERE EXISTS (SELECT 1 FROM trainer_link WHERE bond = ? AND coach IS NOT NULL AND stud IS NOT NULL) AND (SELECT COUNT(*) FROM trainer_msg WHERE bond = ? AND stud = ? AND ts > ?) < ?
-        ${cx ? "AND (SELECT COUNT(*) FROM trainer_msg WHERE bond = ? AND n > 0 AND st = '') < ?" : ''} ON CONFLICT(id) DO NOTHING`, ...[g, id, I, now, t, j, cx ? cx.name : '', cx ? cx.items.length : 0, id, id, I, now - DAY, TRAINER.day].concat(cx ? [id, TRAINER.cx] : [])),
+        ${cx ? "AND (SELECT COUNT(*) FROM trainer_msg WHERE bond = ? AND n > 0 AND st = '') < ?" : ''} ON CONFLICT(id) DO NOTHING`, ...[g, id, I, now, sealText(env, id, t), sealText(env, id, j), cx ? cx.name : '', cx ? cx.items.length : 0, id, id, I, now - DAY, TRAINER.day].concat(cx ? [id, TRAINER.cx] : [])),
       q('DELETE FROM trainer_msg WHERE bond = ? AND rowid NOT IN (SELECT rowid FROM trainer_msg WHERE bond = ? ORDER BY ts DESC, rowid DESC LIMIT ?)', id, id, TRAINER.box)]);
     if (!r[0].meta.changes && !(await q('SELECT 1 AS x FROM trainer_msg WHERE id = ? AND bond = ?', g, id).first())) { const n = await q('SELECT COUNT(*) AS n FROM trainer_msg WHERE bond = ? AND stud = ? AND ts > ?', id, I, now - DAY).first(); return fail(n.n >= TRAINER.day ? 'day' : cx ? 'many' : 'gone'); }
     return h.json({ ok: true, id: g });
   }
   if (what === 'msg' && mid) { const x = await q('SELECT id, stud, ts, text, cx, name, n, st FROM trainer_msg WHERE id = ? AND bond = ? AND ts > ?', mid, id, now - TRAINER.keep * DAY).first(); if (!x) return fail('msg');
-    if (M === 'GET') return h.json({ msg: { ...rowOut(x), ...(x.cx ? { link: JSON.parse(x.cx) } : {}) } });
+    if (M === 'GET') return h.json({ msg: { ...rowOut(env, id, x), ...(x.cx ? { link: JSON.parse(openText(env, id, x.cx)) } : {}) } });
     /* ответ ученика на комплекс: добавлен или не нужен. Что и куда он поставил, тренер не узнаёт */
     if (M === 'PUT') { if (!stud || !x.n) return fail('role'); if (b.st !== 'add' && b.st !== 'no') return fail('bad'); await q('UPDATE trainer_msg SET st = ?, seen = 1 WHERE id = ? AND bond = ?', b.st, mid, id).run(); return h.json({ ok: true }); }
     if (M === 'DELETE') { if (!!x.stud !== stud) return fail('role'); await q('DELETE FROM trainer_msg WHERE id = ? AND bond = ?', mid, id).run(); return h.json({ ok: true }); } }
@@ -190,10 +190,10 @@ async function see(env, url, id, sid, now, h, fail) {
   const k = url.searchParams.get('s') === '1' ? 'l' : 'c', DB = env.DB;
   /* сначала запись о просмотре, без неё данные не отдаём */
   await DB.prepare('INSERT INTO trainer_look (bond, ts, k) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM trainer_link WHERE bond = ? AND coach = ? AND stud IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM trainer_look WHERE bond = ? AND k = ? AND ts > ?) ON CONFLICT DO NOTHING').bind(id, now, k, id, sid, id, k, now - TRAINER.gap).run();
-  const tag = async r => (r ? (await hashOf([id, k, r.share, r.updated || 0, Math.floor(now / 36e5)].join('|'))).slice(0, 16) : ''), have = url.searchParams.get('have') || '', Q = more => DB.prepare(`SELECT l.share AS share, s.updated AS updated${more} FROM trainer_link l LEFT JOIN state s ON s.id = l.stud WHERE l.bond = ? AND l.coach = ? AND l.stud IS NOT NULL`).bind(id, sid).first();
+  const tag = async r => (r ? (await hashOf([id, k, r.share, r.updated || 0, Math.floor(now / 36e5)].join('|'))).slice(0, 16) : ''), have = url.searchParams.get('have') || '', Q = more => DB.prepare(`SELECT l.share AS share, l.stud AS who, s.updated AS updated${more} FROM trainer_link l LEFT JOIN state s ON s.id = l.stud WHERE l.bond = ? AND l.coach = ? AND l.stud IS NOT NULL`).bind(id, sid).first();
   if (have) { const r = await Q(''); if (!r) return fail('gone'); if (await tag(r) === have) return h.json({ same: true, tag: have }); }
   const r = await Q(', s.json AS json'); if (!r) return fail('gone'); const share = shareOf(r.share); if (!r.json) return h.json({ tag: await tag(r), cut: { empty: 1, open: share.filter(x => x !== 'lim'), sum: {} } });
-  const s = obj(safeParse(unpack(r.json))), sent = k === 'c' ? (await DB.prepare('SELECT DISTINCT name FROM trainer_msg WHERE bond = ? AND n > 0 AND stud = 0').bind(id).all()).results.map(x => x.name) : [];
+  const s = obj(safeParse(unpackFor(env, r.who, r.json))), sent = k === 'c' ? (await DB.prepare('SELECT DISTINCT name FROM trainer_msg WHERE bond = ? AND n > 0 AND stud = 0').bind(id).all()).results.map(x => x.name) : [];
   const c = trainerCut(s, share, { td: h.ymdIn(s), exOf: h.exOf, sent }); return h.json({ tag: await tag(r), cut: k === 'l' ? { open: c.open, sum: c.sum, from: c.from, to: c.to } : c });
 }
 

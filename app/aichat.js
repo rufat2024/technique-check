@@ -3,15 +3,15 @@
    Экран «Спросить ИИ». Отвечает открытая модель на нашем же сервере (server/src/aichat.js, Cloudflare Workers AI), сводку данных собирает сервер по галочкам «Доступ ИИ».
    Комплекс и замена упражнения приходят предложением: меняется что-то, только когда человек нажал кнопку.
    История и согласие лежат в localStorage этого телефона: в S, а значит, и в аккаунт они не попадают. */
-/* CH_V: версия согласия. 6.34: ИИ может сам дочитать подробности открытых разделов и предлагать изменения, поэтому спрашиваем заново */
-const CH_V=2,CH_KEY='nf-aichat',CH_KEEP=40,CH_Q=600;WIPE_LS.push(CH_KEY);
+/* CH_V: версия согласия. 6.34: ИИ может сам дочитать подробности открытых разделов и предлагать изменения, поэтому спрашиваем заново. 6.35: «Близость» можно открыть отдельной галочкой */
+const CH_V=3,CH_KEY='nf-aichat',CH_KEEP=40,CH_Q=600;WIPE_LS.push(CH_KEY);
 /* on: null — ещё не спрашивали, false — сервер ответил, что ИИ выключен; run: идущий запрос */
 const CH={own:null,ok:0,log:[],on:null,left:null,max:null,reset:0,run:null,err:null,draft:''};
 const chOwn=()=>!syncOn()?'':((S.sync.user&&S.sync.user.email)||'main').toLowerCase();
 /* переписка принадлежит аккаунту: под другим входом её не видно, новая запись её заменит */
 function chLoad(){const own=chOwn();/* ответ ещё идёт или предложение записывается: их итог придёт в эту же переписку */if(CH.own===own&&(CH.run||CH.log.some(m=>m.p&&m.p.busy)))return;if(CH.run)chStop();let d=null;try{d=JSON.parse(localStorage.getItem(CH_KEY)||'null')}catch(e){}
  if(!d||d.own!==own||!own)d={};if(CH.own!==own){CH.on=CH.left=CH.max=CH.err=null;CH.draft=''}CH.own=own;CH.ok=d.v===CH_V?+d.ok||0:0;
- CH.log=(Array.isArray(d.log)?d.log:[]).filter(m=>m&&(m.r==='u'||m.r==='a')&&typeof m.t==='string').slice(-CH_KEEP).map(m=>({r:m.r,t:m.t.slice(0,6000),cut:m.cut?1:0,hard:m.hard?1:0,no:typeof m.no==='string'?m.no.slice(0,300):'',p:chProp(m.p)}))}
+ CH.log=(Array.isArray(d.log)?d.log:[]).filter(m=>m&&(m.r==='u'||m.r==='a')&&typeof m.t==='string').slice(-CH_KEEP).map(m=>({r:m.r,t:m.t.slice(0,6000),cut:m.cut?1:0,hard:m.hard?1:0,in:m.in?1:0,no:typeof m.no==='string'?m.no.slice(0,300):'',p:chProp(m.p)}))}
 function chSave(){if(!CH.own||CH.own!==chOwn())return;try{localStorage.setItem(CH_KEY,JSON.stringify({own:CH.own,v:CH_V,ok:CH.ok,log:CH.log.slice(-CH_KEEP)}))}catch(e){}}
 
 /* ---------- текст модели: сначала esc, потом только жирный и списки ---------- */
@@ -35,10 +35,12 @@ function openChat(){if(!$('aich')){const d=document.createElement('div');d.class
 async function chState(){if(!syncOn())return;const own=CH.own;let r;try{r=await api('/api/chat',{ms:15000})}catch(e){return}if(own!==CH.own)return;
  if(r.status===200&&r.body&&r.body.on){CH.on=true;CH.left=+r.body.left||0;CH.max=+r.body.max||0;CH.reset=+r.body.reset||0}else if(r.status===200||r.status===404)CH.on=false;else return;
  if(!CH.run)chDraw()}
+/* «Близость» открыта встроенному ИИ: галочка, сам раздел и возраст, как на сервере (lifeOpen). in у сообщения: оно было при открытом разделе, после закрытия ИИ его не увидит */
+const chKid=()=>+S.profile.age>0&&+S.profile.age<18,chNear=()=>shR('intimN')&&!!(S.settings.mods&&S.settings.mods.intim)&&!chKid();
 const chDot=(ok,t)=>`<div class="chd"><span aria-hidden="true">${ok?'✓':'✕'}</span><span>${t}</span></div>`;
 /* что попадёт в сводку при нынешних галочках: тот же список разделов, что digest() на сервере */
-function chSees(){const nm=k=>/* ограничения уходят только с «Травмами и болезнями» */k==='inv'?'Инвентарь':SHARE[k]?SHARE[k][0]:shX(k)?shX(k)[1]:k,K=['profile','meas','plan','ex','hist','food','steps','sleep','hr','spo2','inv','med','habits'].concat(['mood','cycle'].filter(shVis)),y=K.filter(shR).map(nm).concat(SET_W.some(q=>shR(q[0]))?['Настройки приложения']:[]),n=K.filter(k=>!shR(k)).map(nm),low=L=>esc(L.join(', ').toLowerCase());
- return(y.length?chDot(1,'<b>Уходит кратко:</b> '+low(y)):'')+(n.length?chDot(0,'<b>Закрыто для ИИ:</b> '+low(n)):'')+(n.length?'<p class="mut xs">Из закрытого ИИ получает только запрет без причины, например «не предлагать дефицит калорий».</p>':'')+chDot(0,'<b>Фото еды:</b> на снимки из «По фото» согласие отдельное, в чат они не попадают')+chDot(0,'<b>Не уходит никогда:</b> имя, почта, фото прогресса, раздел «Близость»')}
+function chSees(){const nm=k=>/* ограничения уходят только с «Травмами и болезнями» */k==='inv'?'Инвентарь':SHARE[k]?SHARE[k][0]:shX(k)?shX(k)[1]:k,K=['profile','meas','plan','ex','hist','food','steps','sleep','hr','spo2','inv','med','habits'].concat(['mood','cycle','intimN'].filter(shVis)),y=K.filter(shR).map(nm).concat(SET_W.some(q=>shR(q[0]))?['Настройки приложения']:[]),n=K.filter(k=>!shR(k)).map(nm),low=L=>esc(L.join(', ').toLowerCase());
+ return(y.length?chDot(1,'<b>Уходит кратко:</b> '+low(y)):'')+(n.length?chDot(0,'<b>Закрыто для ИИ:</b> '+low(n)):'')+(n.length?'<p class="mut xs">Из закрытого ИИ получает только запрет без причины, например «не предлагать дефицит калорий».</p>':'')+chDot(0,'<b>Фото еды:</b> на снимки из «По фото» согласие отдельное, в чат они не попадают')+chDot(0,'<b>Не уходит никогда:</b> имя, почта, фото прогресса, заметки самочувствия и «Близости»')+(chNear()?'':chDot(0,chKid()?'<b>«Близость»</b> до 18 лет для ИИ закрыта':'<b>«Близость»</b> уходит, только если включить для неё отдельную галочку'))}
 const CH_ABOUT='<p>Отвечает программа, а не врач и не тренер. <b>Она ошибается</b>: важное проверяй, при боли и плохом самочувствии иди к врачу.</p><p>Вопрос, последние сообщения и краткая сводка твоих данных уходят на сервер NookFit и в Cloudflare Workers AI, где работает открытая модель. Cloudflare не обучает на них модели и не хранит их после ответа. Мы их тоже не храним. Если для ответа сводки мало, ИИ сам дочитает подробности, но только из открытых ему разделов.</p>';
 function chAgree(){return`<div class="card chc"><h2>Прежде чем спросить</h2>${CH_ABOUT}${chSees()}<p class="mut sm">История чата лежит только на этом телефоне. Сам ИИ ничего не меняет: он предлагает, а записывается только то, на что ты согласишься.</p><button class="btn" data-ch="ok">Понятно, начать</button><button class="btn sec" data-ch="share" style="margin-top:8px">Выбрать, что видно ИИ</button></div>`}
 const chOwnBtn='<button class="btn sec" data-ch="own" style="margin-top:10px">Спросить своего ИИ</button>';
@@ -69,13 +71,13 @@ function chStop(){const r=CH.run;if(!r)return;r.stop=1;r.C.abort()}
 /* body: kind и его поля; q: что показать как сообщение человека */
 async function chSend(q,body,more){if(CH.run)return;q=String(q||'').trim().slice(0,CH_Q);if(!q)return;const b=Object.assign({kind:'ask',q},body);
  if(navigator.onLine===false){CH.draft=CH.draft||(b.kind==='ask'?q:'');CH.err={t:'Нет интернета. ИИ отвечает только со связью, вопрос не отправлен.'};chDraw();return}
- const run=CH.run={C:new AbortController(),t:'',stop:0},own=CH.own,prev=CH.log.filter(m=>m.t).slice(-6).map(m=>Object.assign({r:m.r,t:m.t.slice(0,900)},aaPast(m)));if(b.kind==='ask'){b.acts=1;if(!b.ids&&!chRest()&&aaTopic(q))b.ids=chPool()}
- CH.err=null;CH.draft='';CH.log.push({r:'u',t:q});chSave();chDraw();
+ const run=CH.run={C:new AbortController(),t:'',stop:0},own=CH.own,In=chNear()?1:0,prev=CH.log.filter(m=>m.t&&(In||!m.in)).slice(-6).map(m=>Object.assign({r:m.r,t:m.t.slice(0,900)},m.in?{in:1}:null,aaPast(m)));if(b.kind==='ask'){b.acts=1;if(!b.ids&&!chRest()&&aaTopic(q))b.ids=chPool()}
+ CH.err=null;CH.draft='';CH.log.push({r:'u',t:q,in:In});chSave();chDraw();
  const fail=(t,ownAi,again)=>{CH.err={t,own:!!ownAi,q:again?{q,body,more}:null}};let ans=null,dead=setTimeout(()=>run.C.abort(),90000);
  try{/* сводку сервер собирает из облака: сначала отдаём ему свежие записи */if(S.dirty)try{await Promise.race([chWait(push(),8000),new Promise(r=>run.C.signal.addEventListener('abort',r))])}catch(e){}
   /* пока ждали, вошли под другим аккаунтом: чужим ключом этот вопрос не отправляем */if(own!==chOwn())return;
   if(run.stop)throw new DOMException('stop','AbortError');
-  const r=await fetch(apiUrl('/api/chat'),{method:'POST',signal:run.C.signal,headers:{Authorization:'Bearer '+S.sync.token,'Content-Type':'application/json'},body:JSON.stringify(Object.assign(b,{ok:1,log:prev}))});
+  const r=await fetch(apiUrl('/api/chat'),{method:'POST',signal:run.C.signal,headers:{Authorization:'Bearer '+S.sync.token,'Content-Type':'application/json'},body:JSON.stringify(Object.assign(b,{ok:1,cv:CH_V,log:prev}))});
   if(!/event-stream/.test(r.headers.get('Content-Type')||'')){const j=await r.json().catch(()=>null)||{};if(own!==CH.own)return;if(j.left!=null)CH.left=+j.left||0;if(j.reset)CH.reset=+j.reset||0;
    if(r.status===200&&j.hard)ans={r:'a',t:String(j.hard),hard:1};
    else if(r.status===200){const p=chProp(more?more(j):null);if(p)ans={r:'a',t:p.why||'Вот что получилось.',p};else fail('Предложение не подошло к твоему инвентарю или ограничениям. Попробуй ещё раз.',0,1)}
@@ -88,7 +90,7 @@ async function chSend(q,body,more){if(CH.run)return;q=String(q||'').trim().slice
    clearTimeout(tick);if(own!==CH.own)return;if(end&&end.left!=null)CH.left=+end.left||0;
    const p=run.acts&&chProp({k:'act',acts:run.acts,fresh:1,q});if(run.acts&&!p)run.no=AA_BAD;/* отказ хранится отдельно от ответа: модели в следующем вопросе он не уходит */if(run.t||p||run.no)ans={r:'a',t:run.t||(p?'Вот что предлагаю.':''),no:run.no||'',cut:!end||end.err||end.cut?1:0,hard:end&&end.hard?1:0,p};else fail(String((end&&end.message)||'ИИ не ответил. Попробуй ещё раз.').slice(0,300),1,1)}
  }catch(e){if(own!==CH.own)return;if(run.t)ans={r:'a',t:run.t,cut:1};else if(run.stop){/* остановлено до ответа */CH.log.pop();if(b.kind==='ask')CH.draft=q}else fail(run.C.signal.aborted?'ИИ слишком долго молчит. Попробуй позже.':'Нет связи с сервером. Проверь интернет и повтори.',0,1);if(run.stop)chState()}
- finally{clearTimeout(dead);if(CH.run===run){CH.run=null;if(own===CH.own){if(ans){if(ans.p&&ans.p.k!=='swap')aaStale();CH.log.push(ans)}chSave()}chDraw()}}}
+ finally{clearTimeout(dead);if(CH.run===run){CH.run=null;if(own===CH.own){if(ans){if(ans.p&&ans.p.k!=='swap')aaStale();ans.in=In;CH.log.push(ans)}chSave()}chDraw()}}}
 /* пока идёт поток, меняем только сам ответ; список едет вниз, если человек не отлистал его вверх */
 function chLive(run){const n=$('chNow'),l=$('chL');if(!n||CH.run!==run||!(run.t||run.step))return;const low=l.scrollHeight-l.scrollTop-l.clientHeight<80;n.innerHTML=chNow(run);if(low)l.scrollTop=l.scrollHeight}
 
@@ -149,4 +151,6 @@ aiAsks=function(){return CH.on===false?chAsks0():'<button class="btn" data-openc
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-openchat]')){closeSheet();openChat()}});
 {const f=renderSum;renderSum=function(){const r=f.apply(this,arguments),b=document.querySelector('#sumPage [data-blk=ai] [data-sm="go:cloud"]');if(b&&!syncOn())b.insertAdjacentHTML('beforebegin','<button class="btn" data-openchat style="margin-top:10px">✦ Спросить ИИ</button>');return r}}
 {const f=homeMenu;homeMenu=function(){const r=f.apply(this,arguments),b=document.querySelector('#sheetIn [data-hm=cloud]');if(b&&CH.on!==false)b.insertAdjacentHTML('beforebegin','<button class="srow" data-openchat style="width:100%;text-align:left"><span class="tpi" style="width:36px;height:36px;border-radius:12px;background:#5b6cf0;color:#fff;font-size:18px;margin-right:10px;flex:none">💬</span><span class="sp"><b>Спросить ИИ</b><div class="mut xs">тренировка, питание, восстановление</div></span><span class="mut">›</span></button>');return r}}
+/* 6.35: окно «+», первой строкой */
+{const f=qaHtml;qaHtml=function(){const h=f.apply(this,arguments);return CH.on===false?h:h.replace('</h2>','</h2><button class="srow qaai" data-openchat><span class="tpi">💬</span><span class="sp"><b>Спросить ИИ</b><div class="mut xs">совет, комплекс, план, еда</div></span><span class="mut">›</span></button>')}}
 {const f=renderCloud;renderCloud=function(){const r=f.apply(this,arguments);if(syncOn()){const h=[...document.querySelectorAll('#cloudBox h3')].find(x=>x.textContent==='Доступ ИИ'),d=h&&h.nextElementSibling;if(d)d.insertAdjacentHTML('beforeend',' Колонка «Читать» действует и на встроенный ИИ («Спросить ИИ»).')}return r}}

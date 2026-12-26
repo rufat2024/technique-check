@@ -3,7 +3,7 @@
    Совет → карточка с предложением → «Добавить», правка словами или «Не надо». До согласия ничего не меняется.
    Возможности и проверки те же, что у своего ИИ по MCP (server/src/aiact.js), поэтому запись делает сервер, а телефон её забирает. Отмена та же, что в «Правках ИИ».
    Предложение лежит в переписке: {k:'act', acts, st}. st: '' ждёт, y записано, n отказ, r заменено новым, u отменено */
-const AA_T={save_complex:1,delete_complex:1,set_schedule:1,save_exercise:1,delete_exercise:1,log_workout:1,log_food:1,save_food_item:1,update_shopping_list:1,add_measurement:1,log_habit:1,log_mood:1,log_cycle_periods:1,update_profile:1,set_app_settings:1,set_coach_note:1};
+const AA_T={save_complex:1,delete_complex:1,set_schedule:1,save_exercise:1,delete_exercise:1,log_workout:1,log_food:1,save_food_item:1,update_shopping_list:1,add_measurement:1,log_habit:1,log_mood:1,log_cycle_periods:1,log_intimacy:1,update_profile:1,set_app_settings:1,set_coach_note:1};
 const aaObj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{},aaArr=x=>Array.isArray(x)?x:[],aaS=(v,m)=>(typeof v==='string'||typeof v==='number'?String(v):'').slice(0,m||80);
 const aaSig=c=>c?JSON.stringify([c.name,c.circ?c.circR||90:0,c.items.map(i=>[i.ex,i.sets,i.reps,i.w,i.rest,i.step,i.ss||''])]):'';
 const AA_DAY=['log_food','add_measurement','log_habit','log_mood'],AA_BAD='Предложение не подошло к твоему инвентарю или ограничениям. Попроси другой вариант.';
@@ -49,6 +49,7 @@ function aaHtml(q,done){const a=q.args,t=q.tool;switch(t){
  case'log_habit':return aaRow(a.on===false?'−':'+',`Привычка: ${esc(AA_H[a.habit]||aaS(a.habit))}${a.on===false?', снять отметку':''}${aaDay(a.date)}`);
  case'log_mood':return aaRow('+',`Самочувствие: <b>${aaN(a.mood)} из 5</b> ${esc(aaS(a.note,200))}${aaDay(a.date)}`)+aaRest(a,['mood','note','date']);
  case'log_cycle_periods':return aaArr(a.periods).map(x=>aaRow('+','Месячные: '+esc(aaS(aaObj(x).start,10))+(aaObj(x).end?' – '+esc(aaS(x.end,10)):''))).join('')+(aaArr(a.remove).length?aaRow('−','Убрать месячные: '+esc(a.remove.map(x=>aaS(x,10)).join(', '))):'');
+ case'log_intimacy':return aaArr(a.entries).slice(0,20).map(x=>{x=aaObj(x);return aaRow('+',`Близость: <b>${x.type==='solo'?'мастурбация':'с партнёром'}</b>${x.time?', '+esc(aaS(x.time,5)):''}${x.feel?', оценка '+aaN(x.feel)+' из 5':''}${x.duration_min?', '+aaN(x.duration_min)+' мин':''}${x.my_count!=null?', у себя '+aaN(x.my_count):''}${x.partner_count!=null?', у партнёра '+aaN(x.partner_count):''}${aaDay(x.date)}`)}).join('')+aaMore(aaArr(a.entries),20);
  case'update_profile':return'<div class="mut xs">Профиль</div>'+aaKV(a);
  case'set_app_settings':return(a.food_goals?'<div class="mut xs">Цели питания</div>'+aaKV(aaObj(a.food_goals)):'')+(a.profile?'<div class="mut xs">Профиль</div>'+aaKV(aaObj(a.profile)):'')+(a.settings?'<div class="mut xs">Настройки</div>'+aaKV(aaObj(a.settings)):'');
  case'set_coach_note':return a.text?'<div class="mut xs">Итог на «Сводку»</div>'+chMd(aaS(a.text,2000)):aaRow('−','Убрать сообщение со «Сводки»')}return''}
@@ -68,7 +69,7 @@ async function aaApply(i){const m=CH.log[i],p=m&&m.p;if(!p||p.st||p.busy)return;
  if(navigator.onLine===false)return fail('Нет интернета. Предложение не пропадёт, добавь его позже.');
  p.busy=1;chDraw();const sync=aaSync;
  try{/* сервер пишет поверх того, что у него есть: отдаём ему свежие записи и забираем правки с других телефонов, только потом сверяем */if(!(await sync())||!(await pull(true)))return own===chOwn()&&fail('Не получилось синхронизироваться, поэтому ничего не записано. Попробуй ещё раз.');if(own!==chOwn())return;
-  const send=o=>api('/api/chat',{method:'POST',body:JSON.stringify(Object.assign({kind:'do',ok:1,key:p.key,acts:p.acts.map(q=>({tool:q.tool,args:q.args,days:q.days}))},o)),ms:30000});let r=null;
+  const send=o=>api('/api/chat',{method:'POST',body:JSON.stringify(Object.assign({kind:'do',ok:1,cv:CH_V,key:p.key,acts:p.acts.map(q=>({tool:q.tool,args:q.args,days:q.days}))},o)),ms:30000});let r=null;
   /* прошлый ответ не дошёл: сначала узнаём, записано ли. Нет — всё сверяем заново, как в первый раз */
   if(p.sent){r=await send({check:1});if(own!==chOwn())return;const c=r.body||{};if(r.status!==200||!c.ok||c.wait)return fail('Предыдущая попытка ещё не закончилась. Подожди немного и нажми «Добавить» ещё раз.');if(!c.again){p.sent=0;r=null}}
   /* комплекс поменяли, пока предложение ждало: показываем разницу заново, а не затираем */

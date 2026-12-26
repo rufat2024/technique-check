@@ -2,7 +2,7 @@
    state_hist — версии состояния: с телефона не чаще одной на 10 минут, от ИИ каждая; хранятся 30 дней: свежие телефона,
    ИИ и «перед заменой» (по KEEP_LAST каждых) и по одной на каждый день. Фото прогресса в версии не кладутся.
    ai_edits — что изменила каждая правка ИИ через MCP: было → стало по записям; ai_info — готовые строки списка и снимок еды к ней. */
-import { pack, unpack } from './pack.js';
+import { packFor, unpackFor, sealText, openText } from './seal.js';
 import { dtNightly } from './delta.js';
 import { bondNightly } from './bond.js';
 const DAY = 864e5, KEEP_DAYS = 30, KEEP_LAST = 15, PIC_DAYS = 3;
@@ -253,7 +253,7 @@ const infoZ = s => JSON.stringify({ ...info(s), z: 1 });
 export async function recordVersion(env, sid, j, state, updated, src, inf) {
   try {
     const z = inf ? JSON.stringify({ ...inf, z: 1 }) : infoZ(state), bucket = Math.floor(updated / 6e5), L = [];
-    L.push(state.photos ? insVer(env, sid, updated, src, z, pack(noPhotos(state, j)).text)
+    L.push(state.photos ? insVer(env, sid, updated, src, z, packFor(env, sid, noPhotos(state, j)).text)
       : env.DB.prepare('INSERT INTO state_hist (sid, updated, src, bucket, info, json) SELECT id, updated, ?, ?, ?, json FROM state WHERE id = ? AND updated = ?').bind(src, bucket, z, sid, updated));
     /* прежняя копия телефона из тех же 10 минут уходит, только когда новая легла */
     if (src === 'app') L.push(env.DB.prepare("DELETE FROM state_hist WHERE sid = ? AND src = 'app' AND bucket = ? AND updated < ? AND EXISTS (SELECT 1 FROM state_hist WHERE sid = ? AND updated = ?)").bind(sid, bucket, updated, sid, updated));
@@ -266,8 +266,8 @@ export async function keepBefore(env, sid) {
   try {
     const r = await env.DB.prepare('UPDATE state_hist SET src = ? WHERE sid = ? AND updated = ?').bind(BEFORE, sid, was.updated).run(); if (r.meta.changes) return was.updated;
     const row = await env.DB.prepare('SELECT json, updated FROM state WHERE id = ?').bind(sid).first();
-    const s = safeParse(unpack(row.json)); if (s) await insVer(env, sid, row.updated, BEFORE, infoZ(s), pack(noPhotos(s, JSON.stringify(s))).text).run();
-  } catch (e) { /* копия не должна мешать основной записи */ }
+    const s = safeParse(unpackFor(env, sid, row.json)); if (s) await insVer(env, sid, row.updated, BEFORE, infoZ(s), packFor(env, sid, noPhotos(s, JSON.stringify(s))).text).run();
+  } catch (e) { if (e.seal) throw e; /* прежние данные не открылись ключом: не затираем их */ /* копия не должна мешать основной записи */ }
   return was.updated;
 }
 export async function listVersions(env, sid) {
@@ -276,7 +276,7 @@ export async function listVersions(env, sid) {
 }
 export async function getVersion(env, sid, updated) {
   const r = await env.DB.prepare('SELECT json FROM state_hist WHERE sid = ? AND updated = ?').bind(sid, updated).first();
-  const s = r ? safeParse(unpack(r.json)) : null; if (s) delete s.photos; return s;
+  const s = r ? safeParse(unpackFor(env, sid, r.json)) : null; if (s) delete s.photos; return s;
 }
 
 /* ---------- правки ИИ ---------- */
@@ -290,9 +290,9 @@ export async function logAiEdit(env, sid, tool, ch) {
     const L = ch.map(c => (c.t === 'sn' ? { ...c, b: cut(c.b, c.k), a: cut(c.a) } : c.t === 'ap' ? { ...c, b: cut(c.b), a: cut(c.a) } : c)), text = JSON.stringify(L);
     /* правка больше строки базы делится пополам: раньше она молча не записывалась, и отменить её было нельзя */
     if (text.length > 6e5 && ch.length > 1) { const h = ch.length >> 1; const A = await logAiEdit(env, sid, tool, ch.slice(0, h)); return A.concat(await logAiEdit(env, sid, tool, ch.slice(h))); }
-    const now = Date.now(), r = await env.DB.prepare('INSERT INTO ai_edits (sid, ts, tool, changes, undone) VALUES (?, ?, ?, ?, 0)').bind(sid, now, tool, text).run(), id = r.meta.last_row_id;
+    const now = Date.now(), r = await env.DB.prepare('INSERT INTO ai_edits (sid, ts, tool, changes, undone) VALUES (?, ?, ?, ?, 0)').bind(sid, now, tool, sealText(env, sid, text)).run(), id = r.meta.last_row_id;
     await env.DB.batch([
-      env.DB.prepare('INSERT INTO ai_info (eid, sid, ts, n, size, lines, pics) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, sid, now, L.length, text.length, JSON.stringify(describe(L)), Object.keys(pics).length ? JSON.stringify(pics) : null),
+      env.DB.prepare('INSERT INTO ai_info (eid, sid, ts, n, size, lines, pics) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, sid, now, L.length, text.length, sealText(env, sid, JSON.stringify(describe(L))), Object.keys(pics).length ? sealText(env, sid, JSON.stringify(pics)) : null),
       env.DB.prepare('UPDATE ai_info SET pics = NULL WHERE sid = ? AND ts < ? AND pics IS NOT NULL').bind(sid, now - PIC_DAYS * DAY),
       env.DB.prepare('DELETE FROM ai_edits WHERE sid = ? AND ts < ?').bind(sid, now - KEEP_DAYS * DAY),
       env.DB.prepare(`DELETE FROM ai_edits WHERE sid = ? AND id IN (SELECT eid FROM (SELECT eid, SUM(size) OVER (ORDER BY eid DESC) AS s, ROW_NUMBER() OVER (ORDER BY eid DESC) AS k FROM ai_info WHERE sid = ?) WHERE s > ${EDITS_SIZE} OR k > ${EDITS_MAX})`).bind(sid, sid),
@@ -306,13 +306,13 @@ export async function listAiEdits(env, sid) {
   const r = await env.DB.prepare(`SELECT e.id AS id, e.ts AS ts, e.tool AS tool, e.undone AS undone, i.n AS n, i.lines AS lines, CASE WHEN i.eid IS NULL AND length(e.changes) < 100000 THEN e.changes END AS changes
     FROM ai_edits e LEFT JOIN ai_info i ON i.eid = e.id WHERE e.sid = ? ORDER BY e.ts DESC, e.id DESC LIMIT 100`).bind(sid).all();
   return ((r && r.results) || []).map(x => {
-    const o = { id: x.id, ts: x.ts, tool: String(x.tool).replace(/^chat:.*/, 'chat'), undone: !!x.undone }; if (x.lines) return { ...o, count: x.n, lines: JSON.parse(x.lines) };
-    const ch = x.changes ? JSON.parse(x.changes) : null; return { ...o, count: ch ? ch.length : 1, lines: ch ? describe(ch) : ['большая правка, подробности не показаны'] };
+    const o = { id: x.id, ts: x.ts, tool: String(x.tool).replace(/^chat:.*/, 'chat'), undone: !!x.undone }; if (x.lines) return { ...o, count: x.n, lines: JSON.parse(openText(env, sid, x.lines)) };
+    const ch = x.changes ? JSON.parse(openText(env, sid, x.changes)) : null; return { ...o, count: ch ? ch.length : 1, lines: ch ? describe(ch) : ['большая правка, подробности не показаны'] };
   });
 }
 export async function getAiEdit(env, sid, id) {
   const r = await env.DB.prepare('SELECT e.id AS id, e.changes AS changes, e.undone AS undone, i.pics AS pics FROM ai_edits e LEFT JOIN ai_info i ON i.eid = e.id WHERE e.sid = ? AND e.id = ?').bind(sid, id).first(); if (!r) return null;
-  const changes = safeParse(r.changes || '[]'), P = r.pics ? JSON.parse(r.pics) : {};
+  const changes = safeParse(openText(env, sid, r.changes) || '[]'), P = r.pics ? JSON.parse(openText(env, sid, r.pics)) : {};
   for (const c of changes) if (c.t === 'sn' && c.b && c.b.pic && P[c.k]) { delete c.b.pic; c.b.data = P[c.k]; }
   return { id: r.id, changes, undone: !!r.undone };
 }
@@ -325,7 +325,7 @@ export const wipeHist = (env, sid) => ['state_hist', 'ai_edits', 'ai_info', 'sta
    Удаляем частями: одно удаление сотен мегабайт база не успеет */
 /* бесплатный тариф даёт на один запуск 50 обращений к базе: что не успели, доделает следующая ночь */
 async function lots(max, run) { let n = 0; for (let i = 0; i < max; i++) { const c = (await run()).meta.changes; n += c; if (!c) break; } return n; }
-export async function nightly(env, now, sessionTtl) {
+export async function nightly(env, now, sessionTtl, seal) {
   const out = {}, old = now - KEEP_DAYS * DAY, step = async (k, f) => { try { out[k] = await f(); } catch (e) { out[k] = 'ошибка: ' + e.message; } };
   await step('versions', () => lots(12, () => env.DB.prepare('DELETE FROM state_hist WHERE rowid IN (SELECT rowid FROM state_hist WHERE updated <= ? LIMIT 50)').bind(old).run()));
   await step('edits', () => lots(6, () => env.DB.prepare('DELETE FROM ai_edits WHERE id IN (SELECT id FROM ai_edits WHERE ts < ? LIMIT 200)').bind(old).run()));
@@ -336,5 +336,6 @@ export async function nightly(env, now, sessionTtl) {
   await step('sessions', async () => { const n = (await env.DB.prepare('DELETE FROM sessions WHERE created < ?').bind(now - sessionTtl).run()).meta.changes; await env.DB.prepare("DELETE FROM session_info WHERE hash NOT LIKE 'mcp:%' AND hash NOT IN (SELECT hash FROM sessions)").run(); return n; });
   /* копии, записанные до 6.28, хранили и фото прогресса: убираем их оттуда. Через месяц таких копий не останется */
   await step('photos', () => lots(20, () => env.DB.prepare(`UPDATE state_hist SET json = CASE WHEN json_valid(json) THEN json_remove(json, '$.photos') ELSE json END, info = json_set(COALESCE(info, '{}'), '$.z', 1) WHERE rowid IN (SELECT rowid FROM state_hist WHERE info IS NULL OR info NOT LIKE '%"z":%' LIMIT 5)`).run()));
+  if (seal) await step('seal', seal);
   return out;
 }

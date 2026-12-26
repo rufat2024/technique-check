@@ -7,7 +7,7 @@ import { LIB, MUS, EQUIP } from './data.js';
 import { clean, text } from './check.js';
 import { pgWhoOf } from './progc.js';
 import { food, eat, shots, shotsLeft, fsid, BODY_MAX } from './aifood.js';
-import { ACT_RULES, TAGS, tidyActs, lookUp, talk, pastActs, human, Stop } from './aiact.js';
+import { ACT_RULES, intimRules, TAGS, tidyActs, lookUp, talk, pastActs, human, Stop } from './aiact.js';
 
 /* цена в нейронах за миллион токенов: [вход, ответ] (developers.cloudflare.com/workers-ai/platform/pricing, декабрь 2026).
    Первая модель основная, вторая запасная: на неё переходим, если первая занята или снята с работы */
@@ -65,8 +65,8 @@ export function caution(s, H) {
   const days = p.sex === 'f' && cyc.mode === 'post' && typeof cyc.birth === 'string' ? (Date.parse(H.ymdIn(s)) - Date.parse(cyc.birth)) / 864e5 : -1;
   return { rest: days >= 0 && days < 42, soft: who.soft || baby || (+p.age > 0 && +p.age < 18), nodef: !!who.off || baby || (+p.age > 0 && +p.age < 18) || (bmi > 0 && bmi < 18.5) };
 }
-/* сводка из состояния. Каждый раздел только с галочкой «Читать»; имени, почты, фото, заметок самочувствия и «Близости» здесь нет никогда */
-export function digest(s, H) {
+/* сводка из состояния. Каждый раздел только с галочкой «Читать»; имени, почты, фото и заметок здесь нет никогда, «Близость» только с галочкой intimN */
+export function digest(s, H, ask) {
   const sh = Object.assign({ hist: true, plan: true, meas: true, profile: true, steps: true, sleep: true, hr: true, inv: true, med: false, food: true }, s.share || {}), td = H.ymdIn(s), ago = n => H.ymdIn(s, Date.now() - n * 864e5), wd = (new Date(td + 'T12:00Z').getUTCDay() + 6) % 7;
   const o = { сегодня: td + ', ' + DN[wd] }, p = s.profile || {}, name = id => exName(s, H, id), off = [];
   if (sh.profile) o.человек = { возраст: n1(p.age, 10, 100), рост_см: n1(p.height, 100, 250), пол: p.sex === 'f' ? 'женский' : p.sex === 'm' ? 'мужской' : undefined, цель: GOAL[p.goal], тренировок_в_неделю: n1(p.freq, 1, 7), опыт: { 1: 'новичок', 2: 'средний', 3: 'опытный' }[p.lv] }; else off.push('профиль');
@@ -90,6 +90,8 @@ export function digest(s, H) {
   if (H.lifeOpen(s, 'mood')) { const m = arr((s.life || {}).mood).filter(x => typeof x.d === 'string' && x.d > ago(3)).pop(), v = m && H.moodOut(m.m); if (v && v.mood) o.самочувствие = v.mood + ' из 5'; }
   if (H.lifeOpen(s, 'cycle')) { const c = (s.settings || {}).cyc || {}, per = arr(((s.life || {}).cycle || {}).periods).map(x => x.s).filter(x => typeof x === 'string' && x <= td).sort().pop(), d = per ? Math.round((Date.parse(td) - Date.parse(per)) / 864e5) + 1 : 0;
     if (p.sex === 'f' && c.mode === 'preg') o.беременность = 'да'; else if (p.sex === 'f' && c.mode === 'post') o.после_родов = c.bf ? 'да, кормит грудью' : 'да'; else if (p.sex === 'f' && d > 0 && d < 60) o.день_цикла = d; }
+  /* подбору упражнений этот раздел ни к чему */
+  if (ask && H.lifeOpen(s, 'intimN')) { const L = arr((s.life || {}).intim).filter(x => x && typeof x.d === 'string' && x.d > ago(30) && x.d <= td); o.близость_за_30_дней = { записей: L.length, ...(L.length ? { последняя: word(L.map(x => x.d).sort().pop(), 10) } : {}) }; }
   if (off.length) o.закрыто_от_ИИ = off.join(', ');
   /* предел размера: сначала уходят подробности */
   const J = () => JSON.stringify(o); for (const cut of [() => { if (o.последние_тренировки) o.последние_тренировки = o.последние_тренировки.slice(-2); }, () => { if (o.питание_сегодня) delete o.питание_сегодня.записано; }, () => { delete o.последние_тренировки; }, () => { delete o.комплекс_сегодня; }]) if (J().length > DATA_MAX) cut();
@@ -125,7 +127,7 @@ export const hardReply = q => { const h = HARD.find(x => x[0](q)); return h ? h[
 const MARK = TAGS;
 /* прошлое предложение уходит модели вместе с ответом: иначе «сделай 4 подхода» не к чему применить. Берём только последнее */
 const SAID = { y: 'человек согласился, это уже записано', n: 'человек отказался', u: 'человек согласился, а потом отменил', r: 'заменено следующим' };
-const lastAct = (L, s) => { const m = arr(L).slice(-TURNS).filter(x => x.r === 'a' && Array.isArray(x.a) && x.a.length).pop(); if (!m) return null; const A = pastActs(m.a, s); if (!A.length) return null; const j = JSON.stringify({ acts: A }).replace(MARK, ' '); return j.length > 6000 ? null : { m, j, st: SAID[m.st] || 'человек ещё не ответил' }; };
+const lastAct = (L, s, H) => { const m = arr(L).slice(-TURNS).filter(x => x.r === 'a' && Array.isArray(x.a) && x.a.length).pop(); if (!m) return null; const A = pastActs(m.a, s, H); if (!A.length) return null; const j = JSON.stringify({ acts: A }).replace(MARK, ' '); return j.length > 6000 ? null : { m, j, st: SAID[m.st] || 'человек ещё не ответил' }; };
 function turns(L, last) {
   const o = []; for (const m of arr(L).slice(-TURNS)) { const role = m.r === 'a' ? 'assistant' : m.r === 'u' ? 'user' : '', t = role && typeof m.t === 'string' ? m.t.replace(MARK, ' ').trim().slice(0, MSG_MAX) : ''; if (!t || (!o.length && role !== 'user')) continue; if (o.length && o[o.length - 1].role === role) o.pop(); o.push({ role, content: t + (last && last.m === m ? `\n[ДЕЛО]${last.j}[/ДЕЛО]` : '') }); }
   if (o.length && o[o.length - 1].role === 'user') o.pop(); return o;
@@ -203,7 +205,7 @@ async function doActs(b, env, H, no) {
     /* телефон не знает, дошла ли прошлая просьба: сначала только спрашивает */
     if (b.check === 1) { const was = key ? await H.DO.look(env, key) : null; return Array.isArray(was) ? again(was) : H.json({ ok: true, wait: was === 'wait' || undefined, none: !was || undefined }); }
     if (key) { const was = await H.DO.claim(env, key); if (Array.isArray(was)) return again(was); if (was !== 'new') return no('act', { message: 'Предложение ещё записывается. Подожди немного.' }); mine = true; }
-    const { state } = await H.loadState(env); if (!state) throw new Stop('В аккаунте пока нет данных.'); const s = tidy(state), acts = tidyActs(b.acts, s, caution(s, H), H, kind, true), r = await H.runActs(env, acts, { key }); if (key) await H.DO.done(env, key, r.ids);
+    const { state } = await H.loadState(env); if (!state) throw new Stop('В аккаунте пока нет данных.'); const s = tidy(state); if (!(+b.cv >= 3)) { env.NF = 2; s.share = { ...s.share, intimN: false, w_intimN: false }; } const acts = tidyActs(b.acts, s, caution(s, H), H, kind, true), r = await H.runActs(env, acts, { key }); if (key) await H.DO.done(env, key, r.ids);
     return !r.ids.length && !r.updated ? H.json({ ok: true, same: true, ids: [], made: [] }) : H.json({ ok: true, ids: r.ids, updated: r.updated, made: r.out.map(x => (x && typeof x.id === 'string' ? x.id : null)) }); }
   catch (e) { if (mine) await H.DO.free(env, key).catch(() => {}); /* в журнал идёт только вид отказа: в тексте бывает причина запрета и названия, которые дал человек */console.log('ИИ, запись не прошла', e && e.stop ? 'запрет' : human(e) ? 'права' : 'ошибка'); return no('act', { message: human(e) || 'Записать не получилось, ничего не изменилось. Попроси ИИ предложить заново.' }); }
 }
@@ -220,14 +222,18 @@ export async function chat(req, env, sid, H) {
   const say = L => new Response(new ReadableStream({ start(c) { L.forEach(o => c.enqueue(ev(o))); c.close(); } }), { headers: { ...SSE, ...H.CORS } });
   const hard = hardReply(q); if (hard) { const l = await left(env, sid, day); return mode === 'ask' ? say([{ t: hard }, { end: 1, left: l, hard: 1 }]) : H.json({ hard, left: l }); }
   const { state: s0 } = await H.loadState(env), s = s0 && tidy(s0); if (!s) return H.json({ error: 'no_state', message: 'В аккаунте пока нет данных. Синхронизируй приложение и спроси ещё раз.' }, 409);
+  /* 6.35: согласие прежней версии обещало, что «Близость» не уходит никогда: таким телефонам раздел закрыт, что бы ни стояло в галочках */
+  const nf = +b.cv >= 3; env.NF = nf ? 1 : 2; if (!nf) s.share = { ...s.share, intimN: false, w_intimN: false };
+  /* раздел закрыли: прошлые вопросы и ответы, где он был открыт, модель больше не видит */
+  if (!H.lifeOpen(s, 'intimN')) b.log = arr(b.log).filter(m => !m.in);
   const c = caution(s, H); if (ED.test(q) || arr(b.log).slice(-TURNS).some(m => m.r === 'u' && ED.test(String(m.t).slice(0, MSG_MAX)))) c.nodef = true; /* признак мог прозвучать на пару вопросов раньше */
   if (c.rest && mode !== 'ask') return no('rest');
   const P = mode === 'ask' && !(live && Array.isArray(b.ids) && b.ids.length) ? null : pool(b, s, H, c), old = mode === 'swap' && typeof b.ex === 'string' && b.ex ? H.exOf(s, b.ex) : null;
   if (mode === 'swap') { if (!old || !(H.EXMAP[old.id] || old.m.length)) return no('none'); P.delete(old.id); } if (P && mode !== 'ask' && P.size < (mode === 'cx' ? 2 : 1)) return no('none');
-  const last = live ? lastAct(b.log, s) : null;
+  const last = live ? lastAct(b.log, s, H) : null;
   const task = mode === 'cx' ? `Собери один комплекс из 4–8 упражнений. Бери id только из списка «id | название | мышцы», ничего не придумывай. rest в секундах. name: короткое название, why: одна-две фразы, почему так. Ответ только JSON по схеме ${JSON.stringify(SCHEMA.cx)}.\nСписок:\n${[...P.values()].map(exLine).join('\n')}\nПожелание: ${q || 'на сегодня, по данным и восстановлению'}`
     : mode === 'swap' ? `Выбери одну замену упражнению «${exName(s, H, old.id)}» (${old.m.map(m => (MUS[m] || {}).n).filter(Boolean).join(', ') || 'кардио'}). Бери id только из списка «id | название | мышцы». why: одна фраза, почему подходит. Ответ только JSON по схеме ${JSON.stringify(SCHEMA.swap)}.\nСписок:\n${[...P.values()].map(exLine).join('\n')}${q ? '\nПожелание: ' + q : ''}` : (last ? 'Прошлое предложение: ' + last.st + '.\n' : '') + 'Вопрос: ' + q, extra = live ? asking(s, H, P, b, q) : '';
-  const messages = [{ role: 'system', content: [RULES.replace('@5@', live ? R5A : R5), live && ACT_RULES, c.rest ? REST : c.soft && SOFT, c.nodef && NODEF].filter(Boolean).join('\n') }, ...turns(b.log, last), { role: 'user', content: `[ДАННЫЕ]\n${digest(s, H)}\n${extra ? extra + '\n' : ''}[/ДАННЫЕ]\n${task}` }];
+  const messages = [{ role: 'system', content: [RULES.replace('@5@', live ? R5A : R5), live && ACT_RULES, mode === 'ask' && intimRules(s, H, live), c.rest ? REST : c.soft && SOFT, c.nodef && NODEF].filter(Boolean).join('\n') }, ...turns(b.log, last), { role: 'user', content: `[ДАННЫЕ]\n${digest(s, H, mode === 'ask')}\n${extra ? extra + '\n' : ''}[/ДАННЫЕ]\n${task}` }];
   /* верхняя оценка по самой дорогой из двух моделей */
   const inT = tok(messages.reduce((n, m) => n + m.content.length, 0)), top = live ? OUT.act : OUT[mode], est = Math.max(...MODELS.map(m => neurons(m, inT, top))), deny = await take(env, sid, day, est);
   if (deny) return no(deny, { left: deny === 'limit' ? 0 : undefined });
