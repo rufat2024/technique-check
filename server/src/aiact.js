@@ -3,6 +3,7 @@
    Договор с моделью текстовый: он не зависит от того, умеет ли модель вызывать инструменты. [ДЕЛО]{…}[/ДЕЛО] — предложение, [УЗНАТЬ]{…}[/УЗНАТЬ] — просьба дочитать данные. */
 import { MUS } from './data.js';
 import { ARGS, SETTINGS, weekday, clean } from './check.js';
+import { hgPlan, hgWrite, habSave } from './habit.js';
 
 /* чего в чате нет: картинки и загрузка архивов сюда не приходят. «Близость» только с её галочкой для встроенного ИИ (intimN): без неё модель о разделе не знает */
 const SKIP = new Set(['set_food_photo', 'import_health_history']);
@@ -30,7 +31,9 @@ log_food {name, grams, kcal, protein_g, fat_g, carbs_g, exact?: true, date?, tim
 save_food_item {name, kcal_100, protein_100?, fat_100?, carbs_100?, portion_g?, kind?: product|dish|drink} — своя позиция справочника.
 update_shopping_list {add?:[{name, amount}], done?:[название], remove?:[название]}
 add_measurement {date?, weight?, fat?, chest?, waist?, hips?, arm?}
-log_habit {habit: alc|energy|smoke|sweet|fast, on: true|false, date?}
+log_habit {habit: alc|energy|smoke|sweet|fast, id своей или goal_id цели, on?: true|false, clean?: true (день без вредной), value?: число, date?}
+save_habit {id?, name, bad?: true у вредной, delete?: true} — своя привычка.
+set_habit_goal {одно из: habit | name и bad | rule; days?: 3–365 (по умолчанию 66), weekdays?, misses_per_week?: 0–6 или null, restart?, manual?, remind?: "ЧЧ:ММ"|null, stop?: true} — цель по привычке, не больше трёх сразу. habit: id цели из справки (изменить или снять), id своей привычки или готовая: steps|water|prot|sleep|diary|skip (полезные), sweet|fast|soda|late|alc|energy|smoke (вредные: засчитываются дни без них). name: новая своя, действие на сегодня, а не результат. rule: по записям, {type:"nutrient", nutrient: sugar|salt|fiber|protein|fat|carbs|kcal|water, op: "max"|"min", value} | {type:"product", product: слово, op, value: г} | {type:"food_type", food_type: sweet|fast|soda|alc|energy, value: г} | {type:"exercise", id, measure: reps|sets|minutes|seconds, value} | {type:"complex", id} | {type:"workout", value: минут} | {type:"steps", value} | {type:"sleep", value: часов} | {type:"count", value} (число отмечает человек, вместе с habit или name). «Меньше сахара» это rule с op "max", а не name. Не обещай, что хватит 21 дня: обычно нужно около двух месяцев, у всех по-разному.
 log_mood {mood: 1–5, date?, time?, note?}
 log_cycle_periods {periods:[{start, end?}]}
 update_profile {goal?: lose|muscle|keep|strength, freq?: 1–7, age?, height?, equip?, place?: home|gym}
@@ -91,10 +94,15 @@ export function tidyActs(raw, s, c, H, kind, live) {
   const L = arr(raw); if (!L.length) throw new Error('пустое предложение.'); if (L.length > ACTS) throw new Error(`действий больше ${ACTS}, раздели на части.`);
   /* значения дальше уже чистые (check.js): день числом, «190,5» числом, on: true или false. Карточка и запись говорят об одном и том же. «Сегодня» с запасом в день: точно проверит сам инструмент */
   const cl = (tool, args) => { const q = { today: H.ymdIn(s, Date.now() + 864e5), bad: [] }, o = clean(tool, args, q); if (q.bad.length) throw new Error(q.bad.slice(0, 5).join(' ')); return o; };
+  /* действия с привычками проверяем по очереди на черновике: «сними эту и поставь ту» иначе упёрлось бы в предел трёх целей */
+  const dr = { ...s, habits: JSON.parse(JSON.stringify(s.habits || {})), habG: JSON.parse(JSON.stringify(s.habG || [])) }, td0 = H.ymdIn(s);
   return L.map(x => { const tool = x && x.tool, a = box(x && x.args); if (!WRITE.includes(tool) || (tool === 'log_intimacy' && !H.lifeOpen(s, 'intimN'))) throw new Error(`действия «${String(tool).slice(0, 40)}» нет.`);
     const no = guard(tool, a, s, c); if (no) throw new Stop(no);
     if (tool === 'set_app_settings') { const bad = Object.keys(box(a.settings)).filter(k => !SETS.has(k)); if (bad.length) throw new Error(`настройку ${bad[0].slice(0, 40)} человек меняет сам.`); }
     if (tool === 'log_intimacy') return { tool, args: cl(tool, { entries: arr(a.entries).map(e => { const o = { ...box(e) }; delete o.note; return o; }) }) }; /* заметку человек пишет сам */
+    /* разбираем так же, как при записи: карточка назовёт готовую цель и то, что изменится на самом деле. Вредное для здоровья не предлагаем: причину видит человек */
+    if (tool === 'set_habit_goal') { const { title, harmful, hand, warn, ...raw } = a, o = cl(tool, raw), p = hgPlan(dr, o, { td: td0, exOf: H.exOf, who: H.whoOf(s, true) }); if (p.R && p.R.no) throw new Stop(p.R.t); hgWrite(dr, p, td0); if (p.cur) { o.habit = p.cur.id; delete o.name; delete o.bad; } else if (p.own && !p.add) { o.habit = p.own.id; delete o.name; delete o.bad; } else if (p.add) { o.name = p.own.n; o.bad = p.own.bad; } if (p.stop) return { tool, args: { habit: o.habit, stop: true, }, ...(live ? {} : { title: p.name }) }; if (p.bad) delete o.weekdays; if (p.g.sk < 0) delete o.restart; return { tool, args: o, ...(live ? {} : { title: p.name, harmful: p.bad, hand: p.hand, ...(p.R ? { warn: p.R.t } : {}) }) }; }
+    if (tool === 'save_habit') { const o = cl(tool, a); let was = dr.habits.custom; try { habSave(dr, o, td0, H.whoOf(s, true)); } catch (e) { dr.habits.custom = was; throw /вред|опасн|врач/.test(e.message) ? new Stop(e.message) : e; } return { tool, args: o }; }
     if (tool === 'log_food') { const o = { ...a }; delete o.exact; return { tool, args: cl(tool, o), ...(a.exact === true && !live ? { exact: 1 } : {}) }; }
     if (tool === 'set_app_settings') { const o = { ...a, ...(a.food_goals ? { food_goals: Object.fromEntries(Object.entries(box(a.food_goals)).map(([k, v]) => [k, nm(v) ?? v])) } : {}) }; if (a.settings && nm(box(a.settings).goalWeight) !== undefined) o.settings = { ...a.settings, goalWeight: nm(a.settings.goalWeight) }; return { tool, args: cl(tool, o) }; }
     if (tool !== 'save_complex') return { tool, args: cl(tool, a) };
@@ -103,10 +111,12 @@ export function tidyActs(raw, s, c, H, kind, live) {
     const D = x.days || a.days, days = [...new Set((Array.isArray(D) ? D : D == null || D === '' ? [] : [D]).slice(0, 7).map(d => weekday()(d, 'days')))].sort(), o = { tool, args: cl(tool, trim(a, s, c, H, kind, old)) }; if (days.length) o.days = days; return o; });
 }
 /* раздел, к которому относится действие: закрыт для чтения — в разговоре с моделью его больше нет */
-const SEC = { save_complex: 'plan', delete_complex: 'plan', set_schedule: 'plan', set_coach_note: 'plan', save_exercise: 'ex', delete_exercise: 'ex', log_workout: 'hist', log_food: 'food', save_food_item: 'food', update_shopping_list: 'food', add_measurement: 'meas', log_habit: 'habits', log_mood: 'mood', log_cycle_periods: 'cycle', log_intimacy: 'intimN', update_profile: 'profile' };
+const SEC = { save_complex: 'plan', delete_complex: 'plan', set_schedule: 'plan', set_coach_note: 'plan', save_exercise: 'ex', delete_exercise: 'ex', log_workout: 'hist', log_food: 'food', save_food_item: 'food', update_shopping_list: 'food', add_measurement: 'meas', log_habit: 'habits', set_habit_goal: 'habits', save_habit: 'habits', log_mood: 'mood', log_cycle_periods: 'cycle', log_intimacy: 'intimN', update_profile: 'profile' };
+/* название и замечание к цели нужны карточке, а не модели: в них бывает закрытое */
+const bareGoal = a => { const { title, harmful, hand, warn, ...o } = box(a); return o; }, RSEC = { workout: 'hist', exercise: 'hist', complex: 'hist', nutrient: 'food', product: 'food', food_type: 'food', steps: 'steps', sleep: 'sleep' };
 export function pastActs(L, s, H) {
   const sh = box(s.share), shut = k => sh[k] === false || (['mood', 'cycle', 'intimN'].includes(k) && !H.lifeOpen(s, k)), hide = shut('hist') || shut('inv');
-  return arr(L).slice(0, ACTS).filter(x => x && WRITE.includes(x.tool) && x.tool !== 'set_app_settings' && !shut(SEC[x.tool])).map(x => { if (x.tool !== 'save_complex' || !hide) return { tool: x.tool, args: box(x.args), days: x.days };
+  return arr(L).slice(0, ACTS).filter(x => x && WRITE.includes(x.tool) && x.tool !== 'set_app_settings' && !shut(SEC[x.tool]) && !(x.tool === 'set_habit_goal' && shut(RSEC[box(box(x.args).rule).type]))).map(x => { if (x.tool === 'set_habit_goal') return { tool: x.tool, args: bareGoal(x.args) }; if (x.tool !== 'save_complex' || !hide) return { tool: x.tool, args: box(x.args), days: x.days };
     /* рабочий вес телефон подставил из истории и инвентаря */
     return { tool: x.tool, days: x.days, args: { ...box(x.args), items: arr(box(x.args).items).map(i => { const o = { ...box(i) }; delete o.w; delete o.step; return o; }) } }; });
 }

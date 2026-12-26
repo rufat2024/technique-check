@@ -84,12 +84,15 @@ export const SPECS = [
   fieldSpec('n', 'заметка', (s, w) => (w ? (s.notes = s.notes || {}) : s.notes)),
   listSpec('c', 'комплекс', (s, w) => (w ? arr(s, 'cx') : s.cx), x => x.id),
   listSpec('x', 'своё упражнение', (s, w) => (w ? arr(s, 'custom') : s.custom), x => x.id),
+  /* 6.35: своя привычка и цель по привычке */
+  listSpec('hc', 'своя привычка', (s, w) => (w ? arr((s.habits = s.habits || {}), 'custom') : s.habits && s.habits.custom), x => x.id),
+  listSpec('hg', 'цель по привычке', (s, w) => (w ? arr(s, 'habG') : s.habG), x => x.id),
   listSpec('lm', 'самочувствие', (s, w) => (w ? arr(life(s), 'mood') : s.life && s.life.mood), x => x.id),
   listSpec('li', 'близость', (s, w) => (w ? arr(life(s), 'intim') : s.life && s.life.intim), x => x.id),
   listSpec('fr', 'справочник еды', (s, w) => (w ? arr(food(s), 'ref') : s.food && s.food.ref), x => x.n && low(x.n)),
   listSpec('fs', 'избранное еды', (s, w) => (w ? arr(food(s), 'star') : s.food && s.food.star), x => x.n && (x.t || '') + '|' + low(x.n)),
   /* отметка привычки за день; 0 = снята */
-  { t: 'hb', name: 'привычка', get: s => { const o = [], D = (s.habits && s.habits.days) || {}; for (const d in D) for (const k in D[d] || {}) if (D[d][k]) o.push([d + '|' + k, 1]); return o; }, put(s, k) { habD(s, k, 1)[k.slice(k.indexOf('|') + 1)] = 1; }, del(s, k) { habD(s, k, 1)[k.slice(k.indexOf('|') + 1)] = 0; } },
+  { t: 'hb', name: 'привычка', get: s => { const o = [], D = (s.habits && s.habits.days) || {}; for (const d in D) for (const k in D[d] || {}) if (D[d][k]) o.push([d + '|' + k, D[d][k] === true ? 1 : D[d][k]]); return o; }, put(s, k, v) { habD(s, k, 1)[k.slice(k.indexOf('|') + 1)] = v || 1; }, del(s, k) { habD(s, k, 1)[k.slice(k.indexOf('|') + 1)] = 0; } },
   /* месячные по дате начала */
   { t: 'cp', name: 'месячные', get: s => (((s.life && s.life.cycle) || {}).periods || []).filter(p => p && p.s).map(p => [p.s, p]), put(s, k, v) { const c = cyc(s); c.periods = c.periods.filter(p => p.s !== k).concat(v).sort((a, b) => (a.s < b.s ? -1 : 1)); goneOut(c, k); }, del(s, k) { const c = cyc(s); c.periods = c.periods.filter(p => p.s !== k); goneIn(c, k); } },
   listSpec('sn', 'фото еды на расчёт', (s, w) => (w ? arr(food(s), 'snaps') : s.food && s.food.snaps), x => x.id),
@@ -121,7 +124,7 @@ export function recDiff(before, after) {
 }
 const cur = (s, t, k) => (t === 'S' ? SECTIONS[k] && SECTIONS[k][0](s) : new Map(SPEC[t].get(s)).get(k));
 /* где лежит отметка правки: в самой записи (mt) или в s.fmt['вид:ключ']; ключи те же, что в app/rv.js (rvList, RV_LISTS, RV_FIELDS) */
-const SET_MT = new Set(['h', 'm', 'c', 'x', 'lm', 'li', 'fr', 'fs', 'cp', 'sn']);
+const SET_MT = new Set(['h', 'm', 'c', 'x', 'hc', 'hg', 'lm', 'li', 'fr', 'fs', 'cp', 'sn']);
 const FMT = new Set(['p', 's', 'w', 'hb', 'fg']), FMT_S = ['inv'];
 const FR_TS = new Set(['fr', 'sp']); /* их телефон сливает ещё и по ts */
 const NO_TOMB = new Set(['S', 'sn', 'ap', 'sp', 'fd', 'n']);
@@ -209,7 +212,8 @@ function what(t, k, v) {
   if (t === 'lm') return `${v.d} ${v.t || ''}`;
   if (t === 'li') return `${v.d}`;
   if (t === 'fr' || t === 'fs') return `«${v.n}»`;
-  if (t === 'x') return `«${v.n || ''}»`;
+  if (t === 'x' || t === 'hc') return `«${v.n || ''}»`;
+  if (t === 'hg') return `${v.n} дн.${v.st === 'stop' ? ', снята' : ''}`;
   return '';
 }
 export function describe(all) {
@@ -221,7 +225,7 @@ export function describe(all) {
     if (c.t === 'fg') return `цель питания: ${{ kcal: 'калории', p: 'белки', f: 'жиры', c: 'углеводы', water: 'вода' }[c.k] || 'другое'} ${short(c.b)} → ${short(c.a)}`;
     if (c.t === 'w') return `расписание ${DN[+c.k] || c.k}: ${short(c.b)} → ${short(c.a)}`;
     if (c.t === 'fd') return `вода ${c.k}: ${(c.b && c.b.water) || 0} → ${(c.a && c.a.water) || 0} мл`;
-    if (c.t === 'hb') { const i = c.k.indexOf('|'), q = c.k.slice(i + 1); return `${c.a ? '+' : '−'} привычка ${{ alc: 'алкоголь', energy: 'энергетик', smoke: 'курение', sweet: 'много сладкого', fast: 'фастфуд' }[q] || 'своя'}, ${c.k.slice(0, i)}`; }
+    if (c.t === 'hb') { const i = c.k.indexOf('|'), q0 = c.k.slice(i + 1), ok = q0.startsWith('ok_'), q = ok ? q0.slice(3) : q0; return `${c.a ? '+' : '−'} ${ok ? 'день без привычки' : 'привычка'}${c.a > 1 ? ' ' + c.a + '×' : ''} ${{ alc: 'алкоголь', energy: 'энергетик', smoke: 'курение', sweet: 'много сладкого', fast: 'фастфуд' }[q] || 'своя'}, ${c.k.slice(0, i)}`; }
     if (c.t === 'cp') { const q = c.a || c.b; return `${!c.b ? '+' : !c.a ? '−' : 'изменено:'} месячные ${q.s}${q.e ? ' – ' + q.e : ''}`; }
     if (c.t === 'sn') return 'фото еды посчитано'; if (c.t === 'ap') return `фото блюда «${(c.a || c.b).n || ''}»`;
     if (c.t === 'sp') { const q = c.a || c.b; return `${!c.b ? '+ покупка' : q.del ? '− покупка' : q.done && !c.b.done ? 'куплено:' : 'изменено: покупка'} «${q.n || ''}»`; }

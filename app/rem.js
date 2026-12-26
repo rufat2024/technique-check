@@ -42,11 +42,12 @@ function remPlan(now){now=now||new Date();const r=remState(),L=[];
 {const base=setupRemind;setupRemind=async function(quiet){const N=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications;const r0=await base.apply(this,arguments);if(!N)return false;
  try{const L=remPlan();const pend=await N.getPending();const old=(pend.notifications||[]).filter(n=>n.id>=200&&n.id<700);if(old.length)await N.cancel({notifications:old.map(n=>({id:n.id}))});
   if(!L.length)return r0;let p=await N.checkPermissions();if(p.display!=='granted'&&!quiet)p=await N.requestPermissions();if(p.display!=='granted')return false;await N.schedule({notifications:L});return true}catch(e){return false}};
- let q=0;const sv=save;save=function(){const x=sv.apply(this,arguments);const r=S.settings.rem;if(r&&r.food&&r.food.on&&window.Capacitor){clearTimeout(q);q=setTimeout(()=>setupRemind(true),1500)}return x};
+ /* поддержка целей по привычкам: пересобрать план нужно и тогда, когда последнюю такую цель сняли, иначе её уведомления продолжали бы приходить */let hw=false;const hgWas=()=>{const n=typeof hgNtf==='function'&&hgNtf(),r=n||hw;hw=n;return r};
+ let q=0;const sv=save;save=function(){const x=sv.apply(this,arguments);const r=S.settings.rem;/* отметили привычку — сегодняшняя поддержка уже не нужна */if((r&&r.food&&r.food.on||hgWas())&&window.Capacitor){clearTimeout(q);q=setTimeout(()=>setupRemind(true),1500)}return x};
  /* при запуске всегда: если всё выключили на другом телефоне, старые уведомления нужно снять */
  if(window.Capacitor)setTimeout(()=>setupRemind(true),2500);
  /* облако принесло другие напоминания или расписание (второй телефон, ИИ): план уведомлений собирается заново */
- const key=()=>JSON.stringify([S.settings.remind,S.settings.rem,S.settings.care,S.week,(S.cx||[]).map(c=>c.id+c.name),(S.dated||[]).map(p=>[p.id,p.date,p.tm,p.title])]);let at=0;
+ const key=()=>JSON.stringify([S.settings.remind,S.settings.rem,S.settings.care,S.habG,S.week,(S.cx||[]).map(c=>c.id+c.name),(S.dated||[]).map(p=>[p.id,p.date,p.tm,p.title])]);let at=0;
  const ad=adopt;adopt=function(){const k=key(),r=ad.apply(this,arguments);if(window.Capacitor&&key()!==k){clearTimeout(at);at=setTimeout(()=>setupRemind(true),300)}return r};
  /* разбор 5.37, Б8: разовые напоминания о еде продлеваются, когда приложение открывают снова (не чаще раза в 3 часа) */
- let lastRe=Date.now();document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||Date.now()-lastRe<3*36e5)return;const q=remState();if(!q.food.on||!window.Capacitor)return;lastRe=Date.now();setupRemind(true)})}
+ let lastRe=Date.now();document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||Date.now()-lastRe<3*36e5)return;const q=remState();if(!q.food.on&&!(typeof hgNtf==='function'&&hgNtf())||!window.Capacitor)return;lastRe=Date.now();setupRemind(true)})}

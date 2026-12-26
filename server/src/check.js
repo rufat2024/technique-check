@@ -5,6 +5,7 @@
    пропускается, причина попадает в ответ. Новый пишущий инструмент обязан появиться в таблице: иначе он не запустится. */
 import { MUS, EQUIP, MACH } from './data.js';
 import { okDay } from './hist.js';
+import { RULE_TYPES, RULE_NUT, RULE_CAT } from './habit.js';
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const show = v => { let t; try { t = typeof v === 'string' ? v : JSON.stringify(v); } catch (e) { t = String(v); } t = String(t); return '«' + (t.length > 40 ? t.slice(0, 39) + '…' : t) + '»'; };
@@ -120,7 +121,9 @@ export const ARGS = Object.assign(Object.create(null), {
   update_shopping_list: obj({ add: list(obj({ name: req(name(60)), amount: text(20, { name: true }) }), 60), done: list(name(60), 100), remove: list(name(60), 100) }),
   set_food_photo: obj({ name: req(name(60)), image_url: raw, image_base64: raw, date: PAST }),
   log_workout: obj({ date: req(PAST), start: iso(), title: name(60), minutes: req(num(1, 1439)), kcal: num(0, 10000), hr_avg: HR, hr_max: HR, km: num(0, 500), exercises: list(obj({ id: req(id()), sets: list(obj({ reps: num(0, 10000), weight: num(-300, 500) }), 100) }, { skip: ['name'] }), 100) }),
-  log_habit: obj({ date: PAST, habit: req(id()), on: bool() }),
+  log_habit: obj({ date: PAST, habit: req(id()), on: bool(), clean: bool(), value: num(0, 10000) }),
+  save_habit: obj({ id: id(), name: name(40), bad: bool(), delete: bool() }),
+  set_habit_goal: obj({ habit: id(), name: name(40), bad: bool(), rule: obj({ type: req(oneOf(RULE_TYPES)), id: id(), nutrient: oneOf(RULE_NUT), product: name(40), food_type: oneOf(RULE_CAT), measure: oneOf(['reps', 'sets', 'minutes', 'seconds', 'g', 'kcal']), op: oneOf(['min', 'max']), value: num(0, 100000) }), manual: bool(), days: int(3, 365), weekdays: list(weekday(), 7, { uniq: true }), misses_per_week: nul(int(0, 6)), restart: bool(), remind: nul(time()), stop: bool() }),
   import_health_history: obj({
     days: list(obj({ date: req(PAST), steps: soft(num(0, 200000)), km: soft(num(0, 500)), sleep_min: soft(num(0, 1440)), hr_rest: soft(num(0, 250)), hr_avg: soft(num(0, 250)), hr_min: soft(num(0, 250)), hr_max: soft(num(0, 250)), kcal_total: soft(num(0, 20000)), active_min: soft(num(0, 1440)) }), 400, { soft: true }),
     workouts: list(obj({ date: req(PAST), start: soft(iso()), type: name(40), minutes: num(0, 1440), kcal: soft(num(0, 20000)), km: soft(num(0, 1000)), hr_avg: soft(num(0, 250)), hr_max: soft(num(0, 250)) }), 400, { soft: true }) }),
