@@ -62,9 +62,18 @@ jobs:
             echo "::error::Секрета DATA_KEY нет, база осталась бы без шифра. Сервер не выложен"; exit 1
           fi
           # привязка Workers AI не должна мешать выкладке остального: не вышло с ней, пробуем без неё (встроенный ИИ ответит «выключен»)
-          if ! npx wrangler deploy | tee deploy.log; then
-            sed -i '/^# Workers AI/,$d' wrangler.toml
-            npx wrangler deploy | tee deploy.log
+          # то же с R2 (копия базы): по очереди пробуем без R2, без ИИ и без обоих
+          put() { npx wrangler deploy | tee deploy.log; }
+          cp wrangler.toml full.toml; NOR2='/^# R2:/,/^# R2 конец/d'; NOAI='/^# Workers AI/,$d'; R2=1; AI=1
+          if ! put; then
+            R2=0; sed "$NOR2" full.toml > wrangler.toml
+            if ! put; then
+              R2=1; AI=0; sed "$NOAI" full.toml > wrangler.toml
+              if ! put; then R2=0; sed -e "$NOR2" -e "$NOAI" full.toml > wrangler.toml; put; fi
+            fi
+          fi
+          if [ "$R2" = 0 ]; then echo "::warning::Сервер выложен БЕЗ ночной копии базы. Проверь хранилище nookfit-backup и право токена Account, Workers R2 Storage, Edit"; fi
+          if [ "$AI" = 0 ]; then
             echo "::warning::Сервер выложен БЕЗ встроенного ИИ. Если в логе выше ошибка прав, добавь токену CLOUDFLARE_API_TOKEN право Account, Workers AI, Edit и запусти выкладку ещё раз"
           fi
           # первый раз ключ ставим после выкладки и паузы: прежний сервер шифр не читает, он должен успеть уйти отовсюду
@@ -89,6 +98,11 @@ jobs:
             done
             if [ "$OK" = "1" ] && [ "$STUCK" = "0" ]; then echo "База зашифрована"; else echo "::warning::Зашифровано не всё (пропущено $STUCK), доделает ночная чистка"; fi
             curl -s -m 60 -X POST -H "Authorization: Bearer $PODHOD_TOKEN" -H "Content-Type: application/json" -d '{"count":1}' "$URL/api/seal" || true; echo
+          fi
+          # копия базы сразу после выкладки, и тут же проверка: скачать, расшифровать, собрать. Данные остаются в памяти задания
+          if [ "$R2" = 1 ]; then
+            BOK=0; for i in 1 2 3; do if curl -s -m 300 -o /dev/null -f -X POST -H "Authorization: Bearer $PODHOD_TOKEN" "$URL/api/backup"; then BOK=1; break; fi; sleep 20; done
+            if [ "$BOK" = 1 ] && node restore.mjs --check; then echo "Копия базы проверена"; else echo "::warning::Копия базы не сделана или не читается"; fi
           fi
           BODY="Адрес сервера: $URL
           Обновлено: $(date -u +%Y-%m-%dT%H:%MZ)"

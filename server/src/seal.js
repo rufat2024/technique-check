@@ -41,6 +41,12 @@ export function packFor(env, aad, j, raw = Buffer.from(j)) {
 }
 export const unpackBytesFor = (env, aad, t) => (sealed(t) ? open(env, aad, t) : unpackBytes(t));
 export const unpackFor = (env, aad, t) => (sealed(t) ? open(env, aad, t).toString('utf8') : unpack(t));
+/* кусок копии базы (backup.js): iv 12 | tag 16 | шифротекст, без base64. Ключа нет — как есть, это помечено в манифесте копии */
+export function sealBuf(env, aad, buf) { const k = keyOf(env); if (!k) return buf; const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', k.key, iv); c.setAAD(Buffer.from(String(aad))); const ct = Buffer.concat([c.update(buf), c.final()]); return Buffer.concat([iv, c.getAuthTag(), ct]); }
+export function openBuf(env, aad, b) {
+  const k = keyOf(env); if (!k) throw new SealError('копия зашифрована, а ключа нет.');
+  try { const d = createDecipheriv('aes-256-gcm', k.key, b.subarray(0, 12), { authTagLength: 16 }); d.setAAD(Buffer.from(String(aad))); d.setAuthTag(b.subarray(12, 28)); return Buffer.concat([d.update(b.subarray(28)), d.final()]); } catch (e) { throw new SealError('кусок копии не открылся.'); }
+}
 export const boxed = t => sealed(t) || packed(t);
 
 /* адрес MCP сам работает как ключ. В базе лежит его отпечаток (по нему ищем) и он же в шифре (показать человеку): «h:<sha256>:<sl1:…>» */

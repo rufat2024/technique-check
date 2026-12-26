@@ -24,7 +24,13 @@ database_id = "local-dev"
 
 # ночная чистка: старые копии, журнал правок ИИ, просроченные входы (scheduled в src/index.js)
 [triggers]
-crons = ["17 1 * * *"]
+crons = ["17 1 * * *", "47 1 * * *"]
+
+# R2: копия базы каждую ночь (src/backup.js, второй cron). Не вышло с правами: deploy-server.yml убирает строки до «R2 конец» и выкладывает без копии
+[[r2_buckets]]
+binding = "BAK"
+bucket_name = "nookfit-backup"
+# R2 конец
 
 # Workers AI. Раздел стоит последним: если у токена выкладки нет на него прав, deploy-server.yml убирает всё от этой строки до конца и выкладывает сервер без ИИ
 [ai]

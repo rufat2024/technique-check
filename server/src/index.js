@@ -24,6 +24,8 @@ import { supportApi, supportWipe, supportNightly } from './support.js';
 import { linkOpen, linkMine, linkWipe, linkNightly } from './cxlink.js';
 import { chat, chatWipe, caution } from './aichat.js';
 import { ARGS, PROG, clean, setting, fresh, mergeObj, field, PROFILE, GOALS } from './check.js';
+import { backup, BAK_CRON } from './backup.js';
+import { errPut, errList, errNightly, isBug, placeOf } from './errs.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -616,7 +618,7 @@ async function mcp(req, env) {
         case 'tools/call': {
           if (!allow('ai', env.SID)) return ok({ content: [{ type: 'text', text: 'Ошибка: ' + BUSY }], isError: true });
           try { env.TOOL = String(m.params.name || ''); let r; for (let i = 0; ; i++) { try { r = await callTool(env, m.params.name, m.params.arguments || {}); break; } catch (e) { if (!e.conflict || i >= 4) throw e; } } return ok({ content: r && r.__content ? r.__content : [{ type: 'text', text: JSON.stringify(r) }] }); }
-          catch (e) { return ok({ content: [{ type: 'text', text: 'Ошибка: ' + e.message }], isError: true }); }
+          catch (e) { if (isBug(e)) await errPut(env, 'mcp ' + (TOOLS.some(x => x.name === m.params.name) ? m.params.name : '…'), e); return ok({ content: [{ type: 'text', text: 'Ошибка: ' + e.message }], isError: true }); }
         }
         default: return { jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'Method not found: ' + m.method } };
       }
@@ -821,11 +823,16 @@ function catAnswer(have, get) {
 export default {
   /* любая ошибка уходит ответом JSON с CORS: иначе Cloudflare отдаёт свою страницу, а телефон видит «Нет связи с сервером» */
   async fetch(req, env, ctx) {
-    try { return await route(req, env, ctx); } catch (e) { return json({ error: 'server', message: e.message }, 500); }
+    try { return await route(req, env, ctx); } catch (e) { const p = errPut(env, placeOf(req.method, new URL(req.url).pathname), e); if (ctx && ctx.waitUntil) ctx.waitUntil(p); else await p; return json({ error: 'server', message: e.message }, 500); }
   },
   /* раз в сутки (wrangler.toml, triggers): старые копии, журнал и просроченные входы у всех, в том числе у тех, кто давно не заходил */
-  async scheduled(ev, env) { console.log('чистка', JSON.stringify({ ...await nightly(env, Date.now(), SESSION_TTL, sealOn(env) && (() => sealOld(env, SEALH, {}, 3, 1000000))), links: await linkNightly(env, Date.now()), trainer: await trainerNightly(env, Date.now()), support: await supportNightly(env, Date.now()) })); },
+  async scheduled(ev, env) {
+    /* 6.36: копия базы идёт своим запуском: у неё свои пределы времени, и сбой чистки ей не мешает */
+    if (ev && ev.cron === BAK_CRON) { try { const r = await backup(env, Date.now()); if (!r.ok) throw new Error(r.error); console.log('копия базы', JSON.stringify(r)); } catch (e) { await errPut(env, 'копия базы', e); throw e; } return; }
+    try { await cleanAll(env); } catch (e) { await errPut(env, 'ночная чистка', e); throw e; }
+  },
 };
+async function cleanAll(env) { console.log('чистка', JSON.stringify({ ...await nightly(env, Date.now(), SESSION_TTL, sealOn(env) && (() => sealOld(env, SEALH, {}, 3, 1000000))), links: await linkNightly(env, Date.now()), trainer: await trainerNightly(env, Date.now()), support: await supportNightly(env, Date.now()), errs: await errNightly(env, Date.now()) })); }
 async function route(req, env, ctx) {
   const url = new URL(req.url);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
@@ -849,6 +856,9 @@ async function route(req, env, ctx) {
   if (url.pathname === '/api/app/release' && req.method === 'POST') return who.sid === 'main' ? relPut(req, top) : json({ error: 'forbidden' }, 403);
   /* 6.35: зашифровать записанное раньше, порциями (seal.js). Зовёт выкладка сервера */
   if (url.pathname === '/api/seal' && req.method === 'POST') return who.sid === 'main' ? json(await sealOld(top, SEALH, (await req.json().catch(() => null)) || {})) : json({ error: 'forbidden' }, 403);
+  /* 6.36: копия базы сейчас (зовёт выкладка) и журнал ошибок */
+  if (url.pathname === '/api/backup' && req.method === 'POST') { if (who.sid !== 'main') return json({ error: 'forbidden' }, 403); const r = await backup(top, Date.now()); return json(r, r.ok ? 200 : 503); }
+  if (url.pathname === '/api/errs' && req.method === 'GET') return who.sid === 'main' ? json({ errs: await errList(top) }) : json({ error: 'forbidden' }, 403);
   if (url.pathname === '/api/me' && req.method === 'GET') { const u = who.sub ? await top.DB.prepare('SELECT email, name, mcp FROM users WHERE sub = ?').bind(who.sub).first() : null; return json({ user: u ? { email: openText(env, 'acc:' + who.sub, u.email), name: openText(env, 'acc:' + who.sub, u.name) } : null, mcp: u ? mcpGet(env, who.sub, u.mcp) : who.sid === 'main' ? await ownerMcp(top) : null, owner: who.sid === 'main' }); }
   if (url.pathname === '/api/auth/logout' && req.method === 'POST') { if (who.hash) await top.DB.batch(['sessions', 'session_info'].map(t => top.DB.prepare(`DELETE FROM ${t} WHERE hash = ?`).bind(who.hash))); return json({ ok: true }); }
   /* 6.28: где выполнен вход; закрыть потерянный телефон или все устройства, кроме этого */
