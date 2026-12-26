@@ -16,7 +16,7 @@ function dbgState(){const o={};try{o.hr={device:!!S.settings.hrDevice,connected:
  try{const h=hcState();o.health={on:!!h.on,msg:typeof hcMsg==='string'?hcMsg:'',diag:dbgDiag(h.diag)}}catch(e){}
  try{o.sync={on:syncOn(),msg:typeof syncMsg==='string'?syncMsg:'',dirty:!!S.dirty,google:!!S.sync.google}}catch(e){}
  try{o.voice={set:!!S.settings.vc,plugin:!!vcPlug(),on:VC.on,err:VC.err||0,heard:VC.heard||''}}catch(e){}
- try{o.plugins=Object.keys(Capacitor.Plugins||{})}catch(e){}
+ try{o.plugins=Object.keys(window.Capacitor&&Capacitor.Plugins||{})}catch(e){}
  try{o.hrBg={set:!!S.settings.hrBg,st:(typeof HBGS!=='undefined'&&HBGS.st)||null,checked:(typeof HBGS!=='undefined'&&HBGS.last)||0,own:((S.health||{}).own||[]).length,ownLast:(((S.health||{}).own||[]).slice(-3)).map(x=>[new Date(x[0]*1000).toISOString().slice(5,16),x[1]])};o.online=navigator.onLine}catch(e){}
  try{o.devices=(S.devices||[]).map(d=>({type:d.type,name:[d.brand,d.model].filter(Boolean).join(' '),bid:!!d.bid,seen:d.seen||null,bat:d.bat}));o.scale={name:S.settings.scaleName||'',lastBle:(S.meas.filter(m=>m.src&&m.src.weight==='ble').slice(-1)[0]||{}).date||null}}catch(e){}
  try{o.workout=S.active?{title:S.active.title,min:Math.round((Date.now()-S.active.start)/60000),rest:$('rest').classList.contains('on'),set:typeof SR==='object'&&!!SR}:null}catch(e){}return o}

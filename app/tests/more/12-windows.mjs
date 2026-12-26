@@ -1,5 +1,5 @@
 /* 6.27: единый список окон (WIN в app.js). «Назад», свайпы, прокрутка страницы, окна над мастером */
-export default async({test,ok,ev,SRVR,fs,path,ROOT})=>{
+export default async({test,ok,ev,real,SRVR,fs,path,ROOT})=>{
  /* «Назад» телефона: в браузере это шаг истории, он зовёт тот же backKey */
  const back=async pg=>{await pg.goBack();await pg.waitForTimeout(150)};
  const on=(pg,id)=>ev(pg,i=>!!document.querySelector('#'+i+'.on'),id);
@@ -103,4 +103,10 @@ export default async({test,ok,ev,SRVR,fs,path,ROOT})=>{
   const bad=[/.{0,50}:has\(.{0,40}/,/.{0,50}\d(?:dvh|svh|lvh)\b.{0,20}/,/.{0,50}[;{\s](?:rotate|translate|scale):.{0,20}/];
   for(const b of bad){const m=css.match(b);ok(!m,'index.html: '+(m&&m[0]))}
   for(const f of fs.readdirSync(dir).filter(x=>x.endsWith('.js'))){const m=fs.readFileSync(path.join(dir,f),'utf8').match(/.{0,50}:has\((?=[#.[>+~\w]).{0,40}/);ok(!m,f+': '+(m&&m[0]))}});
+
+await test('Мини-окно: тумблер включается с одного нажатия, и сам, и по строке, и прямо в настройках',async()=>{const pg=await real({at:'2026-12-23T10:00:00',demo:1}),st=()=>ev(pg,()=>[!!S.settings.pip,$('ppOn')&&$('ppOn').classList.contains('on')]);
+ await ev(pg,()=>{window.T_FL={ok:false};window.Capacitor={Plugins:{Pip:{set:async()=>({supported:true})},Float:{perm:async()=>T_FL,state:async()=>{},ask:async()=>{}}}};S.settings.pip=false;S.settings.pipKind='pip';save();pipSheet()});await pg.waitForSelector('.srow.tap #ppOn');
+ await pg.click('#ppOn');ok(JSON.stringify(await st())==='[true,true]','нажатие сработало дважды');await pg.click('#ppOn');ok(JSON.stringify(await st())==='[false,false]');await pg.click('.srow.tap:has(#ppOn) .sp');ok(JSON.stringify(await st())==='[true,true]','по строке');await ev(pg,()=>{closeSheet();S.settings.pip=false;save();renderSet();for(let e=$('pipRow');e;e=e.parentElement)if(e.tagName==='DETAILS')e.open=true});
+ /* в настройках: тумблер включает сразу, текст строки открывает подробности */await ev(pg,()=>$('pipTg').click());ok(await ev(pg,()=>S.settings.pip===true&&$('pipTg').classList.contains('on')&&!$('sheet').classList.contains('on')));await ev(pg,()=>$('pipRow').click());await pg.waitForSelector('#ppOn');await ev(pg,()=>{closeSheet();S.settings.pip=false;S.settings.pipKind='float';save();$('pipTg').click()});
+ /* плавающему нужно разрешение: сразу показываем, где его дать */await pg.waitForFunction(()=>$('ppPerm')&&$('ppPerm').style.display==='block');ok((await st())[0]===true)});
 };

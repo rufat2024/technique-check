@@ -3,8 +3,9 @@
    Цель: S.habG=[{id,k,r,mn,n,from,sk,rs,wd,tm,why,st,end,nm,b,dn,o,c}].
    k — готовая привычка (HG_GOOD, HG_BAD), id своей из S.habits.custom или 'data' (цель только по правилу r).
    r — правило по данным {t,id,q,m,op,v}: op 'min' — не меньше v (полезная), 'max' — не больше v (вредная: день засчитан, если предел не превышен).
+   op у времени ('up' подъём, 'bed' отбой) всегда 'min': привычка полезная, а засчитан день, когда вышло не позже v. v — минуты от начала дня, отбой после полуночи идёт за 1440.
    mn: 1 — человек отмечает сам, данные не смотрим; вместе с r {t:'cnt'} отмечает числом.
-   n — сколько дней набрать; sk — пропусков в неделю можно (−1: сколько угодно); rs — при превышении путь с начала; wd — дни недели (null: все);
+   n — сколько дней набрать; sk — пропусков в неделю можно (−1: сколько угодно); rs — при превышении путь с начала; wd — дни недели (null: все), и у вредной тоже: в остальные дни она не считается;
    tm — время поддержки ('' нет); why — причина своими словами, ни к какому ИИ не уходит; st: '' идёт, 'done' закончена человеком, 'stop' снята;
    dn — самый большой набранный срок; c — день, с которого действуют нынешние условия; набранное до него лежит числом в o (сменил человек) или прежними условиями в pv (сменил ИИ: путь считает только телефон, он и досчитает). */
 const HG_MAX=3,HG_NMIN=3,HG_NMAX=365;
@@ -16,6 +17,12 @@ const hgOwnK=(o,k)=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(o,
 const HG_NUT={sg:['Сахар','г',500],sl:['Соль','г',50],fb:['Клетчатка','г',100],p:['Белок','г',500],f:['Жиры','г',400],c:['Углеводы','г',900],kcal:['Калории','ккал',8000],water:['Вода','мл',10000]};
 const HG_CAT={sweet:['Сладкое','🍰'],fast:['Фастфуд','🍔'],soda:['Газировка','🥤'],alc:['Алкоголь','🍺'],energy:['Энергетики','⚡']};
 const HG_EXM={reps:['повторов',5000],sets:['подходов',100],min:['мин',600],sec:['с',7200]};
+/* данные «Здоровья»: значок, название, единица, с чего начать, границы ввода. up и bed — время */
+const HG_HL={up:['🌅','Подъём','',450,180,840],bed:['🌙','Отбой','',1380,1140,1680],sleep:['🛌','Сон','часов',7,1,14],steps:['👟','Шаги','шагов',8000,500,100000],km:['📍','Расстояние','км',5,.5,200],act:['⏱','Активность','мин',30,1,600],burn:['🔥','Активные калории','ккал',300,50,5000]};
+const HG_TOL=10,hgIsT=r=>!!r&&(r.t==='up'||r.t==='bed'),hgTm=v=>{v=((Math.round(v)%1440)+1440)%1440;return Math.floor(v/60)+':'+String(v%60).padStart(2,'0')};
+/* «07:30» → минуты; отбой после полуночи относится к вечеру, который его начал */
+const hgMin=(s,t)=>{const m=/^(\d{1,2}):(\d\d)$/.exec(String(s||''));if(!m||+m[1]>23||+m[2]>59)return NaN;const v=+m[1]*60+ +m[2];return t==='bed'&&v<720?v+1440:v};
+const hgWd=wd=>{const s=(wd||[]).join('');return!s||s.length>6?'':s==='01234'?'по будням':s==='56'?'по выходным':wd.map(d=>['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][d]).join(', ')};
 const hgN=v=>String(Math.round(v*10)/10).replace('.',','),hgPl=(n,a,b,c)=>{n=Math.abs(Math.round(n));const d=n%10,h=n%100;return d===1&&h!==11?a:d>=2&&d<=4&&(h<12||h>14)?b:c};
 const hgDays=n=>hgN(n)+' '+hgPl(n,'день','дня','дней');
 /* правило: только известные поля и числа в границах, иначе null */
@@ -27,8 +34,7 @@ function hgRule(r){if(!r||typeof r!=='object')return null;const id=typeof r.id==
   case'nut':return hgOwnK(HG_NUT,id)&&N(op==='min'?1:0,HG_NUT[id][2])?{t:'nut',id,op,v}:null;
   case'cat':return hgOwnK(HG_CAT,id)&&N(0,5000)?{t:'cat',id,m:r.m==='kcal'?'kcal':'g',op:'max',v}:null;
   case'prod':{const q=typeof r.q==='string'?r.q.replace(/[<>\u0000-\u001f\u200b-\u200f\u2028-\u202e]/g,' ').replace(/\s+/g,' ').trim().slice(0,40):'';return q.length>=2&&N(op==='min'?1:0,5000)?{t:'prod',q,op,v}:null}
-  case'steps':return N(500,100000)?{t:'steps',op:'min',v}:null;
-  case'sleep':return N(1,14)?{t:'sleep',op:'min',v}:null;
+  case'up':case'bed':case'steps':case'sleep':case'km':case'act':case'burn':return N(HG_HL[r.t][4],HG_HL[r.t][5])?{t:r.t,op:'min',v:hgIsT(r)?Math.round(v):v}:null;
   case'cnt':return N(op==='min'?1:0,10000)?{t:'cnt',op,v}:null}
  return null}
 /* чистка списка целей: перед первым чтением данных, при слиянии и на сервере */
@@ -46,13 +52,13 @@ const HG_KEEP=['alc','energy','smoke','sweet','fast'],hgKey=(g,own)=>own||HG_KEE
 function hgRName(r,F){const lim=u=>(r.op==='max'?' не больше ':' не меньше ')+hgN(r.v)+(u?' '+u:'');switch(r.t){
  case'wo':return'Тренировка от '+hgN(r.v)+' мин';case'cx':return'Комплекс «'+(F.cx(r.id)||'уже удалён')+'»';case'ex':return(F.ex(r.id)||'Упражнение')+' от '+hgN(r.v)+' '+(r.m==='reps'?hgPl(r.v,'повтора','повторов','повторов'):r.m==='sets'?hgPl(r.v,'подхода','подходов','подходов'):HG_EXM[r.m][0]);
  case'nut':return HG_NUT[r.id][0]+lim(HG_NUT[r.id][1]);case'cat':return r.v?HG_CAT[r.id][0]+lim(r.m==='kcal'?'ккал':'г'):HG_BAD[r.id];case'prod':return r.op==='max'&&!r.v?'Без «'+r.q+'»':'«'+r.q+'»'+lim('г');
- case'steps':return'Шаги от '+hgN(r.v);case'sleep':return'Сон от '+hgN(r.v)+' ч';case'cnt':return lim('').trim()}return''}
+ case'up':return'Подъём до '+hgTm(r.v);case'bed':return'Отбой до '+hgTm(r.v);case'km':return'Пройти от '+hgN(r.v)+' км';case'act':return'Активность от '+hgN(r.v)+' мин';case'burn':return'Активные калории от '+hgN(r.v)+' ккал';case'steps':return'Шаги от '+hgN(r.v);case'sleep':return'Сон от '+hgN(r.v)+' ч';case'cnt':return lim('').trim()}return''}
 /* название цели. own — своя привычка {n,bad} */
 function hgName(g,own,F){if(g.r&&g.r.t!=='cnt')return hgRName(g.r,F);const b=own?own.n:hgOwnK(HG_GOOD,g.k)?HG_GOOD[g.k]:hgOwnK(HG_BAD,g.k)?HG_BAD[g.k]:'';if(!b)return'';
  if(g.r)return(own?own.n:g.k==='smoke'?'Сигареты':b)+(g.r.op==='max'&&!g.r.v?': ни одного раза':':'+hgRName(g.r,F).replace(/^/,' '));return own&&own.bad?'Без «'+own.n+'»':b}
 /* в каком разделе «Доступ ИИ» лежат данные цели: закрыт он — цель ИИ не видна */
 const HG_SEC={steps:'steps',water:'food',prot:'food',sleep:'sleep',diary:'food',skip:'hist',sweet:'food',fast:'food',soda:'food',late:'food',alc:'food',energy:'food'};
-const hgSec=g=>g.r&&g.r.t!=='cnt'?{wo:'hist',ex:'hist',cx:'hist',nut:'food',cat:'food',prod:'food',steps:'steps',sleep:'sleep'}[g.r.t]:g.mn?'':HG_SEC[g.k]||'';
+const hgSec=g=>g.r&&g.r.t!=='cnt'?{wo:'hist',ex:'hist',cx:'hist',nut:'food',cat:'food',prod:'food',steps:'steps',km:'steps',sleep:'sleep',up:'sleep',bed:'sleep',act:'hist',burn:'hist'}[g.r.t]:g.mn?'':HG_SEC[g.k]||'';
 
 /* ---------- посильно ли и не вредно ли ---------- */
 /* P: {w вес или 0, h рост см, f женщина, nodef: снижать вес сейчас нельзя}. Ответ: null или {no:1 — такую не ставим, t — почему, alt — привычки, которые туда ведут, eg — показать цели по упражнениям}.
@@ -76,6 +82,8 @@ function hgReal(text,n,P){P=P||{};const q=' '+String(text||'').toLowerCase().rep
  const RW='(?:отжим|приседан|подтяг|берпи|скручив|выпад)\\S*';if((m=new RegExp(' (\\d{3,5}) (?:раз\\S* )?'+RW+' ').exec(q)||new RegExp(' '+RW+' (?:по |на )?(\\d{3,5}) ').exec(q)))return{t:`${hgN(+m[1])} повторов каждый день для начала много: мышцам и суставам нужен отдых. Начни с числа, которое точно выйдет в плохой день, и прибавляй.`,alt:['skip'],eg:1};
  if((m=/ (?:пробе\S*|бег\S*) (?:по )?(\d+(?:[.,]\d+)?) ?км /.exec(q))&&num(m[1])>=10)return{t:hgN(num(m[1]))+' км каждый день тяжело даже подготовленным: суставам нужен отдых. Начни с меньшего и с двух-трёх дней в неделю.',alt:['steps','skip']};
  if(/ (шпагат|марафон|полумарафон|пожать \d|выжать \d|подтянуться \d)/.test(q))return{t:'Это результат. Для него есть цели по упражнениям: там приложение посчитает прогноз по твоим подходам. А сюда лучше поставить ежедневный шаг.',alt:['skip'],eg:1};
+ /* подъём и отбой ко времени: приложение видит их само. Стоит после запретов и предупреждений */
+ if((m=/ (просыпа\S*|проснуться|вставать|встать|подъем|ложиться|лечь|засыпать|отбой) (?:спать |утром |рано |по будням |каждый день )*(?:в|до|к|не позже|не позднее) \d{1,2}(?:[:.]\d\d)?(?: утра| вечера| час\S*)? /.exec(q))){const b=/^(лож|леч|засып|отб)/.test(m[1]);return{t:(b?'Отбой':'Подъём')+' приложение видит само, если сон пишут часы или браслет. Без них можно отмечать самому.',alt:[],hl:b?'bed':'up'}}
  if(/^ (хочу |надо |нужно )?(стать|научиться|выучить|достичь|добиться|получить|заработать|изменить) /.test(q))return{t:'Похоже на результат. Привычка это то, что можно сделать сегодня и отметить: например, «10 минут английского» вместо «выучить английский».',alt:[]};
  return null}
 /* «отвыкнуть» от еды, воды и сна нельзя */
@@ -94,11 +102,16 @@ function hgLim(r,P){P=P||{};const v=r.v,max=r.op==='max',no=(t,alt)=>({no:1,t,al
   if(!max&&['sg','sl','f'].includes(r.id))return w('Обычно этого стараются есть меньше, а не больше. Проверь, то ли условие стоит.');return null}
  if(r.t==='prod'){if(max&&hgNeed(r.q))return hgNeed(r.q);if(!max&&/алкогол|пив[оа]|вин[оа](?![а-я])|водк|сигар|табак|вейп|энергетик/i.test(r.q))return no('Набирать это я помогать не буду. Можно поставить предел «не больше».')}
  if(r.t==='sleep')return v<6?no('Меньше шести часов сна постоянно вредит восстановлению и здоровью.',['sleep']):v>10?w('Больше десяти часов сна обычно не нужно. Если столько хочется постоянно, стоит сказать врачу.'):null;
+ if(r.t==='up'&&v<300)return w('Чтобы вставать так рано и высыпаться, ложиться нужно не позже '+hgTm(v-450)+'. Если так не выйдет, выбери время позже.');
+ if(r.t==='burn')return P.nodef?no('Гнаться за расходом калорий сейчас не стоит. Здесь лучше держаться спокойных привычек.',['sleep','water']):v>1200?w('Это несколько часов нагрузки каждый день. Начни с числа чуть выше твоего обычного.'):null;
+ if(r.t==='act'&&v>180)return w('Больше трёх часов нагрузки в день почти никому не нужно, и восстановиться после них трудно.');if(r.t==='km'&&v>20)return w('Это несколько часов ходьбы каждый день. Начни с числа чуть выше твоего обычного.');
  if(r.t==='steps'&&v>25000)return w('Это несколько часов ходьбы каждый день. Начни с числа чуть выше твоего обычного.');if(r.t==='wo'&&v>180)return w('Больше трёх часов тренировки в день почти никому не нужно, и восстановиться после них трудно.');
  return null}
 /* всё вместе: g — цель, own — своя привычка */
 function hgCheck(g,own,P){if(g.r&&g.r.t!=='cnt')return hgLim(g.r,P);if(!own)return null;const v=g.r?g.r.v:null;if(own.bad)return hgNeed(own.n)||hgRisk(own.n,v,P);if(v>=24&&/ без еды /i.test(' '+own.n+' '))return{no:1,t:'Голодовка вредит здоровью, поэтому такую цель здесь не поставить.',alt:['diary']};return hgReal(own.n,g.n,P)}
 /* условия цели без самого числа: по ним видно, та же это привычка или уже другая */
 const hgSame=(a,b)=>a.k===b.k&&(a.k!=='data'||JSON.stringify(Object.assign({},a.r,{v:0}))===JSON.stringify(Object.assign({},b.r,{v:0})));
+/* две цели ко времени на разные дни недели: «в будни 7:30, в выходные 9:00» */
+const hgApart=(a,b)=>hgIsT(a.r)&&hgIsT(b.r)&&!!a.wd&&!!b.wd&&!a.wd.some(d=>b.wd.includes(d));
 /* чем меряют упражнение: вид 'cardio', 'time' или 'reps' */
 const HG_EXK={cardio:['min'],time:['sec','sets'],reps:['reps','sets']};

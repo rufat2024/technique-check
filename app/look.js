@@ -10,7 +10,7 @@
   document.querySelectorAll('nav button').forEach(b=>{if(b.classList.contains('on'))put(b,'aria-current','page');else b.removeAttribute('aria-current')});
   document.querySelectorAll('.seg button,.tabs button').forEach(b=>put(b,'aria-pressed',String(b.classList.contains('on'))))};
  let q=0;const run=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;try{pass()}catch(e){}})};new MutationObserver(run).observe(document.body,{childList:true,subtree:true});run();
- document.addEventListener('click',e=>{setTimeout(run,60);const r=e.target.closest&&e.target.closest('.srow.tap');if(!r||e.target.closest('button,a,input,select,textarea,label,summary'))return;const b=r.querySelector('.tg');if(b&&!b.disabled)b.click()})}
+ document.addEventListener('click',e=>{setTimeout(run,60);const r=e.target.closest&&e.target.closest('.srow.tap');if(!r||e.target.closest('button,a,input,select,textarea,label,summary,.tg'))return;/* .tg: сам тумблер уже нажат, второе нажатие вернуло бы его обратно */const b=r.querySelector('.tg');if(b&&!b.disabled)b.click()})}
 
 /* ---------- фокус в шторке ---------- */
 /* открылась: фокус на заголовок, диктор читает окно, а не страницу под ним; закрылась: обратно на кнопку, с которой открыли */

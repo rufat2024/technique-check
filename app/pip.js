@@ -17,6 +17,7 @@ async function flPermCheck(){const P=flPlug();if(!P||!(S.settings.pip&&S.setting
  if(!ok&&PIP.flWarn!==S.active.start&&$('wo').classList.contains('on')){PIP.flWarn=S.active.start;toast('Мини-окно не покажется: нет разрешения «поверх других приложений». Настройки → Мини-окно → Разрешить')}}catch(e){}}
 setInterval(flPermCheck,5000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.active&&S.settings.pip&&typeof dbgLog==='function')dbgLog('экран','свернул в тренировке: мини-окно '+(S.settings.pipKind==='float'?'плавающее, разрешение '+(PIP.flPerm===false?'нет':PIP.flPerm?'есть':'не проверено'):'обычное, система '+(PIP.sup?'умеет':'не умеет')))});
+const pipSet=on=>{S.settings.pip=on;save();PIP.sent=null;PIP.fl=null;pipSync();flSync();const t=$('pipTg');if(t)t.classList.toggle('on',on)};
 function pipSheet(){const P=flPlug(),k=S.settings.pipKind==='float'?'float':'pip';
  sheet(`<h2>Мини-окно</h2><div class="mut sm">Во время тренировки ушёл в другое приложение, а таймер, упражнение и пульс остаются в маленьком окне. Нажатие на окно возвращает сюда.</div>
  <div class="srow" style="margin-top:10px"><div class="sp">Показывать мини-окно</div><span class="tg ${S.settings.pip?'on':''}" id="ppOn"></span></div>
@@ -27,7 +28,7 @@ function pipSheet(){const P=flPlug(),k=S.settings.pipKind==='float'?'float':'pip
  <div class="tip" id="ppPerm" style="margin-top:10px;display:none">Нужно разрешение «поверх других приложений». <button class="lnk" id="ppAsk">Разрешить ›</button></div></div>
  <button class="btn" style="margin-top:14px" data-close>Готово</button>`,el=>{const q=s=>el.querySelector(s);
   const perm=async()=>{if(!P||S.settings.pipKind!=='float'){q('#ppPerm').style.display='none';return}try{const r=await P.perm();q('#ppPerm').style.display=r.ok?'none':'block'}catch(e){}};
-  q('#ppOn').onclick=()=>{S.settings.pip=!S.settings.pip;save();q('#ppOn').classList.toggle('on',!!S.settings.pip);PIP.sent=null;PIP.fl=null;pipSync();flSync();const t=$('pipTg');if(t)t.classList.toggle('on',!!S.settings.pip)};
+  q('#ppOn').onclick=()=>{pipSet(!S.settings.pip);q('#ppOn').classList.toggle('on',!!S.settings.pip)};
   q('#ppKind').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;S.settings.pipKind=b.dataset.v;save();q('#ppKind').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===b));q('#ppFl').style.display=b.dataset.v==='float'?'block':'none';PIP.sent=null;PIP.fl=null;pipSync();flSync();perm()};
   q('#ppA').oninput=()=>{const v=+q('#ppA').value;S.settings.pipA=100-v;q('#ppAv').textContent=v+'%';q('#ppDemo').style.opacity=(100-v)/100;save();PIP.fl=null;flSync()};
   q('#ppAsk').onclick=()=>{if(P)P.ask();const t=setInterval(()=>{if(!document.getElementById('ppPerm'))return clearInterval(t);perm()},1500)};perm()})}
@@ -46,4 +47,4 @@ setInterval(pipSync,2000);
 /* строка в настройках тренировки */
 {const rs=renderSet;renderSet=function(){rs();try{const c=$('coRow');if(!c||$('pipRow'))return;const d=document.createElement('button');d.className='srow';d.id='pipRow';d.style.cssText='width:100%;text-align:left';
   d.innerHTML=`<div class="sp">Мини-окно<div class="mut xs">${pipPlug()?'во время тренировки открыл видео или другое приложение, а таймер и пульс остаются в маленьком окне; нажатие на окно возвращает сюда':'работает в приложении на телефоне'}</div></div><span class="tg ${S.settings.pip?'on':''}" id="pipTg"></span>`;
-  d.onclick=()=>pipSheet();c.after(d)}catch(e){}}}
+  /* сам тумблер включает сразу, строка открывает подробности; плавающему окну без разрешения они тоже нужны */d.onclick=async e=>{if(!e.target.closest('#pipTg')){pipSheet();return}pipSet(!S.settings.pip);const P=flPlug();if(S.settings.pip&&S.settings.pipKind==='float'&&P)try{if(!(await P.perm()).ok)pipSheet()}catch(q){}};c.after(d)}catch(e){}}}

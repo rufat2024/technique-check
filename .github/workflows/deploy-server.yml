@@ -22,6 +22,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || 'e620430c5a63fd08f263e04a1dd04359' }}
       PODHOD_TOKEN: ${{ secrets.PODHOD_TOKEN }}
       DATA_KEY: ${{ secrets.DATA_KEY }}
+      OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }} # необязательно: кому в приложении видны обращения людей, если владелец входит через Google
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -72,6 +73,7 @@ jobs:
             echo "$DATA_KEY" | npx wrangler secret put DATA_KEY
           fi
           echo "$PODHOD_TOKEN" | npx wrangler secret put PODHOD_TOKEN
+          if [ -n "$OWNER_EMAIL" ]; then echo "$OWNER_EMAIL" | npx wrangler secret put OWNER_EMAIL; fi
           URL=$(grep -o 'https://[a-zA-Z0-9.-]*workers.dev' deploy.log | head -1)
           echo "URL: $URL"
           test -n "$URL"

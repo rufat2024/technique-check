@@ -1,0 +1,27 @@
+name: Support issues
+# обращения из приложения → issue. Текста и журнала в них нет (server/support-issues.mjs). По расписанию работает только из main
+on:
+  schedule:
+    - cron: '7,27,47 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: support-issues
+  cancel-in-progress: false
+jobs:
+  issues:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PODHOD_TOKEN: ${{ secrets.PODHOD_TOKEN }}
+      SERVER_URL: https://podhod.rufat2005.workers.dev
+    steps:
+      - uses: actions/checkout@v4
+      - name: Завести и закрыть issue
+        run: |
+          if [ -z "$PODHOD_TOKEN" ]; then echo "Секрет PODHOD_TOKEN не задан"; exit 0; fi
+          node server/support-issues.mjs
