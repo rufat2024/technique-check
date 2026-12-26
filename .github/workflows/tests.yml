@@ -8,9 +8,23 @@ on:
   workflow_call:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write # метка «проверено»
 jobs:
+  # Одни и те же файлы дважды не проверяем: зелёный прогон оставляет метку refs/tests/<дерево>, следующий с тем же деревом её находит.
+  # Ту же метку ставит полный прогон на компьютере: node app/tests/mark.mjs
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      done: ${{ steps.g.outputs.done }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: g
+        run: |
+          T=$(git rev-parse 'HEAD^{tree}')
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && [ -n "$(git ls-remote origin "refs/tests/$T")" ]; then echo "done=1" >> "$GITHUB_OUTPUT"; echo "::notice::Эти файлы уже прошли все тесты"; fi
   server:
+    needs: gate
+    if: needs.gate.outputs.done != '1'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +35,8 @@ jobs:
         # второй проход с ключом: так сервер работает у людей, база в шифре (server/src/seal.js)
         run: npm ci --no-audit --no-fund && node gen-data.mjs && node test.mjs && TKEY=1 node test.mjs
   app:
+    needs: gate
+    if: needs.gate.outputs.done != '1'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -42,3 +58,10 @@ jobs:
         with:
           name: test-shots-${{ matrix.part }}
           path: test-shots
+  mark:
+    needs: [server, app]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: git push origin "+HEAD:refs/tests/$(git rev-parse 'HEAD^{tree}')" || echo "::warning::Метка не встала, тесты этого дерева пройдут ещё раз"

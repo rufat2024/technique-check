@@ -119,9 +119,19 @@ export default async({test,ok,ev,mode,browser,BASE,ROOT,fs,path})=>{
   ok(y.includes('android:allowBackup="false"')&&fs.existsSync(path.join(ROOT,'app/build/native/res/xml/nf_backup.xml')),'данные попадают в резервную копию Android');
   /* шаги до выпуска общие, поэтому проверяется то же, что получают люди */
   const steps=y.split(/\n      - /),by=n=>steps.find(s=>s.includes('name: '+n))||'';ok(!/if:/.test(by('Build APK').split('\n        run:')[0]),'сборка APK зависит от ветки');
-  for(const n of ['Publish release','Сообщить серверу о свежей версии'])ok(by(n).includes("if: github.ref == 'refs/heads/main'"),'«'+n+'» не только на main');ok(by('Выпуск для проверки (develop)').includes("if: github.ref == 'refs/heads/develop'"),'выпуск для проверки не только на develop');
+  for(const n of ['Метка выпуска','Сообщить серверу о свежей версии'])ok(by(n).includes("if: github.ref == 'refs/heads/main'"),'«'+n+'» не только на main');
+  {const v=by('Выложить APK'),dv=v.indexOf('"$GITHUB_REF" = refs/heads/develop'),mn=v.indexOf('elif [ "$GITHUB_REF" = refs/heads/main ]');ok(dv>0&&mn>dv&&!/podhod-\$N/.test(v.slice(dv,mn))&&!/podhod-develop/.test(v.slice(mn))&&/--latest=false/.test(v.slice(dv,mn)),'выпуск для проверки и выпуск для всех перепутаны')}
   ok(/uses: \.\/\.github\/workflows\/tests\.yml/.test(d)&&/needs: tests/.test(d),'сервер выкладывается без тестов');
   ok(!/\n  push:/.test(t)&&/make_latest: false/.test(t),'«Техника» собирается сама или помечена последним выпуском')});
+
+ await test('Частный репозиторий: APK и картинки уходят в открытый, код туда не попадает, тесты не пропускаются без метки',async()=>{
+  const y=src('.github/workflows/apk-podhod.yml'),d=src('.github/workflows/deploy-server.yml'),t=src('.github/workflows/tests.yml'),p=src('.github/workflows/pub.yml'),sh=src('pub/sync.sh'),R='rufat2024/technique-check';
+  /* адрес, зашитый в установленных приложениях, один и тот же везде */
+  for(const[n,x]of[['apk-podhod',y],['pub',p]])ok(x.includes('PUB: '+R+'\n')||x.includes('PUB: '+R+'\r\n'),n+': открытый репозиторий не тот');ok(src('app/cat.js').includes('raw.githubusercontent.com/'+R+'/main/app/')&&y.includes('"https://github.com/"+e.PUB+"/releases'),'телефоны ищут файлы не там');
+  /* провал тестов держит и сборку, и сервер: always() без проверки результата пропустил бы их */
+  for(const[n,x]of[['apk',y],['сервер',d]])ok(/if: always\(\) && needs\.tests\.result == 'success'/.test(x),n+': идёт без зелёных тестов');
+  ok((t.match(/if: needs\.gate\.outputs\.done != '1'/g)||[]).length===2&&/refs\/tests\/\$T/.test(t)&&/needs: \[server, app\]/.test(t),'метка «проверено» ставится или читается не так');
+  ok(/for|cp/.test(sh)&&!/server|\.js\b/.test(sh.replace(/app\/cat\.js/g,'')),'в открытый репозиторий уходит код');for(const k of['an','at','ex'])ok(sh.includes('app/img/'+k+'"'),'нет картинок '+k)});
 
  await test('6.27: модули телефона читают числа из приложения одинаково для малых, больших и дробных',async()=>{
   const D=path.join(ROOT,'app/build/native');for(const f of fs.readdirSync(D).filter(x=>x.endsWith('.java')))ok(!/call\.get(Long|Int)\(/.test(fs.readFileSync(path.join(D,f),'utf8')),f+': число читается мимо NfLogic.num');
