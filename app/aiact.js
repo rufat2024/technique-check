@@ -77,7 +77,7 @@ async function aaApply(i){const m=CH.log[i],p=m&&m.p;if(!p||p.st||p.busy)return;
   const wk=p.acts.some(q=>q.tool==='set_schedule'||aaArr(q.days).length);if(!r&&aaBusy(p).length){try{plSave('План до '+dshort(today()),true)}catch(e){}if(!(await sync()))return fail('Не получилось синхронизироваться, поэтому ничего не записано. Попробуй ещё раз.')}if(own!==chOwn())return;
   /* ответ может потеряться: отметка переживает закрытие приложения, а по номеру сервер второй раз не запишет */p.sent=1;chSave();if(!r)r=await send();const b=r.body||{};if(own!==chOwn())return;
   if(r.status!==200||!b.ok){p.sent=0;return fail(String(b.message||'Сервер ответил ошибкой '+r.status+'.').slice(0,300))}
-  p.st='y';p.busy=0;p.sent=0;p.ids=aaArr(b.ids).map(Number).filter(Boolean);const k=p.acts.findIndex(q=>q.tool==='save_complex');p.made=k>=0?aaS(aaArr(b.made)[k],40):'';chSave();await pull(true);
+  p.st='y';p.sent=0;p.ids=aaArr(b.ids).map(Number).filter(Boolean);const k=p.acts.findIndex(q=>q.tool==='save_complex');p.made=k>=0?aaS(aaArr(b.made)[k],40):'';chSave();/* закончили, только когда записанное пришло и сюда */await pull(true);p.busy=0;
   if(k>=0&&!p.made){const c=S.cx.filter(x=>x.name===p.acts[k].args.name).pop();p.made=c?c.id:''}
   if(wk){S.planFrom=S.planFrom||today();save();try{setupRemind()}catch(e){}}chSave();render();toast(b.same?'Так уже и было':'Готово');chDraw()}
  catch(e){p.busy=0;if(p.st!=='y')p.err='Связь оборвалась. Нажми «Добавить» ещё раз: дважды не запишется.';chSave();chDraw()}}
