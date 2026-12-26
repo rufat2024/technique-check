@@ -10,9 +10,7 @@ MediaPipe tasks-vision 1.4.0 (Apache-2.0), модели pose_landmarker lite/ful
 - `app/`: приложение-дневник NookFit (тренировки, питание, здоровье), из него собирается APK (`.github/workflows/apk-podhod.yml`).
 - `server/`: сервер аккаунтов, синхронизации и MCP (Cloudflare Worker + D1, `.github/workflows/deploy-server.yml`).
 
-## Открытая часть
-
-APK, картинки упражнений и политика конфиденциальности публикуются в открытом репозитории `rufat2024/technique-check`: содержимое собирает `pub/sync.sh`, выкладывают `.github/workflows/pub.yml` и `apk-podhod.yml`.
+- `site/`: сайт nookfit.app на Cloudflare: APK, картинки упражнений, политика (выкладывают `apk-podhod.yml` и `site.yml`).
 
 ## Как запустить проверки
 

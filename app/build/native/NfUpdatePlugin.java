@@ -117,7 +117,7 @@ public class NfUpdatePlugin extends Plugin {
                 c.setReadTimeout(30000);
                 c.setInstanceFollowRedirects(true);
                 if (c.getResponseCode() != 200) throw new Exception("http");
-                /* GitHub переадресует на своё хранилище файлов: после переадресации адрес обязан остаться https */
+                /* если сайт переадресует, адрес обязан остаться https */
                 if (!"https".equals(c.getURL().getProtocol())) throw new Exception("url");
                 long total = c.getContentLengthLong(), done = 0, last = 0;
                 if (!NfUpd.roomOk(total, f.getParentFile().getUsableSpace())) throw new Exception("space");

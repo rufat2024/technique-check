@@ -1,11 +1,11 @@
 'use strict';
 /* ===== «Обновления» (5.96): новая версия приложения из самого приложения; с 5.99 ещё и общие справочники (cat.js) =====
    Сервер (/api/app/latest) отдаёт номер свежей сборки, адрес файла, отпечаток SHA-256 и «что нового».
-   Сборка вне магазина: файл качается только с адреса наших выпусков, сверяется по отпечатку и по подписи
+   Сборка вне магазина: файл качается только с нашего сайта nookfit.app, сверяется по отпечатку и по подписи
    (модуль NfUpdate), дальше обычное окно установки Android.
    Сборка из Google Play: права на установку нет, «Обновить» открывает страницу магазина (правило магазина).
    Запись о версии хранится на телефоне (localStorage nf-upd) и в облако не уходит: у каждого телефона своя сборка. */
-const UPD_KEY='nf-upd',UPD_URL=/^https:\/\/github\.com\/rufat2024\/technique-check\/releases\/download\/podhod-\d+\/podhod\.apk$/,UPD_PKG='com.rufat.podhod';
+const UPD_KEY='nf-upd',UPD_SITE=['https://nookfit.app','https://nookfit-site.rufat2005.workers.dev'],/* 6.36: файлы на нашем сайте (site/), второй адрес тот же сайт, если с доменом беда */UPD_PKG='com.rufat.podhod';
 const UPD_ERR={net:'Нет связи. Проверь интернет и попробуй ещё раз.',http:'Файл пока недоступен. Попробуй позже.',hash:'Файл скачался с ошибкой и не прошёл проверку. Попробуй ещё раз.',sign:'Файл подписан не нами. Установка отменена.',package:'Это не NookFit. Установка отменена.',broken:'Файл повреждён. Попробуй ещё раз.',older:'На телефоне уже версия новее.',url:'Адрес файла не наш. Установка отменена.',busy:'Уже скачивается.',nofile:'Файл не найден, скачай ещё раз.',fail:'Не получилось открыть установку.',space:'На телефоне не хватает места. Освободи память и попробуй ещё раз.'};
 /* UPD_MEM — запись о версии в памяти: проверка работает, даже если телефон не дал её сохранить; UPD_RUN — проверка идёт; UPD_RES — чем закончилась */
 let UPD_ME=null,UPD_BUSY=false,UPD_MEM=null,UPD_RUN=false,UPD_RES=null,UPD_P=null;/* UPD_P — ход загрузки: окно можно закрыть и открыть снова */
@@ -17,10 +17,12 @@ async function updFetch(url){const c=typeof AbortController!=='undefined'?new Ab
 function updSt(){if(UPD_MEM)return UPD_MEM;try{const o=JSON.parse(localStorage.getItem(UPD_KEY)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return{}}}
 function updPut(o){UPD_MEM=o;try{localStorage.setItem(UPD_KEY,JSON.stringify(o))}catch(e){updLog('err','Обновления: запись о версии не сохранилась на телефоне: '+(e&&e.name||e))}}
 const updP=()=>window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.NfUpdate||null;
-/* запись сервера принимаем, только если адрес наш и отпечаток на месте */
+/* адрес файла знаем сами, по номеру сборки: чужой с сервера не возьмём */
+const updUrl=(code,i)=>UPD_SITE[i||0]+'/apk/podhod-'+code+'.apk';
+/* запись сервера принимаем, только если номер, версия и отпечаток на месте */
 function updClean(r){if(!r||typeof r!=='object')return null;const code=+r.code,size=+r.size;
- if(!Number.isInteger(code)||code<1||!/^\d+(\.\d+){1,2}$/.test(String(r.ver||''))||!UPD_URL.test(String(r.url||''))||!/^[0-9a-f]{64}$/.test(String(r.sha256||'')))return null;
- return{code,ver:String(r.ver),url:String(r.url),sha256:String(r.sha256),size:size>0?size:0,notes:updNotes(r.notes)}}
+ if(!Number.isInteger(code)||code<1||!/^\d+(\.\d+){1,2}$/.test(String(r.ver||''))||!/^[0-9a-f]{64}$/.test(String(r.sha256||'')))return null;
+ return{code,ver:String(r.ver),url:updUrl(code),sha256:String(r.sha256),size:size>0?size:0,notes:updNotes(r.notes)}}
 const updNotes=a=>(Array.isArray(a)?a:[]).map(x=>String(x).slice(0,300).replace(/^NookFit\s+[\d.]+:\s*/,'').trim()).map(x=>x.charAt(0).toUpperCase()+x.slice(1)).filter(Boolean).slice(0,5);
 /* ===== Описания версий (6.20) =====
    Сервер вместе со свежей сборкой отдаёт описания прошлых (hist). Телефон хранит их в той же записи nf-upd:
@@ -132,7 +134,7 @@ async function updGo(){const n=updNew(),me=await updMine();if(!n)return;
  if(cell&&!(await ask(`Сейчас мобильный интернет. Скачать ${updMb(n.size)||'обновление'}?`,'Скачать')))return;
  UPD_BUSY=true;UPD_P={n,done:0,tot:n.size};let h=null;updProg(n);
  try{h=await P.addListener('progress',p=>{if(!UPD_P)return;UPD_P.done=+p.done||0;if(+p.total>0)UPD_P.tot=+p.total;updTick()});
-  await P.get({url:n.url,sha256:n.sha256});UPD_BUSY=false;UPD_P=null;
+  try{await P.get({url:n.url,sha256:n.sha256})}catch(e){if(!/^(net|http)$/.test(String(e&&e.message||'net')))throw e;updLog('err','Обновление: '+UPD_SITE[0]+' не отдал файл, пробую запасной адрес');await P.get({url:updUrl(n.code,1),sha256:n.sha256})}UPD_BUSY=false;UPD_P=null;
   /* окно закрыли и заняты другим: установку поверх не открываем, файл уже на телефоне и второй раз не качается */
   if(updSeen())updInstall(n);else toast('Обновление скачано. Чтобы поставить, нажми «Обновить»')}
  catch(e){const seen=updSeen();UPD_BUSY=false;UPD_P=null;const k=String(e&&e.message||'net');if(k==='cancel')return;if(typeof dbgLog==='function')try{dbgLog('err','Обновление: '+k)}catch(x){}

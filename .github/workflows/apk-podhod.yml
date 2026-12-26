@@ -5,14 +5,10 @@ name: Build Podhod APK
 on:
   push:
     branches: [main, develop]
-    paths: ['app/**', '!app/tests/**', '!app/**/*.md', '.github/workflows/apk-podhod.yml', '.github/workflows/tests.yml', 'index.html', 'vision_bundle.js', 'wasm/**', '*.task']
+    paths: ['app/**', '!app/tests/**', 'site/build.mjs', 'site/worker.js', 'site/wrangler.toml', '!app/**/*.md', '.github/workflows/apk-podhod.yml', '.github/workflows/tests.yml', 'index.html', 'vision_bundle.js', 'wasm/**', '*.task']
   workflow_dispatch:
 permissions:
   contents: write
-# Код лежит в частном репозитории, а APK люди качают из открытого PUB: этот адрес зашит в установленных приложениях (upd.js, NfUpd, сервер), менять его нельзя.
-# Писать в PUB разрешает секрет PUB_TOKEN (доступ только к PUB, право Contents: write)
-env:
-  PUB: rufat2024/technique-check
 concurrency:
   group: apk-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -22,16 +18,14 @@ jobs:
   apk:
     needs: tests # APK не собирается, если хоть один тест упал
     if: always() && needs.tests.result == 'success' # без always() пропущенные части (дерево уже проверено) пропустили бы и сборку
+    concurrency: # сайт выкладывается целиком: две выкладки сразу стёрли бы сборки друг друга (site.yml в той же очереди)
+      group: site
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 60
-      - name: Есть ли куда выкладывать
-        env:
-          PUB_TOKEN: ${{ secrets.PUB_TOKEN }}
-        run: |
-          if [ "$GITHUB_REPOSITORY" != "$PUB" ] && [ -z "$PUB_TOKEN" ]; then echo "::error::Нет секрета PUB_TOKEN: выложить APK в $PUB нечем"; exit 1; fi
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -172,11 +166,12 @@ jobs:
           name: nookfit-aab
           path: nookfit.aab
           retention-days: 14
+      # Выпуски на GitHub: архив сборок, и отсюда обновляются версии до 6.35. Версии с 6.36 качают с сайта (следующий шаг)
       # develop: одна и та же ссылка podhod-develop, файл заменяется при каждой сборке. main: новый выпуск podhod-<номер> для всех
       - name: Выложить APK
         env:
-          GH_TOKEN: ${{ github.repository == env.PUB && github.token || secrets.PUB_TOKEN }}
-          GH_REPO: ${{ env.PUB }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           N: ${{ github.run_number }}
         run: |
           if [ "$GITHUB_REF" = refs/heads/develop ]; then
@@ -188,13 +183,21 @@ jobs:
           elif [ "$GITHUB_REF" = refs/heads/main ]; then
             # «Последний выпуск» на странице репозитория — это NookFit
             if gh release view "podhod-$N" >/dev/null 2>&1; then gh release upload "podhod-$N" podhod.apk --clobber
-            else gh release create "podhod-$N" podhod.apk --title "NookFit APK $N" --notes "" --latest $([ "$GITHUB_REPOSITORY" = "$PUB" ] && echo "--target $GITHUB_SHA"); fi
+            else gh release create "podhod-$N" podhod.apk --title "NookFit APK $N" --notes "" --latest --target "$GITHUB_SHA"; fi
           fi
-      # выпуск с меткой теперь в PUB, а «что нового» ниже считается по меткам здесь
-      - name: Метка выпуска
-        if: github.ref == 'refs/heads/main'
+      # Сайт nookfit.app (site/): APK, картинки, политика. Серверу о версии говорим, только когда файл уже отдаётся по адресу для телефонов
+      - name: Выложить на сайт
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          N: ${{ github.ref == 'refs/heads/main' && github.run_number || 'develop' }}
         run: |
-          if [ "$GITHUB_REPOSITORY" != "$PUB" ]; then git push origin "+$GITHUB_SHA:refs/tags/podhod-${{ github.run_number }}"; fi
+          set -euo pipefail
+          VN=$(grep -o "^const APP_VER='[0-9.]*'" app/app.js | grep -o '[0-9][0-9.]*')
+          node site/build.mjs --apk podhod.apk --id "$N" --ver "$VN"
+          cd site && npx --yes wrangler@4 deploy
+          node build.mjs --check ../podhod.apk --id "$N" --site https://nookfit-site.rufat2005.workers.dev
+          # develop выкладывает сайт и до подключения домена, выпуск для всех без домена не идёт
+          node build.mjs --check ../podhod.apk --id "$N" --site https://nookfit.app || { [ "$N" = develop ] && echo "::warning::nookfit.app не отдаёт сборку, работает только запасной адрес"; }
       # Обновление из приложения (5.96): сервер узнаёт номер сборки, адрес файла и его отпечаток SHA-256.
       # Телефон ставит файл, только если отпечаток сошёлся. Без секрета PODHOD_TOKEN шаг пропускается.
       - name: Сообщить серверу о свежей версии
@@ -214,6 +217,6 @@ jobs:
           SHA=$(sha256sum podhod.apk | cut -d' ' -f1) SIZE=$(stat -c %s podhod.apk) VN=$VN node -e '
             const fs=require("fs"),e=process.env;
             const notes=fs.readFileSync("/tmp/notes.txt","utf8").split("\n").map(x=>x.trim()).filter(Boolean);
-            fs.writeFileSync("/tmp/rel.json",JSON.stringify({code:+e.RUN_NO,ver:e.VN,url:"https://github.com/"+e.PUB+"/releases/download/podhod-"+e.RUN_NO+"/podhod.apk",sha256:e.SHA,size:+e.SIZE,notes}))'
+            fs.writeFileSync("/tmp/rel.json",JSON.stringify({code:+e.RUN_NO,ver:e.VN,url:"https://github.com/"+e.GITHUB_REPOSITORY+"/releases/download/podhod-"+e.RUN_NO+"/podhod.apk",sha256:e.SHA,size:+e.SIZE,notes}))'
           cat /tmp/rel.json
           curl -sS --fail-with-body --retry 4 --retry-delay 30 --retry-all-errors -X POST "$SRV/api/app/release" -H "Authorization: Bearer $PODHOD_TOKEN" -H "Content-Type: application/json" --data-binary @/tmp/rel.json || echo "::warning::Сервер не принял запись о версии: в приложении обновление не появится"

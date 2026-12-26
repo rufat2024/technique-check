@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'sha256-EB7v0iUOF2iIBhQSmplzTpVl0E2I44qDNI5VVA/g34w=' 'sha256-m24du4jvSXLNqFt4CC4paTX3+Wf6c+AHPOMIB5NIcx4=' 'sha256-oO5B4XkpaH+SrpntyCGdzS3QyrZiI+gimUZv/H/j3B8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'sha256-EB7v0iUOF2iIBhQSmplzTpVl0E2I44qDNI5VVA/g34w=' 'sha256-m24du4jvSXLNqFt4CC4paTX3+Wf6c+AHPOMIB5NIcx4=' 'sha256-KVFqdZck+Khd1UwNIhUDTyDi4//61rugfY8cvQjiL44='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Проверка техники</title>
 <meta name="description" content="Тренер техники упражнений через камеру или видео: распознаёт позу человека, рисует скелет линиями и красит их зелёным, жёлтым или красным по качеству техники. Есть присед, жимы гантелей, тяга, трицепс, становая и бицепс, счётчик повторов и разбор каждого повтора. Похоже на фитнес-приложение с анализом позы.">
@@ -388,7 +388,7 @@ function demoImg(){let a='';try{a=localStorage.getItem('podhod-chk-ani')||''}cat
  const v=on=>{m.style.display=on?'block':'none';$('dcv').style.display=on?'none':'';$('dSlow').style.display=on?'none':''};
  if(!a){m.removeAttribute('src');v(false);return}
  /* в приложении файлов анимаций нет: берём ту, что оно уже скачало (cat.js, хранилище nf-media); не нашлась — прежняя схема */
- m.onerror=()=>{m.onerror=()=>v(false);const p='app/img/an/'+a+'.webp';(async()=>{const c=await caches.open('nf-media'),r=await c.match('https://raw.githubusercontent.com/rufat2024/technique-check/main/'+p);if(!r)throw 0;const u=URL.createObjectURL(await r.blob());if(m.getAttribute('src').endsWith(p.slice(4)))m.src=u})().catch(()=>v(false))};v(true);m.src=(location.pathname.includes('/check/')?'../':'app/')+'img/an/'+a+'.webp'}
+ m.onerror=()=>{m.onerror=()=>v(false);const p='app/img/an/'+a+'.webp';(async()=>{const c=await caches.open('nf-media'),r=await c.match('https://nookfit.app/'+p)||await c.match('https://raw.githubusercontent.com/rufat2024/technique-check/main/'+p);if(!r)throw 0;const u=URL.createObjectURL(await r.blob());if(m.getAttribute('src').endsWith(p.slice(4)))m.src=u})().catch(()=>v(false))};v(true);m.src=(location.pathname.includes('/check/')?'../':'app/')+'img/an/'+a+'.webp'}
 function openDemo(){const d=DEMO[ex.id];$('dTitle').textContent=ex.name+': как делать';$('dGood').innerHTML=d.good.map(x=>`<li>${x}</li>`).join('');$('dBad').innerHTML=d.bad.map(x=>`<li>${x}</li>`).join('');
  demoImg();$('demo').style.display='flex';if(!demoOn){demoOn=true;demoT0=performance.now();requestAnimationFrame(demoDraw)}
  try{localStorage.setItem('fitai-seen-'+ex.id,'1')}catch(e){}}

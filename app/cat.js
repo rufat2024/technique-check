@@ -12,7 +12,7 @@
 const CAT_KEY='nf-cat',CAT_FMT=1,CAT_KINDS=['food','ex','cx','eq'],CAT_APPLY=['eq','food','ex','cx'];
 /* 6.32: версия программы, при которой копия скачана (av). Копия от прошлой версии старше зашитого: она только добавляет новое, исправленные числа не затирает.
    Совпадает с APP_VER (app.js грузится позже), это проверяет тест */
-const CAT_APP='6.35';
+const CAT_APP='6.36';
 const catUse=(k,q)=>catApply(k,q.items,q.av!==CAT_APP);
 /* сколько записей каждого справочника эта версия программы не поняла и пропустила (им нужна программа новее) */
 const CAT_SKIP={};
@@ -98,7 +98,7 @@ function catLate(){try{mediaPrefetch();document.addEventListener('visibilitychan
    нет в установленном приложении (приложение старше справочника), картинка не загрузится, и мы один раз берём её
    с нашего адреса, кладём в хранилище телефона (Cache Storage nf-media) и дальше показываем оттуда, в том числе без интернета.
    Качается только то, что назвал справочник; настройка «Только Wi-Fi» не даёт тратить мобильный интернет. */
-const MEDIA_BASE='https://raw.githubusercontent.com/rufat2024/technique-check/main/app/';/* при переезде на свой сервис меняется только этот адрес */
+const MEDIA_BASE='https://nookfit.app/app/',/* site/build.mjs */MEDIA_WAS='https://raw.githubusercontent.com/rufat2024/technique-check/main/app/';/* до 6.36 картинки брали с GitHub: под этим адресом лежат уже скачанные, второй раз их не качаем */
 const CAT_MEDIA=new Set(),CAT_AN=new Set(),CAT_ART=new Set(),MEDIA_URL=new Map(),MEDIA_JOB=new Map();
 function catMediaNote(x,o){if(x.an===1){CAT_AN.add(o.id);CAT_MEDIA.add('img/an/'+o.id+'.webp');if(x.at===1)CAT_MEDIA.add('img/at/'+o.id+'.webp')}if(x.art===1){CAT_ART.add(o.id);CAT_MEDIA.add('img/ex/'+o.id+'-0.webp');CAT_MEDIA.add('img/ex/'+o.id+'-1.webp')}if(x.ph===1&&o.img){CAT_MEDIA.add('img/'+o.img+'/0.jpg');CAT_MEDIA.add('img/'+o.img+'/1.jpg')}}
 /* приложение показывает анимацию и рисунок по своим спискам: дополняем их тем, что обещал сервер */
@@ -108,8 +108,8 @@ const mediaNetOk=()=>!(mediaWifi()&&navigator.connection&&navigator.connection.t
 function mediaPath(src){try{const u=new URL(src,location.href);if(u.origin!==location.origin)return null;const base=new URL('.',location.href).pathname,p=decodeURIComponent(u.pathname);return p.startsWith(base)?p.slice(base.length):null}catch(e){return null}}
 /* only=true: взять только из хранилища телефона, из сети не качать */
 function mediaGet(path,only){if(MEDIA_URL.has(path))return Promise.resolve(MEDIA_URL.get(path));if(MEDIA_JOB.has(path)&&!only)return MEDIA_JOB.get(path);
- const type=/\.webp$/.test(path)?'image/webp':'image/jpeg',url=MEDIA_BASE+path.split('/').map(encodeURIComponent).join('/');
- const job=(async()=>{const cache=await caches.open('nf-media');let r=await cache.match(url);
+ const type=/\.webp$/.test(path)?'image/webp':'image/jpeg',tail=path.split('/').map(encodeURIComponent).join('/'),url=MEDIA_BASE+tail;
+ const job=(async()=>{const cache=await caches.open('nf-media');let r=await cache.match(url)||await cache.match(MEDIA_WAS+tail);
   if(!r){if(only)throw new Error('nocache');if(!mediaNetOk())throw new Error('wifi');const f=await fetch(url,{cache:'no-store'});if(!f.ok)throw new Error('http');const b=await f.blob();if(b.size<100||b.size>12e6)throw new Error('size');
    r=new Response(b,{headers:{'Content-Type':type}});await cache.put(url,r.clone())}
   const u=URL.createObjectURL(new Blob([await r.blob()],{type}));MEDIA_URL.set(path,u);return u})();
