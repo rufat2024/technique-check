@@ -828,7 +828,7 @@ export default {
   },
   /* раз в сутки (wrangler.toml, triggers): старые копии, журнал и просроченные входы у всех, в том числе у тех, кто давно не заходил */
   async scheduled(ev, env) {
-    /* 6.36: копия базы идёт своим запуском: у неё свои пределы времени, и сбой чистки ей не мешает */
+    /* 6.37: копия базы идёт своим запуском: у неё свои пределы времени, и сбой чистки ей не мешает */
     if (ev && ev.cron === BAK_CRON) { try { const r = await backup(env, Date.now()); if (!r.ok) throw new Error(r.error); console.log('копия базы', JSON.stringify(r)); } catch (e) { await errPut(env, 'копия базы', e); throw e; } return; }
     try { await cleanAll(env); } catch (e) { await errPut(env, 'ночная чистка', e); throw e; }
   },
@@ -857,7 +857,7 @@ async function route(req, env, ctx) {
   if (url.pathname === '/api/app/release' && req.method === 'POST') return who.sid === 'main' ? relPut(req, top) : json({ error: 'forbidden' }, 403);
   /* 6.35: зашифровать записанное раньше, порциями (seal.js). Зовёт выкладка сервера */
   if (url.pathname === '/api/seal' && req.method === 'POST') return who.sid === 'main' ? json(await sealOld(top, SEALH, (await req.json().catch(() => null)) || {})) : json({ error: 'forbidden' }, 403);
-  /* 6.36: копия базы сейчас (зовёт выкладка) и журнал ошибок */
+  /* 6.37: копия базы сейчас (зовёт выкладка) и журнал ошибок */
   if (url.pathname === '/api/backup' && req.method === 'POST') { if (who.sid !== 'main') return json({ error: 'forbidden' }, 403); const r = await backup(top, Date.now()); return json(r, r.ok ? 200 : 503); }
   if (url.pathname === '/api/errs' && req.method === 'GET') return who.sid === 'main' ? json({ errs: await errList(top) }) : json({ error: 'forbidden' }, 403);
   if (url.pathname === '/api/me' && req.method === 'GET') { const u = who.sub ? await top.DB.prepare('SELECT email, name, mcp FROM users WHERE sub = ?').bind(who.sub).first() : null; return json({ user: u ? { email: openText(env, 'acc:' + who.sub, u.email), name: openText(env, 'acc:' + who.sub, u.name) } : null, mcp: u ? mcpGet(env, who.sub, u.mcp) : who.sid === 'main' ? await ownerMcp(top) : null, owner: who.sid === 'main' }); }

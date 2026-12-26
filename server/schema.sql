@@ -56,5 +56,5 @@ CREATE INDEX IF NOT EXISTS trainer_ban_who ON trainer_ban (who);
 CREATE TABLE IF NOT EXISTS support (n INTEGER PRIMARY KEY AUTOINCREMENT, sid TEXT NOT NULL, cid TEXT NOT NULL, ts INTEGER NOT NULL, kind TEXT NOT NULL, ver TEXT NOT NULL, text TEXT NOT NULL, log TEXT, ans TEXT, st TEXT NOT NULL, seen INTEGER NOT NULL, issue INTEGER, gh INTEGER NOT NULL, dt INTEGER);
 CREATE UNIQUE INDEX IF NOT EXISTS support_cid ON support (sid, cid);
 CREATE INDEX IF NOT EXISTS support_ts ON support (ts);
-/* 6.36: журнал ошибок сервера (src/errs.js): только место, вид и счёт, без текста и без аккаунта */
+/* 6.37: журнал ошибок сервера (src/errs.js): только место, вид и счёт, без текста и без аккаунта */
 CREATE TABLE IF NOT EXISTS errs (day TEXT NOT NULL, place TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (day, place, kind));

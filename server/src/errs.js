@@ -1,4 +1,4 @@
-/* 6.36: журнал ошибок сервера (таблица errs): день, место, вид и сколько раз. Текст ошибки не пишем: в нём бывает кусок данных человека, а в адресе запроса — ключ MCP.
+/* 6.37: журнал ошибок сервера (таблица errs): день, место, вид и сколько раз. Текст ошибки не пишем: в нём бывает кусок данных человека, а в адресе запроса — ключ MCP.
    Поэтому и журнал Cloudflare (observability) не включён: он сохраняет адреса запросов. Смотреть: GET /api/errs владельцем или таблица errs в панели D1 */
 const KNOWN = new Set(['api', 'mcp', 'auth', 'google', 'logout', 'logout-all', 'state', 'delta', 'thumbs', 'versions', 'ai-edits', 'undo', 'cat', 'app', 'latest', 'release', 'me', 'sessions', 'rotate', 'bond', 'trainer', 'support', 'account', 'cxlink', 'cxlinks', 'chat', 'ai', 'seal', 'backup', 'errs', 'k', 'd', 't', 'msg']);
 export const ERR_DAYS = 30, GAP = 10000;

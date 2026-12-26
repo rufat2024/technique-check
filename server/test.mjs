@@ -1041,11 +1041,11 @@ await t('ИИ: уговорённая модель не достаёт и не �
 await t('смена MCP-адреса, выход, удаление аккаунта',async()=>{T.run("INSERT INTO ai_use VALUES ('2099-01-01','u:111:f',1,1)");const r=(await call('/api/mcp/rotate',{method:'POST',token:A.token})).body;assert.equal((await mcp(A.mcp,'get_overview')).status,401);assert.equal((await mcp(r.mcp,'get_overview')).status,200);
  assert.equal((await call('/api/auth/logout',{method:'POST',token:B.token})).status,200);assert.equal((await call('/api/state',{token:B.token})).status,401);
  assert.equal((await call('/api/account',{method:'DELETE',token:A.token})).status,200);assert.equal((await call('/api/state',{token:A.token})).status,401);for(const x of ['state','state_hist','state_log','ai_edits','ai_info','ai_use','users','sessions','session_info'])assert.equal(T.rows('SELECT * FROM '+x).filter(r=>/^(u:)?111(:th|:f)?$/.test(r.sub||r.sid||r.id||'')).length,0,x);assert.ok(T.n('state',"id IN ('u:222','main')")===2)});
-/* 6.36: копия базы в R2 и восстановление из неё */
+/* 6.37: копия базы в R2 и восстановление из неё */
 const R2=()=>{const M=new Map();return{M,async put(k,b){M.set(k,Buffer.from(b))},async list({prefix,cursor}){const L=[...M.keys()].filter(k=>k.startsWith(prefix)).sort(),a=+cursor||0;return{objects:L.slice(a,a+3).map(key=>({key})),truncated:a+3<L.length,cursor:String(a+3)}},async delete(L){for(const k of L)M.delete(k)}}};
 const {load,toSql}=await import('./restore.mjs'),{DatabaseSync}=await import('node:sqlite'),{BAK_CRON}=await import('./src/backup.js'),Er=await import('./src/errs.js');
 const man=B=>JSON.parse(B.M.get([...B.M.keys()].filter(k=>/manifest/.test(k)).sort().pop()));
-await t('6.36: копия базы: ночью вся база ложится в R2 и восстанавливается строка в строку',async()=>{const B2=env.BAK=R2(),big="Я'😀\n".repeat(150000);
+await t('6.37: копия базы: ночью вся база ложится в R2 и восстанавливается строка в строку',async()=>{const B2=env.BAK=R2(),big="Я'😀\n".repeat(150000);
  T.run("INSERT INTO pub (id, json, updated) VALUES ('большая', ?, 1)",big);for(let i=0;i<1200;i++)T.run("INSERT INTO ai_use VALUES (?, 'u:копия', 1, 0.5)",'2100-'+i);
  T.run("INSERT INTO bond (id, kind, owner, info, created, until) VALUES ('копиясвязь', 'duel', 'u:x', '{}', 1, 9e15)");T.run("INSERT INTO bond_who (mid, bond, sid, name, joined) VALUES ('копиякто', 'копиясвязь', 'u:x', 'Имя-метка', 1)");
  T.run("INSERT INTO support (sid, cid, ts, kind, ver, text, st, seen, gh) VALUES ('u:x', 'копия', 1, 'bug', '1', 't', 'new', 0, 0)");
@@ -1056,7 +1056,7 @@ await t('6.36: копия базы: ночью вся база ложится в
  for(const x of names){const a=T.raw('SELECT * FROM '+x),b=N.prepare('SELECT * FROM '+x).all().map(r=>({...r}));if(x==='state_log')assert.equal(b.length,0);else assert.deepEqual(b,a,x)}
  const idx=d=>d.prepare("SELECT name FROM sqlite_master WHERE type = 'index' ORDER BY name").all().map(x=>x.name);assert.deepEqual(idx(N),idx(T.db));
  if(KEY){for(const [k,b] of B2.M)if(!/manifest/.test(k))assert.throws(()=>JSON.parse(b.toString()));await assert.rejects(load({DATA_KEY:'6b'.repeat(32)},m,async k=>B2.M.get(k)),/не открылся/);await assert.rejects(load({},m,async k=>B2.M.get(k)),/ключа нет/)}});
-await t('6.36: копия базы: порча видна, сирота отбрасывается, старое стирается только после удачной копии',async()=>{B=(await call('/api/auth/google',{method:'POST',body:{idToken:tk('good2')}})).body;const B2=env.BAK,m=man(B2),k0=m.tables.bond.parts[0].key;
+await t('6.37: копия базы: порча видна, сирота отбрасывается, старое стирается только после удачной копии',async()=>{B=(await call('/api/auth/google',{method:'POST',body:{idToken:tk('good2')}})).body;const B2=env.BAK,m=man(B2),k0=m.tables.bond.parts[0].key;
  await assert.rejects(load(env,m,async k=>{const b=Buffer.from(B2.M.get(k));if(k===k0)b[b.length-1]^=1;return b}),/повреждён/);
  const m2=clone(m);m2.tables.bond={rows:0,parts:[]};const r=await load(env,m2,async k=>B2.M.get(k));assert.ok(r.orphan>0);assert.equal(r.db.prepare('SELECT COUNT(*) AS n FROM bond_who').get().n,0);
  B2.M.set('db/2020-01-01T00-00-00/state-00001',Buffer.from('1'));B2.M.set('db/2020-01-01T00-00-00/manifest.json',Buffer.from('{}'));
@@ -1065,7 +1065,7 @@ await t('6.36: копия базы: порча видна, сирота отбр
  assert.equal((await call('/api/backup',{method:'POST',token:B.token})).status,403);assert.equal((await call('/api/backup',{method:'POST'})).status,401);
  const x=await call('/api/backup',{method:'POST',token:env.PODHOD_TOKEN});assert.equal(x.status,200);assert.equal(x.body.old,2);assert.ok(![...B2.M.keys()].some(k=>/2020/.test(k))&&[...B2.M.keys()].some(k=>k===k0));
  delete env.BAK;assert.equal((await call('/api/backup',{method:'POST',token:env.PODHOD_TOKEN})).status,503)});
-await t('6.36: журнал ошибок: место и вид без текста, адреса и аккаунта; частая ошибка копится в счёт; читает только владелец',async()=>{T.run('DELETE FROM errs');Er.errReset();
+await t('6.37: журнал ошибок: место и вид без текста, адреса и аккаунта; частая ошибка копится в счёт; читает только владелец',async()=>{T.run('DELETE FROM errs');Er.errReset();
  T.fail='FROM state WHERE';T.failText='D1_ERROR: сбой Меткатекст';try{for(let i=0;i<3;i++)assert.equal((await call('/api/state?x=Меткаадрес',{token:B.token})).status,500)}finally{T.fail=''}
  let L=T.raw('SELECT * FROM errs');assert.equal(L.length,1);assert.equal(L[0].place,'GET /api/state');assert.ok(/D1_ERROR/.test(L[0].kind));assert.ok(!/Метка|222/.test(JSON.stringify(L)));
  const e=Object.assign(new TypeError('Меткатекст'),{});await Er.errPut(env,'x',e,1e12);await Er.errPut(env,'x',e,1e12+1);await Er.errPut(env,'x',e,1e12+2);await Er.errPut(env,'x',e,1e12+20000);assert.equal(T.raw("SELECT SUM(n) AS n FROM errs WHERE place = 'x'")[0].n,4);
