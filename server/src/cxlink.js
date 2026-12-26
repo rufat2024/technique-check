@@ -8,6 +8,7 @@ import { Buffer } from 'node:buffer';
 import { LIB, MUS, EQUIP } from './data.js';
 import { text, EX_PATS } from './check.js';
 import { allow } from './rate.js';
+import { apkOf } from './bond.js';
 
 const DAY = 864e5;
 /* days: срок ссылки, открытие продлевает его заново; max: действующих ссылок у одного человека; size: предел снимка в базе, байт */
@@ -117,5 +118,5 @@ function view(cx, code, rel) {
     if (i.w) L.push(i.w < 0 ? `помощь ${num(-i.w)} кг` : num(i.w) + ' кг' + (!side(E) && !E.one && (E.eq || []).includes('db') ? ' ×2' : '')); if (k !== 'cardio' && !cx.circ && i.rest) L.push('отдых ' + secs(i.rest));
     return `<li><b>${esc(i.n)}</b>${o ? ' <span class="p">упражнение автора</span>' : ''}${i.ss && !cx.circ ? ' <span class="p">суперсет</span>' : ''}<div class="m">${esc(L.join(' · '))}</div>${o ? list('', o.tips) + list('Ошибки:', o.bad) : ''}${i.note ? `<div class="m n">Заметка: ${esc(i.note)}</div>` : ''}</li>`; }).join('');
   return `<h1>${esc(cx.name)}</h1><div class="m">${n} ${plur(n, 'упражнение', 'упражнения', 'упражнений')}${cx.circ ? ` · по кругу, отдых после круга ${secs(cx.circR)}` : ''}</div><div class="c"><ol>${li}</ol></div>
-<a class="b" href="nookfit://k/${code}">Открыть в NookFit</a><p class="m">Кнопка не сработала? В приложении открой «Тренировки», «Комплексы», «Готовые программы», нажми «Добавить по ссылке» и введи код:</p><p class="k">${show(code)}</p>${rel && /^https:\/\/github\.com\//.test(rel.url) ? `<p class="m">Нет приложения? <a href="${esc(rel.url)}" rel="noreferrer">Скачать NookFit для Android</a></p>` : ''}`;
+<a class="b" href="nookfit://k/${code}">Открыть в NookFit</a><p class="m">Кнопка не сработала? В приложении открой «Тренировки», «Комплексы», «Готовые программы», нажми «Добавить по ссылке» и введи код:</p><p class="k">${show(code)}</p>${apkOf(rel) ? `<p class="m">Нет приложения? <a href="${esc(apkOf(rel))}" rel="noreferrer">Скачать NookFit для Android</a></p>` : ''}`;
 }

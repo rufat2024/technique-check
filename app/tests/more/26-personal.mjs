@@ -123,7 +123,7 @@ await test('6.28: обновление с тем же номером верси�
  await ev(pg,()=>{closeSheet();UPD_ME={code:899,ver:APP_VER,canInstall:false,store:true,native:true};show('sum');updDraw()});ok(!(await pg.locator('#updCard').count()),'карточка у сборки из магазина')});
 
 await test('6.28: политика конфиденциальности называет сервисы и сроки, проверка техники не берёт шрифт у Google',async pg=>{
- const t=fs.readFileSync(path.join(ROOT,'app/privacypolicy.html'),'utf8');for(const w of ['Cloudflare','Open Food Facts','GitHub','Распознавание речи','местоположение','30 дней','Вопросы'])ok(t.includes(w),'нет: '+w);ok(!t.includes('без входа ничего не уходит'),'старое обещание');
+ const t=fs.readFileSync(path.join(ROOT,'app/privacypolicy.html'),'utf8');for(const w of ['Cloudflare','Open Food Facts','nookfit.app','Распознавание речи','местоположение','30 дней','Вопросы'])ok(t.includes(w),'нет: '+w);ok(!t.includes('без входа ничего не уходит'),'старое обещание');
  const h=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');ok(!/fonts\.g(oogleapis|static)/.test(h),'шрифт с чужого сервера');const L=[];pg.on('request',r=>L.push(r.url()));
  const f=[];pg.on('response',r=>{if(/inter-cyrillic/.test(r.url()))f.push(r.status())});await pg.goto(BASE.replace('/app/index.html?demo=1','/index.html'));await pg.waitForTimeout(500);ok(f[0]===200||f[0]===304,'шрифт не загрузился: '+f);ok(!L.some(u=>/fonts\.g/.test(u)),'запрос к Google Fonts');
  ok(/replace\('url\(app\/img\/fn\/', 'url\(\.\.\/img\/fn\/'\)/.test(fs.readFileSync(path.join(ROOT,'app/build/prepare.py'),'utf8')),'в APK путь к шрифту не правится')});

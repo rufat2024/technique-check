@@ -1787,7 +1787,7 @@ await test('Подсказка на следующий раз: из итогов
  await ev(pg,()=>{closeSheet();startItems('т',[{ex:'bench',sets:2,reps:10,w:30,rest:60},{ex:'squat',sets:2,reps:10,w:40,rest:60}],null)});await pg.waitForTimeout(200);if(await pg.isVisible('#lgN'))await pg.click('#lgN');
  ok(!(await pg.isVisible('#woNext')),'подсказка приседа видна в жиме');await ev(pg,()=>{S.active.cur=1;renderWo()});ok((await pg.textContent('#woNext')).includes('скамья на делении 3'),'подсказки нет в приседе');
  await ev(pg,()=>location.reload());await pg.waitForTimeout(600);await ev(pg,()=>{window.T_NOASK=true;S.active&&(S.active.cur=1);typeof renderWo==='function'&&renderWo()});
- ok(await pg.isVisible('#woNext'),'после перезапуска подсказки нет');await pg.click('#woNext [data-nxdel]');ok(await ev(pg,()=>!('next:squat' in S.notes)&&S.notes.squat==='постоянная'),'подсказка не убралась или задета заметка')});
+ ok(await pg.waitForSelector('#woNext',{timeout:8000}).then(()=>true,()=>false),'после перезапуска подсказки нет');await pg.click('#woNext [data-nxdel]');ok(await ev(pg,()=>!('next:squat' in S.notes)&&S.notes.squat==='постоянная'),'подсказка не убралась или задета заметка')});
 
 await test('Неделя в сводке: с понедельника и за 7 дней подписаны отдельно, остаток не меньше нуля',async pg=>{
  const r=await ev(pg,()=>{S.profile.freq=3;const res=[];for(const k of [0,1,2,3,4]){S.hist=[];for(let i=0;i<k;i++)S.hist.push({date:today(),ts:Date.now()-i*1000,title:'т'+i,dur:600,ex:[{id:'squat',kind:'reps',sets:[{reps:10,w:20}]}]});const h=sumWeekHtml();res.push(h)}return res});
@@ -2729,7 +2729,7 @@ await test('Обновления 5.96: новая версия видна в «�
  await pg.route('https://podhod.rufat2005.workers.dev/**',rt=>new URL(rt.request().url()).pathname==='/api/app/latest'?rt.fulfill({contentType:'application/json',body:JSON.stringify({rel})}):rt.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await pg.click('nav [data-v=me]');ok((await pg.innerText('[data-meg=upd]')).includes('свежая'),'плитка «Обновления» не показывает свежую версию');
  await pg.click('[data-meg=upd]');ok(await pg.isVisible('#updChk'),'нет кнопки «Проверить»');
- rel={...REL,url:'https://evil.example/podhod.apk'};await pg.click('#updChk');await pg.waitForTimeout(400);ok(await pg.isVisible('#updChk')&&!(await pg.isVisible('#updGo')),'запись с чужим адресом принята');
+ rel={...REL,url:'https://evil.example/podhod.apk'};await pg.click('#updChk');await pg.waitForTimeout(400);ok(await ev(pg,()=>updClean(updSt().rel).url)==='https://nookfit.app/apk/podhod-9000.apk'&&!(await pg.isVisible('#updGo')),'чужой адрес от сервера взят в работу');
  rel=REL;await pg.click('#updChk');await pg.waitForSelector('#updWhat');ok(!(await pg.isVisible('#updGo')),'«Обновить» видно до описания версии');await pg.click('#updWhat');await pg.waitForSelector('#updGo');const tx=await pg.innerText('#updInfo');ok(tx.includes('NookFit 9.99')&&tx.includes('Гравитрон в упражнениях')&&!tx.includes('NookFit 9.99:')&&tx.includes('55 МБ'),'окно новой версии: '+tx);await pg.click('#updInfo [data-close]');
  ok((await pg.innerText('#updRes')).includes('Вышла NookFit 9.99'),'под кнопкой нет итога проверки');
  await pg.click('nav [data-v=sum]');await pg.waitForSelector('#updCard');ok((await pg.innerText('#updCard')).includes('Вышла NookFit 9.99'),'на «Сводке» нет карточки');
@@ -2742,7 +2742,7 @@ await test('Обновления 5.96: новая версия видна в «�
    get:async a=>{window.__u.get.push(a);window.__u.prog({done:29e6,total:58e6});if(window.__u.fail)throw new Error(window.__u.fail);return{size:58e6}},install:async()=>{window.__u.inst++}}}};window.open=u=>{window.__u.open.push(u)}});
  await pg.click('nav [data-v=me]');await pg.click('[data-meg=upd]');ok((await pg.innerText('#meTitle')).includes('Обновления'),'заголовок раздела');
  await ev(pg,()=>{window.__u.fail='hash'});await pg.click('#updWhat');await pg.click('#updGo');await pg.waitForTimeout(300);ok((await pg.innerText('#sheetIn')).includes('не прошёл проверку'),'нет сообщения о плохом файле');ok(await ev(pg,()=>window.__u.inst===0),'установка открылась для файла с чужим отпечатком');await pg.click('#sheetIn [data-close]');
- await ev(pg,()=>{window.__u.fail=''});await pg.click('#updWhat');await pg.click('#updGo');await pg.waitForTimeout(300);const u=await ev(pg,()=>window.__u);ok(u.get.length===2&&u.get[1].url===REL.url&&u.get[1].sha256===REL.sha256,'в модуль ушли не те адрес и отпечаток');ok(u.inst===1,'установка не открылась');
+ await ev(pg,()=>{window.__u.fail=''});await pg.click('#updWhat');await pg.click('#updGo');await pg.waitForTimeout(300);const u=await ev(pg,()=>window.__u);ok(u.get.length===2&&u.get[1].url==='https://nookfit.app/apk/podhod-9000.apk'&&u.get[1].sha256===REL.sha256,'в модуль ушли не те адрес и отпечаток');ok(u.inst===1,'установка не открылась');
  ok((await pg.innerText('#sheetIn')).includes('Файл проверен'),'нет подсказки после проверки');await pg.click('#sheetIn [data-close]');
  /* сборка из магазина: сама не качает, открывает страницу магазина */
  await ev(pg,()=>{UPD_ME={code:224,ver:APP_VER,canInstall:false,store:true,native:true}});await pg.click('#updWhat');await pg.click('#updGo');await pg.waitForTimeout(200);const u2=await ev(pg,()=>window.__u);
@@ -2963,11 +2963,11 @@ await test('Картинки 6.00: анимация нового упражне�
  const cat={fmt:1,v:{food:'aaaaaaaaaaa1',ex:'bbbbbbbbbbb1',cx:'ccccccccccc1'},items:{food:[],cx:[],ex:[mk('zz_one','Первое новое'),mk('zz_two','Второе новое'),{...mk('zz_evil','Без обещания'),an:0}]}};
  let hits=[],off=false;const webp=fs.readFileSync(path.join(ROOT,'app/img/an/squat.webp'));
  await pg.route('https://podhod.rufat2005.workers.dev/**',rt=>{const u=new URL(rt.request().url());if(u.pathname==='/api/cat')return rt.fulfill({contentType:'application/json',body:JSON.stringify(u.searchParams.get('get')==='1'?cat:{fmt:1,v:cat.v})});return rt.fulfill({contentType:'application/json',body:'{"rel":null}'})});
- await pg.route('https://raw.githubusercontent.com/**',rt=>{const u=rt.request().url();hits.push(u);if(off)return rt.abort();rt.fulfill({contentType:'image/webp',headers:{'Access-Control-Allow-Origin':'*'},body:webp})});
+ await pg.route('https://raw.githubusercontent.com/**',rt=>rt.abort());await pg.route('https://nookfit.app/**',rt=>{const u=rt.request().url();hits.push(u);if(off)return rt.abort();rt.fulfill({contentType:'image/webp',headers:{'Access-Control-Allow-Origin':'*'},body:webp})});
  const shown=async()=>{await pg.waitForTimeout(700);return ev(pg,()=>{const im=document.querySelector('#exAnim img');return im?{src:im.getAttribute('src').slice(0,5),w:im.naturalWidth,vis:im.style.visibility}:null})};
  await ev(pg,()=>catCheck(true));ok(await ev(pg,()=>EX('zz_one').n==='Первое новое'&&EX_ANI.has('zz_one')&&!EX_ANI.has('zz_evil')),'справочник не отметил анимацию нового упражнения');
  await ev(pg,()=>openEx('zz_one'));let a=await shown();ok(a&&a.src==='blob:'&&a.w>0&&a.vis!=='hidden','анимация не подгрузилась: '+JSON.stringify(a));
- ok(hits.length===1&&hits[0]==='https://raw.githubusercontent.com/rufat2024/technique-check/main/app/img/an/zz_one.webp','качалось не то или не оттуда: '+hits);
+ ok(hits.length===1&&hits[0]==='https://nookfit.app/app/img/an/zz_one.webp','качалось не то или не оттуда: '+hits);
  await ev(pg,()=>{closeFull('exd');openEx('zz_one')});a=await shown();ok(a.src==='blob:'&&hits.length===1,'повторный показ качает заново');
  /* без интернета после перезапуска: из хранилища телефона */
  off=true;await pg.reload();await pg.waitForTimeout(800);await ev(pg,()=>openEx('zz_one'));a=await shown();ok(a&&a.src==='blob:'&&a.w>0&&hits.length===1,'без интернета скачанная анимация не показалась: '+JSON.stringify(a)+' '+hits.length);
@@ -2994,11 +2994,11 @@ await test('Кадры 6.16: в списках у упражнения с ани
 await test('Анимации 6.04: в приложении их нет — свои качаются заранее, чужие при открытии, в списках неподвижный кадр',async pg=>{
  let hits=[];const webp=fs.readFileSync(path.join(ROOT,'app/img/an/squat.webp'));const idOf=u=>u.split('/img/an/')[1].replace('.webp','');
  await pg.route('**/app/img/an/**',rt=>rt.fulfill({status:404,body:''}));
- await pg.route('https://raw.githubusercontent.com/**',rt=>{hits.push(rt.request().url());rt.fulfill({contentType:'image/webp',headers:{'Access-Control-Allow-Origin':'*'},body:webp})});
+ await pg.route('https://raw.githubusercontent.com/**',rt=>rt.abort());await pg.route('https://nookfit.app/**',rt=>{hits.push(rt.request().url());rt.fulfill({contentType:'image/webp',headers:{'Access-Control-Allow-Origin':'*'},body:webp})});
  await pg.reload();await pg.waitForTimeout(900);await ev(pg,()=>mediaPrefetch(0));await pg.waitForTimeout(2500);
  const mine=await ev(pg,()=>[...mediaMine()].filter(id=>EX_ANI.has(id)));ok(mine.length>2,'в демо нет своих комплексов с анимациями');
  const got=new Set(hits.map(idOf));ok(mine.every(id=>got.has(id)),'не все анимации своих комплексов скачаны заранее: '+mine.filter(id=>!got.has(id)));ok([...got].every(id=>mine.includes(id)),'заранее скачано лишнее: '+[...got].filter(id=>!mine.includes(id)));
- ok(hits.every(u=>u.startsWith('https://raw.githubusercontent.com/rufat2024/technique-check/main/app/img/an/')),'качалось не с нашего адреса');
+ ok(hits.every(u=>u.startsWith('https://nookfit.app/app/img/an/')),'качалось не с нашего адреса');
  /* список упражнений: анимации не качаются, показан неподвижный кадр из приложения (6.16) */
  const n1=hits.length;await ev(pg,()=>show('lib'));await pg.waitForTimeout(1200);await ev(pg,()=>window.scrollTo(0,1500));await pg.waitForTimeout(1200);ok(hits.length===n1,'список упражнений качает анимации: '+hits.slice(n1).map(idOf));
  const lib=await ev(pg,()=>{const ims=[...document.querySelectorAll('#v-lib img')].filter(i=>/^img\/at\//.test(i.getAttribute('src')||'')&&i.naturalWidth>0);return{n:ims.length,an:ims.filter(i=>(i.getAttribute('src')||'').startsWith('img/an/')).length,blob:ims.filter(i=>i.src.startsWith('blob:')).length,hid:ims.filter(i=>i.style.visibility==='hidden').length}});

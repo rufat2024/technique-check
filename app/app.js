@@ -236,7 +236,7 @@ document.querySelectorAll('.full,.sheet').forEach(WIN.watch);
 
 /* ---------- шторка ---------- */
 /* номер версии: только здесь. Его показывают «Ещё» и «О приложении», его же сборка APK берёт как versionName */
-const APP_VER='6.35';
+const APP_VER='6.36';
 function sheet(html,onReady){ASK_R=null;sheetGone();{const o=$('sheetIn'),n=o.cloneNode(false);o.replaceWith(n)}/* свежий узел: обработчики прошлых окон не копятся */$('sheetIn').onclick=null;$('sheetIn').oninput=null;$('sheetIn').innerHTML=html;$('sheet').classList.add('on');$('sheetIn').scrollTop=0;onReady&&onReady($('sheetIn'))}
 /* закрыли окно любым способом: незавершённый вопрос получает «нет» (отчёт 5.44, R6), отложенное облако догружается (R1, R2) */
 let ASK_R=null;
@@ -1357,6 +1357,7 @@ window.addEventListener('pageshow',()=>{let r=null;try{r=JSON.parse(sessionStora
 
 /* ================= ОБЛАКО: синхронизация и ИИ ================= */
 const md=t=>esc(t).replace(/^#{1,4}\s*(.+)$/gm,"<b>$1</b>").replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
+const SERVER_NEXT='https://api.nookfit.app';/* сюда сервер переедет, ссылки оттуда понимаем уже сейчас */
 const SERVER='https://podhod.rufat2005.workers.dev';/* адрес сервера аккаунтов; при переезде на свой сервер меняется только эта строка */
 const GOOGLE_CLIENT_ID='888518041363-r29idjfqropbvfkrnbl9torfhg91o8h1.apps.googleusercontent.com';
 const syncOn=()=>!!(S.sync&&S.sync.url&&S.sync.token);
