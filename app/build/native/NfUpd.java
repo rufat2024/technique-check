@@ -2,9 +2,9 @@ package com.rufat.podhod;
 
 /** Проверки обновления приложения без Android, чтобы их можно было тестировать отдельно. */
 public class NfUpd {
-    /** Адрес годится, только если это файл наших выпусков по https: ни другого сайта, ни другого репозитория, ни хвостов. */
+    /** Адрес годится, только если это сборка с нашего сайта по https или из наших выпусков на GitHub (запасные адреса в upd.js): ни другого сайта, ни хвостов. */
     public static boolean urlOk(String u) {
-        return u != null && u.matches("https://github\\.com/rufat2024/technique-check/releases/download/podhod-\\d+/podhod\\.apk");
+        return u != null && u.matches("https://((nookfit\\.app|nookfit-site\\.rufat2005\\.workers\\.dev)/apk/podhod-\\d+\\.apk|github\\.com/rufat2024/technique-check/releases/download/podhod-\\d+/podhod\\.apk)");
     }
 
     public static boolean shaOk(String s) {

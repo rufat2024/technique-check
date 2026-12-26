@@ -1,0 +1,13 @@
+# Сайт nookfit.app: APK, картинки упражнений, политика и страница «Скачать». Данных людей здесь нет, они у сервера (server/).
+# Домен подключён в панели Cloudflare (Workers & Pages → nookfit-site → Settings → Domains & Routes): у ключа выкладки прав на домен нет
+name = "nookfit-site"
+main = "worker.js"
+account_id = "e620430c5a63fd08f263e04a1dd04359"
+workers_dev = true
+compatibility_date = "2026-12-01"
+
+# папку dist собирает build.mjs. Код запускается только для /apk/: он склеивает APK из частей
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/apk/*"]

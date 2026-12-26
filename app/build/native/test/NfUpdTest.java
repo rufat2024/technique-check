@@ -9,12 +9,17 @@ import org.junit.Test;
 /** Обновление приложения берётся только с адреса наших выпусков. */
 public class NfUpdTest {
     @Test public void ownReleaseOnly() {
-        assertTrue(NfUpd.urlOk("https://github.com/rufat2024/technique-check/releases/download/podhod-230/podhod.apk"));
+        assertTrue(NfUpd.urlOk("https://nookfit.app/apk/podhod-230.apk"));
+        assertTrue(NfUpd.urlOk("https://nookfit-site.rufat2005.workers.dev/apk/podhod-230.apk"));
         assertFalse(NfUpd.urlOk(null));
-        assertFalse(NfUpd.urlOk("http://github.com/rufat2024/technique-check/releases/download/podhod-230/podhod.apk"));
+        assertFalse(NfUpd.urlOk("http://nookfit.app/apk/podhod-230.apk"));
+        assertFalse(NfUpd.urlOk("https://nookfit.app.evil.example/apk/podhod-230.apk"));
+        assertFalse(NfUpd.urlOk("https://nookfitxapp/apk/podhod-230.apk"));
+        assertFalse(NfUpd.urlOk("https://nookfit.app/apk/podhod-develop.apk"));
+        assertFalse(NfUpd.urlOk("https://nookfit.app/apk/podhod-230.apk?x=1"));
+        assertFalse(NfUpd.urlOk("https://nookfit.app/apk/podhod-230/../x.apk"));
+        assertTrue(NfUpd.urlOk("https://github.com/rufat2024/technique-check/releases/download/podhod-230/podhod.apk"));
         assertFalse(NfUpd.urlOk("https://github.com/other/technique-check/releases/download/podhod-230/podhod.apk"));
-        assertFalse(NfUpd.urlOk("https://github.com.evil.example/rufat2024/technique-check/releases/download/podhod-230/podhod.apk"));
-        assertFalse(NfUpd.urlOk("https://github.com/rufat2024/technique-check/releases/download/podhod-230/podhod.apk?x=1"));
         assertFalse(NfUpd.urlOk("https://github.com/rufat2024/technique-check/releases/download/podhod-230/../x/podhod.apk"));
         assertFalse(NfUpd.urlOk("https://evil.example/podhod.apk"));
     }

@@ -106,9 +106,9 @@ export default async({test,ok,ev,mode,browser,BASE,ROOT,fs,path})=>{
    /* у встроенного упражнения вместо нескачанного фото стоит его кадр */
    await ev(pg,()=>{window.EX_ALL=true;openEx('bbsquat')});await pg.click('#exMode [data-md=p]');await pg.waitForTimeout(250);r=await broken(pg,'#exAnim');ok(!r.bad.length&&(await ev(pg,()=>[...$('exAnim').querySelectorAll('img')].map(i=>i.getAttribute('src')).join()))==='img/at/bbsquat.webp','вместо фото нет кадра: '+JSON.stringify(r));
    /* сеть появилась: качается с нашего адреса и остаётся в телефоне */
-   await ctx.route('https://raw.githubusercontent.com/**',rt=>{const u=rt.request().url();hits.push(u);/Barbell_Squat/.test(u)?rt.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:jpg}):rt.abort()});
+   await ctx.route('https://raw.githubusercontent.com/**',rt=>rt.abort());await ctx.route('https://nookfit.app/**',rt=>{const u=rt.request().url();hits.push(u);/Barbell_Squat/.test(u)?rt.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:jpg}):rt.abort()});
    await put();await pg.waitForTimeout(400);r=await broken(pg,'#zz');ok(!r.bad.length&&r.n===4&&await ev(pg,()=>[...document.querySelectorAll('#zz img')].every(i=>i.src.startsWith('blob:'))),'с сетью фото не показалось: '+JSON.stringify(r));
-   ok(hits.filter(u=>/Barbell_Squat/.test(u)).join()==='https://raw.githubusercontent.com/rufat2024/technique-check/main/app/img/Barbell_Squat/0.jpg','скачано не один раз или не оттуда: '+hits);
+   ok(hits.filter(u=>/Barbell_Squat/.test(u)).join()==='https://nookfit.app/app/img/Barbell_Squat/0.jpg','скачано не один раз или не оттуда: '+hits);
    const c=await card('x_zz_a');ok(!c.bad.length&&c.n===2&&!c.svg,'карточка с сетью: '+JSON.stringify(c));ok(!errs.length,'ошибки JS: '+errs.join(' | '))}
   finally{await ctx.close()}});
 
@@ -119,9 +119,56 @@ export default async({test,ok,ev,mode,browser,BASE,ROOT,fs,path})=>{
   ok(y.includes('android:allowBackup="false"')&&fs.existsSync(path.join(ROOT,'app/build/native/res/xml/nf_backup.xml')),'данные попадают в резервную копию Android');
   /* шаги до выпуска общие, поэтому проверяется то же, что получают люди */
   const steps=y.split(/\n      - /),by=n=>steps.find(s=>s.includes('name: '+n))||'';ok(!/if:/.test(by('Build APK').split('\n        run:')[0]),'сборка APK зависит от ветки');
-  for(const n of ['Publish release','Сообщить серверу о свежей версии'])ok(by(n).includes("if: github.ref == 'refs/heads/main'"),'«'+n+'» не только на main');ok(by('Выпуск для проверки (develop)').includes("if: github.ref == 'refs/heads/develop'"),'выпуск для проверки не только на develop');
+  for(const n of ['Сообщить серверу о свежей версии'])ok(by(n).includes("if: github.ref == 'refs/heads/main'"),'«'+n+'» не только на main');
+  {const v=by('Выложить APK'),dv=v.indexOf('"$GITHUB_REF" = refs/heads/develop'),mn=v.indexOf('elif [ "$GITHUB_REF" = refs/heads/main ]');ok(dv>0&&mn>dv&&!/podhod-\$N/.test(v.slice(dv,mn))&&!/podhod-develop/.test(v.slice(mn))&&/--latest=false/.test(v.slice(dv,mn)),'выпуск для проверки и выпуск для всех перепутаны')}
   ok(/uses: \.\/\.github\/workflows\/tests\.yml/.test(d)&&/needs: tests/.test(d),'сервер выкладывается без тестов');
   ok(!/\n  push:/.test(t)&&/make_latest: false/.test(t),'«Техника» собирается сама или помечена последним выпуском')});
+
+ await test('Сайт nookfit.app: телефон узнаёт о версии после выкладки файла, тесты без метки не пропускаются, сборки на сайте не теряются',async()=>{
+  const y=src('.github/workflows/apk-podhod.yml'),d=src('.github/workflows/deploy-server.yml'),t=src('.github/workflows/tests.yml'),w=src('.github/workflows/site.yml');
+  /* провал тестов держит и сборку, и сервер */
+  for(const[n,x]of[['apk',y],['сервер',d]])ok(/if: \$\{\{ !cancelled\(\) && needs\.tests\.result == 'success'/.test(x),n+': идёт без зелёных тестов');
+  ok((t.match(/if: needs\.gate\.outputs\.done != '1'/g)||[]).length===2&&/refs\/tests\/\$T/.test(t)&&/needs: \[server, app\]/.test(t),'метка «проверено» ставится или читается не так');
+  ok(y.indexOf('name: Выложить на сайт')>0&&y.indexOf('name: Выложить на сайт')<y.indexOf('name: Сообщить серверу о свежей версии')&&/--check/.test(y),'о версии сообщаем раньше, чем файл лежит на сайте');
+  for(const x of[y,w])ok(/group: site\n\s+cancel-in-progress: false\n\s+queue: max/.test(x),'выкладки сайта не в одной очереди');
+  const B=await import('file:///'+path.join(ROOT,'site/build.mjs').replace(/\\/g,'/')),J=JSON.stringify,ids=L=>J(L.map(x=>x.id)),o=id=>({id});
+  /* последняя, одна перед ней и сборка для проверки */
+  ok(ids(B.keep([],o(300)))==='[300]'&&ids(B.keep([o(300),o('develop')],o(301)))==='[301,300,"develop"]'&&ids(B.keep([o(301),o(300)],o(302)))==='[302,301]'&&ids(B.keep([o(301),o('develop')],o('develop')))==='[301,"develop"]'&&ids(B.keep([o(301),o(300)]))==='[301,300]'&&ids(B.keep([o(301)],o(301)))==='[301]'&&ids(B.keep([o(302),o(301),o(300)],o(303),300))==='[303,302,300]','какие сборки остаются');
+  /* сайт не ответил — не «пусто», а ошибка */
+  const ans=(...q)=>async u=>{const x=q[B.SITES.findIndex(s=>u.startsWith(s))];if(x===0)throw new Error('net');return{status:x.s||200,ok:!x.s,json:async()=>x}};
+  ok(await B.live(ans({s:404},{s:404}))===null&&await B.live(ans(0,{s:404}))===null&&(await B.live(ans(0,[o(1)]))).site===B.SITES[1]&&(await B.live(ans([o(1)],0))).list.length===1,'что лежит на сайте');
+  for(const q of[[0,0],[{s:404},0],[{s:500},{s:500}],[{s:503},0]]){let e='';try{await B.live(ans(...q))}catch(x){e=x.message}ok(/не ответил/.test(e),'молчащий сайт принят за пустой: '+J(q))}
+  /* всё, что приложение может попросить у сайта, на сайт попадает */
+  const D=new Set(B.imgDirs()),need=[...src('app/data.js').matchAll(/img\/([A-Za-z0-9_.\-]+)\/[A-Za-z0-9_.\-]+\.(?:jpg|webp)/g)].map(m=>m[1]).filter(d=>fs.existsSync(path.join(ROOT,'app/img',d)));ok(need.length>5&&need.includes('eq')&&need.every(d=>D.has(d))&&['an','at','ex'].every(d=>D.has(d))&&!D.has('3d'),'картинок нет на сайте: '+need.filter(d=>!D.has(d)));
+  const big=Buffer.alloc(45*1048576,7),P=B.parts(big);ok(P.length===3&&P.every(p=>p.data.length<=25*1048576)&&Buffer.concat(P.map(p=>p.data)).equals(big)&&new Set(P.map(p=>p.name)).size===3,'части APK')});
+
+ await test('Сайт nookfit.app: APK отдаётся целым, чужое не отдаётся, без части телефон видит обрыв',async()=>{
+  const W=(await import('file:///'+path.join(ROOT,'site/worker.js').replace(/\\/g,'/'))).default,had=globalThis.FixedLengthStream;
+  /* в Cloudflare этот поток следит за длиной; здесь то же самое своими руками */
+  globalThis.FixedLengthStream=class{constructor(n){let k=0;const t=new TransformStream({transform(c,q){k+=c.length;q.enqueue(c)},flush(q){if(k!==n)q.error(new Error('length'))}});this.readable=t.readable;this.writable=t.writable}};
+  try{const L=[{id:301,ver:'6.36',size:6,sha256:'b',parts:['b0','b1']},{id:300,ver:'6.35',size:3,sha256:'a',parts:['a0']},{id:'develop',ver:'6.37',size:3,sha256:'c',parts:['нет']}],F={'/apk/versions.json':JSON.stringify(L),'/apk/parts/b0':'abc','/apk/parts/b1':'def','/apk/parts/a0':'old'};
+   const env={ASSETS:{fetch:async r=>{const b=F[new URL(r.url).pathname];return b==null?new Response('',{status:404}):new Response(b)}}},go=(p,m)=>W.fetch(new Request('https://nookfit.app'+p,{method:m||'GET'}),env);
+   let r=await go('/apk/podhod-301.apk');ok(r.status===200&&r.headers.get('content-length')==='6'&&/android\.package/.test(r.headers.get('content-type'))&&await r.text()==='abcdef','склейка');
+   ok(await(await go('/apk/nookfit.apk')).text()==='abcdef','последняя для всех не должна быть сборкой для проверки');ok(await(await go('/apk/podhod-300.apk')).text()==='old','прошлая сборка');
+   r=await go('/apk/podhod-301.apk','HEAD');ok(r.status===200&&r.headers.get('content-length')==='6'&&!await r.text(),'HEAD');ok((await(await go('/apk/versions.json')).json()).length===3,'список');
+   for(const p of['/apk/podhod-299.apk','/apk/parts/b0','/apk/','/apk/podhod-301.apk/x','/apk/podhod-1e3.apk'])ok((await go(p)).status===404,p);ok((await go('/apk/podhod-301.apk','POST')).status===405,'POST');
+   let e='';try{await(await go('/apk/podhod-develop.apk')).text()}catch(x){e='обрыв'}ok(e,'нет части, а файл отдан как целый')}
+  finally{globalThis.FixedLengthStream=had}});
+
+ await test('6.36: домен не отвечает: файл берётся с запасного адреса сайта; не сошёлся отпечаток — второй раз не качаем',async pg=>{
+  await upd(pg);await ev(pg,()=>{const P=Capacitor.Plugins.NfUpdate,g=P.get;window.__a=[];P.get=o=>{window.__a.push(o.url+' '+o.sha256.length);return g(o)};window.__u.bad('net')});
+  await pg.waitForFunction(()=>window.__a.length===1);ok(await ev(pg,()=>window.__a[0])==='https://nookfit-site.rufat2005.workers.dev/apk/podhod-9000.apk 64','запасной адрес: '+await ev(pg,()=>window.__a[0]));
+  await ev(pg,()=>window.__u.bad('net'));await pg.waitForFunction(()=>window.__a.length===2);ok(await ev(pg,()=>window.__a[1])==='https://github.com/rufat2024/technique-check/releases/download/podhod-9000/podhod.apk 64','третий адрес');await ev(pg,()=>window.__u.ok());await pg.waitForFunction(()=>window.__u.inst===1);
+  await pg.click('#updAgain');await ev(pg,()=>{window.__a=[];updGo()});await pg.waitForFunction(()=>window.__a.length===1);await ev(pg,()=>window.__u.bad('hash'));await pg.waitForSelector('#updRetry');ok(await ev(pg,()=>window.__a.length)===1,'после чужого файла качаем ещё раз сами');
+  /* отмена, пока адрес молчит: следующий не пробуем и ничего не показываем */await ev(pg,()=>{window.__a=[];window.__i=window.__u.inst});await pg.click('#updRetry');await pg.waitForFunction(()=>window.__a.length===1);await pg.click('#updStop');await ev(pg,()=>window.__u.bad('net'));await pg.waitForTimeout(300);const z=await ev(pg,()=>({n:window.__a.length,busy:UPD_BUSY,inst:window.__u.inst-window.__i}));ok(z.n===1&&!z.busy&&z.inst===0,'после отмены файл качается с запасного адреса: '+JSON.stringify(z))});
+
+ await test('6.36: сайт не отдал картинку или завис: она берётся с запасного адреса',async pg=>{
+  const hits=[],w=fs.readFileSync(path.join(ROOT,'app/img/an/squat.webp'));await pg.route('https://nookfit.app/**',rt=>{hits.push(1);if(/bbsquat/.test(rt.request().url()))rt.abort()/* второй запрос висит */});await pg.route('https://raw.githubusercontent.com/**',rt=>{hits.push(2);rt.fulfill({contentType:'image/webp',headers:{'Access-Control-Allow-Origin':'*'},body:w})});
+  ok(await ev(pg,async()=>{window.MEDIA_TMO=400;const a=await mediaGet('img/an/bbsquat.webp'),b=await mediaGet('img/an/bench.webp');return a.startsWith('blob:')&&b.startsWith('blob:')})&&hits.join()==='1,2,1,2','запасной адрес: '+hits)});
+
+ await test('6.36: анимация, скачанная до переезда с GitHub, показывается без новой загрузки',async pg=>{
+  const hits=[];await pg.route('https://nookfit.app/**',rt=>{hits.push(rt.request().url());rt.abort()});const b=fs.readFileSync(path.join(ROOT,'app/img/an/squat.webp')).toString('base64');
+  ok(await ev(pg,async b=>{const u=Uint8Array.from(atob(b),c=>c.charCodeAt(0)),c=await caches.open('nf-media');await c.put(MEDIA_WAS+'img/an/bbsquat.webp',new Response(new Blob([u],{type:'image/webp'})));return(await mediaGet('img/an/bbsquat.webp')).startsWith('blob:')},b)&&!hits.length,'качается заново: '+hits)});
 
  await test('6.27: модули телефона читают числа из приложения одинаково для малых, больших и дробных',async()=>{
   const D=path.join(ROOT,'app/build/native');for(const f of fs.readdirSync(D).filter(x=>x.endsWith('.java')))ok(!/call\.get(Long|Int)\(/.test(fs.readFileSync(path.join(D,f),'utf8')),f+': число читается мимо NfLogic.num');
